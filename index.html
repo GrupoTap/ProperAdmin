@@ -125054,7 +125054,8 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
    3 · Card, caixa 🛠 OS e faturamento: no lugar do "🛠 Criar a OS", a caixa 🧰 — antes do aceite, o que vem; aceito, o "✅ Serviço executado"
        (dia, quem fez — da lista de usuários —, observação); executado, quem/quando e o ↺ Desfazer (com o porquê) até faturar. A ficha de
        faturamento é a de sempre (🧾 Abrir a ficha de faturamento): sai sem OS, serviço como OS do Omie e peça como pedido de venda.
-       As linhas "Máquinas" e "OS" dizem 🧰; os botões que pedem OS (🔗 Vincular OS, 📎 Anexar orçamento, 📄 Pedido do cliente) somem no 🧰.
+       As linhas "Máquinas" e "OS" dizem 🧰; os botões que pedem OS (🔗 Vincular OS, 📎 Anexar orçamento, 📄 Pedido do cliente e o
+       📅 Nova demanda, que a Agenda transforma em OS) somem no 🧰.
        O "Para andar" ganha o atalho "✅ Marcar serviço executado".
    4 · D7: na caixa 🔎 de uma oportunidade sem máquina e sem OS, o administrador vê "🧰 Converter em Serviço geral" (confirma na linha);
        a proposta e o aceite ficam.
@@ -125201,7 +125202,8 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
         var r = await _v200Rpc('crm_oportunidade_criar_servico_geral', { p_cliente: M.cli, p_titulo: tit, p_naturezas: nats,
           p_dono: _v200Val('v200NvDono') || null, p_client_uid: S.uid }, true);   // repetir o POST devolve o mesmo card
         if (!r || !r.id) throw new Error('o banco não devolveu o número da oportunidade — confira o quadro antes de criar de novo.');
-        toast('Oportunidade ' + r.id + (r.repetido ? ' (já estava criada)' : ' criada') + ' — 🧰 serviço geral, sem máquina.', 'success');
+        if (r.repetido && r.diferente) toast('Este envio já tinha criado a oportunidade ' + r.id + ' com outro título ou natureza — confira antes de seguir.', 'warning');
+        else toast('Oportunidade ' + r.id + (r.repetido ? ' (já estava criada)' : ' criada') + ' — 🧰 serviço geral, sem máquina.', 'success');
         S.uid = uid('sgc');
         V389.mapa = V389.mapa || {}; V389.mapa[r.id] = { id: r.id, executado: null, ficha: null };
         _v200Fechar(); await _v200Carregar();
@@ -125286,7 +125288,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     if (!admin() || !o || o.servico_geral || o.perdida_em || o.fechada_em || !T(o.maquina_a_identificar)) return false;
     var n = Array.isArray(o.naturezas) ? o.naturezas : [o.natureza];
     if (n.indexOf('servico') < 0 || (o.maquina_ids || []).length || T(o.modelo_id) || T(o.os_id)) return false;
-    if (c && c.card && T(c.card.os_id)) return false;
+    if (c && ((c.card && T(c.card.os_id)) || c.pendente)) return false;   // OS ligada ou pedida (que ainda pode chegar): o banco recusa
     var M = _v200.modal, vinc = M && M.d && M.d.card && M.d.card.id === o.id ? (M.d.vinculos || []) : [];
     return !vinc.some(function (v) { return v && v.tipo === 'os'; });
   }
@@ -125335,7 +125337,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       if (r === 'Máquinas') { var sp = cel.querySelector('span'); if (sp && T(sp.textContent) === 'sem máquina') { sp.textContent = '🧰 serviço geral — sem máquina'; sp.removeAttribute('style'); sp.classList.add('v389-est'); } }
       if (r === 'OS') { var s2 = cel.querySelector('span'); if (s2 && T(s2.textContent) === 'nenhuma vinculada') { s2.textContent = 'sem OS (🧰 serviço geral)'; s2.classList.add('v389-est'); } }
     });
-    Array.prototype.forEach.call(body.querySelectorAll('[data-v200="form"][data-k="vincular"], [data-v200="form"][data-k="orcamento"], [data-v200="form"][data-k="pedido"]'), function (b) {
+    Array.prototype.forEach.call(body.querySelectorAll('[data-v200="form"][data-k="vincular"], [data-v200="form"][data-k="orcamento"], [data-v200="form"][data-k="pedido"], [data-v200="form"][data-k="demanda"]'), function (b) {
       if (!b.hidden) { b.hidden = true; b.setAttribute('data-v389h', '1'); }
     });
   }
@@ -125373,6 +125375,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     botaoOcupado(bt, true);
     try {
       var r = await _v200Rpc('crm_servico_geral_executado', { p_id: o.id, p_dados: { uid: f.uid, data: dia, quem: quem, obs: obs } }, true);
+      f.uid = uid('sgx');   // gravado: o próximo ✅ (depois de um ↺) é outro envio
       if (_v200.modal !== M) return;
       toast('✅ Serviço executado' + (r && r.repetido ? ' (já estava marcado)' : '') + ' — a oportunidade vai ao Faturamento.', 'success');
       botaoOcupado(bt, false);
