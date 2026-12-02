@@ -1,6 +1,6 @@
 /* ajuda/passos.js — a BASE dos passos (ProperCare-backlog#256 + #326): Treinamentos, o ▶ guia na tela e o assistente leem daqui.
    Formato: a linha seguinte é "window.AJUDA_BASE = " + um JSON válido + ";" (as ferramentas do backlog leem o JSON entre os dois).
-   Passo que muda: suba o rev e escreva o "mudou". Prints com massa fictícia — nunca nome de cliente ou de pessoa (repositório público). */
+   Passo que muda: suba o rev e escreva o "mudou". "ancoras" = trechos literais do código da tela do passo: o portão cobra o passo quando a PR mexe no bloco onde eles moram (ferramentas/treinamento/ do backlog). Prints com massa fictícia — nunca nome de cliente ou de pessoa (repositório público). */
 window.AJUDA_BASE = {
  "formato": 1,
  "leia": "Base única dos passos (ProperCare-backlog#256 + #326). Treinamentos, o ▶ guia na tela e o assistente leem daqui. Passo que muda: suba o rev e escreva o mudou. Prints com massa fictícia (nunca nome de cliente ou de pessoa).",
@@ -53,6 +53,9 @@ window.AJUDA_BASE = {
     "Abrir a OS"
    ],
    "telas": [],
+   "ancoras": [
+    "Assumir e abrir o formulário"
+   ],
    "faca": [
     "“Minha vez” mostra a OS designada para você.",
     "Na tarefa <b>Receber a máquina</b>: 🔒 <b>Assumir tarefa</b>.",
@@ -81,6 +84,7 @@ window.AJUDA_BASE = {
     "tarefas do Diagnóstico"
    ],
    "telas": [],
+   "ancoras": [],
    "faca": [
     "Form 02 — diagnóstico sem desmontagem.",
     "Decisão <b>Precisa desmontar?</b> → Sim ou Não.",
@@ -107,6 +111,9 @@ window.AJUDA_BASE = {
     "Pode começar?"
    ],
    "telas": [],
+   "ancoras": [
+    "Pode começar?"
+   ],
    "faca": [
     "A fila sugere: 1º urgente · 2º OS com kit completo · 3º OS esperando peça.",
     "Na OS, o cartão <b>Pode começar?</b> mostra as peças e o que espera.",
@@ -135,6 +142,10 @@ window.AJUDA_BASE = {
     "Continuar esta OS"
    ],
    "telas": [],
+   "ancoras": [
+    "Continuar esta OS",
+    "Ler a etiqueta da separação"
+   ],
    "faca": [
     "<b>Continuar esta OS</b>: a OS que você assumiu e não terminou vem primeiro.",
     "<b>Kit da OS</b>: veja onde está separado e toque em 🏷 <b>Ler a etiqueta da separação</b>. O kit pode vir em mais de uma caixa: leia a etiqueta de cada uma (“Caixa 1 de 3”).",
@@ -163,6 +174,10 @@ window.AJUDA_BASE = {
     "🔒 Assumir tarefa"
    ],
    "telas": [],
+   "ancoras": [
+    "Não consigo fazer",
+    "Liberar tarefa"
+   ],
    "faca": [
     "🔒 <b>Assumir tarefa</b> antes de começar (a trava dura 8 h).",
     "<b>Concluir tarefa</b> ao terminar: confirme início, fim e as fotos pedidas.",
@@ -191,6 +206,7 @@ window.AJUDA_BASE = {
     "Teste e liberação"
    ],
    "telas": [],
+   "ancoras": [],
    "faca": [
     "Formulário <b>Teste e Liberação · Parafuso</b>: 6 medições, 8 verificações e 4 fotos.",
     "<b>✅ Aprovado</b> → <b>Outra pessoa</b>: o líder ou técnico sênior assina. Não pode ser você.",
@@ -215,6 +231,7 @@ window.AJUDA_BASE = {
     "🧪 Novo teste"
    ],
    "telas": [],
+   "ancoras": [],
    "faca": [
     "<b>↩ Reprovado</b> → escreva o motivo (obrigatório).",
     "A tarefa de teste <b>não</b> conclui: a máquina volta para 7 e conta como <b>retrabalho</b>.",
@@ -247,6 +264,9 @@ window.AJUDA_BASE = {
    "telas": [
     "osOficina"
    ],
+   "ancoras": [
+    "Marcar como montada"
+   ],
    "faca": [
     "O cliente recusou a proposta: a máquina vai para <b>↩ Devolução</b>.",
     "Monte a máquina para devolver.",
@@ -272,6 +292,10 @@ window.AJUDA_BASE = {
    ],
    "telas": [
     "os"
+   ],
+   "ancoras": [
+    "O que o cliente relatou",
+    "Abrir ordem de serviço"
    ],
    "faca": [
     "<b>Cliente</b>: busque pelo nome, cidade ou CNPJ e escolha na lista.",
@@ -301,6 +325,9 @@ window.AJUDA_BASE = {
    "telas": [
     "comercial",
     "osOficina"
+   ],
+   "ancoras": [
+    "Responder «Sim» e empilhar"
    ],
    "faca": [
     "Registrar o aceite na oportunidade responde sozinho, na OS, a tarefa <b>Cliente aprovou o orçamento?</b>.",
@@ -332,6 +359,9 @@ window.AJUDA_BASE = {
    "telas": [
     "pedidosAndamento"
    ],
+   "ancoras": [
+    "Parados há 5 dias"
+   ],
    "faca": [
     "Uma linha por oportunidade: 📦 peças · 🛒 compra · 🧺 separação · 🛠 execução · 💵 faturamento.",
     "“Com quem · há” diz quem tem de agir e há quanto tempo.",
@@ -356,6 +386,9 @@ window.AJUDA_BASE = {
    ],
    "telas": [
     "templates"
+   ],
+   "ancoras": [
+    "🔧 terceiro"
    ],
    "faca": [
     "Marque <b>📦 kit</b> na tarefa que usa as peças e <b>🔧 terceiro</b> na que espera serviço de fora.",
@@ -385,6 +418,9 @@ window.AJUDA_BASE = {
    "telas": [
     "osOficina"
    ],
+   "ancoras": [
+    "<ul class=\"qof-falta\">"
+   ],
    "faca": [
     "O cartão mostra o que falta: ✓ proposta aceita · ✓ execução empilhada · ○ técnico designado.",
     "A designação é feita na reunião rápida da manhã — mecânico × elétrico.",
@@ -412,6 +448,9 @@ window.AJUDA_BASE = {
    ],
    "telas": [
     "osOficina"
+   ],
+   "ancoras": [
+    "Registrar o aviso"
    ],
    "faca": [
     "📣 <b>Avisar o cliente</b>: canal, contato e texto pronto → <b>Registrar o aviso</b>.",
@@ -441,6 +480,10 @@ window.AJUDA_BASE = {
    "telas": [
     "osOficina"
    ],
+   "ancoras": [
+    "Cobrar o diagnóstico",
+    "Marcar como montada"
+   ],
    "faca": [
     "Entra quando a oportunidade é perdida ou “Cliente aprovou o orçamento?” = Não.",
     "O técnico marca 🔧 <b>montada</b> quando a máquina está pronta para devolver.",
@@ -466,6 +509,9 @@ window.AJUDA_BASE = {
    ],
    "telas": [
     "docs"
+   ],
+   "ancoras": [
+    "Falta assinatura do cliente"
    ],
    "faca": [
     "Cada linha é uma máquina de uma OS, com o selo do laudo e o nº de fotos.",
@@ -493,6 +539,9 @@ window.AJUDA_BASE = {
    ],
    "telas": [
     "comercial"
+   ],
+   "ancoras": [
+    "Serviço geral — sem máquina"
    ],
    "faca": [
     "Na ＋ Oportunidade com <b>Serviço</b>, marque <b>🧰 Serviço geral — sem máquina</b> (o 🔎 se desmarca sozinho).",
