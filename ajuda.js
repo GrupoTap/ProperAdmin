@@ -1,7 +1,7 @@
 /* ajuda.js — Central de Ajuda do PCM, carregada sob demanda (ProperCare-backlog#256 Parte 1, junção com o estudo #326).
    Parte 1: 🎓 Treinamentos (trilha por papel, passo a passo com o print) e o "🎓 Aprender esta tela" no ⓘ.
    A base dos passos é ajuda/passos.js (a aprovação é o merge da PR — E2 da #256). O banco guarda só o "visto" de cada pessoa
-   (pc_treino / pc_treino_visto, SQL 166_PC_TREINO). Quem carrega este arquivo é o bloco PCM V390 do index.html (window.V390).
+   (pc_treino / pc_treino_visto, SQL 166_PC_TREINO). Quem carrega este arquivo é o bloco PCM V391 do index.html (window.V391).
    Próximas etapas que moram aqui: ▶ guia na tela (C5), chamados (C1), assistente (C3). */
 (function () {
   'use strict';
@@ -18,7 +18,7 @@
     return null;
   }
   function estreita() { try { return window.innerWidth < 1000; } catch (e) { return false; } }
-  function base() { return (window.V390 && V390.base) || 'ajuda/'; }
+  function base() { return (window.V391 && V391.base) || 'ajuda/'; }
 
   // ═══ 1 · os dados: a base (arquivo) e o visto (banco) ═════════════════════════════════════════════════════════════
   var D = AJUDA.D = { base: null, vistos: null, eu: null, erroBase: '', erroBanco: '', semSql: false, pend: {} };
@@ -27,7 +27,7 @@
   AJUDA.carregarBase = function () {
     if (D.base) return Promise.resolve(D.base);
     if (vooBase) return vooBase;
-    var v = (window.V390 && V390.build) || '';
+    var v = (window.V391 && V391.build) || '';
     vooBase = new Promise(function (ok, nao) {
       var s = document.createElement('script'); s.src = base() + 'passos.js' + (v ? '?v=' + encodeURIComponent(v) : ''); s.async = true;
       s.onload = function () {
