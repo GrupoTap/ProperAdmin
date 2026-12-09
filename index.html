@@ -129258,8 +129258,8 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
                  Nunca número de OS, cliente ou texto.
      · pulso   — clicou num número do "Pulso da operação" (para onde ele leva).
    Transporte: a fila fica na memória e vai numa chamada a cada ~20 s (ou com 20 gestos, ou quando a aba sai de vista), até 50 por
-   vez; uid por gesto (o banco ignora o repetido). Sem rede: o lote volta para a fila (até 100). Sem o SQL (404) ou crachá
-   recusado: desiste nesta sessão, calado. Nunca mostra nada, nunca espera, nunca trava um clique (tudo em try).
+   vez; uid por gesto (o banco ignora o repetido). Sem rede: o lote volta para a fila (até 100) e a espera dobra; na 5ª falha seguida
+   desiste. Sem o SQL (404), sem crachá ou crachá recusado: desiste nesta sessão, calado. "acao" = clicou (não "resolveu"). Nunca mostra nada, nunca espera, nunca trava um clique (tudo em try).
    Chamadas: nenhuma ao abrir; 1 pc_uso_registrar a cada ~20 s quando houve gesto.
    Chave de volta: localStorage pcm_vNOVO506 = off. Precisa do SQL USO_CAIXAS (roda ANTES). Zero Apps Script.
    ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -129267,11 +129267,15 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
   'use strict';
   if (window.VNOVO506) return;
   var U = window.VNOVO506 = { fila: [], timer: null, voando: false, desistiu: false, ultGesto: 0, ultimaTela: '', ultClique: {},
-                              orig: {}, gravados: 0, perdidos: 0, ESPERA: 20000, LOTE: 50, TETO_FILA: 100 };
+                              orig: {}, gravados: 0, perdidos: 0, falhas: 0, ESPERA: 20000, LOTE: 50, TETO_FILA: 100 };
   var TELAS = { inicio: 'inicio', tarefasAdm: 'mesa', saturacao: 'agenda', r3aAgenda: 'agenda' };
   function off() { try { return localStorage.getItem('pcm_vNOVO506') === 'off'; } catch (e) { return false; } }
   function S(x) { return String(x == null ? '' : x); }
-  function limpa(x) { return S(x).toLowerCase().replace(/[^a-z0-9_:.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40); }
+  // o grupo vai ao banco só com letras: pedaço com dígito (id, número de OS, contagem "alm:3") cai inteiro (auditoria #506, M1)
+  function limpa(x) {
+    return S(x).toLowerCase().split(':').filter(function (p) { return p && !/[0-9]/.test(p); })
+      .map(function (p) { return p.replace(/[^a-z_.-]+/g, '_').replace(/^_+|_+$/g, ''); }).filter(Boolean).join(':').slice(0, 40);
+  }
   function novoUid() {
     try { if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID(); } catch (e) {}
     return 'u' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
@@ -129292,18 +129296,21 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     if (U.fila.length >= 20) enviar(); else agendar();
   }
   U.registrar = registrar;
-  function agendar() { if (!U.timer && U.fila.length && !U.desistiu) U.timer = setTimeout(enviar, U.ESPERA); }
+  // falha de rede ou crachá vencido: espera em dobro (20 → 40 → 80 → 160 s); na 5ª seguida desiste nesta sessão
+  function agendar() { if (!U.timer && U.fila.length && !U.desistiu) U.timer = setTimeout(enviar, U.ESPERA * Math.pow(2, Math.min(U.falhas, 3))); }
   function enviar() {
     if (U.timer) { clearTimeout(U.timer); U.timer = null; }
     if (U.voando || U.desistiu || !U.fila.length || typeof _v218Rpc !== 'function') return Promise.resolve();
     var lote = U.fila.splice(0, U.LOTE);
     U.voando = true;
     return _v218Rpc('pc_uso_registrar', { p: { eventos: lote } }, true).then(function (r) {
-      U.gravados += Number(r && r.gravados) || 0;
+      U.gravados += Number(r && r.gravados) || 0; U.falhas = 0;
     }, function (e) {
       var cod = S(e && e.v218);
-      if (cod === 'sem_sql' || cod === '42501') { U.desistiu = true; U.fila = []; console.info('[VNOVO506] uso das caixas desligado nesta sessão:', cod); return; }
-      if (cod === 'rede' || cod === 'sem_token' || cod === 'token') { U.fila = lote.concat(U.fila).slice(-U.TETO_FILA); return; }   // o uid protege a repetição
+      if (cod === 'sem_sql' || cod === '42501' || cod === 'sem_token' || (cod === 'rede' || cod === 'token') && U.falhas >= 4) {
+        U.desistiu = true; U.fila = []; console.info('[VNOVO506] uso das caixas desligado nesta sessão:', cod); return;
+      }
+      if (cod === 'rede' || cod === 'token') { U.falhas++; U.fila = lote.concat(U.fila).slice(-U.TETO_FILA); return; }   // o uid protege a repetição
       U.perdidos += lote.length; console.warn('[VNOVO506] lote recusado:', e && e.message);
     }).then(function () { U.voando = false; agendar(); });
   }
