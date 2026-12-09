@@ -5917,6 +5917,14 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Caixa Locacao do card: as linhas com o selo "a adquirir"; o card ganha o selo ao lado da natureza. Proposta (previa e PDF): a linha
   com modelo e potencia, sem TAG e sem "a adquirir" (TAG e numero de serie na entrega). O aceite e recusado pelo banco enquanto houver
   maquina a adquirir (issue irma #461). Linhas antigas alteradas: ganchos de uma linha no V365, V366 e V368. Chave: pcm_v400 = off.
+  PCM VNOVO487 — 08/12/2026 — DATAS QUE SE DIGITAM NA ESPERA POR ETAPA E NOS RELATORIOS ANTIGOS (ProperCare-backlog#487).
+  Zero SQL, zero GAS. O mesmo defeito da #275 em duas telas antigas: o campo de data do Chrome dispara "change" a cada digito (o 1o
+  digito do ano ja forma 0002) e a tela se repintava inteira, recriando o campo (o cursor voltava ao dia e o ano nao se digitava).
+  Espera por etapa antiga (De/ate): a data so conta inteira e com ano de 2000 a 2099; a releitura espera a digitacao parar (ou sai na
+  hora com Enter ou ao sair do campo); so o resultado se repinta e resposta velha nao pinta. Relatorios antigos da OS (Periodo): idem;
+  o aviso "inicio depois do fim" sai ao sair do campo, nao no meio da digitacao. Conferidos sem mudanca: data da etiqueta, prazo da
+  OS e dia da demanda (nao recriam o campo). Linhas antigas alteradas: ganchos no renderTermometro, gosRenderRelatorios e
+  _v155RelPeriodo (sem o VNOVO487, ou com ele desligado, fazem o mesmo de antes). Chave: localStorage pcm_vNOVO487 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V400)</title>
 <meta name="app-build" content="PCM_V400" data-date="2026-12-07">
@@ -23683,16 +23691,16 @@ function gosRenderRelatorios(){
     </div>`;
   }).join('');
 
-  cont.innerHTML = `
+  const _h487 = `
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
       ${botao('producao', '📈 Produção de OS')}
       ${botao('prazo', '⏱ Cumprimento de prazo')}
       <span style="width:1px;height:22px;background:var(--border);margin:0 4px"></span>
       <span style="font-size:11.5px;color:var(--text2)">Período</span>
-      <input type="date" id="relDeV155" value="${escHtml(_v155RelDe)}" onchange="_v155RelPeriodo(this.value, null)"
+      <input type="date" id="relDeV155" value="${escHtml(_v155RelDe)}" onchange="_v155RelPeriodo(this.value, null, this)"
         style="height:30px;padding:0 6px;font-size:12px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:white">
       <span style="font-size:11.5px;color:var(--text2)">até</span>
-      <input type="date" id="relAteV155" value="${escHtml(_v155RelAte)}" onchange="_v155RelPeriodo(null, this.value)"
+      <input type="date" id="relAteV155" value="${escHtml(_v155RelAte)}" onchange="_v155RelPeriodo(null, this.value, this)"
         style="height:30px;padding:0 6px;font-size:12px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:white">
       <button class="btn btn-secondary btn-sm" onclick="_v155RelAtalho('mes')">Este mês</button>
       <button class="btn btn-secondary btn-sm" onclick="_v155RelAtalho('mespassado')">Mês passado</button>
@@ -23714,14 +23722,21 @@ function gosRenderRelatorios(){
       ${m.notas.map(n => '<div>' + escHtml(n) + '</div>').join('')}
     </div>
     ${blocosHtml}`;
+  if (window.VNOVO487 && VNOVO487.on()) VNOVO487.pintar(cont, _h487); else cont.innerHTML = _h487;   // VNOVO487: o campo de data em foco fica
 }
 window._v155RelTrocar = function(q){ _v155RelQual = q; gosRenderRelatorios(); };
-window._v155RelPeriodo = function(de, ate){
+window._v155RelPeriodo = function(de, ate, inp){
+  const _n487 = (inp && (window.VNOVO487 && VNOVO487.on())) ? VNOVO487 : null;   // VNOVO487 (#487): data pela metade não conta; nada mudou, nada repinta
+  if (_n487) {
+    const v = _n487.relData(inp), ehDe = de !== null && de !== undefined;
+    if (v === null || v === (ehDe ? _v155RelDe : _v155RelAte)) return;
+    if (ehDe) de = v; else ate = v;
+  }
   if (de !== null && de !== undefined) _v155RelDe = de || '';
   if (ate !== null && ate !== undefined) _v155RelAte = ate || '';
   // ⚠ Período invertido não é erro de digitação a ser "corrigido" em silêncio:
   //   o relatório sairia vazio e o admin acharia que não houve trabalho.
-  if (_v155RelDe && _v155RelAte && _v155RelDe > _v155RelAte) {
+  if (!_n487 && _v155RelDe && _v155RelAte && _v155RelDe > _v155RelAte) {   // VNOVO487: com ele, o aviso sai ao sair do campo
     toast('O início do período é depois do fim — nenhuma OS cabe nesse intervalo. Ajuste as datas.', 'warn');
   }
   gosRenderRelatorios();
@@ -32495,21 +32510,25 @@ async function renderTermometro() {
   // na hora e é substituído quando o GAS responde.
   // ⚠ A chave inclui de/ate: mudar o período NÃO reaproveita medição de outro
   //   intervalo — nesse caso o placeholder volta, como antes.
+  const _n487 = (window.VNOVO487 && VNOVO487.on()) ? VNOVO487 : null, _vez487 = _n487 ? _n487.termoComeca() : 0;   // VNOVO487 (#487)
+  const _pinta487 = h => { if (_n487) _n487.pintar(el, h); else el.innerHTML = h; };   // VNOVO487: o campo de data em foco fica
   const _chaveTermo = String(_termoDe||'') + '|' + String(_termoAte||'');
   const _temCacheTermo = (_termoCacheHtml !== null && _termoCacheChave === _chaveTermo);
-  if (_temCacheTermo) el.innerHTML = _termoCacheHtml;
-  else el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;padding:40px">
+  if (_temCacheTermo) _pinta487(_termoCacheHtml);
+  else if (!(_n487 && _n487.termoMedindo(el))) el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;padding:40px">
     <span style="color:var(--text-muted);font-size:13px">Medindo a espera…</span></div>`;
   let r;
   try {
     r = await gsGet('getTermometroEspera', { de: _termoDe, ate: _termoAte });
   } catch (e) {
+    if (_n487 && !_n487.termoVale(_vez487)) return;   // VNOVO487: resposta velha não pinta
     if (_temCacheTermo) { console.warn('[renderTermometro] atualização em segundo plano falhou, mantendo cache:', e.message); return; }
     el.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div>
       <div class="empty-title">Erro ao carregar</div>
       <div class="empty-sub">${escHtml(e.message)}</div></div>`;
     return;
   }
+  if (_n487 && !_n487.termoVale(_vez487)) return;   // VNOVO487: resposta velha não pinta
   const linhas = (r && r.linhas) || [];
   const cab = `
     <div class="gos-topbar">
@@ -32519,23 +32538,25 @@ async function renderTermometro() {
     <div style="display:flex;gap:10px;align-items:center;margin:12px 0;flex-wrap:wrap">
       <label style="font-size:12px;color:var(--text-muted)">De</label>
       <input class="form-input" type="date" style="max-width:160px" value="${escHtml(_termoDe)}"
-        onchange="_termoDe=this.value;renderTermometro()"
+        onchange="if(window.VNOVO487&&VNOVO487.on())return VNOVO487.termoMudou('de',this,event);_termoDe=this.value;renderTermometro()"
+        onblur="window.VNOVO487&&VNOVO487.on()&&VNOVO487.termoMudou('de',this,event)" onkeydown="window.VNOVO487&&VNOVO487.on()&&VNOVO487.termoMudou('de',this,event)"
         autocomplete="off" name="termo_de_nofill" data-lpignore="true" data-1p-ignore="true">
       <label style="font-size:12px;color:var(--text-muted)">até</label>
       <input class="form-input" type="date" style="max-width:160px" value="${escHtml(_termoAte)}"
-        onchange="_termoAte=this.value;renderTermometro()"
+        onchange="if(window.VNOVO487&&VNOVO487.on())return VNOVO487.termoMudou('ate',this,event);_termoAte=this.value;renderTermometro()"
+        onblur="window.VNOVO487&&VNOVO487.on()&&VNOVO487.termoMudou('ate',this,event)" onkeydown="window.VNOVO487&&VNOVO487.on()&&VNOVO487.termoMudou('ate',this,event)"
         autocomplete="off" name="termo_ate_nofill" data-lpignore="true" data-1p-ignore="true">
       <button class="btn btn-secondary btn-sm" onclick="_termoDe='';_termoAte='';renderTermometro()">Limpar</button>
       ${r.descartadas ? `<span style="color:#b45309;font-size:12px">⚠ ${r.descartadas} amostra(s) descartada(s) por dado inconsistente</span>` : ''}
     </div>`;
 
   if (!linhas.length) {
-    el.innerHTML = cab + `<div class="empty">
+    _pinta487(cab + `<div class="empty">
       <div class="empty-icon">🌡️</div>
       <div class="empty-title">Sem amostra ainda</div>
       <div class="empty-sub">A medição começa quando as tarefas passam a carregar a data de
         liberação. Para ter história desde já, rode o one-off <code>backfillDataLiberacao</code>
-        no editor do Apps Script — com a aba PIPELINE_TAREFAS duplicada antes.</div></div>`;
+        no editor do Apps Script — com a aba PIPELINE_TAREFAS duplicada antes.</div></div>`);
     _termoCacheHtml = el.innerHTML; _termoCacheChave = _chaveTermo;   // V118 (B10)
     return;
   }
@@ -32564,7 +32585,7 @@ async function renderTermometro() {
     </tr>`;
   }).join('');
 
-  el.innerHTML = cab + `
+  _pinta487(cab + `
     <div class="table-wrap"><table class="table">
       <thead><tr><th>Fase / Perfil</th><th>Espera</th><th>Mediana</th><th>p90</th><th>Execução</th><th>Amostras</th><th></th></tr></thead>
       <tbody>${corpo}</tbody>
@@ -32574,7 +32595,7 @@ async function renderTermometro() {
       É onde estão os dias que sobram: a soma dos tempos de execução de uma reforma dá
       4-5 dias úteis, e o real é 35-45 dias corridos.
       Mediana (não média) para um caso isolado de 60 dias não dobrar a previsão de todas as outras.
-    </p>`;
+    </p>`);
   _termoCacheHtml = el.innerHTML; _termoCacheChave = _chaveTermo;   // V118 (B10)
 }
 
@@ -129121,6 +129142,103 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
 })();
 </script>
 <!-- ████ FIM PCM V400 ████ -->
+<!-- ████ INICIO PCM VNOVO487 · DATAS QUE SE DIGITAM NA ESPERA POR ETAPA E NOS RELATÓRIOS ANTIGOS (ProperCare-backlog#487) ████ -->
+<script>
+/* PCM VNOVO487 (ProperCare-backlog#487) — o mesmo defeito da #275, em duas telas antigas: o <input type=date> do Chrome dá "change"
+   a cada dígito (o 1º dígito do ano já forma 0002) e a tela que se repinta no "change" recriava o campo — o cursor voltava ao dia.
+   · Espera por etapa antiga (renderTermometro): De/até só contam com a data inteira e ano de 2000 a 2099; a releitura espera a
+     digitação parar (ou sai na hora com Enter ou ao sair do campo); só o resultado se repinta e resposta velha não pinta.
+   · Relatórios antigos da OS (gosRenderRelatorios / _v155RelPeriodo): idem, sem ir a servidor; o aviso de período invertido sai
+     ao sair do campo, não no meio da digitação.
+   · V.pintar(el, html): repinta el como el.innerHTML = html, mas o campo de data EM FOCO fica (o resto em volta é trocado).
+   Chave de volta: localStorage pcm_vNOVO487 = off (as duas telas voltam a fazer o de antes). */
+(function () {
+  'use strict';
+  var V = window.VNOVO487 = { versao: 'VNOVO487' };
+  V.off = function () { try { return localStorage.getItem('pcm_vNOVO487') === 'off'; } catch (e) { return false; } };
+  V.on = function () { return !V.off(); };
+  var ANO = /^20\d{2}-\d{2}-\d{2}$/;
+
+  // a data do campo: '' = vazio de verdade · 'AAAA-MM-DD' = completa e plausível · null = pela metade (ano 0002, falta segmento)
+  V.data = function (inp) {
+    var v = String((inp && inp.value) || '');
+    if (!v) return (inp && inp.validity && inp.validity.badInput) ? null : '';
+    return ANO.test(v) ? v : null;
+  };
+
+  function chave(e) { return e.id ? ['id', e.id] : (e.getAttribute('name') ? ['name', e.getAttribute('name')] : null); }
+  function par(raiz, k) {
+    var a = raiz.querySelectorAll('input[type="date"]');
+    for (var i = 0; i < a.length; i++) if ((k[0] === 'id' ? a[i].id : a[i].getAttribute('name')) === k[1]) return a[i];
+    return null;
+  }
+  function fundo(n, raiz) { var d = 0; while (n && n !== raiz) { n = n.parentNode; d++; } return n === raiz ? d : -1; }
+
+  // el.innerHTML = html, com o campo de data em foco preservado (o nó vivo fica; em volta dele, tudo vem do html novo)
+  V.pintar = function (el, html) {
+    var f = document.activeElement, k = f && f.tagName === 'INPUT' && f.type === 'date' && el.contains(f) ? chave(f) : null;
+    if (!k) { el.innerHTML = html; return false; }
+    var t = document.createElement('template'); t.innerHTML = html;
+    var n = par(t.content, k);
+    if (!n || fundo(f, el) !== fundo(n, t.content)) { el.innerHTML = html; return false; }
+    if (n.getAttribute('value') !== f.getAttribute('value')) f.setAttribute('value', n.getAttribute('value') || '');   // o cache serializa certo
+    var v = f, m = n;
+    while (v !== el) {
+      var pv = v.parentNode, pm = m.parentNode, irm = Array.prototype.slice.call(pm.childNodes), i = irm.indexOf(m);
+      Array.prototype.slice.call(pv.childNodes).forEach(function (x) { if (x !== v) pv.removeChild(x); });
+      irm.slice(0, i).forEach(function (x) { pv.insertBefore(x, v); });
+      irm.slice(i + 1).forEach(function (x) { pv.appendChild(x); });
+      v = pv; m = pm;
+    }
+    return true;
+  };
+
+  // ── Espera por etapa antiga (renderTermometro) ──
+  var T = V.termo = { timer: null, pend: false, vez: 0 };
+  V.termoMudou = function (campo, inp, ev) {
+    var tipo = ev && ev.type;
+    if (tipo === 'keydown' && ev.key !== 'Enter') return;
+    var v = V.data(inp);
+    if (v !== null) {
+      if (campo === 'de' && v !== _termoDe) { _termoDe = v; T.pend = true; }
+      if (campo === 'ate' && v !== _termoAte) { _termoAte = v; T.pend = true; }
+    }
+    if (!T.pend) return;
+    clearTimeout(T.timer);
+    T.timer = setTimeout(V.termoJa, (tipo === 'blur' || tipo === 'keydown') ? 0 : 800);
+  };
+  V.termoJa = function () { clearTimeout(T.timer); T.timer = null; if (!T.pend) return; T.pend = false; renderTermometro(); };
+  V.termoComeca = function () { clearTimeout(T.timer); T.timer = null; T.pend = false; return ++T.vez; };
+  V.termoVale = function (vez) { return vez === T.vez; };
+  // período novo sem medição guardada: a linha dos campos fica e o resto diz "Medindo a espera…" (sem cab ainda: false)
+  V.termoMedindo = function (el) {
+    var c = el.querySelector('input[name="termo_de_nofill"]');
+    var linha = c; while (linha && linha.parentNode !== el) linha = linha.parentNode;
+    if (!linha) return false;
+    while (linha.nextSibling) el.removeChild(linha.nextSibling);
+    var d = document.createElement('div'); d.setAttribute('data-vnovo487', 'medindo');
+    d.style.cssText = 'display:flex;align-items:center;justify-content:center;padding:40px';
+    d.innerHTML = '<span style="color:var(--text-muted);font-size:13px">Medindo a espera…</span>';
+    el.appendChild(d);
+    return true;
+  };
+
+  // ── Relatórios antigos da OS (gosRenderRelatorios) ──
+  // devolve o valor a gravar (null = não mexe) e, com período invertido, avisa ao sair do campo
+  V.relData = function (inp) {
+    var v = V.data(inp);
+    if (inp && !inp.__vnovo487) {
+      inp.__vnovo487 = 1;
+      inp.addEventListener('blur', function () {
+        if (_v155RelDe && _v155RelAte && _v155RelDe > _v155RelAte)
+          toast('O início do período é depois do fim — nenhuma OS cabe nesse intervalo. Ajuste as datas.', 'warn');
+      });
+    }
+    return v;
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO487 ████ -->
 
 </body>
 </html>
