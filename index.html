@@ -5925,6 +5925,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   o aviso "inicio depois do fim" sai ao sair do campo, nao no meio da digitacao. Conferidos sem mudanca: data da etiqueta, prazo da
   OS e dia da demanda (nao recriam o campo). Linhas antigas alteradas: ganchos no renderTermometro, gosRenderRelatorios e
   _v155RelPeriodo (sem o V401, ou com ele desligado, fazem o mesmo de antes). Chave: localStorage pcm_v401 = off.
+  PCM VNOVO62 — 09/12/2026 — A PECA DO ITEM ADICIONAL NO PDF DO PCM (ProperCare-backlog#62, parte 0). SQL ITENS_EXTRAS_PECA roda ANTES;
+  GAS vNOVO62 (backlog). O PDF regerado no PCM (secao 5.1, Itens Adicionais) ganha a linha "Ref. / Horimetro da troca / Intervalo"
+  que o PDF do campo tem desde o PCF V148: o banco passa a guardar os tres e a devolve-los. Linhas antigas alteradas: a secao 5.1 do
+  renderPreventivaPdf (copia da do PCF). Item sem os tres = PDF igual ao de antes. Sem chave (o dado ausente ja e o caminho antigo).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V401)</title>
 <meta name="app-build" content="PCM_V401" data-date="2026-12-09">
@@ -30263,8 +30267,13 @@ function pgpCreateReportBuilder() {
         const est117 = ({ ok: 'OK', nok: 'NOK', trocada: 'Trocada', na: 'N/A' })[it.estado] || '-';
         const cor117 = it.estado === 'nok' ? [200, 30, 30] : it.estado === 'ok' ? [22, 130, 60] : it.estado === 'trocada' ? [190, 100, 10] : DARK;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+        // PCM VNOVO62 (ProperCare-backlog#62): referência, horímetro da troca e intervalo numa linha própria — a MESMA do PCF V148
+        // (ALTERAR SEMPRE NOS DOIS). Vêm do banco (pc_extra_da_visita) só quando o técnico os preencheu; sem eles o PDF sai igual.
+        const det148 = [it.ref ? 'Ref.: ' + it.ref : '', it.horim_troca ? 'Horímetro da troca: ' + it.horim_troca + ' h' : '',
+                        it.intervalo ? 'Intervalo: ' + it.intervalo + ' h' : ''].filter(function (x) { return x; }).join(' - ');
+        const detL148 = det148 ? doc.splitTextToSize(limparTextoPDF(det148), CW - 6) : [];
         const obsL117 = it.obs ? doc.splitTextToSize(limparTextoPDF('Obs.: ' + it.obs), CW - 6) : [];
-        const h117 = 7 + (obsL117.length ? obsL117.length * 3.6 + 1 : 0);
+        const h117 = 7 + (detL148.length ? detL148.length * 3.6 + 1 : 0) + (obsL117.length ? obsL117.length * 3.6 + 1 : 0);
         y = checkY(y, h117);
         if (k % 2 === 0) { doc.setFillColor(248, 249, 252); doc.rect(ML, y, CW, h117, 'F'); }
         doc.setDrawColor(...MGRAY); doc.setLineWidth(0.15); doc.rect(ML, y, CW, h117, 'S');
@@ -30274,7 +30283,9 @@ function pgpCreateReportBuilder() {
         doc.setFont('helvetica', 'normal'); doc.setTextColor(...DARK);
         const med117 = (it.medicao ? 'Medição: ' + it.medicao : '') + (it.fotos ? (it.medicao ? ' - ' : '') + it.fotos + ' foto(s)' : '');
         if (med117) doc.text(doc.splitTextToSize(limparTextoPDF(med117), CW * 0.29)[0], ML + CW * 0.70, y + 4.6);
-        if (obsL117.length) { doc.setFontSize(7); doc.text(obsL117, ML + 3, y + 8.3); }
+        let yl148 = y + 8.3;
+        if (detL148.length) { doc.setFontSize(7); doc.text(detL148, ML + 3, yl148); yl148 += detL148.length * 3.6 + 1; }
+        if (obsL117.length) { doc.setFontSize(7); doc.text(obsL117, ML + 3, yl148); }
         y += h117;
       });
       y += 4;
