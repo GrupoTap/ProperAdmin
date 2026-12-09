@@ -5925,6 +5925,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   o aviso "inicio depois do fim" sai ao sair do campo, nao no meio da digitacao. Conferidos sem mudanca: data da etiqueta, prazo da
   OS e dia da demanda (nao recriam o campo). Linhas antigas alteradas: ganchos no renderTermometro, gosRenderRelatorios e
   _v155RelPeriodo (sem o V401, ou com ele desligado, fazem o mesmo de antes). Chave: localStorage pcm_v401 = off.
+  PCM VNOVO506 — 09/12/2026 — QUEM USA AS TRES CAIXAS: CAIXA DE ENTRADA, MESA DO ADM E AGENDA (ProperCare-backlog#506, parte 1).
+  Decisao #399-C (08/12): acertar os numeros, medir o uso, juntar. Esta parte so MEDE: nada muda na tela.
+  Cada gesto numa das tres caixas vira uma linha no banco (pc_uso_registrar, SQL USO_CAIXAS): abrir (separando a abertura
+  automatica do Inicio), filtro (chip, grupo, vista), acao (o grupo do item, nunca OS ou cliente) e o clique no Pulso.
+  Vai numa chamada a cada ~20 s; sem o SQL desiste calado na sessao. Bloco novo no fim; nenhuma linha antiga muda.
+  Chave de volta: localStorage pcm_vNOVO506 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V401)</title>
 <meta name="app-build" content="PCM_V401" data-date="2026-12-09">
@@ -129239,6 +129245,142 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
 })();
 </script>
 <!-- ████ FIM PCM V401 ████ -->
+<!-- ████ INICIO PCM VNOVO506 · 📊 QUEM USA AS TRÊS CAIXAS — CAIXA DE ENTRADA, MESA DO ADM E AGENDA (ProperCare-backlog#506, parte 1) ████ -->
+<script>
+/* ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO506 — 09/12/2026 — QUEM USA AS TRÊS CAIXAS (ProperCare-backlog#506 parte 1; decisão #399-C do Fernando, 08/12:
+   "acertar os números → medir o uso → juntar"). Prefixo VNOVO506 / _vnovo506. Nada muda na tela.
+   O que registra (uma linha por gesto, no banco, pela pc_uso_registrar do SQL USO_CAIXAS — quem é sai do crachá):
+     · abrir   — entrou na Caixa de entrada (Início), na Mesa do ADM ou na Agenda da equipe. auto = o PCM abriu sozinho (a entrada
+                 no Início ao carregar, ou uma troca de tela sem toque/tecla nos 2 s antes): separa "caiu ali" de "escolheu ir".
+     · filtro  — chip da Caixa (Decisões, Agenda, Paradas…), Vencido/Hoje/grupo da Mesa, vista da Agenda (Dia, Semana, Mês, Sem designação).
+     · acao    — clicou num item para resolver: o GRUPO do item (ch, dm, pa… · operacao:tarefa_sem_ninguem · o botão da Agenda).
+                 Nunca número de OS, cliente ou texto.
+     · pulso   — clicou num número do "Pulso da operação" (para onde ele leva).
+   Transporte: a fila fica na memória e vai numa chamada a cada ~20 s (ou com 20 gestos, ou quando a aba sai de vista), até 50 por
+   vez; uid por gesto (o banco ignora o repetido). Sem rede: o lote volta para a fila (até 100). Sem o SQL (404) ou crachá
+   recusado: desiste nesta sessão, calado. Nunca mostra nada, nunca espera, nunca trava um clique (tudo em try).
+   Chamadas: nenhuma ao abrir; 1 pc_uso_registrar a cada ~20 s quando houve gesto.
+   Chave de volta: localStorage pcm_vNOVO506 = off. Precisa do SQL USO_CAIXAS (roda ANTES). Zero Apps Script.
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO506) return;
+  var U = window.VNOVO506 = { fila: [], timer: null, voando: false, desistiu: false, ultGesto: 0, ultimaTela: '', ultClique: {},
+                              orig: {}, gravados: 0, perdidos: 0, ESPERA: 20000, LOTE: 50, TETO_FILA: 100 };
+  var TELAS = { inicio: 'inicio', tarefasAdm: 'mesa', saturacao: 'agenda', r3aAgenda: 'agenda' };
+  function off() { try { return localStorage.getItem('pcm_vNOVO506') === 'off'; } catch (e) { return false; } }
+  function S(x) { return String(x == null ? '' : x); }
+  function limpa(x) { return S(x).toLowerCase().replace(/[^a-z0-9_:.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40); }
+  function novoUid() {
+    try { if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID(); } catch (e) {}
+    return 'u' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
+  }
+  function celular() { try { return document.body.classList.contains('mob-on'); } catch (e) { return false; } }
+  function telaAtual() { try { return TELAS[typeof currentView !== 'undefined' ? currentView : ''] || ''; } catch (e) { return ''; } }
+  U.telaAtual = telaAtual;
+
+  // ── a fila ────────────────────────────────────────────────────────────────────────────────────────────────────────
+  function registrar(tela, evento, sub, auto) {
+    if (off() || U.desistiu || !tela) return;
+    sub = limpa(sub);
+    var k = tela + '|' + evento + '|' + sub, agora = Date.now();
+    if (evento !== 'abrir' && U.ultClique[k] && agora - U.ultClique[k] < 1500) return;   // duplo clique e clique que repinta
+    U.ultClique[k] = agora;
+    U.fila.push({ uid: novoUid(), tela: tela, evento: evento, sub: sub, auto: !!auto, celular: celular() });
+    if (U.fila.length > U.TETO_FILA) { U.perdidos += U.fila.length - U.TETO_FILA; U.fila.splice(0, U.fila.length - U.TETO_FILA); }
+    if (U.fila.length >= 20) enviar(); else agendar();
+  }
+  U.registrar = registrar;
+  function agendar() { if (!U.timer && U.fila.length && !U.desistiu) U.timer = setTimeout(enviar, U.ESPERA); }
+  function enviar() {
+    if (U.timer) { clearTimeout(U.timer); U.timer = null; }
+    if (U.voando || U.desistiu || !U.fila.length || typeof _v218Rpc !== 'function') return Promise.resolve();
+    var lote = U.fila.splice(0, U.LOTE);
+    U.voando = true;
+    return _v218Rpc('pc_uso_registrar', { p: { eventos: lote } }, true).then(function (r) {
+      U.gravados += Number(r && r.gravados) || 0;
+    }, function (e) {
+      var cod = S(e && e.v218);
+      if (cod === 'sem_sql' || cod === '42501') { U.desistiu = true; U.fila = []; console.info('[VNOVO506] uso das caixas desligado nesta sessão:', cod); return; }
+      if (cod === 'rede' || cod === 'sem_token' || cod === 'token') { U.fila = lote.concat(U.fila).slice(-U.TETO_FILA); return; }   // o uid protege a repetição
+      U.perdidos += lote.length; console.warn('[VNOVO506] lote recusado:', e && e.message);
+    }).then(function () { U.voando = false; agendar(); });
+  }
+  U.enviar = enviar;
+
+  // ── o gesto: só clique/tecla de verdade (isTrusted) ─────────────────────────────────────────────────────────────────
+  function marcaGesto(e) { if (e && e.isTrusted) U.ultGesto = Date.now(); }
+  document.addEventListener('pointerdown', marcaGesto, true);
+  document.addEventListener('keydown', marcaGesto, true);
+
+  // ── abrir: a troca de tela ─────────────────────────────────────────────────────────────────────────────────────────
+  function aoTrocar() {
+    var t = telaAtual();
+    if (t && t !== U.ultimaTela) registrar(t, 'abrir', '', Date.now() - U.ultGesto > 2000);
+    U.ultimaTela = t;
+  }
+  U.aoTrocar = aoTrocar;
+  if (typeof showView === 'function') {
+    U.orig.showView = showView;
+    // ⚠ SOBRESCREVE showView
+    showView = function (v) {
+      var r = U.orig.showView.apply(this, arguments);
+      try { aoTrocar(); } catch (e) {}
+      return r;
+    };
+    try { window.showView = showView; } catch (e) {}
+  }
+  // o PCM já abriu no Início antes deste bloco (V218): essa é a entrada automática
+  setTimeout(function () { try { aoTrocar(); } catch (e) {} }, 0);
+
+  // ── filtro, ação e pulso: o clique (na captura, antes de a tela se repintar) ──────────────────────────────────────────
+  function grupoMesa(k) { return S(k).split(':').slice(0, 2).join(':'); }
+  function aoClicar(ev) {
+    if (!ev || !ev.isTrusted || off() || U.desistiu) return;
+    var el = ev.target && ev.target.closest ? ev.target : (ev.target && ev.target.parentElement);
+    if (!el || !el.closest) return;
+    var b, a;
+    // Mesa do ADM (dentro do Início › Mesa do ADM)
+    if (el.closest('#v328Mesa')) {
+      b = el.closest('[data-v328]'); if (!b) return;
+      a = b.getAttribute('data-v328');
+      if (a === 'urg' || a === 'grupo') registrar('mesa', 'filtro', a + ':' + S(b.getAttribute('data-f')));
+      else if (a === 'item' || a === 'acao') registrar('mesa', 'acao', grupoMesa(b.getAttribute('data-k')));
+      return;
+    }
+    if (el.closest('#viewTarefasAdm')) {   // a parte que vem do Apps Script (tarefas do roteiro do perfil Administração)
+      if (el.closest('button, a, [onclick]')) registrar('mesa', 'acao', 'roteiro');
+      return;
+    }
+    // Caixa de entrada (Início)
+    if (el.closest('#viewInicio')) {
+      b = el.closest('[data-v218]');
+      a = b ? b.getAttribute('data-v218') : '';
+      if (a === 'filtro') { registrar('inicio', 'filtro', b.getAttribute('data-k')); return; }
+      if (a === 'recarregar') return;
+      if (a === 'ir' && b.closest('.v218-pulso')) { registrar('inicio', 'pulso', b.getAttribute('data-k')); return; }
+      var card = el.closest('[data-v218k]');
+      if (card && el.closest('button, a, [data-v218], [onclick]')) registrar('inicio', 'acao', S(card.getAttribute('data-v218k')).split(':')[0]);
+      return;
+    }
+    // Agenda da equipe (a nova e a antiga)
+    if (el.closest('#r3aView')) {
+      b = el.closest('[data-r3a]'); if (!b) return;
+      a = b.getAttribute('data-r3a');
+      if (a === 'vista') registrar('agenda', 'filtro', 'vista:' + S(b.getAttribute('data-k')));
+      else if (a !== 'atualizar') registrar('agenda', 'acao', a);
+      return;
+    }
+    if (el.closest('#viewSaturacao') && el.closest('button, a, [onclick]')) registrar('agenda', 'acao', 'antiga');
+  }
+  document.addEventListener('click', aoClicar, true);
+
+  // a aba sai de vista (trocou de aba, fechou, celular bloqueou): manda o que tem
+  document.addEventListener('visibilitychange', function () { try { if (document.visibilityState === 'hidden') enviar(); } catch (e) {} });
+})();
+</script>
+<!-- ████ FIM PCM VNOVO506 ████ -->
 
 </body>
 </html>
