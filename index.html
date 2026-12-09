@@ -5925,6 +5925,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   o aviso "inicio depois do fim" sai ao sair do campo, nao no meio da digitacao. Conferidos sem mudanca: data da etiqueta, prazo da
   OS e dia da demanda (nao recriam o campo). Linhas antigas alteradas: ganchos no renderTermometro, gosRenderRelatorios e
   _v155RelPeriodo (sem o V401, ou com ele desligado, fazem o mesmo de antes). Chave: localStorage pcm_v401 = off.
+  PCM VNOVO550 — 09/12/2026 — MAQUINAS LIDAS DO BANCO TRAZEM O "E SUBSISTEMA" (ProperCare-backlog#550). Zero SQL, zero GAS.
+  A leitura das maquinas pelo espelho do Postgres (_f2cRowToMachine) nao trazia item_tipo, pai_id, sub_lib_id, custodia e
+  custodia_desde (a leitura pelo GAS traz): a peca avulsa (unidade compressora, motor) virava maquina na tela - a serie repetida
+  nao achava a peca, a lista "Maquina-mae" e a secao Maquinas do formulario completo ofereciam as pecas. Agora as 5 chaves vem
+  iguais as do GAS (mesmos nomes, mesma caixa alta). Linha antiga alterada: o fim do objeto de _f2cRowToMachine (so acrescenta).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V401)</title>
 <meta name="app-build" content="PCM_V401" data-date="2026-12-09">
@@ -20172,7 +20177,14 @@ function _f2cRowToMachine(r){
     hourTotal: parseInt(r.hor_total) || 0, hpw: parseInt(r.h_semana) || 0,
     obs: r.observacoes || '', power: r.potencia || '', type: r.tipo_equip || '',
     obsOp: r.obs_op || '', tipo: r.tipo_equip || '', potencia: r.potencia || '',
-    regimeData: Array.isArray(regime) ? regime : []
+    regimeData: Array.isArray(regime) ? regime : [],
+    // VNOVO550 (ProperCare-backlog#550) — as 5 chaves do subsistema avulso, iguais às do rowToMachine do GAS v107: sem elas a
+    //   peça lida do espelho virava máquina (série repetida não a achava, a "Máquina-mãe" e a seção Máquinas a ofereciam).
+    itemTipo:      String(r.item_tipo  || '').trim().toUpperCase(),
+    paiId:         String(r.pai_id     || '').trim(),
+    subLibId:      String(r.sub_lib_id || '').trim(),
+    custodia:      String(r.custodia   || '').trim().toUpperCase(),
+    custodiaDesde: String(r.custodia_desde || '').trim()
   };
 }
 
