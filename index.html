@@ -5928,7 +5928,8 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM VNOVO62 — 09/12/2026 — A PECA DO ITEM ADICIONAL NO PDF DO PCM (ProperCare-backlog#62, parte 0). SQL ITENS_EXTRAS_PECA roda ANTES;
   GAS vNOVO62 (backlog). O PDF regerado no PCM (secao 5.1, Itens Adicionais) ganha a linha "Ref. / Horimetro da troca / Intervalo"
   que o PDF do campo tem desde o PCF V148: o banco passa a guardar os tres e a devolve-los. Linhas antigas alteradas: a secao 5.1 do
-  renderPreventivaPdf (copia da do PCF). Item sem os tres = PDF igual ao de antes. Sem chave (o dado ausente ja e o caminho antigo).
+  renderPreventivaPdf (copia da do PCF; as horas vem do banco como numero, entao 0 aparece como "0 h"). Item sem os tres = PDF igual
+  ao de antes. Sem chave (o dado ausente ja e o caminho antigo).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V401)</title>
 <meta name="app-build" content="PCM_V401" data-date="2026-12-09">
@@ -30269,8 +30270,10 @@ function pgpCreateReportBuilder() {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
         // PCM VNOVO62 (ProperCare-backlog#62): referência, horímetro da troca e intervalo numa linha própria — a MESMA do PCF V148
         // (ALTERAR SEMPRE NOS DOIS). Vêm do banco (pc_extra_da_visita) só quando o técnico os preencheu; sem eles o PDF sai igual.
-        const det148 = [it.ref ? 'Ref.: ' + it.ref : '', it.horim_troca ? 'Horímetro da troca: ' + it.horim_troca + ' h' : '',
-                        it.intervalo ? 'Intervalo: ' + it.intervalo + ' h' : ''].filter(function (x) { return x; }).join(' - ');
+        // As horas chegam do banco como NÚMERO: 0 é valor (no PCF chegam como texto, e "0" já aparece) — por isso o teste é != null.
+        const tem148 = function (v) { return v != null && v !== ''; };
+        const det148 = [it.ref ? 'Ref.: ' + it.ref : '', tem148(it.horim_troca) ? 'Horímetro da troca: ' + it.horim_troca + ' h' : '',
+                        tem148(it.intervalo) ? 'Intervalo: ' + it.intervalo + ' h' : ''].filter(function (x) { return x; }).join(' - ');
         const detL148 = det148 ? doc.splitTextToSize(limparTextoPDF(det148), CW - 6) : [];
         const obsL117 = it.obs ? doc.splitTextToSize(limparTextoPDF('Obs.: ' + it.obs), CW - 6) : [];
         const h117 = 7 + (detL148.length ? detL148.length * 3.6 + 1 : 0) + (obsL117.length ? obsL117.length * 3.6 + 1 : 0);
