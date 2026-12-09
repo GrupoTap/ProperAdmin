@@ -5925,6 +5925,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   o aviso "inicio depois do fim" sai ao sair do campo, nao no meio da digitacao. Conferidos sem mudanca: data da etiqueta, prazo da
   OS e dia da demanda (nao recriam o campo). Linhas antigas alteradas: ganchos no renderTermometro, gosRenderRelatorios e
   _v155RelPeriodo (sem o V401, ou com ele desligado, fazem o mesmo de antes). Chave: localStorage pcm_v401 = off.
+  PCM VNOVO402 — PRESAS EM OS ENCERRADA: A LISTA CONTA O QUE A FAIXA CONTA (ProperCare-backlog#402). Par: GAS vNOVO402 (merge do GAS
+  ANTES deste). Zero SQL. O motor de leitura (PC_LEITURA, copia do GAS v177) contava no painel "Tarefas presas em OS encerrada" as
+  linhas ARQUIVADAS das tarefas (geracoes antigas do roteiro): 38 na lista, 1 na faixa, e o "Dispensar todas" so alcancava 1. A
+  funcao listarPresasOsEncerrada do motor recebe a MESMA linha do GAS (pula Ativo ARQUIVADO/NAO). Unica linha do motor mudada; BUILD
+  igual. Sem chave (e conserto de contagem).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V401)</title>
 <meta name="app-build" content="PCM_V401" data-date="2026-12-09">
@@ -50821,6 +50826,10 @@ function listarPresasOsEncerrada(params) {
     var RESOLVIDOS = ['completo', 'dispensado'];
     var presas = [], porOs = {}, total = 0;
     getSheetDataActive('PIPELINE_TAREFAS').forEach(function (t) {
+      // GAS vNOVO402 (ProperCare-backlog#402): a geração ARQUIVADA do roteiro é histórico — a
+      // mesma régua da limpeza (dispensarTarefasOsEncerrada) e da faixa. Sem isto a lista
+      // mostrava 38 onde a faixa dizia 1, e o "Dispensar todas" nunca alcançava as 37.
+      if (['ARQUIVADO', 'NÃO'].indexOf(String(t.Ativo || 'SIM').trim().toUpperCase()) >= 0) return;
       var k = String(t.OS_ID || '').trim();
       if (!k) return;
       if (filtroOs && k !== filtroOs) return;
