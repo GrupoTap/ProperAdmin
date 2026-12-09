@@ -5925,6 +5925,15 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   o aviso "inicio depois do fim" sai ao sair do campo, nao no meio da digitacao. Conferidos sem mudanca: data da etiqueta, prazo da
   OS e dia da demanda (nao recriam o campo). Linhas antigas alteradas: ganchos no renderTermometro, gosRenderRelatorios e
   _v155RelPeriodo (sem o V401, ou com ele desligado, fazem o mesmo de antes). Chave: localStorage pcm_v401 = off.
+  PCM VNOVO406 — 09/12/2026 — NOVA OS PELO PAINEL: "+ SUBSISTEMA AVULSO" AO LADO DO "+ ADICIONAR MAQUINA"
+  (ProperCare-backlog#406). Zero GAS, zero SQL, sem bloco novo.
+  O painel da Nova OS (Ordens de servico > + Nova OS) so oferecia "+ Adicionar maquina": a peca que chega solta (unidade compressora,
+  motor) so entrava pelo formulario completo. Agora o painel tem "+ Subsistema avulso", que abre a MESMA janela da peca com o cliente
+  do painel; ao cadastrar (ou "E esta mesma - vincular a OS") a peca aparece marcada no painel e vai no Abrir OS. Peca de outro
+  cliente nao entra pelo painel (aviso). Sem cliente escolhido o botao nao aparece (como o "+ Adicionar maquina").
+  Uma funcao so para as duas portas: _v127AbrirSubsistemaAvulso recebe a porta de quem abriu; sem ela (o formulario completo) faz o
+  mesmo de antes. Linhas antigas alteradas: _v127AbrirSubsistemaAvulso (cabeca), _v127SubavReusar (1a linha),
+  _v127SalvarSubsistemaAvulso (cliente e o fim do sucesso), o botao e o case 'addMaq' do painel (R2A).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V401)</title>
 <meta name="app-build" content="PCM_V401" data-date="2026-12-09">
@@ -25177,9 +25186,23 @@ function _renderOSMachineSelector(selectedIds) {
 //   catálogo transformaria "que peça é essa" em "qual peça é essa" e o modelo
 //   deixaria de ser reutilizável.
 // ══════════════════════════════════════════════════════════════════════════════
-function _v127AbrirSubsistemaAvulso() {
-  const cliente   = document.getElementById('osCliente')?.value?.trim() || '';
-  const clienteId = document.getElementById('osClienteId')?.value?.trim() || '';
+// VNOVO406 (ProperCare-backlog#406) — a MESMA janela tem duas portas: o formulário completo (sem argumento, como sempre) e o
+//   painel da Nova OS (porta = { cliente, clienteId, aoVincular(id) → false se recusou }). Cada abertura diz a sua porta.
+let _v127SubavPorta = null;
+function _v127SubavCliente_() {
+  const p = _v127SubavPorta;
+  if (p) return { cliente: String(p.cliente == null ? '' : p.cliente).trim(), clienteId: String(p.clienteId == null ? '' : p.clienteId).trim() };
+  return { cliente: document.getElementById('osCliente')?.value?.trim() || '', clienteId: document.getElementById('osClienteId')?.value?.trim() || '' };
+}
+function _v127SubavPelaPorta_(porta, id, msg) {   // VNOVO406 — quem abriu marca a peça no pedido DELE
+  closeModal('modalSubsistemaAvulso');
+  let ok = false;
+  try { ok = porta.aoVincular(String(id)) !== false; } catch (e) { console.warn('[VNOVO406]', e); toast('A peça foi gravada, mas não consegui marcá-la nesta OS — marque na lista.', 'warning'); return; }
+  if (ok) toast(msg, 'success');
+}
+function _v127AbrirSubsistemaAvulso(porta) {
+  _v127SubavPorta = (porta && typeof porta === 'object' && typeof porta.aoVincular === 'function') ? porta : null;   // VNOVO406
+  const { cliente, clienteId } = _v127SubavCliente_();
   if (!cliente || !clienteId) {
     toast('Selecione o cliente da OS antes de cadastrar um subsistema.', 'error');
     return;
@@ -25290,6 +25313,7 @@ function _v127SubavChecarDup() {
 }
 
 function _v127SubavReusar(id) {
+  if (_v127SubavPorta) return _v127SubavPelaPorta_(_v127SubavPorta, id, 'Subsistema existente vinculado — o histórico dele foi preservado.');   // VNOVO406
   _osMachineSelection.add(String(id));
   closeModal('modalSubsistemaAvulso');
   _renderOSMachineSelector(Array.from(_osMachineSelection));
@@ -25299,8 +25323,8 @@ function _v127SubavReusar(id) {
 async function _v127SalvarSubsistemaAvulso() {
   const subLibId = String(document.getElementById('subavSubLib').value || '').trim();
   if (!subLibId) { toast('Selecione o subsistema no catálogo.', 'error'); return; }
-  const cliente   = document.getElementById('osCliente')?.value?.trim() || '';
-  const clienteId = document.getElementById('osClienteId')?.value?.trim() || '';
+  const porta = _v127SubavPorta;                         // VNOVO406 — a porta de quem abriu (painel da Nova OS ou formulário completo)
+  const { cliente, clienteId } = _v127SubavCliente_();
   if (!cliente || !clienteId) { toast('Cliente da OS não identificado.', 'error'); return; }
 
   const serie = String(document.getElementById('subavSerie').value || '').trim();
@@ -25338,11 +25362,13 @@ async function _v127SalvarSubsistemaAvulso() {
     });
     save();
 
+    const msg = 'Subsistema cadastrado e marcado nesta OS.' +
+          (r.pecas_semeadas ? ` ${r.pecas_semeadas} peça(s) do catálogo semeadas.` : '');
+    if (porta) { _v127SubavPelaPorta_(porta, novoId, msg); return; }   // VNOVO406 — o painel da Nova OS marca no pedido dele
     _osMachineSelection.add(novoId);
     closeModal('modalSubsistemaAvulso');
     _renderOSMachineSelector(Array.from(_osMachineSelection));
-    toast('Subsistema cadastrado e marcado nesta OS.' +
-          (r.pecas_semeadas ? ` ${r.pecas_semeadas} peça(s) do catálogo semeadas.` : ''), 'success');
+    toast(msg, 'success');
   } catch (e) {
     if (e.message && e.message.includes('AUTH_GOOGLE')) { hubLogout(); return; }
     toast('Erro ao cadastrar subsistema: ' + e.message, 'error');
@@ -61691,7 +61717,8 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       else if (FE.estado === 'carregando') h += '<div class="r2a-l2" style="white-space:normal;margin:4px 0 6px">⏳ Buscando as máquinas da Proper com este cliente…</div>';
       // "nenhuma máquina" só quando é verdade: nenhuma própria E a leitura da frota respondeu (ou não existe frota neste servidor)
       if (!ms.length && !fl.length && (FE.estado === 'ok' || FE.estado === 'nao')) h += '<div class="r2a-l2" style="white-space:normal;margin-bottom:6px">' + (N.cli.novo ? 'Cliente novo ainda sem máquina.' : 'Nenhuma máquina deste cliente no cadastro.') + '</div>';
-      h += '<button type="button" class="r2a-btn sm" data-r2a="addMaq" style="margin-top:6px">＋ Adicionar máquina</button>' + (R2A.levando ? ' <small class="r2a-l2" style="display:inline">levando o cliente para a planilha…</small>' : '') + '</div>';
+      h += '<button type="button" class="r2a-btn sm" data-r2a="addMaq" style="margin-top:6px">＋ Adicionar máquina</button>' +
+        ' <button type="button" class="r2a-btn sm" data-r2a="addSub" style="margin-top:6px" title="Peça que chegou solta na oficina: unidade compressora, motor…">＋ Subsistema avulso</button>' + (R2A.levando ? ' <small class="r2a-l2" style="display:inline">levando o cliente para a planilha…</small>' : '') + '</div>';
       if (frotaMarcada(N)) {
         if (N.cobranca == null && /PREVENTIVA/i.test(S(N.tipo))) N.cobranca = 'proper';     // o mesmo padrão do modal (_v178CobrancaVisivel)
         h += '<div class="r2a-aviso amar" style="margin:0" id="r2aNCobWrap"><label for="r2aNCob">💰 Quem paga esta OS?</label>' +
@@ -61917,6 +61944,25 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     };
     if (N.cli.novo && R2A.levando) { aviso('Aguarde: levando o cliente novo para a planilha…', ''); R2A.levando.then(abrir); } else abrir();
   }
+  // VNOVO406 (ProperCare-backlog#406) — a peça que chega solta (unidade compressora, motor) entra pelo painel também: a MESMA
+  //   janela do formulário completo (_v127AbrirSubsistemaAvulso) com o cliente do painel; cadastrada (ou "É esta mesma"), fica
+  //   marcada neste pedido. Peça de outro cliente não entra (o servidor descartaria o vínculo calado na conclusão).
+  function adicionarSubsistema() {
+    var N = R2A.nova; if (!N || !N.cli || typeof _v127AbrirSubsistemaAvulso !== 'function') return;
+    var abrir = function () {
+      var cli = N.cli;
+      if (R2A.nova !== N || !cli) return;
+      _v127AbrirSubsistemaAvulso({ cliente: cli.nome, clienteId: cli.id, aoVincular: function (id) {
+        id = T(id); if (!id) return false;
+        if (R2A.nova !== N || !N.cli || T(N.cli.id) !== T(cli.id)) { aviso('A Nova OS mudou de cliente enquanto a peça era cadastrada — ela não foi marcada.', 'warning'); return false; }
+        if (!maqsDoCliente(N.cli).some(function (x) { return T(x.id) === id; })) { aviso('Esta peça está no cadastro de outro cliente — ela não entra nesta OS.', 'warning'); return false; }
+        if (N.maqs.indexOf(id) < 0) N.maqs.push(id);
+        N.end = null; rascunhoDepois(); pedirPainel(true);
+        return true;
+      } });
+    };
+    if (N.cli.novo && R2A.levando) { aviso('Aguarde: levando o cliente novo para a planilha…', ''); R2A.levando.then(abrir); } else abrir();
+  }
   // A2 (auditoria 30/09): "Mais opções (formulário completo)" ENTREGA o pedido ao modal. A Nova OS do painel acaba aqui (o
   //   painel fecha; N.passou tranca o painel desde o clique) — antes, o painel ficava de pé e o "Abrir OS" dele criava uma 2ª OS.
   // 2ª passada (30/09 21h30):
@@ -62127,6 +62173,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       case 'receita': await receita(el); break;
       case 'trocarCli': if (R2A.nova) { R2A.nova.cli = null; R2A.nova.maqs = []; R2A.nova.end = null; rascunhoDepois(); pintarPainel(); var fc = document.getElementById('r2aNCli'); if (fc) fc.focus(); } break;
       case 'addMaq': adicionarMaquina(); break;
+      case 'addSub': adicionarSubsistema(); break;   // VNOVO406
       case 'tipo': if (R2A.nova) { R2A.nova.tipo = el.getAttribute('data-k'); if (!R2A.nova.local) R2A.nova.local = localSugerido(R2A.nova.tipo); R2A.nova.end = null; rascunhoDepois(); pintarPainel(); } break;
       case 'local': if (R2A.nova) { R2A.nova.local = el.getAttribute('data-k'); R2A.nova.end = null; rascunhoDepois(); pintarPainel(); } break;
       case 'descartar': R2A.nova = novaVazia(); ls(rascChave(), null); pintarPainel(); break;
