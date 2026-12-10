@@ -129583,6 +129583,12 @@ tr.x62-aberta>td{background:#FCFCFD}
       toastSeguro(acao === 'recusar' ? 'Sugestão recusada.' : (r && r.criada ? '✔ Peça criada na máquina.'
                   : (r && r.mantida ? 'A máquina já tinha uma troca mais nova — a peça ficou como estava.' : '✔ Peça da máquina atualizada.')), 'success');
       reler();
+      // a ficha da máquina lê a lista LOCAL do PCM (db.machines): as peças dela vêm do banco agora, como no Salvar da aba Peças
+      if (acao === 'confirmar' && r && r.machine_id && typeof _m4mRpc === 'function' && typeof _m4mPecasNoComputador === 'function') {
+        Promise.resolve(_m4mRpc('pc_maquina_ficha', { p_id: r.machine_id })).then(function (f) {
+          if (f && Array.isArray(f.pecas)) _m4mPecasNoComputador(r.machine_id, f.pecas);
+        }, function (e) { nota(e, 'peças no computador'); });
+      }
     }, function (err) {
       X.S.enviando = false;
       var m = String((err && err.message) || 'A decisão não foi gravada. Tente de novo.');
