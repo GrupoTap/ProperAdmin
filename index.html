@@ -5950,7 +5950,8 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   (2.000, 4.000, 8.000...); escolhida a hora, vem marcada toda peca cuja troca fecha com ela (intervalo menor ou igual e divisor
   das horas); a que nao fecha (1.500 h ou 300 h num pacote de 4.000 h), a "nao se aplica" e a sem intervalo vem desmarcadas com o
   motivo; acima das horas fica fora (contado). Mao de obra da preventiva pela faixa de potencia quando ela e legivel; senao, ao
-  trazer, a escolha da faixa de sempre. Preco pela regra de hoje. Sem linha antiga alterada (embrulhos de _v204Pintar,
+  trazer, a escolha da faixa de sempre. Com horimetro, o painel ja abre no pacote sugerido (revisao = multiplo do menor pacote
+  mais perto do horimetro; pacote = maior intervalo que divide a revisao, #542-P1). Preco pela regra de hoje. Sem linha antiga alterada (embrulhos de _v204Pintar,
   _v204PainelHtml, _v204Clique e _v243Lado). Chave: localStorage pcm_vNOVO542 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V406)</title>
@@ -129330,7 +129331,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
    escolha da faixa que já existe). As linhas entram como as do 📦 (fonte peca_modelo, veio_de "modelo", preço pela regra de hoje).
    Costuras (por embrulho, nada reescrito): _v204Pintar (o botão), _v204PainelHtml (o painel), _v204Clique (as 3 ações) e, na casca
    do editor em tela inteira (V243), _v243Lado (o botão entra em Sugestões) + V243_SUG.preventiva. Chamadas: 1 ao abrir o painel
-   (a lista de horas) e 1 por hora escolhida. Chave de volta: localStorage pcm_vNOVO542 = off (o botão some). */
+   (a lista de horas; com horímetro, mais 1 para o pacote sugerido, #542-P1) e 1 por hora escolhida. Chave de volta: localStorage pcm_vNOVO542 = off (o botão some). */
 var VNOVO542 = { orig: {} };
 window.VNOVO542 = VNOVO542;
 function _vNOVO542Ligado() { try { return localStorage.getItem('pcm_vNOVO542') !== 'off'; } catch (e) { return true; } }
@@ -129350,11 +129351,12 @@ function _vNOVO542Painel() {
   if (!r) return h + '<div style="padding:10px">⏳ Lendo os intervalos do modelo…</div></div>';
   if (!r.modelo || !(r.horas || []).length) return h + '<div style="padding:6px 0">' + _v204E(r.aviso || 'As peças do modelo não têm intervalo de troca no catálogo.') + '</div>' + _v206Fechar() + '</div>';
   h += '<div class="v200-sub" style="margin:4px 0">' + _v204E(r.modelo.rotulo || '') +
-    (r.maquina ? ' · ' + _v204E(r.maquina.rotulo) + (r.maquina.horimetro ? ' · horímetro ' + _v204E(_vNOVO542H(r.maquina.horimetro)) + ' h' : ' · sem horímetro') : ' · sem máquina: o pacote sai do modelo') + '</div>';
+    (r.maquina ? ' · ' + _v204E(r.maquina.rotulo) + (r.maquina.horimetro ? ' · horímetro ' + _v204E(_vNOVO542H(r.maquina.horimetro)) + ' h' : ' · sem horímetro') : ' · sem máquina: o pacote sai do modelo') +
+    (r.sugestao ? '<br><span id="vNOVO542Sug">⏱ pelo horímetro: revisão de ' + _v204E(_vNOVO542H(r.sugestao.revisao)) + ' h → pacote de ' + _v204E(_vNOVO542H(r.sugestao.h)) + ' h</span>' : '') + '</div>';
   h += '<div class="vNOVO542-horas">' + r.horas.map(function (x) {
-    var on = Number(r.horas_escolhida) === Number(x.h);
+    var on = Number(r.horas_escolhida) === Number(x.h), sug = !!r.sugestao && Number(r.sugestao.h) === Number(x.h);
     return '<button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-secondary') + '" data-v204="prevH" data-h="' + _v204E(String(x.h)) + '"' +
-      ' title="pacote de ' + _v204E(_vNOVO542H(x.h)) + ' h: ' + x.n + ' peça(s) do modelo fecham com essas horas">' + _v204E(_vNOVO542H(x.h)) + ' h <small>· ' + x.n + '</small></button>';
+      ' title="pacote de ' + _v204E(_vNOVO542H(x.h)) + ' h: ' + x.n + ' peça(s) do modelo fecham com essas horas">' + _v204E(_vNOVO542H(x.h)) + ' h <small>· ' + x.n + (sug ? ' · ⏱' : '') + '</small></button>';
   }).join('') + '</div>';
   if (P.carregando) return h + '<div style="padding:10px">⏳ Montando o pacote…</div>' + _v206Fechar() + '</div>';
   if (r.horas_escolhida === null || r.horas_escolhida === undefined) return h + '<div style="padding:4px 0">Escolha as horas do pacote.</div>' + _v206Fechar() + '</div>';
@@ -129395,6 +129397,8 @@ async function _vNOVO542Abrir(horas) {
     (r.itens || []).forEach(function (it) { it.sel = !!it.marcada; });
     P.r = r; P.carregando = false;
     P.moSel = !!(r.mao_de_obra && r.mao_de_obra.escolhida) && !_vNOVO542MoJa(r.mao_de_obra);
+    // #542-P1: com horímetro, o painel já abre no pacote sugerido (a pessoa troca com um toque)
+    if (!horas && r.sugestao && Number(r.sugestao.h) > 0) return _vNOVO542Abrir(Number(r.sugestao.h));
   } catch (e) {
     if (V204.ed !== ED || ED.prev !== P) return;
     P.carregando = false; P.erro = e.message || String(e); P.semSql = _v204SemSql(e);
