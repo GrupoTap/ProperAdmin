@@ -5944,6 +5944,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   linhas ARQUIVADAS das tarefas (geracoes antigas do roteiro): 38 na lista, 1 na faixa, e o "Dispensar todas" so alcancava 1. A
   funcao listarPresasOsEncerrada do motor recebe a MESMA linha do GAS (pula Ativo ARQUIVADO/NAO). Unica linha do motor mudada; BUILD
   igual. Sem chave (e conserto de contagem).
+  PCM VNOVO541 — 09/12/2026 — O MODELO DA MAQUINA ESCOLHIDO DA LISTA DO CATALOGO (ProperCare-backlog#541; etapa E3 da #465,
+  parte P4 da #334, decisao #334-D6). No cadastro da maquina o campo Modelo ganha a lista dos modelos do catalogo da marca, e o
+  aviso embaixo de Marca/Modelo diz o que o banco faz: do catalogo = fica ligada ao modelo pelo codigo; mesma referencia com outra
+  grafia = botao "Usar a do catalogo"; fora do catalogo = escolha da lista ou salve (vira pendencia de modelo novo). Nao trava o
+  Salvar. Precisa do SQL MAQUINA_MODELO (roda ANTES). Chave de volta: localStorage pcm_vNOVO541 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V406)</title>
 <meta name="app-build" content="PCM_V406" data-date="2026-12-09">
@@ -129307,6 +129312,132 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
 })();
 </script>
 <!-- ████ FIM PCM V401 ████ -->
+<!-- ████ INICIO PCM VNOVO541 · 🔗 MODELO DO CATÁLOGO NO CADASTRO DA MÁQUINA: ESCOLHER DA LISTA, GRAFIA DO CATÁLOGO, MODELO NOVO = PENDÊNCIA (ProperCare-backlog#541) ████ -->
+<script>
+/* ════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO541 — 09/12/2026 — 🔗 O MODELO DA MÁQUINA ESCOLHIDO DA LISTA DO CATÁLOGO (ProperCare-backlog#541; etapa E3 da #465,
+   parte P4 da #334, decisão #334-D6). Prefixo VNOVO541 / data-vnovo541. Precisa do SQL MAQUINA_MODELO (o banco liga a máquina ao
+   modelo pelo CÓDIGO, maquinas.modelo_id, quando marca + modelo são os de UM modelo do catálogo — a régua do _crm_modelkey: o texto
+   sem espaço, em minúsculas).
+   1 · No cadastro da máquina (Nova máquina / Editar), o campo Modelo ganha a lista (▾) dos modelos do catálogo da marca digitada
+       (marca vazia = todos). Escolher da lista põe a grafia do catálogo — é o que liga pelo código.
+   2 · O aviso embaixo de Marca/Modelo passa a dizer o que o BANCO vai fazer (antes ele aceitava "GA-707" como o "GA 707" do
+       catálogo, e o banco não ligava):
+         ✓ do catálogo → "fica ligada ao modelo pelo código";
+         ⚠ mesma referência com outra grafia → botão "Usar a do catálogo";
+         ⚠ fora do catálogo → escolha da lista; se é modelo novo, pode salvar: vira pendência (Catálogo › 🧹 Pendências, #334-D6).
+       Não trava o Salvar (#334-D6). O Salvar não muda: o texto vai como sempre e o banco põe o código.
+   Chamadas: nenhuma (a lista e o aviso usam o catálogo que o PCM já tem, db.models). Chave de volta: localStorage pcm_vNOVO541 = off.
+   ════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO541) return;
+  var U = window.VNOVO541 = { versao: 'VNOVO541' };
+  function off() { try { return localStorage.getItem('pcm_vNOVO541') === 'off'; } catch (e) { return false; } }
+  U.off = off;
+  function S(v) { return String(v == null ? '' : v).trim(); }
+  function E(s) { return S(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function el(id) { return document.getElementById(id); }
+  // a régua do BANCO (_crm_modelkey = o modelKey do PCM): marca + modelo, minúsculas, sem espaço
+  function chave(b, m) { return modelKey(S(b), S(m)); }
+  function marcaK(b) { return normText(b); }
+  function modelos() { try { return (db.models || []).filter(function (x) { return x && S(x.model); }); } catch (e) { return []; } }
+  // os modelos do catálogo com exatamente esta marca + modelo (o que o banco liga: um só = o código dele)
+  U.exatos = function (b, m) {
+    if (!S(m)) return [];
+    var k = chave(b, m);
+    return modelos().filter(function (x) { return chave(x.brand, x.model) === k; });
+  };
+  // a mesma referência com outra grafia ("GA-707" × "GA 707"), na mesma marca
+  U.grafia = function (b, m) {
+    var cm = _compactModel(m), bk = marcaK(b);
+    if (!cm) return null;
+    return modelos().find(function (x) { return marcaK(x.brand) === bk && _compactModel(x.model) === cm; }) || null;
+  };
+
+  // ═══ 1 · a lista (▾) no campo Modelo ═══════════════════════════════════════════════════════════════════════════
+  function lista() {
+    var inp = el('mcModel');
+    if (!inp || off()) return;
+    var dl = el('vnovo541Modelos');
+    if (!dl) { dl = document.createElement('datalist'); dl.id = 'vnovo541Modelos'; document.body.appendChild(dl); }
+    if (inp.getAttribute('list') !== 'vnovo541Modelos') inp.setAttribute('list', 'vnovo541Modelos');
+    var bk = marcaK((el('mcBrand') || {}).value), vistos = {}, h = '';
+    var ls = modelos().filter(function (x) { return !bk || marcaK(x.brand) === bk; });
+    ls.sort(function (a, b) { return S(a.model).localeCompare(S(b.model), 'pt-BR', { numeric: true }); });
+    ls.forEach(function (x) {
+      var k = S(x.model); if (vistos[k]) return; vistos[k] = 1;
+      h += '<option value="' + E(x.model) + '">' + E(S(x.brand) + (S(x.power) ? ' · ' + S(x.power) : '')) + '</option>';
+    });
+    if (dl.getAttribute('data-vnovo541') !== h) { dl.innerHTML = h; dl.setAttribute('data-vnovo541', h); }
+  }
+  U.lista = lista;
+
+  // ═══ 2 · o aviso: o que o banco vai fazer com esta marca + modelo ═══════════════════════════════════════════════
+  function pintar(a, cor, html) {
+    a.style.display = 'block';
+    a.style.background = cor === 'ok' ? 'var(--green-light)' : '#fffbeb';
+    a.style.borderColor = cor === 'ok' ? 'var(--green)' : '#f59e0b';
+    a.style.color = cor === 'ok' ? 'var(--green)' : '#92400e';
+    a.setAttribute('data-vnovo541', cor);
+    a.innerHTML = html;
+  }
+  function depois() {
+    var a = el('mcModelMatchAlert');
+    if (!a) return;
+    lista();
+    var b = S((el('mcBrand') || {}).value), m = S((el('mcModel') || {}).value);
+    if (!b || !m) { a.removeAttribute('data-vnovo541'); return; }
+    var ex = U.exatos(b, m);
+    if (ex.length === 1) {
+      pintar(a, 'ok', '✓ Modelo do catálogo: <strong>' + E(ex[0].brand) + ' ' + E(ex[0].model) + '</strong> — a máquina fica ligada a ele pelo código (peças, kit e potência do modelo na proposta).');
+      return;
+    }
+    if (ex.length > 1) {
+      pintar(a, 'aviso', '⚠ O catálogo tem ' + ex.length + ' modelos <strong>' + E(b) + ' ' + E(m) + '</strong>: a máquina fica sem código até juntar os repetidos no Catálogo.');
+      return;
+    }
+    var g = U.grafia(b, m);
+    if (g) {
+      pintar(a, 'aviso', '⚠ No catálogo a grafia é <strong>' + E(g.brand) + ' ' + E(g.model) + '</strong> — com outra grafia a máquina não liga ao modelo. ' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-vnovo541="usar" data-marca="' + E(g.brand) + '" data-modelo="' + E(g.model) + '">Usar a do catálogo</button>');
+      return;
+    }
+    pintar(a, 'aviso', '⚠ Modelo fora do catálogo: se ele existe, escolha da lista (▾). Se é modelo novo, pode salvar — ele vai para Catálogo › 🧹 Pendências de cadastro.');
+  }
+  U.depois = depois;
+
+  var orig = window.checkMachineModelMatch;
+  if (typeof orig === 'function') {
+    // ⚠ SOBRESCREVE checkMachineModelMatch
+    window.checkMachineModelMatch = function () {
+      var r;
+      try { r = orig.apply(this, arguments); }
+      finally { try { if (!off()) depois(); } catch (e) { console.warn('[VNOVO541]', e); } }
+      return r;
+    };
+  }
+
+  // a marca mudou (o V279 troca o valor por fora do oninput) ou o Modelo ganhou o foco: a lista se refaz
+  document.addEventListener('input', function (ev) { try { if (!off() && ev.target && ev.target.id === 'mcBrand') lista(); } catch (e) {} }, true);
+  document.addEventListener('change', function (ev) { try { if (!off() && ev.target && (ev.target.id === 'mcBrand' || ev.target.id === 'mcModel')) checkMachineModelMatch(); } catch (e) {} }, true);
+  document.addEventListener('focusin', function (ev) { try { if (!off() && ev.target && ev.target.id === 'mcModel') lista(); } catch (e) {} }, true);
+  // "Usar a do catálogo": a grafia do catálogo nos dois campos, pelo mesmo caminho da digitação (input ⇒ avisos e duplicidade)
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-vnovo541="usar"]') : null;
+    if (!t || off()) return;
+    ev.preventDefault();
+    [['mcBrand', t.getAttribute('data-marca')], ['mcModel', t.getAttribute('data-modelo')]].forEach(function (p) {
+      var i = el(p[0]); if (!i) return;
+      i.value = p[1] || '';
+      try { i.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+    });
+    try { el('mcModel').focus(); } catch (e) {}
+  }, true);
+  try { lista(); } catch (e) {}
+})();
+</script>
+<!-- ████ FIM PCM VNOVO541 ████ -->
 
 </body>
 </html>
