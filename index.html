@@ -129341,7 +129341,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
 /* ════════════════════════════════════════════════════════════════════════════════════════════════
    PCM VNOVO534 — 09/12/2026 — 📥 O ACEITE SÓ TERMINA COM A REQUISIÇÃO (ProperCare-backlog#534; #531 parte 4, passagem P6, D3).
    Prefixo VNOVO534 / data-vnovo534. Precisa do SQL COM_REQ_ESCOLHA (com_req_dispensar, com_req_pendentes, "dispensa" no com_req_card).
-   1 · Registrou o aceite (crm_aceite_registrar, qualquer formulário) e a proposta aceita tem peça a comprar ainda sem requisição: a
+   1 · Registrou o aceite da oportunidade (crm_aceite_registrar; locação e projeto por horas têm fluxo próprio e ficam fora) e a proposta aceita tem peça a comprar ainda sem requisição: a
        janela 📥 Requisitar peças (V324) abre já pré-preenchida, em modo aceite — ela só fecha com 📥 Enviar a Compras ou "Não precisa
        de peças" (gravado no banco com quem e quando; dá para desfazer). Sem peça a comprar, o aceite termina como antes.
    2 · Enquanto ninguém escolhe, o próximo passo da oportunidade (coluna Aprovada ou Em execução) é "requisitar as peças": no cartão e
@@ -129460,7 +129460,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     V324.abrir(x.card, 'card', { aceite: true, d: x.d });
   }
   async function aposAceite(card) {
-    if (off() || off324() || U.semSql || !window.V324 || typeof V324.abrir !== 'function') return;
+    if (off() || off324() || !window.V324 || typeof V324.abrir !== 'function') return;
     try { await ler(false); } catch (e) {}
     if (U.semSql) return;   // sem o SQL COM_REQ_ESCOLHA não há "Não precisa de peças": a janela não pode prender ninguém
     var d = null;
@@ -129470,13 +129470,20 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     setTimeout(talvezAbrir, 0);
   }
   U.aposAceite = aposAceite;
+  // o aceite das telas de fluxo próprio (🚚 locação V366, ⏱ projeto por horas V397/V399: horas e peças já usadas nas OS) não abre a janela;
+  //   ali o próximo passo continua "requisitar as peças" no quadro e na gaveta, quando houver peça a comprar
+  function origemPropria(ev) {
+    try { var t = ev.target; U.propria = !!(t && t.closest && t.closest('[data-v366],[data-v397],[data-v399]')); U.propriaEm = Date.now(); } catch (e) {}
+  }
+  document.addEventListener('click', origemPropria, true);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') origemPropria(ev); }, true);
   if (typeof window._v200Rpc === 'function') {
     U.orig.rpc = window._v200Rpc;
     window._v200Rpc = async function (fn, args) {
       var r = await U.orig.rpc.apply(this, arguments);
       try {
         if (!off() && !(r && r.ok === false)) {
-          if (fn === 'crm_aceite_registrar' && args && (args.p_id || args.p_oportunidade)) aposAceite(args.p_id || args.p_oportunidade);
+          if (fn === 'crm_aceite_registrar' && args && (args.p_id || args.p_oportunidade) && !(U.propria && Date.now() - U.propriaEm < 120000)) aposAceite(args.p_id || args.p_oportunidade);
           if (fn === 'crm_aceite_registrar' || /^com_req_(enviar|dispensar|cancelar)$/.test(fn)) { U.em = 0; ler(true).then(repintar); }
         }
       } catch (e) {}
