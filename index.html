@@ -5944,6 +5944,14 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   linhas ARQUIVADAS das tarefas (geracoes antigas do roteiro): 38 na lista, 1 na faixa, e o "Dispensar todas" so alcancava 1. A
   funcao listarPresasOsEncerrada do motor recebe a MESMA linha do GAS (pula Ativo ARQUIVADO/NAO). Unica linha do motor mudada; BUILD
   igual. Sem chave (e conserto de contagem).
+  PCM VNOVO397 — 09/12/2026 — PERGUNTA DO TIPO NUMERO NO CHECKLIST DA TAREFA (ProperCare-backlog#397). Par: PCF VNOVO397
+  (publicar o PCF ANTES de criar perguntas Numero nos roteiros). Zero SQL, zero GAS.
+  Administracao > Roteiros > tarefa > Checklist de conclusao: o tipo "Numero (medida)" com unidade, casas decimais, minimo e maximo
+  (opcionais, com virgula) e campos na mesma linha (R, S, T), com a previa de como o tecnico vera; salvar confere a pergunta escrita,
+  minimo <= maximo e ate 6 campos. Fora da faixa, o campo exige observacao e foto (decisao #397-a). Gerar relatorio: a medicao sai
+  numa tabela (medicao, campo, valor, faixa, situacao e a observacao) e a foto da medicao fora da faixa com rotulo proprio. Sim/Nao,
+  Uma opcao, Multipla e as respostas antigas nao mudam. Linhas antigas alteradas: tres no gerarRelatorioReforma (declaradas).
+  Chave de volta: localStorage pcm_vNOVO397 = off (o editor volta ao de antes).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V406)</title>
 <meta name="app-build" content="PCM_V406" data-date="2026-12-09">
@@ -31061,10 +31069,12 @@ async function gerarRelatorioReforma(os_id) {
     let resp = {}; try { resp = JSON.parse(t.Respostas_JSON || '{}'); } catch(e){}
     const chk = (resp && resp.checklist) || {};
     Object.keys(chk).forEach(function(k){
+      if (window.VNOVO397 && VNOVO397.ehNumero(chk[k])) return;   // PCM VNOVO397 (#397): linha inserida — a medição sai na tabela abaixo
       var v = Array.isArray(chk[k]) ? chk[k].join(', ') : chk[k];
       if (y > 280) { doc.addPage(); y = 15; }
       doc.text('   ' + k + ': ' + v, 18, y); y += 4;
     });
+    if (window.VNOVO397) y = VNOVO397.relMedicoes(doc, t, chk, y);   // PCM VNOVO397 (#397): linha inserida — tabela de medições da tarefa
     // v72 Fase D: embutir as fotos da tarefa (base64 do getFotosTarefasBase64), agrupadas por slot
     var prefT = os_id + '|' + (t.Tarefa_ID||'') + '|';
     Object.keys(fotosBase64).filter(function(eid){ return eid.indexOf(prefT) === 0; }).forEach(function(eid){
@@ -31072,7 +31082,7 @@ async function gerarRelatorioReforma(os_id) {
       var imgs = fotosBase64[eid] || [];
       if (!imgs.length) return;
       if (y > 250) { doc.addPage(); y = 15; }
-      doc.text('   ' + slotId + ':', 18, y); y += 3;
+      doc.text('   ' + ((window.VNOVO397 && VNOVO397.rotuloSlot) ? VNOVO397.rotuloSlot(t, slotId) : slotId) + ':', 18, y); y += 3;   // PCM VNOVO397 (#397): linha mudada — rótulo da foto da medição
       var x = 20;
       imgs.forEach(function(im){
         try {
@@ -129307,6 +129317,260 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
 })();
 </script>
 <!-- ████ FIM PCM V401 ████ -->
+<!-- ████ INICIO PCM VNOVO397 · 📏 PERGUNTA DO TIPO NÚMERO NO CHECKLIST DA TAREFA: UNIDADE, CASAS, FAIXA E CAMPOS NA MESMA LINHA (ProperCare-backlog#397) ████ -->
+<style id="vNOVO397Css">
+/* PCM VNOVO397 · ProperCare-backlog#397 — só pinta o que o JS abaixo cria (.vN397-*); chave pcm_vNOVO397 = off ⇒ nada aparece. */
+.vN397-cfg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;margin-top:8px;padding:8px;border:1px dashed var(--border);border-radius:6px;background:var(--bg-secondary,transparent)}
+.vN397-cfg label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--text-muted);min-width:0}
+.vN397-cfg label.vN397-largo{grid-column:1/-1}
+.vN397-cfg .form-input,.vN397-cfg .form-select{min-width:0;width:100%}
+.vN397-prev{grid-column:1/-1;font-size:12px;color:var(--text);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vN397-prev .vN397-cx{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);border-radius:6px;padding:3px 8px;min-width:70px}
+.vN397-prev .vN397-cx i{font-style:normal;color:var(--text-muted)}
+.vN397-prev .vN397-fx{color:var(--text-muted)}
+.vN397-erro{grid-column:1/-1;font-size:12px;color:#b91c1c;font-weight:600}
+</style>
+<script>
+/* PCM VNOVO397 — 09/12/2026 · ProperCare-backlog#397 (antes da #340; serve ao roteiro "Execução · Unidade compressora" da #396).
+   Administração › Roteiros › tarefa › Checklist de conclusão: o tipo da pergunta ganha "Número" (medida). Ao escolher, saem as opções
+   e entram: Unidade (mm, A, °C, bar, m³/min, pcm…), Casas decimais, Mínimo e Máximo (opcionais, aceitam vírgula) e "Campos na mesma
+   linha" (ex.: R, S, T — vazio = um campo só), com a prévia de como o técnico verá. Grava em requisitos.checklist[]:
+     { id, pergunta, tipo:'numero', obrigatoria, unidade, casas, min, max, campos:[…], opcoes:[] }   (min/max null = sem limite)
+   Salvar confere: pergunta escrita, mínimo e máximo números e mínimo ≤ máximo, até 6 campos (o modal fica aberto e diz o que falta).
+   No campo (PCF VNOVO397): fora da faixa exige observação e foto (decisão #397-a). A resposta volta no Respostas_JSON da tarefa:
+     { tipo:'numero', pergunta, unidade, casas, min, max, valores:[{campo, valor, fora}], fora, obs }
+   📄 Gerar relatório (gerarRelatorioReforma): a medição sai numa TABELA (medição · campo · valor · faixa · situação, a observação
+   embaixo) em vez de "q1: [object Object]"; as fotos da vaga fx_<id> saem com o rótulo "Foto da medição fora da faixa".
+   Sim/Não, Uma opção e Múltipla (editor, campo e relatório) e as respostas antigas não mudam.
+   Linhas antigas: TRÊS no gerarRelatorioReforma (duas inseridas, uma mudada: o rótulo da vaga de foto), declaradas "PCM VNOVO397".
+   Chave de volta: localStorage pcm_vNOVO397 = 'off' (o editor volta ao de antes; o relatório continua lendo a tabela). Zero SQL, zero GAS. */
+(function () {
+  'use strict';
+  if (window.VNOVO397) return;
+  var V = window.VNOVO397 = { versao: 'NOVO397', erros: 0 };
+  V.off = function () { try { return localStorage.getItem('pcm_vNOVO397') === 'off'; } catch (e) { return false; } };
+  V.UNIDADES = ['mm', 'µm', 'A', 'V', 'kW', 'CV', '°C', 'bar', 'psi', 'm³/min', 'pcm', 'L/s', 'rpm', 'Hz', 'MΩ', 'h', '%', 'mm/s'];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // número digitado em pt-BR: null = vazio · NaN = não é número
+  V.ler = function (s) {
+    s = String(s == null ? '' : s).replace(/\s+/g, '');
+    if (!s) return null;
+    if (!/^[-+]?[\d.,]+$/.test(s) || !/\d/.test(s)) return NaN;
+    if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(',', '.');
+    if ((s.match(/\./g) || []).length > 1) return NaN;
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  };
+  function num(v) { return (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v); }
+  function casasDe(q) { var c = parseInt(q && q.casas, 10); return (c >= 0 && c <= 4) ? c : 1; }
+  V.fmt = function (n, casas) {
+    if (n === null || n === undefined || !isFinite(n)) return '';
+    var c = Math.max(0, casas || 0), dec = (String(n).split('.')[1] || '').length;
+    try { return Number(n).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: Math.max(c, Math.min(dec, 6)) }); }
+    catch (e) { return String(n).replace('.', ','); }
+  };
+  V.faixa = function (q) {
+    var mi = num(q.min), ma = num(q.max), c = casasDe(q), u = q.unidade ? ' ' + q.unidade : '';
+    if (mi !== null && ma !== null) return V.fmt(mi, c) + ' a ' + V.fmt(ma, c) + u;
+    if (mi !== null) return 'mín. ' + V.fmt(mi, c) + u;
+    if (ma !== null) return 'máx. ' + V.fmt(ma, c) + u;
+    return '';
+  };
+  function camposDoTexto(t) { return String(t == null ? '' : t).split(/[,;/]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  // o que está escrito na tela (raw) ou o que já foi salvo
+  function cru(q, k) { var r = q['_' + k + 'Raw']; if (r !== undefined) return String(r); if (k === 'campos') return (Array.isArray(q.campos) ? q.campos : []).join(', ');
+    var n = num(q[k]); return n === null ? '' : String(n).replace('.', ','); }
+
+  // ── editor: o tipo "Número" na pergunta do checklist ─────────────────────────────────────────────────────────────────────
+  function cfgHtml(q, i) {
+    var dl = 'vN397Un';
+    var casas = casasDe(q), h = '<div class="vN397-cfg" data-vn397="' + i + '">' +
+      '<label>Unidade<input class="form-input" data-k="unidade" list="' + dl + '" autocomplete="off" maxlength="12" placeholder="mm, A, °C…" value="' + esc(q.unidade || '') + '"></label>' +
+      '<label>Casas decimais<select class="form-select" data-k="casas">' + [0, 1, 2, 3].map(function (c) { return '<option value="' + c + '"' + (c === casas ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label>' +
+      '<label>Mínimo<input class="form-input" data-k="min" inputmode="decimal" autocomplete="off" placeholder="sem limite" value="' + esc(cru(q, 'min')) + '"></label>' +
+      '<label>Máximo<input class="form-input" data-k="max" inputmode="decimal" autocomplete="off" placeholder="sem limite" value="' + esc(cru(q, 'max')) + '"></label>' +
+      '<label class="vN397-largo">Campos na mesma linha (opcional)<input class="form-input" data-k="campos" autocomplete="off" placeholder="ex.: R, S, T — vazio = um campo só" value="' + esc(cru(q, 'campos')) + '"></label>' +
+      '<div class="vN397-prev" data-vn397-prev="1">' + previa(q) + '</div>' +
+      '<div class="vN397-erro" data-vn397-erro="1">' + esc(problema(q) || '') + '</div></div>';
+    return h;
+  }
+  function previa(q) {
+    var cs = camposDoTexto(cru(q, 'campos')); if (!cs.length) cs = [''];
+    var un = String(q.unidade || ''), fx = faixaCrua(q);
+    return '<span style="color:var(--text-muted)">No campo:</span>' + cs.map(function (c) {
+      return '<span class="vN397-cx">' + (c ? '<b>' + esc(c) + '</b> ' : '') + '<i>0' + (casasDe(q) ? ',' + '0000'.slice(0, casasDe(q)) : '') + '</i>' + (un ? ' ' + esc(un) : '') + '</span>';
+    }).join('') + (fx ? '<span class="vN397-fx">faixa: ' + esc(fx) + '</span>' : '<span class="vN397-fx">sem faixa</span>');
+  }
+  function faixaCrua(q) { var mi = V.ler(cru(q, 'min')), ma = V.ler(cru(q, 'max')); return V.faixa({ min: isNaN(mi) ? null : mi, max: isNaN(ma) ? null : ma, casas: q.casas, unidade: q.unidade }); }
+  // o que impede salvar esta pergunta (texto) ou null
+  function problema(q) {
+    if (!String(q.pergunta || '').trim()) return 'Escreva a pergunta (ela é o nome da medição no relatório).';
+    var mi = V.ler(cru(q, 'min')), ma = V.ler(cru(q, 'max'));
+    if (mi !== null && isNaN(mi)) return 'Mínimo não é número (use vírgula para decimais, ex.: 0,05).';
+    if (ma !== null && isNaN(ma)) return 'Máximo não é número (use vírgula para decimais, ex.: 0,10).';
+    if (mi !== null && ma !== null && mi > ma) return 'O mínimo é maior que o máximo.';
+    var cs = camposDoTexto(cru(q, 'campos'));
+    if (cs.length > 6) return 'No máximo 6 campos na mesma linha.';
+    if (cs.some(function (c) { return c.length > 12; })) return 'Nome de campo com mais de 12 letras (ex.: R, S, T, Entrada, Saída).';
+    var vistos = {}; if (cs.some(function (c) { var k = c.toLowerCase(); if (vistos[k]) return true; vistos[k] = 1; return false; })) return 'Campo repetido na mesma linha.';
+    return null;
+  }
+  V.problema = problema;
+  function lista() { try { return _editorChecklist; } catch (e) { return []; } }
+  function enfeitar() {
+    var c = document.getElementById('tarefaChecklistItens'); if (!c) return;
+    if (!document.getElementById('vN397Un')) {
+      var d = document.createElement('datalist'); d.id = 'vN397Un';
+      d.innerHTML = V.UNIDADES.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('');
+      document.body.appendChild(d);
+    }
+    var L = lista();
+    Array.prototype.forEach.call(c.children, function (item, i) {
+      var q = L[i]; if (!q) return;
+      var sel = item.querySelector('select'); if (!sel) return;
+      if (!sel.querySelector('option[value="numero"]')) { var o = document.createElement('option'); o.value = 'numero'; o.textContent = 'Número (medida)'; sel.appendChild(o); }
+      if (q.tipo === 'numero') sel.value = 'numero';
+      if (!sel.__vn397) {
+        sel.__vn397 = 1;
+        sel.addEventListener('change', function () {   // o onchange de sempre já gravou o tipo; aqui só se redesenha a pergunta
+          var qq = lista()[i]; if (!qq) return;
+          if (qq.tipo === 'numero' && qq.casas === undefined) qq.casas = 1;
+          _renderChecklist();
+        });
+      }
+      var ta = item.querySelector('textarea');
+      if (q.tipo === 'numero') {
+        if (ta) ta.style.display = 'none';
+        if (!item.querySelector('.vN397-cfg')) {
+          var w = document.createElement('div'); w.innerHTML = cfgHtml(q, i);
+          var cfg = w.firstChild; (ta ? item.insertBefore(cfg, ta) : item.appendChild(cfg));
+          cfg.addEventListener('input', aoMudar); cfg.addEventListener('change', aoMudar);
+        }
+      }
+    });
+  }
+  function aoMudar(e) {
+    var el = e.target, cfg = el && el.closest ? el.closest('.vN397-cfg') : null; if (!cfg) return;
+    var q = lista()[+cfg.getAttribute('data-vn397')]; if (!q) return;
+    var k = el.getAttribute('data-k');
+    if (k === 'unidade') q.unidade = String(el.value || '').trim();
+    else if (k === 'casas') q.casas = parseInt(el.value, 10) || 0;
+    else if (k === 'min' || k === 'max' || k === 'campos') q['_' + k + 'Raw'] = el.value;
+    var pv = cfg.querySelector('[data-vn397-prev]'); if (pv) pv.innerHTML = previa(q);
+    var er = cfg.querySelector('[data-vn397-erro]'); if (er) er.textContent = problema(q) || '';
+  }
+  // a pergunta escrita também mexe na mensagem (o input da pergunta é do original)
+  document.addEventListener('input', function (e) {
+    var c = document.getElementById('tarefaChecklistItens'); if (!c || !c.contains(e.target) || e.target.closest('.vN397-cfg')) return;
+    var item = e.target; while (item && item.parentNode !== c) item = item.parentNode;
+    var cfg = item && item.querySelector('.vN397-cfg'); if (!cfg) return;
+    var q = lista()[+cfg.getAttribute('data-vn397')]; var er = cfg.querySelector('[data-vn397-erro]'); if (q && er) er.textContent = problema(q) || '';
+  });
+
+  // ⚠ SOBRESCREVE _renderChecklist — embrulho: desenha o de sempre e acrescenta o "Número" (com a chave off, só o de sempre)
+  var _render = window._renderChecklist;
+  if (typeof _render === 'function') window._renderChecklist = function () {
+    var r = _render.apply(this, arguments);
+    if (!V.off()) { try { enfeitar(); } catch (e) { V.erros++; console.warn('[VNOVO397] editor:', e && e.message); } }
+    return r;
+  };
+  // ⚠ SOBRESCREVE _coletarChecklistOpcoes — embrulho: depois das opções, a pergunta Número vira o objeto que o campo lê
+  var _coletar = window._coletarChecklistOpcoes;
+  if (typeof _coletar === 'function') window._coletarChecklistOpcoes = function () {
+    var r = _coletar.apply(this, arguments);
+    try {
+      lista().forEach(function (q) {
+        if (q.tipo === 'numero') {
+          var mi = V.ler(cru(q, 'min')), ma = V.ler(cru(q, 'max'));
+          q.min = (mi === null || isNaN(mi)) ? null : mi; q.max = (ma === null || isNaN(ma)) ? null : ma;
+          q.campos = camposDoTexto(cru(q, 'campos'));
+          q.casas = casasDe(q); q.unidade = String(q.unidade || '').trim().slice(0, 12); q.opcoes = [];
+        }
+        delete q._minRaw; delete q._maxRaw; delete q._camposRaw;
+      });
+    } catch (e) { V.erros++; console.warn('[VNOVO397] coletar:', e && e.message); }
+    return r;
+  };
+  // ⚠ SOBRESCREVE saveTarefaModal — embrulho: pergunta Número com problema não deixa salvar (o modal fica aberto e diz o quê)
+  var _salvar = window.saveTarefaModal;
+  if (typeof _salvar === 'function') window.saveTarefaModal = function () {
+    if (!V.off()) {
+      var L = lista();
+      for (var i = 0; i < L.length; i++) {
+        var q = L[i]; if (!q || q.tipo !== 'numero') continue;
+        var p = problema(q);
+        if (p) { try { toast('Checklist, pergunta ' + (i + 1) + ': ' + p, 'error'); } catch (e) {} try { var c = document.getElementById('tarefaChecklistItens'); var it = c && c.children[i]; if (it) it.scrollIntoView({ block: 'center' }); } catch (e2) {} return; }
+      }
+    }
+    return _salvar.apply(this, arguments);
+  };
+
+  // ── relatório: a tabela de medições da tarefa (gerarRelatorioReforma) ──────────────────────────────────────────────────────
+  V.ehNumero = function (v) { return !!(v && typeof v === 'object' && !Array.isArray(v) && v.tipo === 'numero'); };
+  // texto seguro para a fonte padrão do jsPDF (Latin-1): o que não cabe vira equivalente
+  function pdf(s) {
+    return String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(/Ω/g, 'Ohm').replace(/µ/g, 'u').replace(/≥/g, '>=').replace(/≤/g, '<=')
+      .replace(/[–—]/g, '-').replace(/[✓✔]/g, 'ok').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
+  }
+  function corta(doc, s, larg) {
+    s = pdf(s);
+    try { if (doc.getTextWidth(s) <= larg) return s; while (s.length > 1 && doc.getTextWidth(s + '..') > larg) s = s.slice(0, -1); return s + '..'; }
+    catch (e) { return s; }
+  }
+  V.relMedicoes = function (doc, t, chk, y) {
+    try {
+      var ids = Object.keys(chk || {}).filter(function (k) { return V.ehNumero(chk[k]); });
+      if (!ids.length) return y;
+      var req = {}; try { req = JSON.parse((t && t.Requisitos_JSON) || '{}'); } catch (e) { req = (t && typeof t.Requisitos_JSON === 'object') ? t.Requisitos_JSON : {}; }
+      var defs = {}; ((req && req.checklist) || []).forEach(function (q) { if (q && q.id != null) defs[String(q.id)] = q; });
+      var X = [20, 78, 100, 128, 166], LARG = [56, 20, 26, 36, 30];
+      var nova = function (alt) { if (y + (alt || 5) > 282) { doc.addPage(); y = 15; } };
+      nova(14);
+      doc.setFontSize(9); doc.setFont(undefined, 'bold');
+      doc.text('   Medicoes', 18, y); y += 4;
+      ['Medicao', 'Campo', 'Valor', 'Faixa', 'Situacao'].forEach(function (h, i) { doc.text(h, X[i], y); });
+      doc.setFont(undefined, 'normal'); y += 1.5;
+      try { doc.setDrawColor(180); doc.line(19, y, 196, y); } catch (e) {}
+      y += 3.5;
+      ids.forEach(function (k) {
+        var a = chk[k], q = defs[k] || {}, nome = a.pergunta || q.pergunta || k;
+        if (a.desligado) { nova(); doc.text(corta(doc, nome, LARG[0]), X[0], y); doc.text('(nao coletada)', X[2], y); y += 4; return; }
+        var casas = (a.casas != null) ? a.casas : casasDe(q), un = a.unidade != null ? a.unidade : (q.unidade || '');
+        var fx = V.faixa({ min: a.min !== undefined ? a.min : q.min, max: a.max !== undefined ? a.max : q.max, casas: casas, unidade: un });
+        var vals = Array.isArray(a.valores) && a.valores.length ? a.valores : [{ campo: '', valor: null }];
+        vals.forEach(function (v, j) {
+          nova();
+          if (j === 0) doc.text(corta(doc, nome, LARG[0]), X[0], y);
+          doc.text(corta(doc, v.campo || '-', LARG[1]), X[1], y);
+          var vv = num(v.valor);
+          doc.text(corta(doc, vv === null ? '-' : V.fmt(vv, casas) + (un ? ' ' + un : ''), LARG[2]), X[2], y);
+          if (j === 0) doc.text(corta(doc, fx || '-', LARG[3]), X[3], y);
+          if (v.fora) { try { doc.setTextColor(185, 28, 28); } catch (e) {} doc.text('FORA DA FAIXA', X[4], y); try { doc.setTextColor(0, 0, 0); } catch (e) {} }
+          else doc.text(vv === null ? '-' : (fx ? 'ok' : '-'), X[4], y);
+          y += 4;
+        });
+        if (a.obs) {
+          var linhas = [];
+          try { linhas = doc.splitTextToSize(pdf('Obs.: ' + a.obs), 170); } catch (e) { linhas = [pdf('Obs.: ' + a.obs)]; }
+          linhas.slice(0, 6).forEach(function (l) { nova(); doc.text(l, X[0] + 2, y); y += 4; });
+        }
+      });
+      doc.setFontSize(10); y += 1;
+      return y;
+    } catch (e) { V.erros++; console.warn('[VNOVO397] relatório:', e && e.message); try { doc.setFontSize(10); doc.setTextColor(0, 0, 0); } catch (e2) {} return y; }
+  };
+  // rótulo da vaga de foto no relatório: a da medição fora da faixa diz o que é; as outras continuam com o id de sempre
+  V.rotuloSlot = function (t, slotId) {
+    var s = String(slotId == null ? '' : slotId);
+    if (s.indexOf('fx_') !== 0) return s;
+    var qid = s.slice(3), nome = '';
+    try { var req = JSON.parse((t && t.Requisitos_JSON) || '{}'); ((req && req.checklist) || []).forEach(function (q) { if (q && String(q.id) === qid) nome = q.pergunta || ''; }); } catch (e) {}
+    return pdf('Foto da medicao fora da faixa' + (nome ? ' - ' + nome : ''));
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO397 ████ -->
 
 </body>
 </html>
