@@ -5944,6 +5944,14 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   linhas ARQUIVADAS das tarefas (geracoes antigas do roteiro): 38 na lista, 1 na faixa, e o "Dispensar todas" so alcancava 1. A
   funcao listarPresasOsEncerrada do motor recebe a MESMA linha do GAS (pula Ativo ARQUIVADO/NAO). Unica linha do motor mudada; BUILD
   igual. Sem chave (e conserto de contagem).
+  PCM VNOVO542 — 10/12/2026 — PREVENTIVA DE N HORAS NA PROPOSTA: O PACOTE PELOS INTERVALOS DAS PECAS DO MODELO
+  (ProperCare-backlog#542, etapa E4 do estudo #465, decisao #465-D7). SQL CRM_PREVENTIVA_HORAS roda ANTES. Zero GAS.
+  No editor da proposta, botao novo "Preventiva" ao lado do "O modelo inteiro": as horas vem dos intervalos das pecas do modelo
+  (2.000, 4.000, 8.000...); escolhida a hora, vem marcada toda peca cuja troca fecha com ela (intervalo menor ou igual e divisor
+  das horas); a que nao fecha (1.500 h ou 300 h num pacote de 4.000 h), a "nao se aplica" e a sem intervalo vem desmarcadas com o
+  motivo; acima das horas fica fora (contado). Mao de obra da preventiva pela faixa de potencia quando ela e legivel; senao, ao
+  trazer, a escolha da faixa de sempre. Preco pela regra de hoje. Sem linha antiga alterada (embrulhos de _v204Pintar,
+  _v204PainelHtml, _v204Clique e _v243Lado). Chave: localStorage pcm_vNOVO542 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V406)</title>
 <meta name="app-build" content="PCM_V406" data-date="2026-12-09">
@@ -129307,6 +129315,173 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
 })();
 </script>
 <!-- ████ FIM PCM V401 ████ -->
+<!-- ████ INICIO PCM VNOVO542 · 🛠 PREVENTIVA DE N HORAS NA PROPOSTA: O PACOTE PELOS INTERVALOS DAS PEÇAS DO MODELO (ProperCare-backlog#542) ████ -->
+<style>
+.vNOVO542-horas{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.vNOVO542-horas .btn small{font-weight:400;opacity:.8}
+.vNOVO542-mo{display:flex;gap:6px;align-items:flex-start;margin-top:8px;padding:8px;border:1px solid var(--border);border-radius:8px;font-weight:400;color:var(--text)}
+.vNOVO542-mo input{width:auto;margin-top:3px}
+</style>
+<script>
+/* PCM VNOVO542 — ProperCare-backlog#542 (etapa E4 do estudo #465, decisão #465-D7). Par: SQL CRM_PREVENTIVA_HORAS (crm_preventiva).
+   No editor da proposta, o botão 🛠 Preventiva (ao lado do 📦 O modelo inteiro) abre o painel do pacote: as horas vêm dos intervalos
+   das peças do modelo da máquina; ao escolher "4.000 h" vêm as peças cuja troca FECHA com 4.000 já marcadas (o banco decide), as que
+   não fecham desmarcadas com o motivo, e a mão de obra da preventiva pela faixa de potência (sem potência legível, ao trazer abre a
+   escolha da faixa que já existe). As linhas entram como as do 📦 (fonte peca_modelo, veio_de "modelo", preço pela regra de hoje).
+   Costuras (por embrulho, nada reescrito): _v204Pintar (o botão), _v204PainelHtml (o painel), _v204Clique (as 3 ações) e, na casca
+   do editor em tela inteira (V243), _v243Lado (o botão entra em Sugestões) + V243_SUG.preventiva. Chamadas: 1 ao abrir o painel
+   (a lista de horas) e 1 por hora escolhida. Chave de volta: localStorage pcm_vNOVO542 = off (o botão some). */
+var VNOVO542 = { orig: {} };
+window.VNOVO542 = VNOVO542;
+function _vNOVO542Ligado() { try { return localStorage.getItem('pcm_vNOVO542') !== 'off'; } catch (e) { return true; } }
+function _vNOVO542H(n) { var x = Number(n); return isFinite(x) ? x.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) : ''; }
+// a mão de obra da preventiva já está na proposta para a máquina da vez (qualquer faixa da família)?
+function _vNOVO542MoJa(mo) {
+  var ED = V204.ed, ids = {};
+  ((mo && mo.faixas) || []).forEach(function (f) { ids[f.id] = true; });
+  return ((ED && ED.linhas) || []).some(function (l) { return l.fonte === 'servico' && ids[l.ref_id] && (l.maquina_id || '') === (ED.maqAtual || ''); });
+}
+
+// ── o painel ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+function _vNOVO542Painel() {
+  var ED = V204.ed, P = ED.prev || {}, r = P.r;
+  var h = '<div class="v204-painel" id="vNOVO542P"><b>🛠 Preventiva</b> <small style="color:var(--text-muted)">o pacote pelas horas: vêm marcadas as peças cuja troca fecha com elas</small>';
+  if (P.erro) return h + '<div class="v204-aviso ' + (P.semSql ? 'amar' : 'verm') + '">' + (P.semSql ? 'Tela indisponível — avise o administrador.' : _v204E(P.erro)) + '</div>' + _v206Fechar() + '</div>';
+  if (!r) return h + '<div style="padding:10px">⏳ Lendo os intervalos do modelo…</div></div>';
+  if (!r.modelo || !(r.horas || []).length) return h + '<div style="padding:6px 0">' + _v204E(r.aviso || 'As peças do modelo não têm intervalo de troca no catálogo.') + '</div>' + _v206Fechar() + '</div>';
+  h += '<div class="v200-sub" style="margin:4px 0">' + _v204E(r.modelo.rotulo || '') +
+    (r.maquina ? ' · ' + _v204E(r.maquina.rotulo) + (r.maquina.horimetro ? ' · horímetro ' + _v204E(_vNOVO542H(r.maquina.horimetro)) + ' h' : ' · sem horímetro') : ' · sem máquina: o pacote sai do modelo') + '</div>';
+  h += '<div class="vNOVO542-horas">' + r.horas.map(function (x) {
+    var on = Number(r.horas_escolhida) === Number(x.h);
+    return '<button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-secondary') + '" data-v204="prevH" data-h="' + _v204E(String(x.h)) + '"' +
+      ' title="pacote de ' + _v204E(_vNOVO542H(x.h)) + ' h: ' + x.n + ' peça(s) do modelo fecham com essas horas">' + _v204E(_vNOVO542H(x.h)) + ' h <small>· ' + x.n + '</small></button>';
+  }).join('') + '</div>';
+  if (P.carregando) return h + '<div style="padding:10px">⏳ Montando o pacote…</div>' + _v206Fechar() + '</div>';
+  if (r.horas_escolhida === null || r.horas_escolhida === undefined) return h + '<div style="padding:4px 0">Escolha as horas do pacote.</div>' + _v206Fechar() + '</div>';
+  var jaM = _v206JaModelo(), its = r.itens || [];
+  h += its.length ? '<div style="overflow:auto;max-height:42vh"><table class="v204-tab v206-tab" data-cfx-off="1"><thead><tr><th></th><th>Peça</th><th>Por quê</th><th>Qtd</th><th>ERP</th></tr></thead><tbody>' +
+    its.map(function (it) {
+      var ja = !!jaM[it.ref_id + '|' + (it.maquina_id || '')];
+      return '<tr' + (ja ? ' style="opacity:.55"' : '') + '><td><input type="checkbox" data-vNOVO542sel="' + _v204E(it.ref_id) + '"' + (it.sel && !ja ? ' checked' : '') + (ja ? ' disabled title="já está na proposta"' : '') + ' style="width:auto"></td>' +
+        '<td><b>' + _v204E(it.nome) + '</b><div class="v206-orig">' + _v204E([it.codigo, it.bloco].filter(Boolean).join(' · ')) + '</div></td>' +
+        '<td>' + (ja ? '<span class="v204-chip">já na proposta</span> ' : '') + (it.classe === 'nao_fecha' ? '<span class="v204-chip am">não fecha</span> ' : '') +
+          (it.vencida ? '<span class="v204-chip vm">troca vencida</span> ' : '') + (it.critica ? '<span class="v204-chip am">crítica</span> ' : '') + '<small>' + _v204E(it.motivo || '') + '</small></td>' +
+        '<td>' + _v204E(it.qtd_padrao || '1') + '</td><td>' + (it.erp ? _v204R(it.erp.preco) : '<small>pesquisar</small>') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' : '<div style="padding:4px 0">Nenhuma peça do modelo troca em ' + _v204E(_vNOVO542H(r.horas_escolhida)) + ' h.</div>';
+  var mo = r.mao_de_obra;
+  if (mo) {
+    var moJa = _vNOVO542MoJa(mo), e = mo.escolhida;
+    h += '<label class="vNOVO542-mo"><input type="checkbox" data-vNOVO542mo="1"' + (P.moSel && !moJa ? ' checked' : '') + (moJa ? ' disabled' : '') + '><span>Mão de obra: <b>' +
+      _v204E(e ? e.nome : mo.nome) + '</b>' + (e && e.preco_ref !== null && e.preco_ref !== undefined ? ' · ' + _v204R(e.preco_ref) : '') +
+      (moJa ? ' <span class="v204-chip">já na proposta</span>' : '') + '<br><small style="color:var(--text-muted)">' +
+      (e ? 'pela potência ' + _v204E(mo.hp_texto || '') + (mo.hp_fonte === 'modelo' ? ' (do modelo)' : '')
+         : (mo.hp_texto ? 'a potência "' + _v204E(mo.hp_texto) + '" não tem unidade (kW, cv ou HP)' : 'sem potência cadastrada') + ': marque para escolher a faixa ao trazer') +
+      '</small></span></label>';
+  }
+  if (r.fora > 0) h += '<div class="v200-sub" style="margin-top:6px">' + r.fora + ' peça(s) trocam a cada mais de ' + _v204E(_vNOVO542H(r.horas_escolhida)) + ' h e ficam fora' +
+    (r.fora_vencidas > 0 ? ' (' + r.fora_vencidas + ' com troca vencida)' : '') + ' — o 📦 O modelo inteiro mostra todas.</div>';
+  return h + '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-primary btn-sm" data-v204="prevOk">Trazer as marcadas</button>' + _v206Fechar(true) + '</div></div>';
+}
+
+// ── ler do banco: sem horas = a lista; com horas = o pacote ───────────────────────────────────────────────────────────────
+async function _vNOVO542Abrir(horas) {
+  var ED = V204.ed; if (!ED || !ED.rasc) return;
+  var P = ED.prev = Object.assign({}, horas ? ED.prev : {}, { carregando: true, erro: '', semSql: false, voo: ((ED.prev && ED.prev.voo) || 0) + 1 });
+  var voo = P.voo;
+  ED.painel = 'preventiva'; _v204Pintar();
+  try {
+    var r = await _v200Rpc('crm_preventiva', { p_oportunidade: ED.op, p_maquina: ED.maqAtual || null, p_horas: horas || null });
+    if (V204.ed !== ED || ED.prev !== P || P.voo !== voo) return;   // outra hora foi escolhida (ou o editor fechou): a resposta velha não pinta
+    (r.itens || []).forEach(function (it) { it.sel = !!it.marcada; });
+    P.r = r; P.carregando = false;
+    P.moSel = !!(r.mao_de_obra && r.mao_de_obra.escolhida) && !_vNOVO542MoJa(r.mao_de_obra);
+  } catch (e) {
+    if (V204.ed !== ED || ED.prev !== P || P.voo !== voo) return;
+    P.carregando = false; P.erro = e.message || String(e); P.semSql = _v204SemSql(e);
+  }
+  if (ED.painel === 'preventiva') _v204Pintar();
+}
+
+// ── trazer: as peças marcadas e a mão de obra ────────────────────────────────────────────────────────────────────────────
+function _vNOVO542Trazer() {
+  var ED = V204.ed, P = ED.prev || {}, r = P.r || {}, jaM = _v206JaModelo();
+  var marc = (r.itens || []).filter(function (it) { return it.sel && !jaM[it.ref_id + '|' + (it.maquina_id || '')]; });   // nunca duplica o que já entrou
+  var mo = r.mao_de_obra, querMo = !!(mo && P.moSel && !_vNOVO542MoJa(mo));
+  if (!marc.length && !querMo) { toast('Marque as peças que entram (as que já estão na proposta não entram de novo).', ''); return; }
+  var hs = Number(r.horas_escolhida), rot = r.modelo && r.modelo.rotulo;
+  var ls = marc.map(function (it) {
+    var l = _v204DoResultado(it);
+    l.veio_de = 'modelo';
+    l.veio_ref = Object.assign({}, l.veio_ref || {}, { modelo: rot, preventiva_h: hs, motivo: it.motivo || null });
+    return l;
+  });
+  var faixa = false;
+  if (querMo && mo.escolhida) {
+    var l = _v204DoResultado(Object.assign({}, mo.escolhida, { fonte: 'servico', ref_id: mo.escolhida.id }));
+    l.veio_ref = Object.assign({}, l.veio_ref || {}, { faixa: mo.escolhida.nome.replace(/^.*\(/, '(') + ' pela potência ' + (mo.hp_texto || ''), preventiva_h: hs });
+    l.preco_origem = l.preco_unit === null ? '' : 'faixa';
+    ls.push(l);
+  } else if (querMo) faixa = true;   // potência ilegível: a escolha da faixa de sempre (o sistema não chuta)
+  marc.forEach(function (it) { it.sel = false; });
+  ED.painel = faixa ? 'faixa' : ''; if (faixa) ED.faixaDe = mo;
+  if (ls.length) _v204Acrescentar(ls); else _v204Pintar();
+  toast((marc.length ? marc.length + ' peça(s) da preventiva de ' + _vNOVO542H(hs) + ' h entraram' : 'Nenhuma peça nova') +
+        (faixa ? '. Escolha a faixa de potência da mão de obra.' : (querMo ? ' e a mão de obra.' : '.')), 'success');
+}
+
+// ── costuras ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+VNOVO542.orig.pintar = _v204Pintar;
+_v204Pintar = function () {
+  var r = VNOVO542.orig.pintar.apply(this, arguments);
+  try {
+    var ED = V204.ed; if (!ED || !ED.rasc || !_vNOVO542Ligado()) return r;
+    if (!document.getElementById('vNOVO542Bt')) {
+      var m = document.querySelector('#v204EdBody [data-v204="modelo"]');
+      if (m) m.insertAdjacentHTML('afterend', '<button type="button" class="btn btn-secondary btn-sm" id="vNOVO542Bt" data-v204="prev" title="O pacote de N horas pelos intervalos das peças do modelo">🛠 Preventiva</button>');
+    }
+  } catch (e) { console.warn('[VNOVO542] botão', e); }
+  return r;
+};
+VNOVO542.orig.painel = _v204PainelHtml;
+_v204PainelHtml = function () {
+  var ED = V204.ed;
+  if (ED && ED.painel === 'preventiva') return _vNOVO542Painel();
+  return VNOVO542.orig.painel.apply(this, arguments);
+};
+VNOVO542.orig.clique = _v204Clique;
+_v204Clique = async function (ev) {
+  var alvo = ev.target.closest && ev.target.closest('[data-v204]'), a = alvo && alvo.getAttribute('data-v204');
+  if (a === 'prev') return _vNOVO542Abrir(null);
+  if (a === 'prevH') { var n = Number(alvo.getAttribute('data-h')); if (n > 0) return _vNOVO542Abrir(n); return; }
+  if (a === 'prevOk') return _vNOVO542Trazer();
+  return VNOVO542.orig.clique.apply(this, arguments);
+};
+// as escolhas do painel ficam no estado pela CHAVE da peça (a lista se relê a cada hora escolhida)
+document.addEventListener('change', function (ev) {
+  try {
+    var t = ev.target, ED = window.V204 && V204.ed, r = ED && ED.prev && ED.prev.r; if (!r || !t || !t.getAttribute) return;
+    var k = t.getAttribute('data-vNOVO542sel');
+    if (k !== null) { (r.itens || []).forEach(function (it) { if (it.ref_id === k) it.sel = !!t.checked; }); return; }
+    if (t.getAttribute('data-vNOVO542mo') !== null) ED.prev.moSel = !!t.checked;
+  } catch (e) { console.warn('[VNOVO542] escolha', e); }
+});
+// editor em tela inteira (V243): o painel abre em Sugestões e o botão entra na lista, logo depois do 📦
+try { if (typeof V243_SUG === 'object' && V243_SUG) V243_SUG.preventiva = 1; } catch (e) {}
+if (typeof _v243Lado === 'function') {
+  VNOVO542.orig.lado = _v243Lado;
+  _v243Lado = function (ED, o) {
+    try {
+      var b = document.getElementById('vNOVO542Bt');
+      if (b && o && o.portas && !o.portas.some(function (p) { return p[0] === b; })) {
+        var i = -1; o.portas.forEach(function (p, j) { if (p[0] && p[0].getAttribute && p[0].getAttribute('data-v204') === 'modelo') i = j; });
+        o.portas.splice(i >= 0 ? i + 1 : o.portas.length, 0, [b, 'o pacote de N horas: as peças cuja troca fecha com as horas e a mão de obra']);
+      }
+    } catch (e) { console.warn('[VNOVO542] sugestões', e); }
+    return VNOVO542.orig.lado.apply(this, arguments);
+  };
+}
+</script>
+<!-- ████ FIM PCM VNOVO542 ████ -->
 
 </body>
 </html>
