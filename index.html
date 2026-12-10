@@ -5949,6 +5949,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   que o PDF do campo tem desde o PCF V148: o banco passa a guardar os tres e a devolve-los. Linhas antigas alteradas: a secao 5.1 do
   renderPreventivaPdf (copia da do PCF; as horas vem do banco como numero, entao 0 aparece como "0 h"). Item sem os tres = PDF igual
   ao de antes. Sem chave (o dado ausente ja e o caminho antigo).
+  PCM VNOVO62 (partes 2 e 3) — 10/12/2026 — CATALOGO > PENDENCIAS: O TIPO "PECA NOVA DA MAQUINA" (ProperCare-backlog#62). SQL
+  PECA_MAQUINA_SUGESTAO roda ANTES (depois do ITENS_EXTRAS_PECA). Zero GAS. O item adicional do PCF que veio Trocada (ou com
+  referencia + intervalo) vira sugestao na fila: Conferir abre a linha no lugar, com Confirmar (cria a peca na maquina, ou atualiza a
+  ultima troca da que ja existe), Corrigir (a referencia busca na maquina, no catalogo e no Omie) e Recusar (com motivo). So admin,
+  PCM Completo e PCM Comercial veem e decidem; o banco confere de novo. Bloco VNOVO62 no fim do body; QUATRO linhas antigas no
+  bloco V338 (declaradas). Chave de volta: localStorage pcm_vNOVO62 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V406)</title>
 <meta name="app-build" content="PCM_V406" data-date="2026-12-09">
@@ -111122,6 +111128,7 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
                ['correcao', '✍ Correção sugerida'], ['maquina', '⚠ Marca ou modelo']];
   var S = { d: null, erro: '', tipoErro: '', carregando: false, ger: 0, tipo: '', busca: '', segurando: false, pend: false, tb: null, tSeg: null };
   V338.S = S;
+  V338.TIPOS = TIPOS;   /* PCM VNOVO62 (#62): linha inserida — outro bloco acrescenta um tipo (🔩 Peça nova da máquina) */
   function ls(k, v) {
     try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); }
     catch (e) { return null; }
@@ -111196,7 +111203,7 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
     if (S.tipo) p.tipo = S.tipo;
     if (S.busca) p.busca = S.busca;
     S.carregando = true; pintar();
-    return _v200Rpc('cad_pendencias', { p: p }, false).then(function (d) {
+    return (typeof V338.ler === 'function' ? V338.ler(p) : _v200Rpc('cad_pendencias', { p: p }, false)).then(function (d) {   /* PCM VNOVO62 (#62): linha mudada — a leitura pode juntar outra fila */
       if (g !== S.ger) return;
       S.carregando = false; S.erro = ''; S.tipoErro = '';
       S.d = d || {}; S.d.__lido = Date.now();
@@ -111228,6 +111235,7 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
     return '<span class="v338-dias' + (N(n) >= 7 ? ' velho' : '') + '">' + N(n) + '</span>';
   }
   function linha(x) {
+    if (V338.linhaDe && typeof V338.linhaDe[x.tipo] === 'function') return V338.linhaDe[x.tipo](x);   /* PCM VNOVO62 (#62): linha inserida */
     var dst = x.destino || {};
     return '<tr data-v338-k="' + esc(x.tipo + '|' + (x.chave == null ? '' : x.chave)) + '">' +
       '<td><span class="v338-tipo ' + esc(x.tipo) + '">' + esc(rotuloTipo(x.tipo)) + '</span></td>' +
@@ -111321,6 +111329,7 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
 
   // ═══ 4 · LEVAR À TELA QUE RESOLVE (cada destino pelo caminho que aquela tela já oferece) ═════════════════════════
   function ir(k, v) {
+    if (V338.irPara && typeof V338.irPara[k] === 'function') { V338.irPara[k](v); return; }   /* PCM VNOVO62 (#62): linha inserida */
     try {
       if (k === 'os') {
         if (window.R2A && typeof R2A.abrirOS === 'function') { R2A.abrirOS(v); return; }
@@ -129321,6 +129330,322 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
 })();
 </script>
 <!-- ████ FIM PCM V401 ████ -->
+
+<!-- ████ INICIO PCM VNOVO62 · CATÁLOGO › 🧹 PENDÊNCIAS: O TIPO "🔩 PEÇA NOVA DA MÁQUINA" (CONFIRMAR · CORRIGIR · RECUSAR) — ProperCare-backlog#62 ████ -->
+<style id="vNOVO62-css">
+/* PCM VNOVO62 · ProperCare-backlog#62 (partes 2–3) — o cartão que se abre na linha da 🧹 Pendências de cadastro */
+.v338-tipo.peca_maquina{background:#ECFDF3;border-color:#ABEFC6;color:#067647}
+tr.x62-aberta>td{background:#FCFCFD}
+.x62-cartao{border:1px solid #E4E7EC;border-radius:10px;background:#fff;padding:12px 14px;margin:2px 0 6px;white-space:normal}
+.x62-g{display:grid;grid-template-columns:2fr 2fr 1fr 1fr;gap:10px;align-items:start}
+.x62-g label{display:block;font-size:11.5px;font-weight:600;color:#475467;margin-bottom:3px}
+.x62-in{width:100%;box-sizing:border-box;border:1px solid #D0D5DD;border-radius:8px;padding:6px 9px;font-size:13px;min-height:34px;background:#F9FAFB;color:#1D2939}
+.x62-in:not([readonly]){background:#fff}
+.x62-in:focus{outline:2px solid #98A2B3;outline-offset:0}
+.x62-sel{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:600;border-radius:999px;padding:1px 8px;line-height:1.5}
+.x62-sel.ok{background:#ECFDF3;color:#067647;border:1px solid #ABEFC6}
+.x62-sel.id{background:#FFFAEB;color:#93370D;border:1px solid #FEDF89}
+.x62-res{margin-top:4px;border:1px solid #E4E7EC;border-radius:8px;background:#fff;display:flex;flex-direction:column}
+.x62-res:empty{display:none}
+.x62-op{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #F2F4F7;background:#fff;padding:6px 9px;font:13px var(--font-sans,Inter,system-ui,sans-serif);color:#1D2939;cursor:pointer}
+.x62-op:last-child{border-bottom:0}
+.x62-op small{display:block;color:#667085;font-size:11.5px}
+.x62-op:hover,.x62-op:focus-visible{background:#F9FAFB;outline:none}
+.x62-op.livre{color:#93370D}
+.x62-gr{font-size:11px;font-weight:700;color:#667085;padding:5px 9px 2px;text-transform:none}
+.x62-ev{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:12.5px;color:#475467}
+.x62-ev b{color:#1D2939;font-weight:600}
+.x62-ja{margin-top:10px;font-size:12.5px;color:#7A4A00;background:#FFFAEB;border:1px solid #FEDF89;border-radius:8px;padding:6px 10px}
+.x62-ja .v338-bt{margin-left:6px}
+.x62-msg{margin-top:10px;font-size:12.5px;color:#912018;background:#FEF3F2;border:1px solid #FDA29B;border-radius:8px;padding:6px 10px}
+.x62-bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.x62-bts .esp{flex:1}
+.v338-bt.x62-pri{background:#1D2939;border-color:#1D2939;color:#fff}
+.v338-bt.x62-pri:hover,.v338-bt.x62-pri:focus-visible{background:#344054;border-color:#344054}
+.v338-bt.x62-rec{color:#B42318;border-color:#FDA29B}
+.x62-recusa{margin-top:10px;border:1px solid #FDA29B;border-radius:8px;background:#FEF3F2;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.x62-recusa label{flex:1 1 320px;font-size:12px;font-weight:600;color:#912018}
+.x62-recusa textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px;min-height:52px;border:1px solid #FDA29B;border-radius:8px;padding:6px 9px;font:13px var(--font-sans,Inter,system-ui,sans-serif);resize:vertical}
+@media (max-width:900px){.x62-g{grid-template-columns:1fr 1fr}}
+</style>
+<script>
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO62 — 10/12/2026 — ProperCare-backlog#62, partes 2 e 3 (prévia aprovada em 10/12; decisões D1–D3 de 07/12).
+   SQL: PECA_MAQUINA_SUGESTAO (roda ANTES, depois do ITENS_EXTRAS_PECA da parte 0). Prefixo VNOVO62 / x62- / data-x62.
+   · Catálogo › 🧹 Pendências de cadastro (V338) ganha o tipo "🔩 Peça nova da máquina": o item adicional do PCF que veio "Trocada",
+     ou com referência + intervalo (D2). Uma linha por peça e máquina (a mesma peça em várias visitas junta) — rpc cad_peca_maquina_fila.
+   · "Conferir" abre a linha no lugar (cartão): nome, referência (✓ do catálogo/Omie/da máquina ou 🔎 a identificar), intervalo e última
+     troca, com a OS, as fotos e o técnico. ✔ Confirmar e criar a peça na máquina · ✏ Corrigir (libera os campos; a referência busca na
+     máquina, no catálogo e no Omie — rpc pc_extra_peca_buscar) · ✖ Recusar (pede o motivo). A máquina já tem a peça ⇒ o botão vira
+     "atualizar a última troca". Grava pela rpc cad_peca_maquina_decidir, que confere de novo quem pode (D3) e o que a pessoa VIU.
+   · Só admin, PCM Completo e PCM Comercial veem o tipo (o banco devolve pode=false para os outros). Nada entra na máquina sem a
+     confirmação (D1). Zero GAS.
+   · Linhas antigas: QUATRO no bloco V338, todas declaradas "PCM VNOVO62 (#62)": TIPOS exposto (V338.TIPOS), a leitura da fila pode
+     ser trocada (V338.ler), a linha de um tipo pode ser desenhada por outro bloco (V338.linhaDe) e o "Resolver" de um tipo pode ser
+     tratado por outro bloco (V338.irPara). Sem este bloco as quatro fazem o mesmo de antes.
+   Chave de volta: localStorage pcm_vNOVO62 = off (o tipo some da fila; nada mais muda).
+   ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO62) return;
+  var X = window.VNOVO62 = { versao: 'NOVO62', linhas: {}, podia: false, log: [],
+                             S: { aberta: '', ed: {}, enviando: false, tBusca: null, seqBusca: 0 } };
+  var TIPO = 'peca_maquina', ROT = '🔩 Peça nova da máquina';
+  var FONTE = { peca_maquina: 'peça desta máquina', catalogo: 'catálogo', produto_erp: 'Omie' };
+  function off() { try { return localStorage.getItem('pcm_vNOVO62') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  if (off() || !window.V338 || !Array.isArray(V338.TIPOS)) return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { X.log.push({ onde: onde, msg: String((e && e.message) || e), em: Date.now() }); if (X.log.length > 30) X.log.shift(); console.warn('[VNOVO62] ' + onde + ':', e && e.message); } catch (x) {} }
+  function toastSeguro(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function horas(v) { if (v === null || v === undefined || v === '') return ''; var n = Number(v); return isFinite(n) ? Math.round(n).toLocaleString('pt-BR') : String(v); }
+  function dataBR(s) { s = String(s || ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : s; }
+  function cssEsc(s) { try { return CSS.escape(s); } catch (e) { return String(s).replace(/["\\]/g, '\\$&'); } }
+  function horasDe(v) {   // o que a pessoa digitou ("5.735", "5735", "") → texto de inteiro ou '' (o banco confere de novo)
+    var s = String(v == null ? '' : v).trim().replace(/\s/g, ''); if (!s) return '';
+    if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    return s;
+  }
+  function pintar() { try { V338.pintar(); } catch (e) { nota(e, 'pintar'); } }
+  function reler() { try { V338.carregar(); } catch (e) { nota(e, 'reler'); } }
+
+  // ═══ 1 · O TIPO NA FILA (a leitura junta a fila do V338 e a desta peça) ═══════════════════════════════════════════════
+  if (!V338.TIPOS.some(function (t) { return t[0] === TIPO; })) V338.TIPOS.push([TIPO, ROT]);
+  function minha(p) {
+    return _v200Rpc('cad_peca_maquina_fila', { p: p }, false).then(function (r) { return r || {}; }, function (e) { return { __erro: e }; });
+  }
+  function juntar(a, b, so) {
+    var d = a || {};
+    d.pode = Object.assign({}, d.pode || {}); d.contagem = Object.assign({}, d.contagem || {}); d.cortado = Object.assign({}, d.cortado || {});
+    d.falhou = Array.isArray(d.falhou) ? d.falhou.slice() : [];
+    var lin = Array.isArray(d.linhas) ? d.linhas.slice() : [];
+    if (b && !b.__erro) {
+      X.podia = !!b.pode; d.pode[TIPO] = !!b.pode;
+      if (b.pode) {
+        d.contagem[TIPO] = Number(b.contagem) || 0;
+        d.contagem.todos = (Number(d.contagem.todos) || 0) + (Number(b.contagem) || 0);
+        if (b.cortado) d.cortado[TIPO] = true;
+      }
+    } else {
+      var e = b && b.__erro, c = e && e.v200;
+      // sem o SQL (ou sem acesso): o tipo simplesmente não aparece; o resto da fila segue igual
+      if (c === 'sem_sql' || c === 'acesso') { d.pode[TIPO] = false; nota(e, 'fila (o tipo ficou de fora)'); }
+      else { d.pode[TIPO] = X.podia; if (X.podia) d.falhou.push(TIPO); nota(e, 'fila'); }
+    }
+    var minhas = (b && !b.__erro && Array.isArray(b.linhas)) ? b.linhas : [];
+    X.linhas = {};
+    minhas.forEach(function (x) { X.linhas[x.chave] = x; });
+    if (so) { lin = minhas; d.cortado = {}; if (b && b.cortado) d.cortado[TIPO] = true; d.tipo = TIPO; d.max = (b && b.max) || d.max; }
+    else lin = lin.concat(minhas);
+    d.linhas = lin; d.n = lin.length;
+    if (X.S.aberta && !X.linhas[X.S.aberta]) X.S.aberta = '';   // a linha aberta saiu da fila (decidida por outra pessoa)
+    return d;
+  }
+  V338.ler = function (p) {
+    p = p || {};
+    var mp = {}; if (p.busca) mp.busca = p.busca;
+    if (p.tipo === TIPO) {
+      // a fila do V338 não conhece este tipo: pede só a contagem dela (max 1) para os chips; as linhas são todas daqui
+      var pa = { max: 1 }; if (p.busca) pa.busca = p.busca;
+      mp.max = p.max || 300;
+      return Promise.all([_v200Rpc('cad_pendencias', { p: pa }, false), minha(mp)]).then(function (r) { return juntar(r[0], r[1], true); });
+    }
+    if (p.tipo) mp.contar = true; else mp.max = p.max || 60;
+    return Promise.all([_v200Rpc('cad_pendencias', { p: p }, false), minha(mp)]).then(function (r) { return juntar(r[0], r[1], false); });
+  };
+
+  // ═══ 2 · A LINHA E O CARTÃO ═══════════════════════════════════════════════════════════════════════════════════════════
+  function ed(chave) {   // o estado do cartão: nasce do que o banco mandou; o digitado mora aqui (repintar não apaga)
+    var x = X.linhas[chave], pc = (x && x.peca) || {};
+    if (!X.S.ed[chave]) {
+      X.S.ed[chave] = { modo: 'ver', nome: pc.nome || '', ref: pc.ref || '', ref_id: pc.ref_id || '', ref_fonte: pc.ref_fonte || '',
+                        rotulo: pc.ref_rotulo || '', marca: pc.ref_marca || '', intervalo: pc.intervalo == null ? '' : String(pc.intervalo),
+                        ultima: pc.ultima_troca == null ? '' : String(pc.ultima_troca), nova: false, recusa: false, motivo: '', msg: '' };
+    }
+    return X.S.ed[chave];
+  }
+  function selo(e) {
+    if (e.ref_id && e.ref_fonte) return '<span class="x62-sel ok">✓ ' + esc(e.rotulo || e.ref) + (e.rotulo ? '' : ' <small>(' + esc(FONTE[e.ref_fonte] || e.ref_fonte) + ')</small>') + '</span>';
+    if (String(e.ref || '').trim()) return '<span class="x62-sel id">🔎 a identificar — ✏ Corrigir busca no catálogo e no Omie</span>';
+    return '<span class="x62-sel id">🔎 sem referência</span>';
+  }
+  function cartao(x) {
+    var pc = x.peca || {}, e = ed(x.chave), corr = e.modo === 'corrigir', ex = pc.existente, ro = corr ? '' : ' readonly';
+    var k = esc(x.chave), atualiza = !!(ex && !e.nova);
+    var h = '<div class="x62-cartao" data-x62-k="' + k + '"><div class="x62-g">' +
+      '<div><label>Nome da peça</label><input type="text" class="x62-in" data-x62f="nome" maxlength="200" value="' + esc(e.nome) + '"' + ro + ' autocomplete="off" name="x62_nome_nofill" data-lpignore="true" data-1p-ignore></div>' +
+      '<div><label>Referência</label><input type="text" class="x62-in" data-x62f="ref" maxlength="120" value="' + esc(e.ref) + '"' + ro +
+        ' autocomplete="off" name="x62_ref_nofill" data-lpignore="true" data-1p-ignore' + (corr ? ' placeholder="Buscar no catálogo e no Omie"' : '') + '>' +
+        selo(e) + (corr ? '<div class="x62-res" id="x62Res"></div>' : '') + '</div>' +
+      '<div><label>Intervalo (h)</label><input type="text" inputmode="numeric" class="x62-in" data-x62f="intervalo" maxlength="12" value="' + esc(corr ? e.intervalo : horas(e.intervalo)) + '"' + ro + ' autocomplete="off"></div>' +
+      '<div><label>Última troca (h)</label><input type="text" inputmode="numeric" class="x62-in" data-x62f="ultima" maxlength="12" value="' + esc(corr ? e.ultima : horas(e.ultima)) + '"' + ro + ' autocomplete="off"></div>' +
+      '</div><div class="x62-ev">' +
+      '<span>Do campo: <b>' + esc({ trocada: 'Trocada', ok: 'OK', nok: 'NOK', na: 'N.A.' }[pc.estado_campo] || 'sem estado') + '</b>' + (pc.visita_em ? ' em ' + esc(dataBR(pc.visita_em)) : '') + '</span>' +
+      (pc.os_numero ? '<span>OS <b>' + esc(pc.os_numero) + '</b></span>' : '') +
+      '<span>📷 <b>' + (Number(pc.fotos) || 0) + (Number(pc.fotos) === 1 ? ' foto' : ' fotos') + '</b></span>' +
+      (pc.tecnico ? '<span>Técnico: <b>' + esc(pc.tecnico) + '</b></span>' : '') +
+      (Number(pc.visitas) > 1 ? '<span><b>' + Number(pc.visitas) + ' visitas</b> com esta peça</span>' : '') + '</div>';
+    if (pc.maquina_existe === false) h += '<div class="x62-ja">A máquina desta sugestão não está no cadastro. Recuse, ou abra a OS para corrigir a máquina.</div>';
+    else if (ex) {
+      var exU = ex.ultima_troca, nu = Number(horasDe(e.ultima));
+      h += '<div class="x62-ja">' + (e.nova
+        ? 'Vai criar uma peça NOVA, separada de "' + esc(ex.part_name || ex.part_id) + '".<button type="button" class="v338-bt mini" data-x62="ja">Usar a que já existe</button>'
+        : 'Esta máquina já tem: <b>' + esc(ex.part_name || ex.part_id) + '</b>' + (ex.ref ? ' (ref. ' + esc(ex.ref) + ')' : '') +
+          (exU !== null && exU !== undefined && String(e.ultima) !== '' && Number(exU) >= nu
+            ? ' — a última troca dela (' + horas(exU) + ' h) já é igual ou mais nova: fica como está.'
+            : ' — confirmar atualiza a última troca' + (String(e.ultima) !== '' ? ' para ' + horas(e.ultima) + ' h' : '') + '.') +
+          '<button type="button" class="v338-bt mini" data-x62="nova">É outra peça — criar nova</button>') + '</div>';
+    }
+    if (e.msg) h += '<div class="x62-msg" role="alert">' + esc(e.msg) + '</div>';
+    var rot = atualiza ? (corr ? '✔ Salvar a correção e atualizar a peça' : '✔ Atualizar a última troca na peça da máquina')
+                       : (corr ? '✔ Salvar a correção e criar a peça' : '✔ Confirmar e criar a peça na máquina');
+    h += '<div class="x62-bts"><button type="button" class="v338-bt x62-pri" data-x62="confirmar"' + (pc.maquina_existe === false ? ' disabled title="A máquina não está no cadastro"' : '') + '>' + esc(rot) + '</button>' +
+      '<button type="button" class="v338-bt" data-x62="corrigir">' + (corr ? '↺ Desfazer a correção' : '✏ Corrigir') + '</button><span class="esp"></span>' +
+      (pc.os_numero ? '<button type="button" class="v338-bt mini" data-x62="os">Abrir a OS</button>' : '') +
+      '<button type="button" class="v338-bt x62-rec" data-x62="recusar">✖ Recusar</button></div>';
+    if (e.recusa) h += '<div class="x62-recusa"><label>Por que recusar? (fica na história da sugestão)<textarea data-x62f="motivo" maxlength="300">' + esc(e.motivo) + '</textarea></label>' +
+      '<button type="button" class="v338-bt x62-rec" data-x62="recusar_ok">✖ Recusar a sugestão</button><button type="button" class="v338-bt" data-x62="recusar_nao">Cancelar</button></div>';
+    return h + '</div>';
+  }
+  V338.linhaDe = V338.linhaDe || {};
+  V338.linhaDe[TIPO] = function (x) {
+    var ab = X.S.aberta === x.chave, k = esc(TIPO + '|' + x.chave);
+    var tr = '<tr data-v338-k="' + k + '"' + (ab ? ' class="x62-aberta"' : '') + '>' +
+      '<td><span class="v338-tipo ' + TIPO + '">' + esc(ROT) + '</span></td>' +
+      '<td><span class="v338-nome">' + esc(x.titulo || '—') + '</span>' + (x.sub ? '<span class="v338-sub">' + esc(x.sub) + '</span>' : '') + '</td>' +
+      '<td>' + esc(x.quem || '') + '</td>' +
+      '<td class="n" data-cfx-val="' + (x.dias === null || x.dias === undefined ? '-1' : Number(x.dias)) + '"><span class="v338-dias' + (Number(x.dias) >= 7 ? ' velho' : '') + '">' + (Number(x.dias) || 0) + '</span></td>' +
+      '<td class="acao"><button type="button" class="v338-bt mini" data-v338="ir" data-k="' + TIPO + '" data-v="' + esc(x.chave) + '" aria-expanded="' + ab + '">' + (ab ? 'Fechar' : 'Conferir') + '</button></td></tr>';
+    if (ab) tr += '<tr class="x62-aberta" data-v338-k="' + k + '|cartao"><td colspan="5">' + cartao(x) + '</td></tr>';
+    return tr;
+  };
+  V338.irPara = V338.irPara || {};
+  V338.irPara[TIPO] = function (chave) {
+    X.S.aberta = X.S.aberta === chave ? '' : chave;
+    if (X.S.aberta) { var e = ed(chave); e.msg = ''; }
+    pintar();
+    if (X.S.aberta) setTimeout(function () {
+      try { var c = document.querySelector('#viewV338Pendencias [data-x62-k="' + cssEsc(chave) + '"]'); if (c) c.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }, 0);
+  };
+
+  // ═══ 3 · A BUSCA DA REFERÊNCIA (✏ Corrigir) — a MESMA do campo (rpc pc_extra_peca_buscar) ════════════════════════════
+  function pintarRes(chave, ops, txt, dica) {
+    var box = document.getElementById('x62Res'); if (!box) return;
+    var h = '', g = function (t, l) { if (!l.length) return; h += '<div class="x62-gr">' + t + '</div>' + l.map(function (o) {
+      var sub = [];
+      if (o.codigo && String(o.codigo) !== String(o.descricao)) sub.push('ref. ' + o.codigo);
+      sub.push(o.fonte === 'produto_erp' ? 'Omie ' + o.ref_id : (FONTE[o.fonte] || o.de || ''));
+      if (o.intervalo) sub.push('troca a cada ' + horas(o.intervalo) + ' h');
+      return '<button type="button" class="x62-op" data-x62="op" data-i="' + ops.indexOf(o) + '">' + esc(o.descricao || o.codigo) + '<small>' + esc(sub.filter(Boolean).join(' · ')) + '</small></button>';
+    }).join(''); };
+    g('Desta máquina', ops.filter(function (o) { return o.fonte === 'peca_maquina'; }));
+    g('Catálogo e Omie', ops.filter(function (o) { return o.fonte !== 'peca_maquina'; }));
+    if (String(txt || '').trim()) h += '<button type="button" class="x62-op livre" data-x62="livre">🔎 Não achei — deixar "' + esc(String(txt).trim()) + '" a identificar</button>';
+    if (dica) h += '<div class="x62-gr">' + esc(dica) + '</div>';
+    box.__ops = ops;
+    box.innerHTML = h;
+  }
+  function buscar(chave, txt) {
+    var seq = ++X.S.seqBusca, x = X.linhas[chave], mid = x && x.peca && x.peca.machine_id;
+    if (String(txt || '').trim().length < 2) { pintarRes(chave, [], '', ''); return; }
+    pintarRes(chave, [], '', 'Buscando…');
+    _v200Rpc('pc_extra_peca_buscar', { p: { maquina_id: mid || null, texto: String(txt).trim(), limite: 8 } }, false).then(function (r) {
+      if (seq !== X.S.seqBusca) return;
+      var ops = (r && Array.isArray(r.opcoes)) ? r.opcoes : [];
+      pintarRes(chave, ops, txt, ops.length ? '' : 'Nada na máquina, no catálogo nem no Omie com esse texto.');
+    }, function (e) { if (seq !== X.S.seqBusca) return; nota(e, 'busca'); pintarRes(chave, [], txt, e && e.v200 === 'rede' ? 'Sem conexão — a busca não respondeu.' : 'A busca falhou — tente de novo.'); });
+  }
+
+  // ═══ 4 · A DECISÃO (o banco confere quem pode e o que a pessoa viu) ═══════════════════════════════════════════════════
+  function decidir(chave, acao, bt) {
+    if (X.S.enviando || (bt && bt.getAttribute('data-pcm-enviando'))) return;
+    var x = X.linhas[chave], e = ed(chave), pc = (x && x.peca) || {};
+    if (!x) { reler(); return; }
+    if (acao === 'recusar' && String(e.motivo || '').trim().length < 3) { e.msg = 'Diga em poucas palavras por que recusa.'; pintar(); return; }
+    var corr = e.modo === 'corrigir' && (e.nome !== (pc.nome || '') || e.ref !== (pc.ref || '') || e.ref_id !== (pc.ref_id || '') ||
+               horasDe(e.intervalo) !== (pc.intervalo == null ? '' : String(pc.intervalo)) || horasDe(e.ultima) !== (pc.ultima_troca == null ? '' : String(pc.ultima_troca)));
+    var p = { chave: chave, assin: pc.assin, acao: acao };
+    if (acao === 'recusar') p.motivo = String(e.motivo || '').trim();
+    else {
+      p.corrigida = corr;
+      p.peca = { nome: String(e.nome || '').trim(), ref: String(e.ref || '').trim(), ref_id: e.ref_id || '', ref_fonte: e.ref_id ? (e.ref_fonte || '') : '',
+                 marca: e.marca || '', intervalo: horasDe(e.intervalo), ultima_troca: horasDe(e.ultima) };
+      if (pc.existente && !e.nova) p.part_id = pc.existente.part_id;
+    }
+    X.S.enviando = true;
+    var rot0 = bt ? bt.innerHTML : '';
+    if (bt) { bt.disabled = true; bt.setAttribute('data-pcm-enviando', '1'); bt.innerHTML = '<span class="v338-gira"></span> Gravando…'; }
+    e.msg = '';
+    return _v200Rpc('cad_peca_maquina_decidir', { p: p }, true).then(function (r) {
+      X.S.enviando = false;
+      delete X.S.ed[chave]; X.S.aberta = '';
+      toastSeguro(acao === 'recusar' ? 'Sugestão recusada.' : (r && r.criada ? '✔ Peça criada na máquina.'
+                  : (r && r.mantida ? 'A máquina já tinha uma troca mais nova — a peça ficou como estava.' : '✔ Peça da máquina atualizada.')), 'success');
+      reler();
+    }, function (err) {
+      X.S.enviando = false;
+      var m = String((err && err.message) || 'A decisão não foi gravada. Tente de novo.');
+      nota(err, 'decidir');
+      if (bt && bt.isConnected) { bt.disabled = false; bt.removeAttribute('data-pcm-enviando'); bt.innerHTML = rot0; }
+      if (/enquanto você conferia|já foi decidida|atualize a fila/i.test(m)) { toastSeguro(m.replace(/^NÃO foi gravada:\s*/, ''), 'warning'); delete X.S.ed[chave]; reler(); return; }
+      e.msg = m; pintar();
+    });
+  }
+
+  // ═══ 5 · OS GESTOS (delegados na janela: o V338 repinta o corpo) ═════════════════════════════════════════════════════
+  function chaveDe(el) { var c = el && el.closest && el.closest('[data-x62-k]'); return c ? c.getAttribute('data-x62-k') : ''; }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-x62]'); if (!b || !b.closest('#viewV338Pendencias')) return;
+    var chave = chaveDe(b); if (!chave || !X.linhas[chave]) return;
+    var a = b.getAttribute('data-x62'), e = ed(chave);
+    ev.stopPropagation();
+    if (a === 'confirmar') { decidir(chave, 'confirmar', b); return; }
+    if (a === 'recusar') { e.recusa = !e.recusa; e.msg = ''; pintar(); if (e.recusa) setTimeout(function () { var t = document.querySelector('#viewV338Pendencias [data-x62-k="' + cssEsc(chave) + '"] [data-x62f="motivo"]'); if (t) try { t.focus({ preventScroll: true }); } catch (x) {} }, 0); return; }
+    if (a === 'recusar_nao') { e.recusa = false; e.motivo = ''; e.msg = ''; pintar(); return; }
+    if (a === 'recusar_ok') { decidir(chave, 'recusar', b); return; }
+    if (a === 'corrigir') {
+      if (e.modo === 'corrigir') { delete X.S.ed[chave]; ed(chave); }
+      else { e.modo = 'corrigir'; e.intervalo = horasDe(e.intervalo); e.ultima = horasDe(e.ultima); }
+      pintar(); return;
+    }
+    if (a === 'nova') { e.nova = true; pintar(); return; }
+    if (a === 'ja') { e.nova = false; pintar(); return; }
+    if (a === 'os') {
+      var n = X.linhas[chave].peca && X.linhas[chave].peca.os_numero;
+      try { if (window.R2A && typeof R2A.abrirOS === 'function') R2A.abrirOS(n); else location.hash = '#os/' + encodeURIComponent(n); } catch (x) { toastSeguro('A OS não abriu. Procure ' + n + ' em Ordens de serviço.', 'error'); }
+      return;
+    }
+    if (a === 'op') {
+      var box = b.closest('.x62-res'), o = box && box.__ops ? box.__ops[parseInt(b.getAttribute('data-i'), 10)] : null; if (!o) return;
+      e.ref = String(o.codigo || o.descricao || o.ref_id || ''); e.ref_id = String(o.ref_id || ''); e.ref_fonte = String(o.fonte || '');
+      e.rotulo = [o.descricao, o.fonte === 'produto_erp' ? 'Omie ' + o.ref_id : FONTE[o.fonte]].filter(Boolean).join(' · ');
+      e.marca = o.marca || '';
+      if (!String(e.nome || '').trim()) e.nome = o.descricao || '';
+      if (!String(e.intervalo || '').trim() && o.intervalo) e.intervalo = String(o.intervalo);
+      pintar(); return;
+    }
+    if (a === 'livre') { e.ref_id = ''; e.ref_fonte = ''; e.rotulo = ''; e.marca = ''; pintar(); return; }
+  }, false);
+  document.addEventListener('input', function (ev) {
+    var el = ev.target, f = el && el.getAttribute && el.getAttribute('data-x62f'); if (!f || !el.closest('#viewV338Pendencias')) return;
+    var chave = chaveDe(el); if (!chave || !X.linhas[chave]) return;
+    var e = ed(chave), v = String(el.value || '');
+    if (f === 'motivo') { e.motivo = v; return; }
+    if (e.modo !== 'corrigir') return;
+    e[f] = v;
+    if (f === 'ref') {
+      if (e.ref_id) { e.ref_id = ''; e.ref_fonte = ''; e.rotulo = ''; e.marca = '';
+        var s = el.parentNode && el.parentNode.querySelector('.x62-sel'); if (s) s.outerHTML = selo(e); }
+      clearTimeout(X.S.tBusca); X.S.tBusca = setTimeout(function () { buscar(chave, v); }, 300);
+    }
+  }, false);
+
+  // ═══ 6 · LIGAR: se a fila já está na tela, relê com o tipo novo ═══════════════════════════════════════════════════════
+  try { if (typeof currentView === 'string' && currentView === 'v338Pendencias') reler(); } catch (e) {}
+})();
+</script>
+<!-- ████ FIM PCM VNOVO62 ████ -->
 
 </body>
 </html>
