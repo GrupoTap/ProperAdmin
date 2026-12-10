@@ -5944,6 +5944,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   linhas ARQUIVADAS das tarefas (geracoes antigas do roteiro): 38 na lista, 1 na faixa, e o "Dispensar todas" so alcancava 1. A
   funcao listarPresasOsEncerrada do motor recebe a MESMA linha do GAS (pula Ativo ARQUIVADO/NAO). Unica linha do motor mudada; BUILD
   igual. Sem chave (e conserto de contagem).
+  PCM VNOVO534 — 09/12/2026 — O ACEITE SO TERMINA COM A REQUISICAO: ENVIAR A COMPRAS OU NAO PRECISA DE PECAS
+  (ProperCare-backlog#534; #531 parte 4, passagem P6, decisao D3 de 09/12). Registrado o aceite com peca a comprar, a janela
+  Requisitar pecas (V324) abre pre-preenchida e so fecha com Enviar a Compras ou Nao precisa de pecas (gravado: quem e quando,
+  com desfazer). Sem escolha, o proximo passo da oportunidade e "requisitar as pecas" no quadro, na lista e na gaveta. Saem a
+  oferta de 10 min (V299) e o aviso de +24 h do Inicio (V324); ficam a faixa da gaveta e a aba Sem requisicao de Compras.
+  Precisa do SQL COM_REQ_ESCOLHA (roda ANTES). Chave de volta: localStorage pcm_vNOVO534 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V406)</title>
 <meta name="app-build" content="PCM_V406" data-date="2026-12-09">
@@ -97404,8 +97410,7 @@ var V295 = window.V295 = { versao: 'PCM_V295', of: { rol: {}, escritas: 0, h: 0,
       '<span class="v299-acoes">' + (x.fase === 'aceita' ? '<button type="button" class="v299-btn pri" data-v299="separar" data-pw-off="1">📥 Requisitar peças</button>' : '') +
       (x.fase === 'aceita' && C.pc ? '<button type="button" class="v299-btn" data-v299="compras" data-pw-off="1">🛒 Pedidos</button>' : '') +
       '<button type="button" class="v299-btn" data-v299="reler" data-pw-off="1" title="Ler de novo o estoque desta oportunidade">↻</button></span></div>';
-    if (x.fase === 'aceita' && V299.oferta && V299.oferta[id] && Date.now() - V299.oferta[id] < 600000)
-      h += '<div class="v299-oferta">✅ Proposta aceita. Requisitar as peças que faltam? <button type="button" class="v299-btn pri" data-v299="separar" data-pw-off="1">📥 Requisitar peças</button></div>';
+    /* PCM VNOVO534 (ProperCare-backlog#534, D3): a oferta de 10 min depois do aceite saiu — o aceite abre a requisição */
     if (!f.ok) h += '<div class="v299-aviso">' + E(fonteAviso(f)) + '</div>';
     else h += '<div class="v299-bh" style="background:#fff;border-bottom:1px solid #F2F4F7;padding:6px 12px"><span class="v299-sub">' + E(T(x.texto)) + ' · ' + E(fonteRot(f)) +
       (x.custo_comprar != null && N(x.custo_comprar) > 0 ? ' · ' + E(RS(x.custo_comprar)) + ' estimado a comprar (interno)' : '') + (f.nota ? ' · ' + E(f.nota) : '') + '</span></div>';
@@ -103927,14 +103932,15 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     }
     return el;
   }
-  async function abrirJ(card, volta) {
+  async function abrirJ(card, volta, pre) {   /* PCM VNOVO534: pre = { aceite: true, d: <com_req_card já lido> } — a janela do aceite */
     if (!card) return;
     try { if (volta === 'card' && typeof _v200Fechar === 'function') _v200Fechar(); } catch (e) {}   // nunca janela sobre janela
     try { if (typeof V238 !== 'undefined' && V238.ov && typeof _v238Fechar === 'function') { V238.ov.volta = ''; _v238Fechar(true); } } catch (e) {}   // a volta é desta janela
     var raiz = raizJ();
     V324.J = { card: card, volta: volta || '', d: null, carregando: true, erro: '', ui: { marc: {}, qtd: {}, pa: null, urg: false, rec: '', mexeu: false, conf: false }, uid: null, cancelar: null, msg: null, ger: (V324.J ? V324.J.ger : 0) + 1 };
     raiz.hidden = false; document.body.style.overflow = 'hidden';
-    pintarJ(); await carregarJ();
+    if (pre && pre.aceite) V324.J.aceite = true;   /* PCM VNOVO534 (ProperCare-backlog#534): só fecha com a escolha */
+    if (pre && pre.d) { V324.J.d = pre.d; V324.J.carregando = false; prencher(V324.J); pintarJ(); } else { pintarJ(); await carregarJ(); }   /* PCM VNOVO534: o aceite já leu */
     try { document.getElementById('v324Jan').focus({ preventScroll: true }); } catch (e) {}
   }
   V324.abrir = abrirJ;
@@ -103957,8 +103963,18 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   function livre(l) { return l.pode && !l.req && !l.pedido; }
   function marcadas(J) { return ((J.d && J.d.linhas) || []).filter(function (l) { return livre(l) && J.ui.marc[l.id]; }); }
   function sujoJ() { var J = V324.J; return !!(J && J.ui.mexeu); }
+  function travadoJ(J) {   /* PCM VNOVO534 (ProperCare-backlog#534, D3): a janela do aceite só fecha com 📥 Enviar a Compras ou "Não precisa de peças" */
+    if (!J || !J.aceite || J.liberado || J.erro || (window.VNOVO534 && VNOVO534.off())) return false;
+    var d = J.d; if (!d) return true;
+    return !!(d.card && d.card.aberta) && N(d.a_requisitar) > 0 && !d.dispensa;
+  }
+  V324.travadoJ = function () { return travadoJ(V324.J); };
   function fecharJ(forcar) {
     var J = V324.J; if (!J) return;
+    if (travadoJ(J)) {   /* PCM VNOVO534: o aceite não termina sem a escolha (✕, Esc, fundo, Abrir a fila) */
+      J.ui.conf = false; J.msg = { erro: true, txt: 'Para terminar o aceite: <b>📥 Enviar a Compras</b> ou <b>Não precisa de peças</b>.' };
+      pintarJ(); try { var jn = document.getElementById('v324Ov'); if (jn) jn.scrollTop = 0; } catch (e) {} return;
+    }
     if (!forcar && sujoJ()) { J.ui.conf = true; return pintarJ(); }   // janela MEXIDA não fecha calada
     var volta = J.volta, card = J.card, foco = J.foco;
     V324.J = null;
@@ -103980,6 +103996,8 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (J.carregando && !d) { jan.innerHTML = h + '<div class="v324-esq"></div><div class="v324-esq"></div>'; return; }
     if (J.erro) { jan.innerHTML = h + '<div class="v324-aviso erro">' + E(J.erro) + ' <button type="button" class="v324-bt mini" data-v324="jReler">Tentar de novo</button></div>'; return; }
     var ls = (d && d.linhas) || [];
+    if (travadoJ(J)) h += '<div class="v324-aviso" data-vnovo534="escolha">✅ Aceite registrado. Para terminar: confira as peças e <b>📥 Enviar a Compras</b>, ou <b>Não precisa de peças</b>.</div>';   /* PCM VNOVO534 */
+    if (d && d.dispensa) h += '<div class="v324-aviso ok" data-vnovo534="dispensa">✔ Não precisa de peças — ' + E(d.dispensa.por_nome || d.dispensa.por || '') + ', ' + E(_v324Data(d.dispensa.em)) + '. ' + '<button type="button" class="v324-bt mini" data-v324="jDesfazer" data-pw-off="1">↺ Desfazer</button></div>';   /* PCM VNOVO534 */
     if (d.aviso && d.aviso.atrasada) h += '<div class="v324-aviso erro">⚠ Proposta aceita há ' + E(horas(d.aviso.horas)) + ' e ainda sem requisição — Compras não sabe que precisa comprar.</div>';
     if (!c.aberta) h += '<div class="v324-aviso">Esta oportunidade está fechada (perdida ou concluída): não se requisita peça para ela.</div>';
     if (!ls.length) h += '<div class="v324-vazio">Esta oportunidade não tem proposta aceita com peça. A requisição nasce do aceite.</div>';
@@ -104004,7 +104022,8 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
           '<label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-v324c="urg"' + (J.ui.urg ? ' checked' : '') + '> ⚡ urgente</label></div>' +
           '<label style="display:block;margin:8px 0 3px;font-size:12.5px">Recado ao comprador (opcional)</label><textarea data-v324c="rec" data-v324f="rec" maxlength="300" placeholder="ex.: cliente parado, comprar do fornecedor X">' + E(J.ui.rec) + '</textarea>' +
           '<div class="v324-lin"><button type="button" class="v324-bt pri" data-v324="jEnviar" data-pw-off="1"' + (marc.length ? '' : ' disabled title="marque as peças"') + '>📥 Enviar a Compras (' + marc.length + (marc.length === 1 ? ' peça' : ' peças') + ')</button>' +
-          '<small style="color:#475467">Sem envio em ' + E(d.horas || 24) + ' h a proposta aceita vira "⚠ peças não requisitadas" na oportunidade e no Início.</small></div>';
+          (N(d.a_requisitar) > 0 && !d.dispensa ? '<button type="button" class="v324-bt" data-v324="jDispensar" data-pw-off="1" title="Fica registrado com o seu nome; dá para desfazer">' +   /* PCM VNOVO534 */
+            ((d.requisicoes || []).some(function (r) { return r.estado === 'enviada'; }) ? 'Não precisa das outras' : 'Não precisa de peças') + '</button>' : '') + '</div>';
       }
     }
     var rq = (d && d.requisicoes) || [];
@@ -104044,6 +104063,18 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       V324.iniEm = 0; try { delete V238.res[J.card]; } catch (e) {}
       pintarJ();
     } catch (e) { if (V324.J !== J) return; J.msg = { erro: true, txt: E(msgErro(e)) }; pintarJ(); }
+  }
+  async function dispensarJ(desf) {   /* PCM VNOVO534 (ProperCare-backlog#534): "Não precisa de peças" (com quem e quando) e o desfazer */
+    var J = V324.J; if (!J || !J.d) return;
+    try {
+      var r = await rpc('com_req_dispensar', { p: { card: J.card, desfazer: !!desf } }, true);
+      if (V324.J !== J) return;
+      J.d = r.dados || J.d; prencher(J); J.ui.mexeu = false; J.ui.conf = false; J.uid = null;
+      V324.iniEm = 0; try { delete V238.res[J.card]; } catch (e) {}
+      if (!desf && J.aceite) { J.liberado = true; aviso('Aceite concluído: não precisa de peças (registrado com o seu nome).', 'success'); return fecharJ(true); }
+      J.msg = { txt: desf ? 'Desfeito: as peças voltam a esperar a requisição.' : 'Registrado: não precisa de peças.' };
+      pintarJ();
+    } catch (e) { if (V324.J !== J) return; if (e && e.v200 === 'sem_sql') J.liberado = true; J.msg = { erro: true, txt: E(msgErro(e)) }; pintarJ(); }   /* sem o SQL: não prende */
   }
   async function cancelarItem(id) {
     var J = V324.J; if (!J) return;
@@ -104241,7 +104272,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   }
 
   // ═══ 3 · OUVINTES (um para a fila, um para a janela) ═════════════════════════════════════════════════════
-  var ESCRITAS = ['jEnviar', 'jCancOk', 'gerarOk', 'fornPick', 'fornLivre', 'fornLimpar', 'reverOk'];
+  var ESCRITAS = ['jEnviar', 'jCancOk', 'gerarOk', 'fornPick', 'fornLivre', 'fornLimpar', 'reverOk', 'jDispensar', 'jDesfazer'];   /* PCM VNOVO534: + os dois */
   document.addEventListener('click', async function (ev) {
     var bt = ev.target && ev.target.closest && ev.target.closest('[data-v324]'); if (!bt) return;
     if (!bt.closest('#viewRequisicoes, #v324Ov, .v218-cards, #viewInicio, [data-v324ini], #v200ModalBody, #v238Ov')) return;
@@ -104253,12 +104284,13 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       var J = V324.J, id = bt.getAttribute('data-id');
       if (a === 'abrirReq') { var de = bt.closest('#viewRequisicoes') ? 'fila' : bt.closest('#v200ModalBody') ? 'card' : bt.closest('#v238Ov') ? 'compras' : 'inicio'; return void abrirJ(bt.getAttribute('data-card'), de); }
       if (a === 'iniFila') { try { if (typeof V238 !== 'undefined' && V238.ov) { V238.ov.volta = ''; _v238Fechar(true); } } catch (e) {} showView('requisicoes'); return; }
-      if (a === 'irFila') { fecharJ(true); showView('requisicoes'); return; }
+      if (a === 'irFila') { fecharJ(true); if (V324.J) return; showView('requisicoes'); return; }   /* PCM VNOVO534: a janela do aceite segura */
       if (a === 'jFechar') return fecharJ(false);
       if (a === 'jDescartar') return fecharJ(true);
       if (a === 'jVoltar') { if (J) { J.ui.conf = false; pintarJ(); } return; }
       if (a === 'jReler') return void carregarJ();
       if (a === 'jEnviar') return void await enviarJ();
+      if (a === 'jDispensar' || a === 'jDesfazer') return void await dispensarJ(a === 'jDesfazer');   /* PCM VNOVO534 */
       if (a === 'jCancAbrir') { if (J) { J.cancelar = id; J.cmot = ''; pintarJ(); var f = document.querySelector('#v324Jan [data-v324f="cmot"]'); if (f) f.focus(); } return; }
       if (a === 'jCancNao') { if (J) { J.cancelar = null; pintarJ(); } return; }
       if (a === 'jCancOk') return void await cancelarItem(id);
@@ -104320,10 +104352,10 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       if (velha) { if (!trocar) return; velha.remove(); }
       if (!r || !r.pode || !r.req) return;
       var q = r.req, n = N(q.a_requisitar), env = N(q.enviadas);
-      if (!n && !env) return;
+      if (!n && !env && !q.dispensa) return;   /* PCM VNOVO534: o "não precisa" também aparece */
       var h = '<div class="v324-sec' + (n ? '' : ' ok') + '" id="v324Sec"><span>📥 <b>Requisição</b> · ' +
         (n ? n + ' peça' + (n > 1 ? 's' : '') + ' aceita' + (n > 1 ? 's' : '') + ' para comprar ainda sem requisição' + (q.atrasada ? ' — <b style="color:#B42318">⚠ há ' + E(horas(q.horas)) + '</b>' : '')
-           : '✅ requisitado a Compras (' + env + ')') + '</span>' +
+           : (env ? '✅ requisitado a Compras (' + env + ')' : '') + (q.dispensa ? (env ? ' · ' : '') + '✔ não precisa de peças (' + E(q.dispensa.por_nome || q.dispensa.por || '') + ', ' + E(_v324Data(q.dispensa.em)) + ')' : '')) + '</span>' +   /* PCM VNOVO534 */
         '<button type="button" class="btn btn-secondary btn-sm" data-v324="abrirReq" data-card="' + E(o.id) + '" data-pw-off="1">📥 ' + (n ? 'Requisitar peças' : 'Ver a requisição') + '</button></div>';
       var alvo = body.querySelector('#v238Sec');
       if (alvo) alvo.insertAdjacentHTML('afterend', h);
@@ -104418,7 +104450,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       .then(function (x) { V324.iniVoo = null; return x; });
     return V324.iniVoo;
   }
-  function temIni(r) { return r && r.pode && (N(r.nao_requisitadas_n) > 0 || N(r.a_comprar) > 0 || N(r.atrasados) > 0 || N(r.a_rever) > 0); }
+  function temIni(r) { return r && r.pode && (N(r.a_comprar) > 0 || N(r.atrasados) > 0 || N(r.a_rever) > 0); }   /* PCM VNOVO534: sem o aviso de +24 h */
   if (typeof _v218Cards === 'function') {
     V324.orig.cards = _v218Cards;
     // ⚠ SOBRESCREVE _v218Cards
@@ -104434,10 +104466,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
             if (N(r.a_rever)) partes.push(N(r.a_rever) + ' a rever');
             bts = '<button type="button" class="v324-bt pri" data-v324="iniFila">📥 Abrir a fila de Compras</button>';
           }
-          if (N(r.nao_requisitadas_n)) {
-            partes.push('⚠ ' + N(r.nao_requisitadas_n) + ' oportunidade' + (N(r.nao_requisitadas_n) > 1 ? 's' : '') + (r.comprador ? '' : ' sua' + (N(r.nao_requisitadas_n) > 1 ? 's' : '')) + ' com proposta aceita sem requisição há mais de ' + N(r.horas || 24) + ' h');
-            if (!r.comprador) bts += (r.nao_requisitadas || []).slice(0, 3).map(function (x) { return '<button type="button" class="v324-bt pri" data-v324="abrirReq" data-card="' + E(x.card) + '">📥 Requisitar · ' + E(x.card) + (x.cliente ? ' · ' + E(x.cliente) : '') + '</button>'; }).join(' ');
-          }
+          /* PCM VNOVO534 (ProperCare-backlog#534, D3): o "⚠ sem requisição há mais de 24 h" saiu do Início — o aceite abre a requisição */
           if (partes.length) {
             out.push({ k: 'req:' + N(r.a_comprar) + ':' + N(r.nao_requisitadas_n) + ':' + N(r.atrasados) + ':' + N(r.a_rever), g: 'req', ordem: 1.65, t: 0,
                        html: '<div class="v218-cab" data-v324ini="1"><span class="v218-tp">Compras</span><span>' + E(partes.join(' · ')) + '</span></div>' +
@@ -129307,6 +129336,156 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
 })();
 </script>
 <!-- ████ FIM PCM V401 ████ -->
+<!-- ████ INICIO PCM VNOVO534 · 📥 O ACEITE SÓ TERMINA COM A REQUISIÇÃO: ENVIAR A COMPRAS OU NÃO PRECISA DE PEÇAS (ProperCare-backlog#534) ████ -->
+<script>
+/* ════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO534 — 09/12/2026 — 📥 O ACEITE SÓ TERMINA COM A REQUISIÇÃO (ProperCare-backlog#534; #531 parte 4, passagem P6, D3).
+   Prefixo VNOVO534 / data-vnovo534. Precisa do SQL COM_REQ_ESCOLHA (com_req_dispensar, com_req_pendentes, "dispensa" no com_req_card).
+   1 · Registrou o aceite (crm_aceite_registrar, qualquer formulário) e a proposta aceita tem peça a comprar ainda sem requisição: a
+       janela 📥 Requisitar peças (V324) abre já pré-preenchida, em modo aceite — ela só fecha com 📥 Enviar a Compras ou "Não precisa
+       de peças" (gravado no banco com quem e quando; dá para desfazer). Sem peça a comprar, o aceite termina como antes.
+   2 · Enquanto ninguém escolhe, o próximo passo da oportunidade (coluna Aprovada ou Em execução) é "requisitar as peças": no cartão e
+       na lista do quadro do Comercial e no "Para andar" da gaveta, com o atalho 📥 Requisitar peças. A lista vem do banco
+       (com_req_pendentes, a régua do aviso: vale também para o aceite pelo Portal) numa chamada, depois do quadro, e se relê depois de
+       aceite, requisição, cancelamento ou "não precisa".
+   3 · Os avisos repetidos saem (nos blocos deles, marcados VNOVO534): a oferta de 10 min do V299 e o "sem requisição há +24 h" do
+       Início (V324). Ficam a faixa 📥 Requisição da gaveta e a aba ⚠ Sem requisição de Compras.
+   Chamadas: o quadro = +1 em 2º plano (com_req_pendentes, guardada 60 s) · o aceite = +1 (com_req_card; a janela usa a mesma leitura).
+   Sem o SQL: nada muda (a janela não abre, o próximo passo fica o do banco). Chave de volta: localStorage pcm_vNOVO534 = off.
+   ════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO534) return;
+  var U = window.VNOVO534 = { pend: null, em: 0, voo: null, semSql: false, fila: null, abrindo: 0, ger: 0, orig: {} };
+  var PASSO = 'requisitar as peças';
+  function off() { try { return localStorage.getItem('pcm_vNOVO534') === 'off'; } catch (e) { return false; } }
+  function off324() { try { return localStorage.getItem('pcm_v324') === 'off'; } catch (e) { return false; } }
+  function N(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+  function vista() { try { return typeof currentView !== 'undefined' ? currentView : ''; } catch (e) { return ''; } }
+  U.off = off;
+
+  // ═══ 1 · a lista dos cards que esperam a escolha (com_req_pendentes) ════════════════════════════════════════════
+  function ler(forcar) {
+    if (off() || U.semSql || typeof _v200Rpc !== 'function') return Promise.resolve(U.pend);
+    if (U.voo) return forcar ? U.voo.then(function () { return ler(true); }) : U.voo;   // depois de gravar, a leitura em voo é velha
+    if (!forcar && U.pend && Date.now() - U.em < 60000) return Promise.resolve(U.pend);
+    var g = ++U.ger;
+    U.voo = _v200Rpc('com_req_pendentes', {}).then(function (r) {
+      if (g !== U.ger) return U.pend;
+      var m = {}; ((r && r.cards) || []).forEach(function (x) { if (x && x.card) m[x.card] = { n: N(x.n), desde: x.desde }; });
+      U.pend = m; U.em = Date.now(); return m;
+    }, function (e) {
+      if (e && (e.v200 === 'sem_sql' || e.v200 === 'acesso' || e.v200 === '42501')) U.semSql = true;   // sem o SQL ou sem acesso: desiste na sessão
+      U.em = Date.now(); return U.pend;
+    }).then(function (x) { U.voo = null; return x; });
+    return U.voo;
+  }
+  U.ler = ler;
+  function pendente(id) { return !off() && !!(U.pend && id && U.pend[id]); }
+  U.pendente = pendente;
+
+  // ═══ 2 · o próximo passo: "requisitar as peças" (Aprovada e Em execução), ANTES de pintar (nada pisca) ════════════════
+  function trocar(o, col) {   // o = card do quadro ou estado da gaveta; guarda a falta do banco para voltar
+    if (!o) return false;
+    var antes = o.falta, quer = pendente(o.id || o.__id534) && (col === 6 || col === 7);
+    if (quer) { if (!('__f534' in o)) o.__f534 = o.falta; o.falta = PASSO; }
+    else if ('__f534' in o) { o.falta = o.__f534; delete o.__f534; }
+    return antes !== o.falta;
+  }
+  function ajustarQuadro() {
+    var cs = (typeof _v200 !== 'undefined' && _v200.q && _v200.q.cards) || [], mudou = false;
+    cs.forEach(function (c) { if (trocar(c, Number(c.coluna || 0))) mudou = true; });
+    return mudou;
+  }
+  function ajustarCard() {
+    var M = typeof _v200 !== 'undefined' ? _v200.modal : null;
+    if (!M || M.tipo !== 'card' || !M.d || !M.d.card || !M.d.estado) return false;
+    var e = M.d.estado; e.__id534 = M.d.card.id;
+    var aberta = !M.d.card.perdida_em && !M.d.card.fechada_em;
+    return trocar(e, aberta ? Number(e.coluna || 0) : 0);
+  }
+  if (typeof window._v200Pintar === 'function') {
+    U.orig.pintar = window._v200Pintar;
+    window._v200Pintar = function () { try { ajustarQuadro(); } catch (e) {} return U.orig.pintar.apply(this, arguments); };
+  }
+  if (typeof window._v200PintarCard === 'function') {
+    U.orig.pintarCard = window._v200PintarCard;
+    window._v200PintarCard = function () {
+      try { ajustarCard(); } catch (e) {}
+      var r = U.orig.pintarCard.apply(this, arguments);
+      try { if (!U.pend && !off()) ler(false).then(repintar); } catch (e) {}
+      return r;
+    };
+  }
+  if (typeof window._v200Carregar === 'function') {
+    U.orig.carregar = window._v200Carregar;
+    window._v200Carregar = async function () {
+      var p = off() ? null : ler(false);
+      var r = await U.orig.carregar.apply(this, arguments);
+      try { if (p) p.then(repintar); } catch (e) {}
+      return r;
+    };
+  }
+  // a lista mudou: repinta só o que mudou (o quadro, se está à vista; a gaveta, se não há campo mexido nela)
+  function repintar() {
+    try {
+      if (ajustarQuadro() && vista() === 'comercial' && typeof _v200 !== 'undefined' && _v200.q && !_v200.carregando) _v200Pintar();
+    } catch (e) { console.warn('[VNOVO534] quadro', e); }
+    try {
+      var mexido = typeof V288 !== 'undefined' && V288.temCampoMexido && V288.temCampoMexido();
+      if (!mexido && ajustarCard() && typeof _v200 !== 'undefined' && _v200.modal && _v200.modal.d) _v200PintarCard();
+    } catch (e) { console.warn('[VNOVO534] gaveta', e); }
+  }
+  U.repintar = repintar;
+  // o atalho do "Para andar": o 📥 Requisitar peças da faixa da gaveta (ou o da caixa 📦 Peças da oportunidade)
+  try {
+    if (typeof V288 !== 'undefined' && Array.isArray(V288.ATALHOS) && !V288.ATALHOS.some(function (a) { return a.vnovo534; }))
+      V288.ATALHOS.unshift({ re: /^requisitar as peças/i, rot: '📥 Requisitar peças', sel: '#v324Sec [data-v324="abrirReq"], #v299Box [data-v299="separar"]', aba: 'resumo', vnovo534: true });
+  } catch (e) {}
+
+  // ═══ 3 · o aceite abre a requisição (modo aceite do V324: só fecha com a escolha) ═══════════════════════════════════
+  // a gaveta é reaberta pelo próprio formulário do aceite depois de gravar: a janela espera essa reabertura acabar (nunca janela sobre janela)
+  if (typeof window._v200AbrirCard === 'function') {
+    U.orig.abrirCard = window._v200AbrirCard;
+    window._v200AbrirCard = async function () {
+      U.abrindo++;
+      try { return await U.orig.abrirCard.apply(this, arguments); }
+      finally { U.abrindo--; setTimeout(talvezAbrir, 0); }
+    };
+  }
+  function talvezAbrir() {
+    if (U.abrindo || !U.fila || off() || off324()) return;
+    var x = U.fila; U.fila = null;
+    if (!window.V324 || typeof V324.abrir !== 'function' || V324.J) return;
+    V324.abrir(x.card, 'card', { aceite: true, d: x.d });
+  }
+  async function aposAceite(card) {
+    if (off() || off324() || U.semSql || !window.V324 || typeof V324.abrir !== 'function') return;
+    try { await ler(false); } catch (e) {}
+    if (U.semSql) return;   // sem o SQL COM_REQ_ESCOLHA não há "Não precisa de peças": a janela não pode prender ninguém
+    var d = null;
+    try { d = await _v200Rpc('com_req_card', { p_card: card }); } catch (e) { return; }   // sem acesso ou sem o SQL da R3: o aceite segue como antes
+    if (!d || !d.card || !d.card.aberta || !(N(d.a_requisitar) > 0) || d.dispensa) return;   // nada a comprar: o aceite termina como antes
+    U.fila = { card: card, d: d };
+    setTimeout(talvezAbrir, 0);
+  }
+  U.aposAceite = aposAceite;
+  if (typeof window._v200Rpc === 'function') {
+    U.orig.rpc = window._v200Rpc;
+    window._v200Rpc = async function (fn, args) {
+      var r = await U.orig.rpc.apply(this, arguments);
+      try {
+        if (!off() && !(r && r.ok === false)) {
+          if (fn === 'crm_aceite_registrar' && args && (args.p_id || args.p_oportunidade)) aposAceite(args.p_id || args.p_oportunidade);
+          if (fn === 'crm_aceite_registrar' || /^com_req_(enviar|dispensar|cancelar)$/.test(fn)) { U.em = 0; ler(true).then(repintar); }
+        }
+      } catch (e) {}
+      return r;
+    };
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO534 ████ -->
 
 </body>
 </html>
