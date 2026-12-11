@@ -129420,6 +129420,9 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     else if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
     var n = Number(s); return isFinite(n) ? n : NaN;
   }
+  // a linha em centavos, como o banco (round(qtd × preço, 2)): conta INTEIRA — preço tem até 2 casas e qtd até 3, e 0,35 × 1,5 dá 0,53 (não 0,52)
+  function cent(p, q) { return Math.round(Math.round(Number(p) * 100) * Math.round(Number(q) * 1000) / 1000); }
+  V.cent = cent;
   function parseQtd(t) { var s = S(t).replace(/\s/g, '').replace(',', '.'); if (!/^\d+(\.\d{1,3})?$/.test(s)) return NaN; return Number(s); }
   function uid() { return 'vn552-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
   async function rpc(fn, a, escrita) {
@@ -129493,6 +129496,8 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       r.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="vn552Tit"><div class="modal-title"><span id="vn552Tit">＋ Oportunidade da OS</span>' +
         '<button type="button" class="btn btn-secondary btn-sm vn552-x" data-vn552="fechar" title="Fechar" aria-label="Fechar">✕</button></div><div id="vn552Corpo"></div></div>';
       document.body.appendChild(r);
+      // outro código do PCM tirou o "open" (Esc global, troca de tela): a janela fecha DIREITO — rolagem da página de volta, estado limpo
+      try { new MutationObserver(function () { if (!r.classList.contains('open') && V.J) fechar(); }).observe(r, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
     }
     return r;
   }
@@ -129502,7 +129507,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     onde = S(onde || 'quadro');
     if (/^ficha:/.test(onde)) { try { if (typeof _v235Fechar === 'function') _v235Fechar(true); else { var vj = document.querySelector('[data-v235="fecharMesmo"], [data-v235="fechar"]'); if (vj) vj.click(); } } catch (e) {} }
     var J = V.J = { os: S(os), onde: onde, d: null, carregando: true, erro: '', lin: {}, extras: [], quem: '', pedido: '', abrirDepois: false,
-                    msg: null, enviando: false, uid: uid(), busca: null, novaOk: false };
+                    msg: null, enviando: false, uid: uid(), busca: null, novaOk: false, mexida: false };
     raiz().classList.add('open'); document.body.style.overflow = 'hidden';
     document.getElementById('vn552Tit').textContent = '＋ Oportunidade da OS';
     pintar();
@@ -129529,9 +129534,9 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     pintar();
   }
   function fechar() {
+    V.J = null;
     var r = document.getElementById('vn552Modal'); if (r) r.classList.remove('open');
     document.body.style.overflow = '';
-    V.J = null;
   }
   V.fechar = fechar;
 
@@ -129547,7 +129552,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
           if (!L.produto) falta.push('escolher o produto do Omie para "' + it.descricao + '"'); else x.produto = L.produto.ref_id;
         }
         if (x.preco_unit == null || !(x.preco_unit > 0)) { semPreco++; falta.push('pôr o preço de "' + it.descricao + '"'); }
-        else tot += x.preco_unit * Number(it.qtd || 1);
+        else tot += cent(x.preco_unit, Number(it.qtd || 1));
         n++; if (it.natureza === 'peca') temPeca = true;
       }
       linhas.push(x);
@@ -129558,13 +129563,13 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
                 qtd: isNaN(q) ? null : q, unidade: x.unidade || 'un', preco_unit: (p == null || isNaN(p)) ? null : p };
       if (!(y.qtd > 0)) falta.push('a quantidade de "' + x.descricao + '"');
       if (y.preco_unit == null || !(y.preco_unit > 0)) { semPreco++; falta.push('pôr o preço de "' + x.descricao + '"'); }
-      else if (y.qtd > 0) tot += y.preco_unit * y.qtd;
+      else if (y.qtd > 0) tot += cent(y.preco_unit, y.qtd);
       n++; if (x.natureza === 'peca') temPeca = true;
       linhas.push(y);
     });
     if (!n) falta.unshift('marcar ao menos um item');
     if (S(J.quem).trim().length < 3) falta.push('dizer quem chamou');
-    return { linhas: linhas, falta: falta, total: Math.round(tot * 100) / 100, n: n, semPreco: semPreco, temPeca: temPeca };
+    return { linhas: linhas, falta: falta, total: tot / 100, n: n, semPreco: semPreco, temPeca: temPeca };
   }
 
   function selo(it) {
@@ -129621,6 +129626,8 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       '<div>Máquina</div><div>' + ((d.maquinas || []).map(function (m) { return E(m.rotulo || m.id); }).join('<br>') || '—') + '</div>' +
       '<div>OS</div><div>' + E(d.numero_os) + (d.externa ? ' · em campo' : ' · na oficina') + '</div>' +
       '<div>Origem</div><div><span class="v200-chip laranja">Urgência (OS antes da proposta)</span></div></div>';
+    if (d.cnpj_ok === false) h += '<div class="vn552-av amar" data-vn552-cnpj="1">O cliente está sem CNPJ/CPF no cadastro — a oportunidade é criada, mas a ficha vai pedir o cadastro do Omie antes de marcar faturada.</div>';
+    if (d.so_pecas) h += '<div class="vn552-av azul" data-vn552-contrato="1">OS de contrato que cobra <b>só peças</b>: os serviços ficam fora.</div>';
     var M = montar(J), multi = (d.maquinas || []).length > 1;
     h += '<p class="vn552-tit">O que o técnico lançou na OS</p><div class="vn552-its">' +
       '<div class="vn552-it cab"><span></span><span>Código</span><span>Item</span><span class="q">Qtd</span><span class="q">Preço un.</span><span class="t">Total</span><span></span></div>';
@@ -129633,17 +129640,18 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       var sub = it.a_identificar && it.natureza === 'peca'
         ? (L.produto ? 'Omie ' + E(L.produto.ref_id) + ' · ' + E(L.produto.descricao) + ' · <button type="button" class="vn552-lk" data-vn552="buscar" data-alvo="' + E(it.chave) + '">trocar</button>'
                      : '<button type="button" class="vn552-lk" data-vn552="buscar" data-alvo="' + E(it.chave) + '">escolher o produto do Omie</button> — a nota precisa do código')
+        : it.travado ? E(it.travado)
         : it.situacao === 'a_aprovar' ? 'o técnico não trocou — fica fora do total'
         : it.chave === 'D' ? 'OS em campo'
         : E(origemTxt(it.preco_origem));
       if (multi && it.maquina_rotulo) sub += (sub ? ' · ' : '') + E(it.maquina_rotulo);
       h += '<div class="vn552-it' + (!L.incluir ? ' fora' : falta ? ' falta' : '') + '" data-chave="' + E(it.chave) + '">' +
-        '<input type="checkbox" data-vn552="inc" data-chave="' + E(it.chave) + '"' + (L.incluir ? ' checked' : '') + ' aria-label="Cobrar ' + E(it.descricao) + '">' +
+        '<input type="checkbox" data-vn552="inc" data-chave="' + E(it.chave) + '"' + (L.incluir ? ' checked' : '') + (it.travado ? ' disabled' : '') + ' aria-label="Cobrar ' + E(it.descricao) + '">' +
         '<span class="cod">' + E(cod) + '</span>' +
         '<span>' + E(it.descricao) + selo(it) + (sub ? '<small>' + sub + '</small>' : '') + '</span>' +
         '<span class="q">' + E(qtdTxt(q)) + ' ' + E(it.unidade || '') + '</span>' +
-        '<input class="vn552-pr" type="text" inputmode="decimal" data-vn552="preco" data-chave="' + E(it.chave) + '" value="' + E(L.preco || '') + '" placeholder="—" aria-label="Preço de ' + E(it.descricao) + '" autocomplete="off" name="vn552_p_nofill" data-lpignore="true" data-1p-ignore>' +
-        '<span class="t">' + (L.incluir && p > 0 ? E(num2(p * q)) : '—') + '</span><span></span></div>';
+        '<input class="vn552-pr" type="text" inputmode="decimal" id="vn552P_' + E(S(it.chave).replace(/[^A-Za-z0-9_-]/g, '')) + '" data-vn552="preco" data-chave="' + E(it.chave) + '" value="' + E(L.preco || '') + '" placeholder="—" aria-label="Preço de ' + E(it.descricao) + '" autocomplete="off" name="vn552_p_nofill" data-lpignore="true" data-1p-ignore>' +
+        '<span class="t">' + (L.incluir && p > 0 ? E(num2(cent(p, q) / 100)) : '—') + '</span><span></span></div>';
       if (J.busca && J.busca.alvo === it.chave) h += '<div style="padding:0 10px 8px">' + buscaHtml(J, it.chave) + '</div>';
     });
     J.extras.forEach(function (x, i) {
@@ -129652,9 +129660,9 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
         '<input type="checkbox" checked disabled aria-label="Cobrar ' + E(x.descricao) + '">' +
         '<span class="cod">' + E(x.codigo || x.ref_id || '') + '</span>' +
         '<span>' + E(x.descricao) + '<small>acrescentado aqui' + (x.precoOrigem ? ' · ' + E(origemTxt(x.precoOrigem)) : '') + '</small></span>' +
-        '<input class="vn552-qt" type="text" inputmode="decimal" data-vn552="qtd" data-i="' + i + '" value="' + E(x.qtd) + '" aria-label="Quantidade de ' + E(x.descricao) + '" autocomplete="off" name="vn552_q2_nofill" data-lpignore="true" data-1p-ignore>' +
-        '<input class="vn552-pr" type="text" inputmode="decimal" data-vn552="precoN" data-i="' + i + '" value="' + E(x.preco || '') + '" placeholder="—" aria-label="Preço de ' + E(x.descricao) + '" autocomplete="off" name="vn552_p2_nofill" data-lpignore="true" data-1p-ignore>' +
-        '<span class="t">' + (p > 0 && q > 0 ? E(num2(p * q)) : '—') + '</span>' +
+        '<input class="vn552-qt" type="text" inputmode="decimal" id="vn552QN_' + i + '" data-vn552="qtd" data-i="' + i + '" value="' + E(x.qtd) + '" aria-label="Quantidade de ' + E(x.descricao) + '" autocomplete="off" name="vn552_q2_nofill" data-lpignore="true" data-1p-ignore>' +
+        '<input class="vn552-pr" type="text" inputmode="decimal" id="vn552PN_' + i + '" data-vn552="precoN" data-i="' + i + '" value="' + E(x.preco || '') + '" placeholder="—" aria-label="Preço de ' + E(x.descricao) + '" autocomplete="off" name="vn552_p2_nofill" data-lpignore="true" data-1p-ignore>' +
+        '<span class="t">' + (p > 0 && q > 0 ? E(num2(cent(p, q) / 100)) : '—') + '</span>' +
         '<button type="button" class="vn552-rm" data-vn552="tirar" data-i="' + i + '" title="Tirar esta linha" aria-label="Tirar ' + E(x.descricao) + '">×</button></div>';
     });
     h += '</div>';
@@ -129704,7 +129712,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     J.busca = null;
     if (B.alvo === 'novo') {
       var x = { natureza: B.natureza, fonte: o.fonte, ref_id: o.ref_id, codigo: o.codigo, descricao: o.descricao, unidade: o.unidade || 'un', qtd: '1', preco: '', precoOrigem: '' };
-      J.extras.push(x); pintar();
+      J.extras.push(x); J.mexida = true; pintar();
       var ps = await precoSugerido(J, B.natureza, o);
       if (ps && V.J === J && !x.preco) { x.preco = num2(ps.preco); x.precoOrigem = ps.origem; pintar(); }
       return;
@@ -129725,7 +129733,12 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       if (V.J !== J) return;
       var onde = J.onde, depois = J.abrirDepois;
       fechar();
-      toast('Oportunidade ' + S(r && r.card) + ' criada e aceita — ' + brl(r && r.total) + ', no Faturamento.', 'success');
+      if (r && r.outro_conteudo) {
+        // a resposta do 1º envio se perdeu e a pessoa mexeu antes de reenviar: a oportunidade JÁ existe com o que foi no 1º — abre para conferir
+        toast('Esta OS já tinha virado a oportunidade ' + S(r.card) + ' (o primeiro envio chegou). Confira os itens nela.', 'warning');
+        depois = true;
+      } else toast('Oportunidade ' + S(r && r.card) + ' criada e aceita — ' + brl(r && r.total) + ', no Faturamento.', 'success');
+      if (r && r.acao_ficha === 'impedida') toast('A ficha de faturamento da OS não passou para o card: ' + S(r.motivo_ficha || 'veja a ficha em 💵 A faturar') + '.', 'warning');
       try { if (typeof _v200Carregar === 'function' && typeof currentView !== 'undefined' && currentView === 'comercial') _v200Carregar(); } catch (e) {}
       if (depois && r && r.card && typeof _v200AbrirCard === 'function') { try { _v200AbrirCard(r.card); } catch (e) {} }
       else if (/^ficha:/.test(onde) && typeof _v235Abrir === 'function') { try { _v235Abrir(r && r.ficha ? { id: r.ficha } : { card: r.card }); } catch (e) {} }
@@ -129738,7 +129751,6 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
         J.msg = { erro: true, txt: 'O técnico mexeu nos itens desta OS enquanto você conferia — reli a OS. Confira e crie de novo.' };
         await ler(J); return;
       }
-      if (/já foi usado com outro conteúdo/.test(m)) J.uid = uid();
       J.msg = { erro: true, txt: E(m) };
       pintar();
     }
@@ -129781,12 +129793,12 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     var t = ev.target; if (!t || !t.getAttribute) return;
     var a = t.getAttribute('data-vn552'), J = V.J; if (!a || !J) return;
     var k = t.getAttribute('data-chave'), i = Number(t.getAttribute('data-i'));
-    if (a === 'inc' && J.lin[k]) { J.lin[k].incluir = !!t.checked; pintar(); return; }
-    if (a === 'preco' && J.lin[k]) { J.lin[k].preco = t.value; J.lin[k].mexeu = true; if (ev.type === 'change') pintar(); else atualizarTotais(); return; }
-    if (a === 'precoN' && J.extras[i]) { J.extras[i].preco = t.value; if (ev.type === 'change') pintar(); else atualizarTotais(); return; }
-    if (a === 'qtd' && J.extras[i]) { J.extras[i].qtd = t.value; if (ev.type === 'change') pintar(); else atualizarTotais(); return; }
-    if (a === 'quem') { J.quem = t.value; atualizarTotais(); return; }
-    if (a === 'pedido') { J.pedido = t.value; return; }
+    if (a === 'inc' && J.lin[k]) { if (t.disabled) return; J.lin[k].incluir = !!t.checked; J.mexida = true; pintar(); return; }
+    if (a === 'preco' && J.lin[k]) { J.lin[k].preco = t.value; J.lin[k].mexeu = true; J.mexida = true; if (ev.type === 'change') pintar(); else atualizarTotais(); return; }
+    if (a === 'precoN' && J.extras[i]) { J.extras[i].preco = t.value; J.mexida = true; if (ev.type === 'change') pintar(); else atualizarTotais(); return; }
+    if (a === 'qtd' && J.extras[i]) { J.extras[i].qtd = t.value; J.mexida = true; if (ev.type === 'change') pintar(); else atualizarTotais(); return; }
+    if (a === 'quem') { J.quem = t.value; J.mexida = true; atualizarTotais(); return; }
+    if (a === 'pedido') { J.pedido = t.value; J.mexida = true; return; }
     if (a === 'depois') { J.abrirDepois = !!t.checked; return; }
     if (a === 'q' && J.busca) { J.busca.q = t.value; clearTimeout(tBusca); tBusca = setTimeout(function () { buscar(J); }, 160); return; }
   }
@@ -129805,7 +129817,13 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
   document.addEventListener('input', campo, true);
   document.addEventListener('change', campo, true);
   document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && V.J && V.J.busca) { V.J.busca = null; pintar(); ev.stopPropagation(); }
+    if (ev.key !== 'Escape' || !V.J) return;
+    var r = document.getElementById('vn552Modal'); if (!r || !r.classList.contains('open')) return;
+    ev.stopPropagation(); ev.preventDefault();
+    if (V.J.busca) { V.J.busca = null; pintar(); return; }          // 1º Esc fecha a busca
+    if (V.J.enviando) return;                                        // gravando: espera
+    if (V.J.mexida) { V.J.msg = { erro: false, txt: 'Você já preencheu esta janela — para sair sem criar, use o ✕.' }; pintar(); return; }
+    fechar();
   }, true);
 })();
 </script>
