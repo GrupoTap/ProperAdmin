@@ -129470,15 +129470,17 @@ tr.x62-aberta>td{background:#FCFCFD}
     return '<span class="x62-sel id">🔎 sem referência</span>';
   }
   function cartao(x) {
-    var pc = x.peca || {}, e = ed(x.chave), corr = e.modo === 'corrigir', ex = pc.existente, ro = corr ? '' : ' readonly';
+    var pc = x.peca || {}, e = ed(x.chave), corr = e.modo === 'corrigir', ex = pc.existente;
     var k = esc(x.chave), atualiza = !!(ex && !e.nova);
+    // #62-P1: a máquina que já tem a peça só atualiza a ÚLTIMA TROCA — nome, referência e intervalo ficam travados mesmo no Corrigir
+    var roDe = function (f) { return corr && (!atualiza || f === 'ultima') ? '' : ' readonly'; }, ro = roDe('nome'), refLivre = corr && !atualiza;
     var h = '<div class="x62-cartao" data-x62-k="' + k + '"><div class="x62-g">' +
       '<div><label>Nome da peça</label><input type="text" class="x62-in" data-x62f="nome" maxlength="200" value="' + esc(e.nome) + '"' + ro + ' autocomplete="off" name="x62_nome_nofill" data-lpignore="true" data-1p-ignore></div>' +
-      '<div><label>Referência</label><input type="text" class="x62-in" data-x62f="ref" maxlength="120" value="' + esc(e.ref) + '"' + ro +
-        ' autocomplete="off" name="x62_ref_nofill" data-lpignore="true" data-1p-ignore' + (corr ? ' placeholder="Buscar no catálogo e no Omie"' : '') + '>' +
-        selo(e) + (corr ? '<div class="x62-res" id="x62Res"></div>' : '') + '</div>' +
-      '<div><label>Intervalo (h)</label><input type="text" inputmode="numeric" class="x62-in" data-x62f="intervalo" maxlength="12" value="' + esc(corr ? e.intervalo : horas(e.intervalo)) + '"' + ro + ' autocomplete="off"></div>' +
-      '<div><label>Última troca (h)</label><input type="text" inputmode="numeric" class="x62-in" data-x62f="ultima" maxlength="12" value="' + esc(corr ? e.ultima : horas(e.ultima)) + '"' + ro + ' autocomplete="off"></div>' +
+      '<div><label>Referência</label><input type="text" class="x62-in" data-x62f="ref" maxlength="120" value="' + esc(e.ref) + '"' + roDe('ref') +
+        ' autocomplete="off" name="x62_ref_nofill" data-lpignore="true" data-1p-ignore' + (refLivre ? ' placeholder="Buscar no catálogo e no Omie"' : '') + '>' +
+        selo(e) + (refLivre ? '<div class="x62-res" id="x62Res"></div>' : '') + '</div>' +
+      '<div><label>Intervalo (h)</label><input type="text" inputmode="numeric" class="x62-in" data-x62f="intervalo" maxlength="12" value="' + esc(corr && !atualiza ? e.intervalo : horas(e.intervalo)) + '"' + roDe('intervalo') + ' autocomplete="off"></div>' +
+      '<div><label>Última troca (h)</label><input type="text" inputmode="numeric" class="x62-in" data-x62f="ultima" maxlength="12" value="' + esc(corr ? e.ultima : horas(e.ultima)) + '"' + roDe('ultima') + ' autocomplete="off"></div>' +
       '</div><div class="x62-ev">' +
       '<span>Do campo: <b>' + esc({ trocada: 'Trocada', ok: 'OK', nok: 'NOK', na: 'N.A.' }[pc.estado_campo] || 'sem estado') + '</b>' + (pc.visita_em ? ' em ' + esc(dataBR(pc.visita_em)) : '') + '</span>' +
       (pc.os_numero ? '<span>OS <b>' + esc(pc.os_numero) + '</b></span>' : '') +
@@ -129493,11 +129495,12 @@ tr.x62-aberta>td{background:#FCFCFD}
         : 'Esta máquina já tem: <b>' + esc(ex.part_name || ex.part_id) + '</b>' + (ex.ref ? ' (ref. ' + esc(ex.ref) + ')' : '') +
           (exU !== null && exU !== undefined && String(e.ultima) !== '' && Number(exU) >= nu
             ? ' — a última troca dela (' + horas(exU) + ' h) já é igual ou mais nova: fica como está.'
-            : ' — confirmar atualiza a última troca' + (String(e.ultima) !== '' ? ' para ' + horas(e.ultima) + ' h' : '') + '.') +
+            : ' — confirmar atualiza só a última troca' + (String(e.ultima) !== '' ? ' para ' + horas(e.ultima) + ' h' : '') +
+              (ex.intervalo !== null && ex.intervalo !== undefined ? '; o intervalo dela (' + horas(ex.intervalo) + ' h) fica' : '') + '.') +
           '<button type="button" class="v338-bt mini" data-x62="nova">É outra peça — criar nova</button>') + '</div>';
     }
     if (e.msg) h += '<div class="x62-msg" role="alert">' + esc(e.msg) + '</div>';
-    var rot = atualiza ? (corr ? '✔ Salvar a correção e atualizar a peça' : '✔ Atualizar a última troca na peça da máquina')
+    var rot = atualiza ? (corr ? '✔ Salvar e atualizar a última troca' : '✔ Atualizar a última troca na peça da máquina')
                        : (corr ? '✔ Salvar a correção e criar a peça' : '✔ Confirmar e criar a peça na máquina');
     h += '<div class="x62-bts"><button type="button" class="v338-bt x62-pri" data-x62="confirmar"' + (pc.maquina_existe === false ? ' disabled title="A máquina não está no cadastro"' : '') + '>' + esc(rot) + '</button>' +
       '<button type="button" class="v338-bt" data-x62="corrigir">' + (corr ? '↺ Desfazer a correção' : '✏ Corrigir') + '</button><span class="esp"></span>' +
@@ -129572,6 +129575,7 @@ tr.x62-aberta>td{background:#FCFCFD}
       p.peca = { nome: String(e.nome || '').trim(), ref: String(e.ref || '').trim(), ref_id: e.ref_id || '', ref_fonte: e.ref_id ? (e.ref_fonte || '') : '',
                  marca: e.marca || '', intervalo: horasDe(e.intervalo), ultima_troca: horasDe(e.ultima) };
       if (pc.existente && !e.nova) p.part_id = pc.existente.part_id;
+      p.existente_visto = pc.existente ? String(pc.existente.part_id || '') : '';   // o banco confere, sob a trava, se a máquina ganhou a peça depois
     }
     X.S.enviando = true;
     var rot0 = bt ? bt.innerHTML : '';
