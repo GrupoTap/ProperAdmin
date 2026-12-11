@@ -129471,7 +129471,9 @@ tr.x62-aberta>td{background:#FCFCFD}
   }
   function cartao(x) {
     var pc = x.peca || {}, e = ed(x.chave), corr = e.modo === 'corrigir', ex = pc.existente;
-    var k = esc(x.chave), atualiza = !!(ex && !e.nova);
+    // o ✏ Corrigir escolheu na busca uma peça DESTA máquina: o cartão passa a "atualizar a última troca" DELA (#62-P1, nunca 2ª peça)
+    var pmaq = corr && e.ref_fonte === 'peca_maquina' && !!e.ref_id;
+    var k = esc(x.chave), atualiza = pmaq || !!(ex && !e.nova);
     // #62-P1: a máquina que já tem a peça só atualiza a ÚLTIMA TROCA — nome, referência e intervalo ficam travados mesmo no Corrigir
     var roDe = function (f) { return corr && (!atualiza || f === 'ultima') ? '' : ' readonly'; }, ro = roDe('nome'), refLivre = corr && !atualiza;
     var h = '<div class="x62-cartao" data-x62-k="' + k + '"><div class="x62-g">' +
@@ -129488,6 +129490,8 @@ tr.x62-aberta>td{background:#FCFCFD}
       (pc.tecnico ? '<span>Técnico: <b>' + esc(pc.tecnico) + '</b></span>' : '') +
       (Number(pc.visitas) > 1 ? '<span><b>' + Number(pc.visitas) + ' visitas</b> com esta peça</span>' : '') + '</div>';
     if (pc.maquina_existe === false) h += '<div class="x62-ja">A máquina desta sugestão não está no cadastro. Recuse, ou abra a OS para corrigir a máquina.</div>';
+    else if (pmaq) h += '<div class="x62-ja">Peça desta máquina escolhida: <b>' + esc(e.rotulo || e.ref) + '</b> — confirmar atualiza só a última troca dela' +
+      (String(e.ultima) !== '' ? ' para ' + horas(e.ultima) + ' h' : '') + '. Para escolher outra, ↺ Desfazer a correção.</div>';
     else if (ex) {
       var exU = ex.ultima_troca, nu = Number(horasDe(e.ultima));
       h += '<div class="x62-ja">' + (e.nova
@@ -129575,6 +129579,7 @@ tr.x62-aberta>td{background:#FCFCFD}
       p.peca = { nome: String(e.nome || '').trim(), ref: String(e.ref || '').trim(), ref_id: e.ref_id || '', ref_fonte: e.ref_id ? (e.ref_fonte || '') : '',
                  marca: e.marca || '', intervalo: horasDe(e.intervalo), ultima_troca: horasDe(e.ultima) };
       if (pc.existente && !e.nova) p.part_id = pc.existente.part_id;
+      if (e.modo === 'corrigir' && e.ref_fonte === 'peca_maquina' && e.ref_id) p.part_id = e.ref_id;   // a peça desta máquina escolhida no Corrigir
       p.existente_visto = pc.existente ? String(pc.existente.part_id || '') : '';   // o banco confere, sob a trava, se a máquina ganhou a peça depois
     }
     X.S.enviando = true;
