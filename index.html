@@ -129472,7 +129472,7 @@ tr.x62-aberta>td{background:#FCFCFD}
   function cartao(x) {
     var pc = x.peca || {}, e = ed(x.chave), corr = e.modo === 'corrigir', ex = pc.existente;
     // o ✏ Corrigir escolheu na busca uma peça DESTA máquina: o cartão passa a "atualizar a última troca" DELA (#62-P1, nunca 2ª peça)
-    var pmaq = corr && e.ref_fonte === 'peca_maquina' && !!e.ref_id;
+    var pmaq = corr && !!e.pmaq && e.ref_fonte === 'peca_maquina' && !!e.ref_id;   // só a escolha feita AQUI (a do campo não vale como peça)
     var k = esc(x.chave), atualiza = pmaq || !!(ex && !e.nova);
     // #62-P1: a máquina que já tem a peça só atualiza a ÚLTIMA TROCA — nome, referência e intervalo ficam travados mesmo no Corrigir
     var roDe = function (f) { return corr && (!atualiza || f === 'ultima') ? '' : ' readonly'; }, ro = roDe('nome'), refLivre = corr && !atualiza;
@@ -129576,10 +129576,13 @@ tr.x62-aberta>td{background:#FCFCFD}
     if (acao === 'recusar') p.motivo = String(e.motivo || '').trim();
     else {
       p.corrigida = corr;
-      p.peca = { nome: String(e.nome || '').trim(), ref: String(e.ref || '').trim(), ref_id: e.ref_id || '', ref_fonte: e.ref_id ? (e.ref_fonte || '') : '',
+      // "É outra peça — criar nova": a escolha do campo (que aponta a peça que já existe) NÃO vai — a peça nasce nova
+      var semEscolha = !!(pc.existente && e.nova);
+      p.peca = { nome: String(e.nome || '').trim(), ref: String(e.ref || '').trim(), ref_id: semEscolha ? '' : (e.ref_id || ''),
+                 ref_fonte: (!semEscolha && e.ref_id) ? (e.ref_fonte || '') : '',
                  marca: e.marca || '', intervalo: horasDe(e.intervalo), ultima_troca: horasDe(e.ultima) };
       if (pc.existente && !e.nova) p.part_id = pc.existente.part_id;
-      if (e.modo === 'corrigir' && e.ref_fonte === 'peca_maquina' && e.ref_id) p.part_id = e.ref_id;   // a peça desta máquina escolhida no Corrigir
+      if (e.modo === 'corrigir' && e.pmaq && e.ref_fonte === 'peca_maquina' && e.ref_id) p.part_id = e.ref_id;   // a peça desta máquina escolhida no Corrigir
       p.existente_visto = pc.existente ? String(pc.existente.part_id || '') : '';   // o banco confere, sob a trava, se a máquina ganhou a peça depois
     }
     X.S.enviando = true;
@@ -129635,12 +129638,12 @@ tr.x62-aberta>td{background:#FCFCFD}
       var box = b.closest('.x62-res'), o = box && box.__ops ? box.__ops[parseInt(b.getAttribute('data-i'), 10)] : null; if (!o) return;
       e.ref = String(o.codigo || o.descricao || o.ref_id || ''); e.ref_id = String(o.ref_id || ''); e.ref_fonte = String(o.fonte || '');
       e.rotulo = [o.descricao, o.fonte === 'produto_erp' ? 'Omie ' + o.ref_id : FONTE[o.fonte]].filter(Boolean).join(' · ');
-      e.marca = o.marca || '';
+      e.marca = o.marca || ''; e.pmaq = o.fonte === 'peca_maquina';
       if (!String(e.nome || '').trim()) e.nome = o.descricao || '';
       if (!String(e.intervalo || '').trim() && o.intervalo) e.intervalo = String(o.intervalo);
       pintar(); return;
     }
-    if (a === 'livre') { e.ref_id = ''; e.ref_fonte = ''; e.rotulo = ''; e.marca = ''; pintar(); return; }
+    if (a === 'livre') { e.ref_id = ''; e.ref_fonte = ''; e.rotulo = ''; e.marca = ''; e.pmaq = false; pintar(); return; }
   }, false);
   document.addEventListener('input', function (ev) {
     var el = ev.target, f = el && el.getAttribute && el.getAttribute('data-x62f'); if (!f || !el.closest('#viewV338Pendencias')) return;
@@ -129650,7 +129653,7 @@ tr.x62-aberta>td{background:#FCFCFD}
     if (e.modo !== 'corrigir') return;
     e[f] = v;
     if (f === 'ref') {
-      if (e.ref_id) { e.ref_id = ''; e.ref_fonte = ''; e.rotulo = ''; e.marca = '';
+      if (e.ref_id) { e.ref_id = ''; e.ref_fonte = ''; e.rotulo = ''; e.marca = ''; e.pmaq = false;
         var s = el.parentNode && el.parentNode.querySelector('.x62-sel'); if (s) s.outerHTML = selo(e); }
       clearTimeout(X.S.tBusca); X.S.tBusca = setTimeout(function () { buscar(chave, v); }, 300);
     }
