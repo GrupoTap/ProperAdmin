@@ -5980,6 +5980,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   aviso embaixo de Marca/Modelo diz o que o banco faz: do catalogo = fica ligada ao modelo pelo codigo; mesma referencia com outra
   grafia = botao "Usar a do catalogo"; fora do catalogo = escolha da lista ou salve (vira pendencia de modelo novo). Nao trava o
   Salvar. Precisa do SQL MAQUINA_MODELO (roda ANTES). Chave de volta: localStorage pcm_v416 = off.
+  PCM VNOVO588 — 11/12/2026 — A CAIXA DE ENTRADA NAO CONTA O MESMO ITEM DUAS VEZES (ProperCare-backlog#588). Zero SQL, zero
+  GAS. (1) Cartao com a mesma chave entra uma vez so: o embrulho do V301 podia empurrar a mesma ficha de rotor duas vezes. (2) A
+  mesma OS com tarefa do Adm (Decisoes) e cartao da oficina (Orcamentos, Retorno, Preparacao, A faturar) vira um cartao so, no
+  grupo da oficina: a tarefa em cima, os botoes da oficina embaixo. Linha pre-existente alterada: 1 (a leitura dos cartoes no
+  _v218Pintar passa pelo _v218Juntar). Chave de volta: localStorage pcm_vNOVO588 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V416)</title>
 <meta name="app-build" content="PCM_V416" data-date="2026-12-11">
@@ -59934,7 +59939,7 @@ function _v218Pintar(forcar) {
   var d = V218.dados, s = window.PROPER_SESSION || {};
   var nome = String((s.tecnico && s.tecnico.nome) || s.nome_tecnico || '').split(/\s+/)[0] || '';
   var dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  var cards = _v218Cards(), cont = { tudo: cards.length };
+  var cards = (typeof _v218Juntar === 'function' ? _v218Juntar(_v218Cards()) : _v218Cards()), cont = { tudo: cards.length };   /* PCM VNOVO588 */
   // formulário aberto de um cartão que já saiu da caixa (decidido em outro lugar) não pode travar a atualização automática
   Object.keys(V218.aberto).forEach(function (k) { if (!cards.some(function (c) { return c.k === k; })) { delete V218.aberto[k]; _v218Esquecer(k); } });
   cards.forEach(function (c) { cont[c.g] = (cont[c.g] || 0) + 1; });
@@ -130577,6 +130582,57 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
 })();
 </script>
 <!-- ████ FIM PCM V416 ████ -->
+<!-- ████ INICIO PCM VNOVO588 · 🧹 A CAIXA DE ENTRADA NÃO CONTA O MESMO ITEM DUAS VEZES (ProperCare-backlog#588) ████ -->
+<script>
+/* PCM VNOVO588 (ProperCare-backlog#588): o _v218Pintar passa a lista de cartões por aqui antes de contar e pintar.
+   1 · Uma chave, um cartão: embrulhos que rodam de novo (o costurar do V301 aos 1,5 s e 6 s) podiam empurrar o mesmo cartão
+       duas vezes — o chip contava 2 com 1 item no banco.
+   2 · Uma OS, um cartão: a tarefa do Adm da OS (ta:<os>:<tarefa>, grupo Decisões) e o cartão da oficina da mesma OS
+       (of:<grupo>:<os>) viram um cartão só, no grupo da oficina; fica a chave da tarefa (o formulário aberto da tarefa continua
+       achando o cartão) e o HTML das duas partes, com os botões de cada uma. Só junta o que já está na lista de quem vê: quem
+       não vê o grupo da oficina continua vendo a tarefa em Decisões (#163-C5).
+   Nada muda no banco. Chave de volta: localStorage pcm_vNOVO588 = off. */
+function _v218Juntar(cards) {
+  try { if (localStorage.getItem('pcm_vNOVO588') === 'off') return cards; } catch (e) {}
+  try {
+    if (!Array.isArray(cards)) return cards;
+    var vistos = {}, unicos = [];
+    cards.forEach(function (c) {
+      if (!c) return;
+      var k = String(c.k);
+      if (vistos[k]) return;
+      vistos[k] = true; unicos.push(c);
+    });
+    var OF = { oforc: 1, ofcli: 1, ofprep: 1, offat: 1 }, ofDaOs = {};
+    unicos.forEach(function (c) {
+      var m = /^of:[^:]+:(.+)$/.exec(String(c.k));
+      if (m && OF[c.g] && !ofDaOs[m[1]]) ofDaOs[m[1]] = c;
+    });
+    var usado = {}, juntou = {};
+    unicos.forEach(function (c) {
+      var m = /^ta:([^:]+):/.exec(String(c.k));
+      if (!m || c.g !== 'dec') return;
+      var of = ofDaOs[m[1]];
+      if (!of || usado[of.k]) return;
+      usado[of.k] = true;
+      juntou[c.k] = { k: c.k, g: of.g, ordem: of.ordem, t: of.t,
+                      html: c.html + '<div style="border-top:1px dashed currentColor;opacity:.25;margin:8px 0"></div>' + of.html };
+    });
+    if (!Object.keys(usado).length) return unicos;
+    var out = [];
+    unicos.forEach(function (c) {
+      if (usado[c.k]) return;
+      out.push(juntou[c.k] || c);
+    });
+    out.sort(function (a, b) { return a.ordem - b.ordem || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0); });
+    return out;
+  } catch (e) {
+    try { console.warn('[VNOVO588] juntar:', e && e.message); } catch (x) {}
+    return cards;
+  }
+}
+</script>
+<!-- ████ FIM PCM VNOVO588 ████ -->
 
 </body>
 </html>
