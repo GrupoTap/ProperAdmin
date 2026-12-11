@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <!--
+  EMITIR_NOTA_V3 — 09/12/2026 (ProperCare-backlog#547) · reabrir uma nota (rascunho, pronta, recusada) acha o cliente
+    pelo ID (fis_cliente_fiscal_ver), não mais na busca cortada em 30: fora dos 30, voltava o código no lugar do nome e sem
+    os dados fiscais. A releitura depois de "Completar dados fiscais" usa a mesma função (buscava pelo nome, também em 30).
   EMITIR_NOTA_V2 — 10/11/2026 (ProperCare-backlog#131) · os motores de UX que faltavam desde a V1:
     · PWAIT (barra de espera, aviso aos 3,5 s e aos 9 s, guarda de duplo clique), ERRO (tratador global)
       e CFX (filtro de coluna), byte a byte de ferramentas/blocos/, no fim do body;
@@ -20,7 +23,7 @@
   Autorizada → o XML passa pelo mesmo leitor do financeiro e entra com o título a receber (fin_nota_importar).
   Modo demonstração (sem banco, sem Notaas): abra com #demo ou ?demo=1.
 -->
-<title>Proper · Notas fiscais · EMITIR_NOTA_V2</title>
+<title>Proper · Notas fiscais · EMITIR_NOTA_V3</title>
 <style>
 :root{--bg:#f5f6f8;--card:#fff;--tx:#1d2433;--mut:#5d6779;--bd:#d9dde5;--pri:#0f6a55;--pri-tx:#fff;--ok:#16794a;--okbg:#e2f4ea;--ruim:#b42318;--ruimbg:#fde8e6;--av:#8a5a00;--avbg:#fff1cf;--cinza:#eef0f4}
 @media (prefers-color-scheme:dark){:root{--bg:#10141c;--card:#181e29;--tx:#e8ecf3;--mut:#9aa5b8;--bd:#2c3546;--pri:#5cc9a7;--pri-tx:#08101f;--ok:#58d49a;--okbg:#12301f;--ruim:#ff8f84;--ruimbg:#3a1714;--av:#f2c15b;--avbg:#3a2c0b;--cinza:#222a38}}
@@ -590,12 +593,21 @@ var PCNOTA = (function () {
     f.querySelector('#ok').addEventListener('click', function () { var t = f.querySelector('#txt').value.trim(); if (t.length < 15) { toast('Escreva pelo menos 15 letras.'); return; }
       acao(this, async function () { var x = await servidor({ acao: 'correcao', id: id, texto: t }); f.remove(); toast(x.ok ? 'Carta de correção registrada.' : 'A SEFAZ não aceitou a carta.'); }); });
   }
+  // EMITIR_NOTA_V3 (#547): o cliente já escolhido é lido pelo ID (fis_cliente_fiscal_ver), nunca procurado na
+  // busca, que corta em 30 — fora dos 30, a nota reabria com o código no lugar do nome e sem os dados fiscais.
+  // Devolve o mesmo formato da linha da busca (o que desenhaCliente lê); cliente que não existe = null.
+  async function clientePorId(id) {
+    var v = await rpc('fis_cliente_fiscal_ver', { p_cliente: id }), c = v && v.cliente, x = (v && v.fiscal) || null;
+    if (!c || !c.id) return null;
+    return { id: c.id, nome: c.nome, cnpj: c.cnpj, cidade: c.cidade, uf: c.uf, tem_fiscal: !!x, indicador_ie: x ? Number(x.indicador_ie) : null,
+      ie: x ? x.ie : null, credito_icms: x ? !!x.credito_icms : null, email_nf: x ? x.email_nf : null, nome_fiscal: x ? x.nome : null };
+  }
   async function abrirNota(id) {
     var n = await rpc('fis_emissao_ver', { p_id: id });
     S.tipo = n.tipo; S.edita = { id: n.id, estado: n.estado, entrada: n.entrada, operacao: n.operacao, motivo: n.motivo };
     S.itens = (n.entrada.itens || []).map(function (it) { return Object.assign({}, it); });
     S.cli = null;
-    if (n.cliente_id) { var r = await rpcJ('fis_clientes_buscar', { q: '' }); S.cli = r.find(function (c) { return c.id === n.cliente_id; }) || { id: n.cliente_id, nome: n.cliente_id }; }
+    if (n.cliente_id) S.cli = (await clientePorId(n.cliente_id)) || { id: n.cliente_id, nome: n.cliente_id };
     await ir('emitir');
   }
 
@@ -678,8 +690,8 @@ var PCNOTA = (function () {
     if ((t = e.target.closest('[data-tipo]'))) { if (S.tipo !== t.dataset.tipo) { S.tipo = t.dataset.tipo; S.edita = null; S.prev = null; telaEmitir(); } return; }
     if ((t = e.target.closest('#novo'))) { S.edita = null; S.cli = null; S.itens = []; S.prev = null; telaEmitir(); return; }
     if ((t = e.target.closest('#trocacli'))) { S.cli = null; desenhaCliente(); return; }
-    if ((t = e.target.closest('[data-cli]'))) { S.cli = S._clires[Number(t.dataset.cli)]; desenhaCliente(); if (!S.cli.tem_fiscal) folhaFiscal(S.cli.id, async function () { var r = await rpcJ('fis_clientes_buscar', { q: S.cli.nome }); S.cli = r.find(function (c) { return c.id === S.cli.id; }) || S.cli; desenhaCliente(); }); return; }
-    if ((t = e.target.closest('[data-completar]'))) { folhaFiscal(t.dataset.completar, async function () { var r = await rpcJ('fis_clientes_buscar', { q: S.cli.nome }); S.cli = r.find(function (c) { return c.id === S.cli.id; }) || S.cli; desenhaCliente(); }); return; }
+    if ((t = e.target.closest('[data-cli]'))) { S.cli = S._clires[Number(t.dataset.cli)]; desenhaCliente(); if (!S.cli.tem_fiscal) folhaFiscal(S.cli.id, async function () { S.cli = (await clientePorId(S.cli.id)) || S.cli; desenhaCliente(); }); return; }
+    if ((t = e.target.closest('[data-completar]'))) { folhaFiscal(t.dataset.completar, async function () { S.cli = (await clientePorId(S.cli.id)) || S.cli; desenhaCliente(); }); return; }
     if ((t = e.target.closest('[data-prod]'))) { var p = S._prodres[Number(t.dataset.prod)]; S.itens.push({ codigo: p.codigo, descricao: p.descricao, quantidade: 1, valor_unitario: p.preco_venda || '', desconto: '' }); $('f_prod').value = ''; $('prodres').innerHTML = ''; desenhaItens(); return; }
     if ((t = e.target.closest('[data-tira]'))) { S.itens.splice(Number(t.dataset.tira), 1); desenhaItens(); return; }
     if ((t = e.target.closest('#prefaz'))) { desenhaParcelas(true); return; }
@@ -749,7 +761,7 @@ var PCNOTA = (function () {
           icms_mes_anterior: ic ? { competencia: comp, pct_icms: ic.pct_icms } : null, competencia_exigida: comp, icms_ultimos: D.icms };
       case 'fis_clientes_buscar': var q = String(p.q || '').toLowerCase(); return D.cli.filter(function (c) { return !q || c.nome.toLowerCase().indexOf(q) >= 0 || c.cnpj.replace(/\D/g, '').indexOf(q.replace(/\D/g, '') || '§') === 0; }).map(function (c) { var x = Object.assign({}, c); delete x.fiscal; return x; });
       case 'fis_produtos_buscar': var qp = String(p.q || '').toLowerCase(); return D.prod.filter(function (x) { return x.codigo.toLowerCase().indexOf(qp) === 0 || x.descricao.toLowerCase().indexOf(qp) >= 0; });
-      case 'fis_cliente_fiscal_ver': var c = cli(a.p_cliente); return { cliente: { id: c.id, nome: c.nome, cnpj: c.cnpj, cidade: c.cidade, uf: c.uf }, fiscal: c.fiscal || null };
+      case 'fis_cliente_fiscal_ver': var c = cli(a.p_cliente); if (!c) return null; return { cliente: { id: c.id, nome: c.nome, cnpj: c.cnpj, cidade: c.cidade, uf: c.uf }, fiscal: c.fiscal || null };
       case 'fis_cliente_fiscal_salvar': var cs = cli(p.cliente_id); if (Number(p.indicador_ie) === 1 && !String(p.ie || '').replace(/\D/g, '')) throw { msg: 'Cliente contribuinte (1) precisa da Inscrição Estadual — sem ela a SEFAZ-MG recusa (rejeição 232).' };
         if (!/^\d{7}$/.test(String(p.municipio_ibge || ''))) throw { msg: 'Endereço incompleto ou fora do formato (… município com código IBGE de 7 dígitos …).' };
         cs.fiscal = Object.assign({}, p, { documento: String(p.documento).replace(/\D/g, ''), ie: String(p.ie || '').replace(/\D/g, '') || null }); Object.assign(cs, { tem_fiscal: true, indicador_ie: Number(p.indicador_ie), ie: cs.fiscal.ie, credito_icms: !!p.credito_icms, email_nf: p.email_nf, nome_fiscal: String(p.nome).toUpperCase() }); return cs.fiscal;
