@@ -103966,7 +103966,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   function travadoJ(J) {   /* PCM VNOVO534 (ProperCare-backlog#534, D3): a janela do aceite só fecha com 📥 Enviar a Compras ou "Não precisa de peças" */
     if (!J || !J.aceite || J.liberado || J.erro || (window.VNOVO534 && VNOVO534.off())) return false;
     var d = J.d; if (!d) return true;
-    return !!(d.card && d.card.aberta) && N(d.a_requisitar) > 0 && !d.dispensa;
+    return !!(d.card && d.card.aberta) && N(d.a_requisitar) > 0;   /* o "não precisa" de outra versão não conta: o aditivo pede de novo */
   }
   V324.travadoJ = function () { return travadoJ(V324.J); };
   function fecharJ(forcar) {
@@ -104022,7 +104022,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
           '<label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-v324c="urg"' + (J.ui.urg ? ' checked' : '') + '> ⚡ urgente</label></div>' +
           '<label style="display:block;margin:8px 0 3px;font-size:12.5px">Recado ao comprador (opcional)</label><textarea data-v324c="rec" data-v324f="rec" maxlength="300" placeholder="ex.: cliente parado, comprar do fornecedor X">' + E(J.ui.rec) + '</textarea>' +
           '<div class="v324-lin"><button type="button" class="v324-bt pri" data-v324="jEnviar" data-pw-off="1"' + (marc.length ? '' : ' disabled title="marque as peças"') + '>📥 Enviar a Compras (' + marc.length + (marc.length === 1 ? ' peça' : ' peças') + ')</button>' +
-          (N(d.a_requisitar) > 0 && !d.dispensa ? '<button type="button" class="v324-bt" data-v324="jDispensar" data-pw-off="1" title="Fica registrado com o seu nome; dá para desfazer">' +   /* PCM VNOVO534 */
+          (N(d.a_requisitar) > 0 ? '<button type="button" class="v324-bt" data-v324="jDispensar" data-pw-off="1" title="Fica registrado com o seu nome; dá para desfazer">' +   /* PCM VNOVO534 */
             ((d.requisicoes || []).some(function (r) { return r.estado === 'enviada'; }) ? 'Não precisa das outras' : 'Não precisa de peças') + '</button>' : '') + '</div>';
       }
     }
@@ -129406,10 +129406,12 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
   }
   if (typeof window._v200Pintar === 'function') {
     U.orig.pintar = window._v200Pintar;
+    // ⚠ SOBRESCREVE _v200Pintar
     window._v200Pintar = function () { try { ajustarQuadro(); } catch (e) {} return U.orig.pintar.apply(this, arguments); };
   }
   if (typeof window._v200PintarCard === 'function') {
     U.orig.pintarCard = window._v200PintarCard;
+    // ⚠ SOBRESCREVE _v200PintarCard
     window._v200PintarCard = function () {
       try { ajustarCard(); } catch (e) {}
       var r = U.orig.pintarCard.apply(this, arguments);
@@ -129419,6 +129421,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
   }
   if (typeof window._v200Carregar === 'function') {
     U.orig.carregar = window._v200Carregar;
+    // ⚠ SOBRESCREVE _v200Carregar
     window._v200Carregar = async function () {
       var p = off() ? null : ler(false);
       var r = await U.orig.carregar.apply(this, arguments);
@@ -129447,6 +129450,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
   // a gaveta é reaberta pelo próprio formulário do aceite depois de gravar: a janela espera essa reabertura acabar (nunca janela sobre janela)
   if (typeof window._v200AbrirCard === 'function') {
     U.orig.abrirCard = window._v200AbrirCard;
+    // ⚠ SOBRESCREVE _v200AbrirCard
     window._v200AbrirCard = async function () {
       U.abrindo++;
       try { return await U.orig.abrirCard.apply(this, arguments); }
@@ -129465,7 +129469,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     if (U.semSql) return;   // sem o SQL COM_REQ_ESCOLHA não há "Não precisa de peças": a janela não pode prender ninguém
     var d = null;
     try { d = await _v200Rpc('com_req_card', { p_card: card }); } catch (e) { return; }   // sem acesso ou sem o SQL da R3: o aceite segue como antes
-    if (!d || !d.card || !d.card.aberta || !(N(d.a_requisitar) > 0) || d.dispensa) return;   // nada a comprar: o aceite termina como antes
+    if (!d || !d.card || !d.card.aberta || !(N(d.a_requisitar) > 0)) return;   // nada a comprar: o aceite termina como antes (um "não precisa" de outra versão não conta)
     U.fila = { card: card, d: d };
     setTimeout(talvezAbrir, 0);
   }
@@ -129479,6 +129483,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') origemPropria(ev); }, true);
   if (typeof window._v200Rpc === 'function') {
     U.orig.rpc = window._v200Rpc;
+    // ⚠ SOBRESCREVE _v200Rpc
     window._v200Rpc = async function (fn, args) {
       var r = await U.orig.rpc.apply(this, arguments);
       try {
