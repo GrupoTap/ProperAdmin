@@ -61125,15 +61125,20 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       (modo ? ' aria-expanded="' + (R2A.abre[chave] === modo ? 'true' : 'false') + '"' : '') + '>' + txt + '</button>';
   }
   function n585BtnLib(t, tid, chave) { return T(t.Lock_Por) ? n585Btn('n585lib', tid, chave, '🔓 Liberar trava', 'n585lib') : ''; }
+  // tarefa que fecha pela coleta do aplicativo (PCF: preventiva/inspeção; Rotores): o servidor recusa o "sem formulário" — cópia da
+  //   _vNOVO585DoApp_ do GAS (mesmas duas listas; auditoria 2, A3)
+  function n585DoApp(t) {
+    return /^auto:(preventiva|inspecao|rotores)/.test(T(t.Tipo).toLowerCase()) || /\/(ProperTech|ProperRotores)\//.test(S(t.Form_URL));
+  }
   function n585Auto(t, tid, chave) {
     return (n585Url(t) ? n585Btn('n585form', tid, chave, '📄 Abrir formulário') : '') +
-      n585Btn('n585con', tid, chave, 'Concluir sem formulário', 'n585con') +
+      (n585DoApp(t) ? '' : n585Btn('n585con', tid, chave, 'Concluir sem formulário', 'n585con')) +
       '<span class="r2a-l2" style="align-self:center;display:inline">fecha pelo formulário</span>';
   }
   function n585Visto(id, tid) { var v = vistoDe(id, tid); v.lp = T((tarefaDe(id, tid) || {}).Lock_Por); return v; }
   function n585Pode(t, st, lib, isAuto) {
     if (RESOLVIDO[st] || st === 'bloqueado' || st === 'condicional') return false;
-    return lib ? !!T(t.Lock_Por) : !!isAuto;
+    return lib ? !!T(t.Lock_Por) : (!!isAuto && !n585DoApp(t));
   }
   function n585Caixa(t, tid, chave, st, isAuto) {
     var lib = R2A.abre[chave] === 'n585lib', k = 'mot585|' + chave, aviso585 = R2A.val['aviso|' + chave];
@@ -61146,7 +61151,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       '<label style="font-size:11.5px;font-weight:600">' + (lib ? 'Liberar a trava de “' + nome + '”' : 'Concluir “' + nome + '” sem formulário') + '</label>' +
       (aviso585 ? '<div class="r2a-aviso amar" style="margin:0" role="alert">' + E(aviso585) + '</div>' : '') +
       (pode ? '<div style="font-size:12px;line-height:1.45">' + expl + '</div>' +
-          '<textarea data-r2a-val="' + E(k) + '" placeholder="Motivo (obrigatório)">' + E(R2A.val[k] || '') + '</textarea>' +
+          '<textarea data-r2a-val="' + E(k) + '" maxlength="500" placeholder="Motivo (obrigatório)">' + E(R2A.val[k] || '') + '</textarea>' +
           // PIN = type=text + .pin-mask + guarda anti-autopreenchimento completa (regras/telas.md: nenhum type=password fora do login;
           //   o Chrome ofereceria salvar o PIN de administrador no gerenciador de senhas — auditoria 1, A4). O mesmo campo do #admPin.
           (pin ? '<input class="input pin-mask" type="text" inputmode="numeric" autocomplete="off" name="n585_pin_nofill" readonly ' +
@@ -61165,8 +61170,11 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
   // aviso da própria validação: repinta e devolve ao campo o PIN que já estava digitado (auditoria 1, A8)
   function n585Aviso(chave, tid, msg, pin) {
     R2A.val['aviso|' + chave] = msg; pintarPainel();
-    var el = pin && document.querySelector('#r2aPainel [data-r2a-abre="' + cssq(tid) + '"] [data-n585-pin]');
+    var caixa = document.querySelector('#r2aPainel [data-r2a-abre="' + cssq(tid) + '"]');
+    var el = pin && caixa && caixa.querySelector('[data-n585-pin]');
     if (el) { el.removeAttribute('readonly'); el.value = pin; }
+    var foco = caixa && caixa.querySelector(pin === '' && caixa.querySelector('[data-n585-pin]') ? '[data-n585-pin]' : 'textarea');
+    if (foco) { try { foco.focus(); } catch (eF) {} }
   }
   async function n585Gravar(btn, id, tid, lib) {
     var chave = id + '|' + tid, mot = T(R2A.val['mot585|' + chave]).replace(/\s+/g, ' ').trim(), mudou = false;
@@ -61195,11 +61203,15 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
           if (lib) {
             r = await syncToGS('liberarTarefaGestor', { os_id: id, tarefa_id: tid, motivo: mot, usuario: eu().nome || eu().id, is_admin: true, lock_por: lpA });
           } else {
-            if (pin) {   // o PIN em claro morre aqui: só o hash, só na memória, 15 min (o mesmo da tela de Acessos, V132/V158)
+            var corpo585 = { os_id: id, tarefa_id: tid, motivo: mot, usuario: eu().nome || eu().id, is_admin: true };
+            if (pin) {   // o PIN em claro morre aqui: só o hash sobe; vai para a memória (15 min, o da tela de Acessos) só DEPOIS que o
+                         //   servidor o aceitou — PIN errado com a rede caída não destrava nada (auditoria 2, A8)
               var h585 = await pinToHash(pin);
+              r = await syncToGS('concluirTarefaSemFormulario', Object.assign({ admin_pin_hash: h585 }, corpo585));
               try { _paPinHash = h585; _paPinAte = Date.now() + _PA_PIN_MIN * 60 * 1000; } catch (eP) {}
+            } else {
+              r = await _admPost(Object.assign({ action: 'concluirTarefaSemFormulario' }, corpo585));
             }
-            r = await _admPost({ action: 'concluirTarefaSemFormulario', os_id: id, tarefa_id: tid, motivo: mot, usuario: eu().nome || eu().id, is_admin: true });
           }
           delete R2A.abre[chave]; delete R2A.val['mot585|' + chave]; delete R2A.val['aviso|' + chave]; delete R2A.visto[chave];
           aviso(lib ? (r && r.ja_liberada ? 'A trava já tinha sido liberada.' : 'Trava liberada — outra pessoa pode assumir a tarefa.')
