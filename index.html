@@ -6006,6 +6006,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   mesma OS com tarefa do Adm (Decisoes) e cartao da oficina (Orcamentos, Retorno, Preparacao, A faturar) vira um cartao so, no
   grupo da oficina: a tarefa em cima, os botoes da oficina embaixo. Linha pre-existente alterada: 1 (a leitura dos cartoes no
   _v218Pintar passa pelo _v218Juntar). Chave de volta: localStorage pcm_v420 = off.
+  PCM VNOVO504 — 12/12/2026 — "COBRAR A OS" E MARCO INTERNO: FORA DA AGENDA E DA CAIXA; O PULSO CONTA A FILA A FATURAR
+  (ProperCare-backlog#504, parte A — decisao A1 de 10/12). SQL AGENDA_MARCO_COBRANCA roda ANTES; o Apps Script da issue (a cobranca
+  nasce sem responsavel e sem sino) sai junto. A demanda "Cobrar a OS" continua por dentro (abre a ficha e tira o card do
+  Faturamento), mas nao aparece mais na Agenda (computador e celular, por qualquer caminho: banco, Apps Script ou motor), no numero
+  do ciente do menu nem na Caixa de entrada. Pulso: "a cobrar (Faturamento)" vira "fichas a faturar" (a fila do A faturar; o toque
+  abre o A faturar para Financeiro e administrador). Bloco novo no fim; nenhuma linha antiga muda.
+  Chave de volta: localStorage pcm_vNOVO504 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V421)</title>
 <meta name="app-build" content="PCM_V421" data-date="2026-12-12">
@@ -131295,6 +131302,103 @@ function _v218Juntar(cards) {
 }
 </script>
 <!-- ████ FIM PCM V420 ████ -->
+<!-- ████ INICIO PCM VNOVO504 · 💵 "COBRAR A OS" É MARCO INTERNO: FORA DA AGENDA E DA CAIXA; O PULSO CONTA A FILA 💵 A FATURAR (ProperCare-backlog#504) ████ -->
+<script>
+/* PCM VNOVO504 (ProperCare-backlog#504, parte A — decisão A1 do Fernando, 10/12/2026). Par: SQL AGENDA_MARCO_COBRANCA e o Apps Script
+   da mesma issue (a cobrança nasce sem responsável e sem sino).
+   A demanda "💵 Cobrar a OS" segue existindo por dentro (é ela que abre a ficha e tira o card do Faturamento), mas é MARCO INTERNO:
+   ninguém trabalha nela — o trabalho é só na ficha do 💵 A faturar.
+   1 · A Agenda não a mostra por NENHUM caminho: pelo banco (pc_agenda) o SQL já a tira; pelo Apps Script e pela cópia do motor
+       (getSaturacaoUsuarios, getAgendaDemandas — Agenda do computador e do celular, o número do ciente no menu, a Caixa quando o banco
+       não responde) o gsGet passa por aqui e a lista "demandas" sai sem ela. Régua: tipo cobranca com a OS preenchida — a mesma do
+       banco (_agenda_marco_interno) e do relógio do faturamento.
+   2 · Início › Pulso: "a cobrar (Faturamento)" vira "fichas a faturar" — o número da fila 💵 A faturar (pulso.a_faturar, fichas
+       aguardando) e o toque abre o 💵 A faturar (só Financeiro e administrador; para os outros é só o número). Aparece para quem via o
+       antigo (Comercial) e para o Financeiro. Sem o SQL (sem a_faturar), fica o item de antes.
+   Nenhuma linha antiga muda: embrulha o gsGet e o _v218LadoHtml por fora. Chamadas: nenhuma a mais. Chave de volta: localStorage
+   pcm_vNOVO504 = off. */
+(function () {
+  'use strict';
+  if (window.VNOVO504) return;
+  var V = window.VNOVO504 = { versao: 'VNOVO504', tirados: 0 };
+  function off() { try { return localStorage.getItem('pcm_vNOVO504') === 'off'; } catch (e) { return false; } }
+  V.off = off;
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function E(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  // ── a régua (a mesma do banco: _agenda_marco_interno) ──────────────────────────────────────────────────────────────────────
+  function marco(dm) {
+    if (!dm || typeof dm !== 'object') return false;
+    var t = T(dm.tipo).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    return t === 'cobranca' && !!T(dm.os_id);
+  }
+  V.marco = marco;
+  // o envelope sem os marcos: cópia rasa só quando há o que tirar (senão o MESMO objeto — quem compara impressão não vê mudança)
+  function limpar(r) {
+    if (off() || !r || typeof r !== 'object' || !Array.isArray(r.demandas)) return r;
+    var b = r.demandas.filter(function (d) { return !marco(d); });
+    if (b.length === r.demandas.length) return r;
+    V.tirados += r.demandas.length - b.length;
+    var c = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) c[k] = r[k];
+    c.demandas = b;
+    return c;
+  }
+  V.limpar = limpar;
+
+  // ── 1 · o gsGet das duas leituras da Agenda (Apps Script, motor ou cache: tudo passa por ele) ──────────────────────────────
+  var ACOES = { getSaturacaoUsuarios: 1, getAgendaDemandas: 1 };
+  function embrulharGsGet() {
+    var o = window.gsGet;
+    if (typeof o !== 'function' || o.__vNOVO504) return;
+    var f = function (action) {
+      var p = o.apply(this, arguments);
+      if (!ACOES[action] || !p || typeof p.then !== 'function') return p;
+      return p.then(limpar);
+    };
+    f.__vNOVO504 = true;
+    try { Object.keys(o).forEach(function (k) { if (!(k in f)) f[k] = o[k]; }); } catch (e) {}
+    window.gsGet = f;
+  }
+  embrulharGsGet();
+  // o que já chegou antes deste bloco (o PCM abre antes do fim do body): limpa no lugar
+  try { if (!off() && window._satPayload) window._satPayload = limpar(window._satPayload); } catch (e) {}
+  try { if (!off() && window._mobEstado && window._mobEstado.dados) window._mobEstado.dados = limpar(window._mobEstado.dados); } catch (e) {}
+
+  // ── 2 · Início › Pulso: "fichas a faturar" (a fila 💵 A faturar) no lugar do "a cobrar (Faturamento)" ──────────────────────
+  var RX_COB = /<(button|div)\b[^>]*><b class="[^"]*">[^<]*<\/b><span>a cobrar \(Faturamento\)<\/span><\/(?:button|div)>/;
+  var RX_SEM = /<span>tarefas sem ninguém<\/span><\/(?:button|div)>/;
+  function pode(v) { try { return typeof _v218Pode === 'function' && _v218Pode(v); } catch (e) { return false; } }
+  function itemFat(n) {
+    var miolo = '<b class="' + (n ? 'ruim' : '') + '">' + E(n) + '</b><span>fichas a faturar</span>';
+    return pode('v333AFaturar')
+      ? '<button type="button" data-v218="ir" data-k="v333AFaturar" data-fat504="1" title="Abrir o 💵 A faturar">' + miolo + '</button>'
+      : '<div class="v218-pulso-it" data-fat504="1">' + miolo + '</div>';
+  }
+  function pulso(h) {
+    var d = (typeof V218 !== 'undefined' && V218.dados) || null, n = d && d.pulso ? d.pulso.a_faturar : null;
+    if (n == null || typeof h !== 'string') return h;              // banco sem o SQL: o item de antes
+    if (RX_COB.test(h)) return h.replace(RX_COB, function () { return itemFat(n); });
+    if (pode('v333AFaturar') && RX_SEM.test(h)) return h.replace(RX_SEM, function (m) { return m + itemFat(n); });   // o Financeiro sem o Comercial
+    return h;
+  }
+  V.pulso = pulso;
+  function embrulharLado() {
+    var o = window._v218LadoHtml;
+    if (typeof o !== 'function' || o.__vNOVO504) return;
+    var f = function () {
+      var h = o.apply(this, arguments);
+      if (off()) return h;
+      try { return pulso(h); } catch (e) { return h; }
+    };
+    f.__vNOVO504 = true;
+    window._v218LadoHtml = f;
+  }
+  embrulharLado();
+  // o Início já pintado antes deste bloco: pinta de novo com o Pulso novo
+  try { if (!off() && typeof V218 !== 'undefined' && V218.dados && typeof _v218Pintar === 'function') _v218Pintar(); } catch (e) {}
+})();
+</script>
+<!-- ████ FIM PCM VNOVO504 ████ -->
 
 </body>
 </html>
