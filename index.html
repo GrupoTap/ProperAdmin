@@ -6006,6 +6006,16 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   mesma OS com tarefa do Adm (Decisoes) e cartao da oficina (Orcamentos, Retorno, Preparacao, A faturar) vira um cartao so, no
   grupo da oficina: a tarefa em cima, os botoes da oficina embaixo. Linha pre-existente alterada: 1 (a leitura dos cartoes no
   _v218Pintar passa pelo _v218Juntar). Chave de volta: localStorage pcm_v420 = off.
+  PCM VNOVO540 — 12/12/2026 — PRECO E ESTOQUE PELA EQUIVALENCIA: A GENUINA SEM PRODUTO NO OMIE ENTRA VENDENDO O EQUIVALENTE
+  (ProperCare-backlog#540, etapa E2 do estudo #465, decisoes #465-D1/D2 e R1-R4). SQL EQV_VENDER roda ANTES. Zero GAS.
+  Toda linha que entra na proposta (modelo inteiro, Preventiva, kit, busca, Pecas a trocar, laudo, colar) e e peca sem produto
+  ativo no Omie pergunta ao resolvedor do banco: com equivalente TOTAL no grupo da tela Equivalencias, a linha ja nasce vendendo
+  o equivalente (1o com saldo, 2o a estrela preferida, 3o o menor preco), pelo mesmo caminho do Trocar o item (codigo do equivalente,
+  a genuina em "referencia original", o preco do Omie dele); a descricao e o PDF nao mudam. "2+ no Omie" nao pula (R4). Similar com
+  ressalva so por escolha, com o alerta (D2). Selo interno na linha "genuina A - vendendo o equivalente C"; a busca mostra
+  "vende C"; o Trocar o item abre com o grupo no topo; estrela "preferida no grupo" na tela Equivalencias (admin e Suprimentos);
+  a ficha da peca mostra o grupo. Embrulhos de _v204Acrescentar, _v204LinhaHtml, _v204ResHtml, _v239ResInner, _v239Escolher e
+  _v239Aplicar. Chave: localStorage pcm_vNOVO540 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V421)</title>
 <meta name="app-build" content="PCM_V421" data-date="2026-12-12">
@@ -131295,6 +131305,391 @@ function _v218Juntar(cards) {
 }
 </script>
 <!-- ████ FIM PCM V420 ████ -->
+<!-- ████ INICIO PCM VNOVO540 · 🔁 PREÇO E ESTOQUE PELA EQUIVALÊNCIA: A GENUÍNA SEM PRODUTO NO OMIE ENTRA VENDENDO O EQUIVALENTE (ProperCare-backlog#540) ████ -->
+<style>
+.vNOVO540xPCM-selo{display:inline-block;margin-top:2px;font-size:11.5px;line-height:1.35;color:#1E6B34;background:#E6F4EA;border-radius:6px;padding:1px 6px}
+.vNOVO540xPCM-selo.res{color:#8A5300;background:#FFF4E0}
+.vNOVO540xPCM-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;background:#E6F4EA;color:#1E6B34;white-space:nowrap;font-weight:600}
+.vNOVO540xPCM-tag.res{background:#FFF4E0;color:#8A5300}
+.vNOVO540xPCM-vende{color:#1E6B34;font-weight:600}
+.vNOVO540xPCM-pref{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:13px}
+.vNOVO540xPCM-est{color:#B7791F;font-weight:700}
+</style>
+<script>
+/* PCM VNOVO540 — ProperCare-backlog#540 (etapa E2 do estudo #465; decisões #465-D1/D2; rascunho R1–R4 aprovado em 12/12/2026).
+   Par: SQL EQV_VENDER (roda ANTES): crm_eqv_vender (o resolvedor em lote, só lê), eqv_preferida (a ⭐) e as respostas novas de eqv_peca
+   ("preferida") e pc_produto_ficha ("eqv").
+   O que faz:
+     · a ENTRADA ÚNICA das linhas da proposta (_v204Acrescentar: modelo inteiro, 🛠 Preventiva, kit, busca, Peças a trocar, laudo, colar,
+       modelos de proposta) pergunta ao resolvedor pela peça que entrou sem produto ativo no Omie; se ele manda trocar, a linha passa a
+       vender o equivalente pelo MESMO caminho do 🔁 Trocar o item (_v239Aplicar: código do equivalente, a genuína em "referência
+       original", o preço do Omie dele) — R1: a troca fica GRAVADA na linha; a descrição (o que o cliente lê) não muda;
+     · a linha mostra, só aqui dentro, "genuína A · vendendo o equivalente C (tem saldo)";
+     · a busca 🔎 mostra "≡ vende C" na peça sem par que tem equivalente;
+     · o 🔁 de uma linha abre com os equivalentes do grupo no topo (total e, com ⚠, o similar com ressalva — D2: só por escolha);
+     · Almoxarifado › 🔁 Equivalências: a ⭐ "preferida no grupo" (administrador e Suprimentos, R2);
+     · a ficha da peça (Comercial › Produtos) mostra o grupo de equivalência.
+   Costuras (embrulho, nada reescrito): _v204Acrescentar · _v204LinhaHtml · _v204ResHtml · _v239ResInner · _v239Escolher · _v239Aplicar;
+   a ⭐ e a ficha por um observador que só decora o que ainda não tem a marca dele (assinatura conferida).
+   Chamadas: 1 crm_eqv_vender por leva de linhas que entra (até 80 referências; cache de 60 s por referência) e por busca com peça sem par.
+   Sem o SQL: nada muda (a 1ª resposta "falta a função" desliga o bloco até recarregar). Chave de volta: localStorage pcm_vNOVO540 = off. */
+var VNOVO540xPCM = { orig: {}, cache: {}, voo: {}, semSql: false, tRes: null, pend: 0 };
+window.VNOVO540xPCM = VNOVO540xPCM;
+function _vNOVO540xPCMLigado() { try { return localStorage.getItem('pcm_vNOVO540') !== 'off'; } catch (e) { return true; } }
+function _vNOVO540xPCMN(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }   // = _crm_ref_norm do banco
+function _vNOVO540xPCME(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function _vNOVO540xPCMR(x) { var n = Number(x); return x == null || x === '' || !isFinite(n) ? '' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+function _vNOVO540xPCMQ(x) { var n = Number(x); return isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : ''; }
+var VNOVO540xPCM_MOTIVO = { saldo: 'tem saldo', preferida: '⭐ preferida', menor_preco: 'menor preço', unico: '' };
+
+// ══ 1 · O RESOLVEDOR (crm_eqv_vender), em lote, com cache de 60 s por referência ═══════════════════════════════════════════
+function _vNOVO540xPCMLer(refs) {
+  var V = VNOVO540xPCM, agora = Date.now(), falta = [], esperar = [];
+  (refs || []).forEach(function (r) {
+    r = String(r || '').trim(); if (!r) return;
+    var c = V.cache[r];
+    if (c && agora - c.em <= 60000) return;
+    if (V.voo[r]) { if (esperar.indexOf(V.voo[r]) < 0) esperar.push(V.voo[r]); return; }
+    if (falta.indexOf(r) < 0) falta.push(r);
+  });
+  for (var i = 0; i < falta.length; i += 80) {
+    (function (lote) {
+      var p = Promise.resolve().then(function () { return _v200Rpc('crm_eqv_vender', { p_refs: lote }); }).then(function (r) {
+        var its = (r && r.itens) || {};
+        lote.forEach(function (x) { V.cache[x] = { x: its[x] || null, em: Date.now() }; });
+      }, function (e) {
+        if (e && e.v200 === 'sem_sql') V.semSql = true;   // PCM antes do SQL: o bloco fica quieto até recarregar
+        else { try { console.warn('[VNOVO540xPCM] resolvedor:', (e && e.message) || e); } catch (x) {} }
+        lote.forEach(function (x) { V.cache[x] = { x: null, em: Date.now() }; });   // sem resposta: nada muda (e não pede de novo em seguida)
+      }).then(function () { lote.forEach(function (x) { delete V.voo[x]; }); });
+      lote.forEach(function (x) { V.voo[x] = p; });
+      esperar.push(p);
+    })(falta.slice(i, i + 80));
+  }
+  return Promise.all(esperar).then(function () {
+    var m = {}; (refs || []).forEach(function (r) { r = String(r || '').trim(); if (V.cache[r]) m[r] = V.cache[r].x; }); return m;
+  });
+}
+
+// ══ 2 · A ENTRADA ÚNICA: toda linha nova passa por aqui; a peça sem produto pergunta ao resolvedor e troca (R1) ══════════════
+function _vNOVO540xPCMRef(l) { return String((l && l.codigo) || '').trim(); }
+// pergunta: peça (não produto do Omie, serviço nem kit), com referência, que ninguém trocou ainda; o banco decide o resto
+//   (genuína com produto ativo = nada muda; "2+ no Omie" = nada muda, R4)
+function _vNOVO540xPCMCandidata(l) {
+  if (!l || l.natureza !== 'peca') return false;
+  if (l.fonte === 'produto_erp' || l.fonte === 'servico' || l.fonte === 'kit') return false;
+  var vr = l.veio_ref || {};
+  if (vr.ref_original || vr.equivalente || vr.trocado) return false;
+  return _vNOVO540xPCMN(_vNOVO540xPCMRef(l)).length >= 3;
+}
+// a foto da linha no pedido: se a pessoa mexer nela enquanto o banco responde, ela fica como a pessoa deixou
+function _vNOVO540xPCMFoto(l) { return [l.codigo, l.descricao, l.preco_unit, l.preco_origem, !!l.incluso, l.fonte].join('|'); }
+VNOVO540xPCM.orig.acrescentar = _v204Acrescentar;
+_v204Acrescentar = function (linhas) {
+  var ED = V204.ed, r = VNOVO540xPCM.orig.acrescentar.apply(this, arguments);
+  try { _vNOVO540xPCMAgendar(ED, linhas); } catch (e) { console.warn('[VNOVO540xPCM] entrada:', e); }
+  return r;
+};
+function _vNOVO540xPCMAgendar(ED, linhas) {
+  if (!_vNOVO540xPCMLigado() || VNOVO540xPCM.semSql || !VNOVO540xPCM.orig.aplicar || !ED || !ED.rasc || V204.ed !== ED || !Array.isArray(linhas)) return;
+  var ls = linhas.filter(function (l) { return _vNOVO540xPCMCandidata(l) && ED.linhas.indexOf(l) >= 0; });
+  if (!ls.length) return;
+  var fotos = ls.map(_vNOVO540xPCMFoto);
+  VNOVO540xPCM.pend++;
+  _vNOVO540xPCMLer(ls.map(_vNOVO540xPCMRef)).then(function (m) {
+    if (V204.ed !== ED || !ED.rasc || (typeof _v239Editavel === 'function' && !_v239Editavel())) return;
+    var tr = [];
+    ls.forEach(function (l, k) {
+      if (ED.linhas.indexOf(l) < 0 || _vNOVO540xPCMFoto(l) !== fotos[k] || !_vNOVO540xPCMCandidata(l)) return;
+      var x = m[_vNOVO540xPCMRef(l)];
+      if (x && x.acao === 'trocar' && x.escolhida && x.escolhida.codigo) { _vNOVO540xPCMTrocar(l, x, x.escolhida, 'total', '', true); tr.push(l); }
+    });
+    if (!tr.length) return;
+    _v204Mudou(); _v204Pintar();
+    try { if (typeof _v239Destacar === 'function') _v239Destacar(tr); } catch (e) {}
+    _vNOVO540xPCMContrato(ED, tr);
+    toast('🔁 ' + (tr.length === 1 ? '1 linha entrou' : tr.length + ' linhas entraram') + ' vendendo o equivalente (a genuína não tem produto ativo no Omie). Veja o selo verde na linha.', 'success');
+  }).then(function () { VNOVO540xPCM.pend--; }, function (e) { VNOVO540xPCM.pend--; console.warn('[VNOVO540xPCM] troca:', e); });
+}
+// a troca: o MESMO caminho do 🔁 (_v239Aplicar) — código do equivalente, a genuína em "referência original", o produto e o preço dele;
+//   a descrição fica (o cliente lê a descrição, nunca o código); o preço que alguém pôs (digitado, colado, de contrato, do laudo),
+//   a linha "incluso" e a com desconto ficam como estão (a troca automática nunca mexe no dinheiro calada); equivalente sem preço no Omie:
+//   o preço automático do item anterior (lista do Omie, última venda) sai — fica "pesquisar", como no 🔁
+function _vNOVO540xPCMTrocar(l, x, c, tipo, ressalva, auto) {
+  var om = { codigo: String(c.codigo), descricao: c.descricao || '', preco: c.preco == null || !isFinite(Number(c.preco)) ? null : Number(c.preco), lido_em: c.lido_em || '' };
+  var dig = !_v204SemPreco(l) && /^(manual|contrato|colado|laudo)$/.test(String(l.preco_origem || ''));
+  var usar = (dig || l.incluso || l.desconto_tipo) ? false : (om.preco !== null ? true : (/^(erp|ultima)$/.test(String(l.preco_origem || '')) ? null : false));
+  var genuina = (x && x.ref) || _vNOVO540xPCMRef(l);
+  var it = { fonte: l.fonte, codigo: String(c.ref || '').trim().slice(0, 80), ref_id: l.ref_id || '', nome: l.descricao, erp: om };
+  VNOVO540xPCM.orig.aplicar(l, it, om, usar);
+  _vNOVO540xPCMMarcar(l, genuina, c, tipo, ressalva, auto);
+}
+function _vNOVO540xPCMMarcar(l, genuina, c, tipo, ressalva, auto) {
+  var q = { genuina: String(genuina || ''), vendendo: String(c.ref || ''), produto: String(c.codigo || ''), motivo: auto ? String(c.motivo || '') : 'escolhido',
+            tipo: tipo === 'ressalva' ? 'ressalva' : 'total', auto: !!auto, em: new Date().toISOString() };
+  if (tipo === 'ressalva' && ressalva) q.ressalva = String(ressalva).slice(0, 80);
+  l.veio_ref = Object.assign({}, l.veio_ref || {}, { equivalente: q });
+}
+// o preço de contrato do cliente (V237) vale para o item NOVO — as mesmas condições do 🔁 (sem desconto, sem preço digitado/colado)
+function _vNOVO540xPCMContrato(ED, ls) {
+  try {
+    if (typeof _v237Aplicar !== 'function' || typeof _v237Ativo !== 'function' || !_v237Ativo() || !ED.v237 || !(ED.v237.tabela_itens > 0)) return;
+    var vale = ls.filter(function (l) { return !l.desconto_tipo && !l.incluso && l.preco_origem !== 'manual' && l.preco_origem !== 'colado' && l.veio_de !== 'colado'; });
+    if (vale.length) _v237Aplicar(ED, vale, false);
+  } catch (e) { console.warn('[VNOVO540xPCM] preço de contrato:', e); }
+}
+
+// ══ 3 · O SELO NA LINHA (só aqui dentro; o PDF não muda) ═══════════════════════════════════════════════════════════════════
+function _vNOVO540xPCMSeloTxt(l) {
+  var q = l && l.veio_ref && l.veio_ref.equivalente; if (!q || !q.vendendo) return '';
+  var mot = q.tipo === 'ressalva' ? '≈ com ressalva: ' + (q.ressalva || 'confira a diferença') : (q.auto ? (VNOVO540xPCM_MOTIVO[q.motivo] || '') : 'escolhido');
+  return 'genuína ' + q.genuina + ' · vendendo o equivalente ' + q.vendendo + (mot ? ' (' + mot + ')' : '');
+}
+VNOVO540xPCM.orig.linha = _v204LinhaHtml;
+_v204LinhaHtml = function (l, i) {
+  var h = VNOVO540xPCM.orig.linha.apply(this, arguments);
+  try {
+    var t = _vNOVO540xPCMLigado() ? _vNOVO540xPCMSeloTxt(l) : ''; if (!t) return h;
+    var q = l.veio_ref.equivalente;
+    var selo = '<div class="vNOVO540xPCM-selo' + (q.tipo === 'ressalva' ? ' res' : '') + '" data-vNOVO540xPCM-selo="' + i + '" title="Interno: o PDF do cliente mostra só a descrição">' + _vNOVO540xPCME(t) + '</div>';
+    var re = new RegExp('(<input type="text" id="v204d' + i + '"[^>]*>)');
+    if (re.test(h)) h = h.replace(re, function (m0) { return m0 + selo; });
+  } catch (e) { console.warn('[VNOVO540xPCM] selo:', e); }
+  return h;
+};
+
+// ══ 4 · A BUSCA 🔎: "≡ vende C" na peça sem par que tem equivalente ══════════════════════════════════════════════════════════
+function _vNOVO540xPCMItemSemPar(it) { return !!it && it.natureza !== 'servico' && /^peca_/.test(String(it.fonte || '')) && !it.erp && _vNOVO540xPCMN(it.codigo).length >= 3; }
+function _vNOVO540xPCMVendeTxt(x) {
+  if (!x || x.acao !== 'trocar' || !x.escolhida) return '';
+  var e = x.escolhida, mot = VNOVO540xPCM_MOTIVO[e.motivo] || '';
+  return '≡ vende ' + e.ref + (e.preco != null ? ' ' + _vNOVO540xPCMR(e.preco) : '') + (mot ? ' (' + mot + ')' : '');
+}
+VNOVO540xPCM.orig.res = _v204ResHtml;
+_v204ResHtml = function () {
+  var h = VNOVO540xPCM.orig.res.apply(this, arguments);
+  try { h = _vNOVO540xPCMResDecorar(h); } catch (e) { console.warn('[VNOVO540xPCM] busca:', e); }
+  return h;
+};
+function _vNOVO540xPCMResDecorar(h) {
+  var ED = V204.ed, B = ED && ED.busca;
+  if (!_vNOVO540xPCMLigado() || VNOVO540xPCM.semSql || !B || !B.aberta || !Array.isArray(B.itens) || !B.itens.length) return h;
+  var falta = [];
+  B.itens.forEach(function (it, n) {
+    if (!_vNOVO540xPCMItemSemPar(it)) return;
+    var r = String(it.codigo).trim(), c = VNOVO540xPCM.cache[r];
+    if (!c) { if (falta.indexOf(r) < 0) falta.push(r); return; }
+    var t = _vNOVO540xPCMVendeTxt(c.x); if (!t) return;
+    var a = h.indexOf('data-v204="res" data-n="' + n + '"'); if (a < 0) return;
+    var z = h.indexOf('</small>', a); if (z < 0) return;
+    h = h.slice(0, z) + ' · <span class="vNOVO540xPCM-vende" data-vNOVO540xPCM-vende="' + n + '">' + _vNOVO540xPCME(t) + '</span>' + h.slice(z);
+  });
+  if (falta.length) {
+    var itens = B.itens;
+    clearTimeout(VNOVO540xPCM.tRes);
+    VNOVO540xPCM.tRes = setTimeout(function () {
+      _vNOVO540xPCMLer(falta).then(function () { var E2 = V204.ed; if (E2 && E2.busca && E2.busca.aberta && E2.busca.itens === itens) _v204PintarRes(); });
+    }, 120);
+  }
+  return h;
+}
+
+// ══ 5 · O 🔁 DA LINHA: os equivalentes do grupo no topo (total; com ressalva, com ⚠) ═══════════════════════════════════════
+if (typeof V204_FONTE === 'object' && V204_FONTE && !V204_FONTE.eqv_grupo) V204_FONTE.eqv_grupo = '≡ EQUIVALENTES DESTA PEÇA (🔁 EQUIVALÊNCIAS)';
+function _vNOVO540xPCMBox() {
+  var ED = V204.ed, S = ED && ED.v239s;
+  if (!S || !_vNOVO540xPCMLigado() || VNOVO540xPCM.semSql || !Array.isArray(S.itens) || S.vazio || S.erro) return;
+  if (String(S.q || '').trim().length >= 2) return;   // só a lista pela referência da linha (o que a pessoa digita é a busca dela)
+  var l = S.l; if (!l || l.natureza !== 'peca') return;
+  var ref = typeof _v239Ref === 'function' ? _v239Ref(l) : _vNOVO540xPCMRef(l);
+  if (_vNOVO540xPCMN(ref).length < 3 || S.itens.__vNOVO540xPCM === ref) return;
+  var c = VNOVO540xPCM.cache[ref];
+  if (!c) {
+    if (S.vNOVO540xPCMpediu !== ref) { S.vNOVO540xPCMpediu = ref; _vNOVO540xPCMLer([ref]).then(function () { var E2 = V204.ed; if (E2 && E2.v239s === S && typeof _v239PintarRes === 'function') _v239PintarRes(); }); }
+    return;
+  }
+  var x = c.x, atual = String((l.veio_ref && l.veio_ref.erp && l.veio_ref.erp.codigo) || ''), its = [];
+  if (x && x.acao === 'ambiguo') x = null;   // R4: genuína "2+ no Omie" continua pedindo para casar em Peças × Omie
+  var item = function (cd, tipo) {
+    return { fonte: 'eqv_grupo', codigo: String(cd.ref || ''), ref_id: l.ref_id || '', nome: l.descricao || cd.descricao || cd.ref,
+             erp: { codigo: String(cd.codigo), descricao: cd.descricao || '', preco: cd.preco == null ? null : Number(cd.preco), lido_em: cd.lido_em || '' },
+             vNOVO540xPCM: { tipo: tipo, ressalva: cd.ressalva || '', saldo: cd.saldo, preferida: !!cd.preferida, ref: String(cd.ref || ''), genuina: ref,
+                         primeiro: tipo === 'total' && x.acao === 'trocar' && x.escolhida && String(x.escolhida.codigo) === String(cd.codigo) } };
+  };
+  if (x) {
+    (x.candidatos || []).forEach(function (cd) { if (cd && cd.codigo && String(cd.codigo) !== atual) its.push(item(cd, 'total')); });
+    (x.ressalvas || []).forEach(function (cd) { if (cd && cd.codigo && String(cd.codigo) !== atual) its.push(item(cd, 'ressalva')); });
+  }
+  if (its.length) {
+    // a lista já indexada anda junto (a escolha do teclado, a pergunta do preço, o começo das sugestões do V240)
+    var k = its.length;
+    Array.prototype.unshift.apply(S.itens, its);
+    if (typeof S.sel === 'number' && S.sel >= 0) S.sel += k;
+    if (S.confirmar && typeof S.confirmar.n === 'number') S.confirmar.n += k;
+    if (typeof S.v240n0 === 'number') S.v240n0 += k;
+  }
+  S.itens.__vNOVO540xPCM = ref;
+}
+function _vNOVO540xPCMBoxDecorar(h) {
+  var ED = V204.ed, S = ED && ED.v239s; if (!S || !Array.isArray(S.itens)) return h;
+  S.itens.forEach(function (it, n) {
+    var q = it && it.vNOVO540xPCM; if (!q) return;
+    var tag = q.tipo === 'ressalva'
+      ? '<span class="vNOVO540xPCM-tag res" title="Similar com ressalva: só por escolha (nunca entra sozinho)">⚠ com ressalva: ' + _vNOVO540xPCME(q.ressalva) + '</span>'
+      : '<span class="vNOVO540xPCM-tag">≡ total' + (q.saldo != null && Number(q.saldo) > 0 ? ' · saldo ' + _vNOVO540xPCME(_vNOVO540xPCMQ(q.saldo)) : '') + (q.preferida ? ' · ⭐' : '') + (q.primeiro ? ' · o que entraria' : '') + '</span>';
+    var a = h.indexOf('data-v239="pick" data-n="' + n + '"'); if (a < 0) return;
+    var z = h.indexOf('<span>', a); if (z < 0) return;
+    z += 6;
+    h = h.slice(0, z) + tag + ' ' + h.slice(z);
+  });
+  return h;
+}
+if (typeof _v239ResInner === 'function') {
+  VNOVO540xPCM.orig.v239Res = _v239ResInner;
+  _v239ResInner = function () {
+    try { _vNOVO540xPCMBox(); } catch (e) { console.warn('[VNOVO540xPCM] 🔁 grupo:', e); }
+    var h = VNOVO540xPCM.orig.v239Res.apply(this, arguments);
+    try { h = _vNOVO540xPCMBoxDecorar(h); } catch (e) { console.warn('[VNOVO540xPCM] 🔁 marca:', e); }
+    return h;
+  };
+}
+// escolher um equivalente no 🔁: sem "Lembrar" (o equivalente nunca vira o principal da referência)
+if (typeof _v239Escolher === 'function') {
+  VNOVO540xPCM.orig.escolher = _v239Escolher;
+  _v239Escolher = function (n) {
+    var ED = V204.ed, S = ED && ED.v239s, it = S && S.itens && S.itens[n];
+    if (!it || !it.vNOVO540xPCM) return VNOVO540xPCM.orig.escolher.apply(this, arguments);
+    var lb = S.lembrar; S.lembrar = false;
+    try { return VNOVO540xPCM.orig.escolher.apply(this, arguments); } finally { if (ED.v239s === S) S.lembrar = lb; }
+  };
+}
+// aplicar: o item do grupo fica com a origem da linha (fonte e ref_id do catálogo) e grava de onde veio; outra troca qualquer apaga o selo
+VNOVO540xPCM.orig.aplicar = typeof _v239Aplicar === 'function' ? _v239Aplicar : null;
+if (VNOVO540xPCM.orig.aplicar) _v239Aplicar = function (l, it, om, usar) {
+  var q = it && it.vNOVO540xPCM, fonte0 = l && l.fonte, rid0 = l && l.ref_id;
+  var r = VNOVO540xPCM.orig.aplicar.call(this, l, q ? Object.assign({}, it, { fonte: fonte0, ref_id: rid0 }) : it, om, usar);
+  try {
+    if (q) _vNOVO540xPCMMarcar(l, q.genuina, { ref: q.ref, codigo: om && om.codigo }, q.tipo, q.ressalva, false);
+    else if (l && l.veio_ref && l.veio_ref.equivalente) { var vr = Object.assign({}, l.veio_ref); delete vr.equivalente; l.veio_ref = vr; }
+  } catch (e) { console.warn('[VNOVO540xPCM] aplicar:', e); }
+  return r;
+};
+
+// ══ 6 · A ⭐ NA 🔁 EQUIVALÊNCIAS e 7 · O GRUPO NA FICHA DA PEÇA (decoram a tela pintada por outro bloco; marca + assinatura) ═════
+function _vNOVO540xPCMEstrela() {
+  var corpo = document.getElementById('v350Corpo'); if (!corpo || !window.V350 || !V350.S) return false;
+  var p = V350.S.p, tab = corpo.querySelector('[data-v350-tab="grupo"]');
+  var velho = corpo.querySelectorAll('[data-vNOVO540xPCM-feito]');
+  if (!p || !p.peca || !tab || !_vNOVO540xPCMLigado()) { velho.forEach(function (x) { x.remove(); }); return velho.length > 0; }
+  var pref = p.preferida && p.preferida.ref_norm ? String(p.preferida.ref_norm) : '', pode = !!p.pode_desfazer;
+  var assin = [p.peca.ref_norm, pref, pode, (p.grupo || []).map(function (m) { return m.ref_norm; }).join(',')].join('|');
+  var marca = corpo.querySelector('[data-vNOVO540xPCM-feito="peca"]');
+  if (marca && marca.getAttribute('data-assin') === assin && tab.querySelector('[data-vNOVO540xPCM-feito="linha"]')) return false;
+  velho.forEach(function (x) { x.remove(); });
+  var bt = function (ref, rn, on, rot) {
+    return '<button type="button" class="v350-bt mini" data-vNOVO540xPCM-pref="' + _vNOVO540xPCME(ref) + '" data-on="' + (on ? '1' : '0') + '" title="' +
+      (on ? 'Desempata o grupo na proposta quando nenhum equivalente tem saldo' : 'Tira a ⭐: o empate volta ao menor preço') + '">' + rot + '</button>';
+  };
+  var prefRef = pref ? ((p.preferida && p.preferida.ref) || pref) : '';
+  var h = '<div class="vNOVO540xPCM-pref" data-vNOVO540xPCM-feito="peca" data-assin="' + _vNOVO540xPCME(assin) + '">' +
+    (pref ? '<span><span class="vNOVO540xPCM-est">⭐</span> Preferida no grupo: <b>' + _vNOVO540xPCME(prefRef) + '</b>' +
+            (p.preferida.por_nome ? ' <span class="v350-sub" style="display:inline">· ' + _vNOVO540xPCME(p.preferida.por_nome) + '</span>' : '') + '</span>'
+          : '<span>Sem ⭐ no grupo.</span>');
+  if (pode && (p.peca.produto || pref === p.peca.ref_norm)) {   // a ⭐ escolhe o que VENDER: peça sem produto no Omie não leva (só tirar)
+    if (pref === p.peca.ref_norm) h += bt(p.peca.ref, p.peca.ref_norm, false, 'Tirar a ⭐ desta peça');
+    else h += bt(p.peca.ref, p.peca.ref_norm, true, '⭐ Marcar esta peça');
+  }
+  h += '</div>';
+  var wrap = tab.closest('.v350-wrap') || tab; wrap.insertAdjacentHTML('beforebegin', h);
+  tab.querySelectorAll('tr[data-v350-ref]').forEach(function (tr) {
+    var rn = tr.getAttribute('data-v350-ref'), m = (p.grupo || []).find(function (g) { return g.ref_norm === rn; }); if (!m) return;
+    var td0 = tr.cells[0];
+    if (td0 && rn === pref) td0.insertAdjacentHTML('beforeend', ' <span class="vNOVO540xPCM-est" data-vNOVO540xPCM-feito="linha" title="Preferida no grupo">⭐</span>');
+    else if (td0) td0.insertAdjacentHTML('beforeend', '<span data-vNOVO540xPCM-feito="linha" hidden></span>');
+    if (pode && (m.produto || rn === pref)) {
+      var ac = tr.querySelector('td.acoes');
+      if (ac) ac.insertAdjacentHTML('afterbegin', '<span data-vNOVO540xPCM-feito="bt">' + (rn === pref ? bt(m.ref, rn, false, 'Tirar ⭐') : bt(m.ref, rn, true, '⭐ Marcar preferida')) + ' </span>');
+    }
+  });
+  return true;
+}
+function _vNOVO540xPCMFichaHtml(f) {
+  var q = f && f.eqv; if (!q) return '';
+  var cfg = f.saldo || {}, gr = Array.isArray(q.grupo) ? q.grupo : [], rs = Array.isArray(q.ressalvas) ? q.ressalvas : [];
+  var pref = q.preferida && q.preferida.ref_norm;
+  var saldo = function (x) {
+    if (!cfg.mostrar) return '—';
+    if (x.saldo == null) return x.codigo ? 'sem leitura' : '—';
+    return Number(x.saldo) < 0 ? 'o Omie diz ' + _vNOVO540xPCME(_vNOVO540xPCMQ(x.saldo)) : '<b>' + _vNOVO540xPCME(_vNOVO540xPCMQ(x.saldo)) + '</b>';
+  };
+  var prod = function (x) {
+    if (!x.codigo) return '<span class="v327-sub" style="display:inline">sem produto no Omie</span>';
+    return '<span class="v327-mono">' + _vNOVO540xPCME(x.codigo) + '</span> ' + _vNOVO540xPCME(x.descricao || '') + (x.inativo ? ' <span class="v327-sub" style="display:inline">inativo</span>' : '');
+  };
+  var h = '<div class="v327-sec" data-vNOVO540xPCM-feito="ficha"><h4>≡ Grupo de equivalência</h4><table class="v327-mini" data-cfx-off="1"><thead><tr><th>Peça</th><th>Produto no Omie</th><th>Preço</th><th>Saldo</th></tr></thead><tbody>' +
+    gr.map(function (x) {
+      return '<tr><td>≡ <span class="v327-mono">' + _vNOVO540xPCME(x.ref) + '</span>' + (x.ref_norm === pref ? ' <span class="vNOVO540xPCM-est" title="Preferida no grupo">⭐</span>' : '') +
+        (x.fabricante ? ' (' + _vNOVO540xPCME(x.fabricante) + ')' : '') + (x.via && x.via.length ? ' <span class="v327-sub" style="display:inline">via ' + _vNOVO540xPCME(x.via.join(' › ')) + '</span>' : '') + '</td>' +
+        '<td>' + prod(x) + '</td><td class="num">' + _vNOVO540xPCME(_vNOVO540xPCMR(x.preco)) + '</td><td class="num">' + saldo(x) + '</td></tr>';
+    }).join('') +
+    rs.map(function (x) {
+      return '<tr><td>≈ <span class="v327-mono">' + _vNOVO540xPCME(x.ref) + '</span>' + (x.fabricante ? ' (' + _vNOVO540xPCME(x.fabricante) + ')' : '') +
+        ' <span class="vNOVO540xPCM-tag res">⚠ ' + _vNOVO540xPCME(x.ressalva || 'com ressalva') + '</span></td><td>' + prod(x) + '</td><td class="num">' + _vNOVO540xPCME(_vNOVO540xPCMR(x.preco)) + '</td><td class="num">' + saldo(x) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  return h;
+}
+function _vNOVO540xPCMFicha() {
+  var fx = document.getElementById('v327Ficha'); if (!fx || !window.V327 || !V327.S) return false;
+  var S = V327.S, f = S.f, ok = _vNOVO540xPCMLigado() && f && f.chave === S.chave && f.eqv;
+  var velho = fx.querySelector('[data-vNOVO540xPCM-feito="ficha"]'), assin = ok ? S.chave + '|' + JSON.stringify(f.eqv).length : '';
+  if (velho && velho.getAttribute('data-assin') === assin) return false;
+  if (velho) velho.remove();
+  if (!ok) return !!velho;
+  var secs = fx.querySelectorAll('.v327-sec'), alvo = null;
+  secs.forEach(function (s) { var t = s.querySelector('h4'); if (!alvo && t && /Equivalentes/.test(t.textContent || '')) alvo = s; });
+  var h = _vNOVO540xPCMFichaHtml(f).replace('data-vNOVO540xPCM-feito="ficha"', 'data-vNOVO540xPCM-feito="ficha" data-assin="' + _vNOVO540xPCME(assin) + '"');
+  if (alvo) alvo.insertAdjacentHTML('afterend', h);
+  else { var nota = fx.querySelector('.v327-nota:last-child'); if (nota) nota.insertAdjacentHTML('beforebegin', h); else fx.insertAdjacentHTML('beforeend', h); }
+  return true;
+}
+function _vNOVO540xPCMDecorar() {
+  var w = false;
+  try { w = _vNOVO540xPCMEstrela() || w; } catch (e) { console.warn('[VNOVO540xPCM] ⭐:', e); }
+  try { w = _vNOVO540xPCMFicha() || w; } catch (e) { console.warn('[VNOVO540xPCM] ficha:', e); }
+  return w;
+}
+(function () {
+  var escr = 0, t0 = Date.now();
+  var ob = new MutationObserver(function () {
+    if (!document.getElementById('v350Corpo') && !document.getElementById('v327Ficha')) return;
+    // disjuntor que conta ESCRITAS (o que ESTE bloco pôs na tela): mais de 40 em 2 s = alguém repinta em laço; para e rearma em 5 s
+    if (Date.now() - t0 > 2000) { t0 = Date.now(); escr = 0; }
+    if (_vNOVO540xPCMDecorar() && ++escr > 40) {
+      ob.disconnect();
+      setTimeout(function () { escr = 0; t0 = Date.now(); ob.observe(document.body, { childList: true, subtree: true }); _vNOVO540xPCMDecorar(); }, 5000);
+    }
+  });
+  if (document.body) ob.observe(document.body, { childList: true, subtree: true });
+})();
+document.addEventListener('click', function (ev) {
+  var b = ev.target && ev.target.closest && ev.target.closest('[data-vNOVO540xPCM-pref]'); if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  if (b.getAttribute('data-pcm-enviando')) return;
+  var ref = b.getAttribute('data-vNOVO540xPCM-pref'), on = b.getAttribute('data-on') === '1';
+  b.setAttribute('data-pcm-enviando', '1'); b.disabled = true;
+  _v200Rpc('eqv_preferida', { p: { codigo: ref, preferida: on } }, true).then(function () {
+    toast(on ? '⭐ ' + ref + ' é a preferida do grupo: sem saldo, é ela que entra na proposta.' : '⭐ tirada de ' + ref + ': sem saldo, entra o de menor preço.', 'success');
+    Object.keys(VNOVO540xPCM.cache).forEach(function (k) { delete VNOVO540xPCM.cache[k]; });   // a régua mudou: a proposta pergunta de novo
+    var cod = window.V350 && V350.S && V350.S.cod;
+    return window.V350 && typeof V350.ler === 'function' && cod ? V350.ler(cod) : null;
+  }, function (e) {
+    var c = e && e.v200;
+    toast(c === 'acesso' ? 'A ⭐ preferida é do administrador ou de Suprimentos.' : c === 'sem_sql' ? 'Tela indisponível — avise o administrador.'
+          : String((e && e.message) || e || 'erro').replace(/^Equivalências: /, '') + ' A ⭐ não mudou.', 'error');
+  }).then(function () { b.removeAttribute('data-pcm-enviando'); b.disabled = false; _vNOVO540xPCMDecorar(); });
+}, false);
+</script>
+<!-- ████ FIM PCM VNOVO540 ████ -->
 
 </body>
 </html>
