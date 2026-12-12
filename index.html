@@ -131488,7 +131488,18 @@ function _vNOVO540xPCMResDecorar(h) {
     var itens = B.itens;
     clearTimeout(VNOVO540xPCM.tRes);
     VNOVO540xPCM.tRes = setTimeout(function () {
-      _vNOVO540xPCMLer(falta).then(function () { var E2 = V204.ed; if (E2 && E2.busca && E2.busca.aberta && E2.busca.itens === itens) _v204PintarRes(); });
+      // a resposta NÃO repinta a lista (repintar tira o item de baixo do clique — telas.md "clique perdido em lista"): o texto entra no
+      //   item que já está na tela; a próxima pintura da lista (de quem for) já o traz pelo embrulho acima
+      _vNOVO540xPCMLer(falta).then(function () {
+        var E2 = V204.ed; if (!E2 || !E2.busca || !E2.busca.aberta || E2.busca.itens !== itens) return;
+        itens.forEach(function (it, n) {
+          if (!_vNOVO540xPCMItemSemPar(it)) return;
+          var c = VNOVO540xPCM.cache[String(it.codigo).trim()], t = c && _vNOVO540xPCMVendeTxt(c.x); if (!t) return;
+          var b = document.querySelector('#v204Res [data-v204="res"][data-n="' + n + '"]'), sm = b && b.querySelector('small');
+          if (!sm || sm.querySelector('[data-vNOVO540xPCM-vende]')) return;
+          sm.insertAdjacentHTML('beforeend', ' · <span class="vNOVO540xPCM-vende" data-vNOVO540xPCM-vende="' + n + '">' + _vNOVO540xPCME(t) + '</span>');
+        });
+      });
     }, 120);
   }
   return h;
@@ -131498,14 +131509,21 @@ function _vNOVO540xPCMResDecorar(h) {
 if (typeof V204_FONTE === 'object' && V204_FONTE && !V204_FONTE.eqv_grupo) V204_FONTE.eqv_grupo = '≡ EQUIVALENTES DESTA PEÇA (🔁 EQUIVALÊNCIAS)';
 function _vNOVO540xPCMBox() {
   var ED = V204.ed, S = ED && ED.v239s;
-  if (!S || !_vNOVO540xPCMLigado() || VNOVO540xPCM.semSql || !Array.isArray(S.itens) || S.vazio || S.erro) return;
+  // (só depois que a busca da caixa respondeu: nada de pedido junto com o dela, e quem já digitou outra coisa não paga o pedido)
+  if (!S || !_vNOVO540xPCMLigado() || VNOVO540xPCM.semSql || !Array.isArray(S.itens) || S.vazio || S.erro || S.carregando || S.qEf === undefined) return;
   if (String(S.q || '').trim().length >= 2) return;   // só a lista pela referência da linha (o que a pessoa digita é a busca dela)
   var l = S.l; if (!l || l.natureza !== 'peca') return;
   var ref = typeof _v239Ref === 'function' ? _v239Ref(l) : _vNOVO540xPCMRef(l);
   if (_vNOVO540xPCMN(ref).length < 3 || S.itens.__vNOVO540xPCM === ref) return;
   var c = VNOVO540xPCM.cache[ref];
   if (!c) {
-    if (S.vNOVO540xPCMpediu !== ref) { S.vNOVO540xPCMpediu = ref; _vNOVO540xPCMLer([ref]).then(function () { var E2 = V204.ed; if (E2 && E2.v239s === S && typeof _v239PintarRes === 'function') _v239PintarRes(); }); }
+    if (S.vNOVO540xPCMpediu !== ref) {
+      S.vNOVO540xPCMpediu = ref;
+      _vNOVO540xPCMLer([ref]).then(function (m) {   // repinta só se o grupo tem o que pôr no topo
+        var y = m[ref], tem = !!(y && y.acao !== 'ambiguo' && ((y.candidatos || []).length || (y.ressalvas || []).length)), E2 = V204.ed;
+        if (tem && E2 && E2.v239s === S && typeof _v239PintarRes === 'function') _v239PintarRes();
+      });
+    }
     return;
   }
   var x = c.x, atual = String((l.veio_ref && l.veio_ref.erp && l.veio_ref.erp.codigo) || ''), its = [];
