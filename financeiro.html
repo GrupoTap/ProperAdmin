@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex,nofollow">
 <!--
   ══════════════════════════════════════════════════════════════════════
+  FINANCEIRO_VNOVO546xFIN — 12/12/2026 (ProperCare-backlog#546, parte 3 da #273) · a busca manual da conciliação (títulos em aberto e
+    baixas livres) dizia nada quando cortava em 30: agora "30 de 112" e "Mostrar mais" (os próximos entram no fim da tabela; o
+    que já foi marcado ou digitado fica). Precisa do SQL BUSCA_TOTAL_P3 (sem ele, como antes). Só leitura.
   FINANCEIRO_V2 — 10/11/2026 (ProperCare-backlog#131) · os motores de UX que faltavam desde a V1:
     · PWAIT (barra de espera, aviso aos 3,5 s e aos 9 s, guarda de duplo clique), ERRO (tratador global)
       e CFX (filtro de coluna), byte a byte de ferramentas/blocos/, no fim do body;
@@ -1288,16 +1291,44 @@ var PCFIN = (function () {
     cxBuscar(j.el).catch(function (e) { toast((e && e.msg) || String(e && e.message || e)); });
   }
   function optsContasLista(lista, sel) { return lista.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.nome) + '</option>'; }).join(''); }
+  // ── FINANCEIRO_VNOVO546xFIN (ProperCare-backlog#546): a busca manual diz quantos achou e traz os próximos ─────────────────────
+  // A página é de 30 por grupo (títulos · baixas). O banco devolve `totais`; "Mostrar mais" pede o grupo a partir do que a tabela já
+  // tem e ACRESCENTA as linhas no fim (data-i continua), sem repintar: o que foi marcado ou digitado não se perde.
+  var CX_PAG = 30;
+  function cxLinhaT(t, i) { return '<tr><td><input type="checkbox" data-i="' + i + '" class="cxT"></td><td>' + esc(t.parte_nome) + '</td><td>' + esc(t.documento || '') + (t.parcelas > 1 ? ' ' + t.parcela + '/' + t.parcelas : '') + '</td><td>' + esc(dBR(t.vencimento)) + '</td><td class="n">' + brl(t.saldo) + '</td>' +
+        '<td class="n"><input class="mini" data-k="v" value="' + esc(String(t.saldo).replace('.', ',')) + '"></td><td class="n"><input class="mini" data-k="j" placeholder="0,00"></td><td class="n"><input class="mini" data-k="d" placeholder="0,00"></td></tr>'; }
+  function cxLinhaB(b, i) { return '<tr><td><input type="checkbox" data-i="' + i + '" class="cxB"></td><td>' + esc(b.parte_nome) + '</td><td>' + esc(b.documento || '') + '</td><td>' + esc(dBR(b.data)) + '</td><td>' + esc(b.forma || '') + '</td><td class="n">' + brl(b.dinheiro) + '</td></tr>'; }
+  function cxRod(f, g) {
+    var tot = f.__tot ? Number(f.__tot[g]) : NaN, n = ((g === 'titulos' ? f.__tit : f.__bx) || []).length;
+    if (!isFinite(tot) || !(tot > n)) return '';
+    var q = Math.min(CX_PAG, tot - n), nome = g === 'titulos' ? (q === 1 ? 'título' : 'títulos') : (q === 1 ? 'baixa' : 'baixas');
+    return '<div class="rod" style="margin-top:4px;justify-content:center"><button type="button" class="b peq" data-act="cxmais" data-g="' + g + '">▾ Mostrar mais ' + q + ' ' + nome + ' · ' + n + ' de ' + tot + '</button></div>';
+  }
+  async function cxMais(f, g) {
+    if (!f || !f.__linha || !f.__tot || (g !== 'titulos' && g !== 'baixas')) return;
+    var lista = g === 'titulos' ? f.__tit : f.__bx, q = f.__q;
+    var r = await rpcJ('fin_conciliacao_buscar', { linha_id: f.__linha.id, q: q, limite: CX_PAG, grupo: g, a_partir: lista.length });
+    if (!f.isConnected || f.__q !== q || (g === 'titulos' ? f.__tit : f.__bx) !== lista) return;   // buscou outra coisa no meio: esta resposta não entra
+    var veio = (g === 'titulos' ? r.titulos : r.baixas) || [], tem = {};
+    lista.forEach(function (x) { tem[x.id] = 1; });
+    var novos = veio.filter(function (x) { return !tem[x.id] && (tem[x.id] = 1); });
+    if (r.totais && r.totais[g] != null) f.__tot[g] = r.totais[g];
+    if (!novos.length) f.__tot[g] = lista.length;                       // a lista mudou no meio: o botão some
+    var i0 = lista.length; Array.prototype.push.apply(lista, novos);
+    var tb = f.querySelector(g === 'titulos' ? '#cxTit tbody' : '#cxBx tbody');
+    if (tb) tb.insertAdjacentHTML('beforeend', novos.map(function (x, k) { return (g === 'titulos' ? cxLinhaT : cxLinhaB)(x, i0 + k); }).join(''));
+    var m = f.querySelector(g === 'titulos' ? '#cxTitMais' : '#cxBxMais'); if (m) m.innerHTML = cxRod(f, g);
+    cxSomaT(f); cxSomaB(f);
+  }
   async function cxBuscar(f) {
-    var l = f.__linha, r = await rpcJ('fin_conciliacao_buscar', { linha_id: l.id, q: f.querySelector('#cxQ').value.trim(), limite: 30 });
-    f.__tit = r.titulos || []; f.__bx = r.baixas || [];
+    var l = f.__linha, cxq = f.querySelector('#cxQ').value.trim(), r = await rpcJ('fin_conciliacao_buscar', { linha_id: l.id, q: cxq, limite: CX_PAG });
+    f.__tit = r.titulos || []; f.__bx = r.baixas || []; f.__q = cxq; f.__tot = r.totais && typeof r.totais === 'object' ? r.totais : null;   // VNOVO546xFIN
     f.querySelector('#cxTit').innerHTML = !f.__tit.length ? '<div class="vazio">Nenhum título em aberto com este filtro.</div>' :
       '<table data-cfx-off="tabela de trabalho: o filtro esconderia linha que o botão grava mesmo assim"><thead><tr><th></th><th>Fornecedor/cliente</th><th>Doc.</th><th>Venc.</th><th class="n">Saldo</th><th class="n">Valor a baixar</th><th class="n">Juros</th><th class="n">Desconto</th></tr></thead><tbody>' +
-      f.__tit.map(function (t, i) { return '<tr><td><input type="checkbox" data-i="' + i + '" class="cxT"></td><td>' + esc(t.parte_nome) + '</td><td>' + esc(t.documento || '') + (t.parcelas > 1 ? ' ' + t.parcela + '/' + t.parcelas : '') + '</td><td>' + esc(dBR(t.vencimento)) + '</td><td class="n">' + brl(t.saldo) + '</td>' +
-        '<td class="n"><input class="mini" data-k="v" value="' + esc(String(t.saldo).replace('.', ',')) + '"></td><td class="n"><input class="mini" data-k="j" placeholder="0,00"></td><td class="n"><input class="mini" data-k="d" placeholder="0,00"></td></tr>'; }).join('') + '</tbody></table>';
+      f.__tit.map(cxLinhaT).join('') + '</tbody></table><div id="cxTitMais">' + cxRod(f, 'titulos') + '</div>';
     f.querySelector('#cxBx').innerHTML = !f.__bx.length ? '<div class="vazio">Nenhuma baixa livre desta conta, nesta direção, a até 31 dias.</div>' :
       '<table data-cfx-off="tabela de trabalho: o filtro esconderia linha que o botão grava mesmo assim"><thead><tr><th></th><th>Fornecedor/cliente</th><th>Doc.</th><th>Data da baixa</th><th>Forma</th><th class="n">Dinheiro</th></tr></thead><tbody>' +
-      f.__bx.map(function (b, i) { return '<tr><td><input type="checkbox" data-i="' + i + '" class="cxB"></td><td>' + esc(b.parte_nome) + '</td><td>' + esc(b.documento || '') + '</td><td>' + esc(dBR(b.data)) + '</td><td>' + esc(b.forma || '') + '</td><td class="n">' + brl(b.dinheiro) + '</td></tr>'; }).join('') + '</tbody></table>';
+      f.__bx.map(cxLinhaB).join('') + '</tbody></table><div id="cxBxMais">' + cxRod(f, 'baixas') + '</div>';
     cxSomaT(f); cxSomaB(f);
   }
   function cxItens(f) {
@@ -1666,6 +1697,7 @@ var PCFIN = (function () {
     },
     cxreabrir: function (d, b) { return acao(b, async function () { await rpc('fin_conciliacao_reabrir', { p_linha: d.id }, { escrita: true }); toast('Linha reaberta.'); await carregarConciliacao(); }); },
     cxbuscar: function (d, b) { return acao(b, function () { return cxBuscar(b.closest('.fundo')); }); },
+    cxmais: function (d, b) { return acao(b, function () { return cxMais(b.closest('.fundo'), d.g); }); },   // VNOVO546xFIN
     cxbaixar: function (d, b) { return cxBaixarSel(b); },
     cxligar: function (d, b) { return cxLigarSel(b); },
     cxdivadd: function (d, b) { var f = b.closest('.fundo'), box = f.querySelector('#cxDivLin'), n = box.querySelectorAll('.cxDP').length; if (n >= 10) return; var t = document.createElement('div'); t.innerHTML = cxDivLinha(Number(f.__linha.valor) < 0, n + 1); box.appendChild(t.firstChild); cxRenumDiv(f); cxSomaD(f); },

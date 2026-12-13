@@ -6016,6 +6016,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   "vende C"; o Trocar o item abre com o grupo no topo; estrela "preferida no grupo" na tela Equivalencias (admin e Suprimentos);
   a ficha da peca mostra o grupo. Embrulhos de _v204Acrescentar, _v204LinhaHtml, _v204ResHtml, _v239ResInner, _v239Escolher e
   _v239Aplicar. Chave: localStorage pcm_v422 = off.
+  PCM VNOVO546xPCM — 12/12/2026 — AS BUSCAS QUE AINDA CORTAVAM CALADO (ProperCare-backlog#546, parte 3 da #273).
+  SQL BUSCA_TOTAL_P3 roda ANTES (so o Faturamento precisa dele; sem ele aquela lista fica como antes). Zero GAS.
+  Fornecedor (proposta, pedido, quem vende, produto provisorio, Requisicoes, Equivalencias), cliente do Omie (Faturamento, Achei no
+  Omie), produto/servico do Omie no Faturamento, os seletores da Equivalencias e o Ctrl K: a lista cortada diz "8 de 41" e tem
+  Mostrar mais (no teto do banco: "escreva mais para afinar"); o "usar ... (fora do Omie)" diz quantos ainda ha. So leitura.
+  Ganchos em linhas antigas (V215, V235, V238, V261, V279, V303, V313, V324, V336, V350, CROS), todos guardados pelo bloco.
+  Chave: localStorage pcm_vNOVO546xPCM = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V422)</title>
 <meta name="app-build" content="PCM_V422" data-date="2026-12-12">
@@ -58912,16 +58919,16 @@ function _v214Mudou(ev) {
       grupos.push(['Ir para', ts]);
       return grupos;
     }
-    var d = dadosDe();
-    var os = ordenar(d.os.filter(function (o) { return o && casa([o.numero_os, o.cliente, o.descricao, o.status, o.tipo_os], termos); }), termos, function (o) { return String(o.numero_os || ''); }).slice(0, 6)
+    var d = dadosDe(), kT = {};   /* VNOVO546xPCM (ProperCare-backlog#546) */
+    var os = ordenar(d.os.filter(function (o) { return o && casa([o.numero_os, o.cliente, o.descricao, o.status, o.tipo_os], termos); }), termos, function (o) { return String(o.numero_os || ''); }).filter(function (x, i, a) { kT.os = a.length; return i < (window.VNOVO546xPCM ? VNOVO546xPCM.klim('os', q) : 6); })
       .map(function (o) { return { ico: 'os', t: String(o.numero_os || o.id_os || 'OS'), s: [o.cliente, o.descricao, o.status].filter(Boolean).join(' · '), f: function () { openOSDetail(o.id_os); } }; });
-    var cl = ordenar(d.cli.filter(function (c) { return c && String(c.ativo || 'SIM').toUpperCase() !== 'NÃO' && casa([c.nome, c.cnpj, c.cidade, c.uf, c.id], termos); }), termos, function (c) { return c.nome || ''; }).slice(0, 6)
+    var cl = ordenar(d.cli.filter(function (c) { return c && String(c.ativo || 'SIM').toUpperCase() !== 'NÃO' && casa([c.nome, c.cnpj, c.cidade, c.uf, c.id], termos); }), termos, function (c) { return c.nome || ''; }).filter(function (x, i, a) { kT.cl = a.length; return i < (window.VNOVO546xPCM ? VNOVO546xPCM.klim('cl', q) : 6); })
       .map(function (c) { return { ico: 'users', t: String(c.nome || c.id), s: [c.cidade, c.uf, c.cnpj].filter(Boolean).join(' · '), f: function () { abrirCliente(c); } }; });
-    var mq = ordenar(d.maq.filter(function (m) { return m && casa([m.client, m.brand, m.model, m.serial, m.tag, m.id, m.location], termos); }), termos, function (m) { return (m.tag || '') + ' ' + (m.serial || ''); }).slice(0, 6)
+    var mq = ordenar(d.maq.filter(function (m) { return m && casa([m.client, m.brand, m.model, m.serial, m.tag, m.id, m.location], termos); }), termos, function (m) { return (m.tag || '') + ' ' + (m.serial || ''); }).filter(function (x, i, a) { kT.mq = a.length; return i < (window.VNOVO546xPCM ? VNOVO546xPCM.klim('mq', q) : 6); })
       .map(function (m) { return { ico: 'machine', t: [m.brand, m.model].filter(Boolean).join(' ') + (m.tag ? ' · ' + m.tag : ''), s: [m.client, m.serial ? 'série ' + m.serial : ''].filter(Boolean).join(' · '), f: function () { if (typeof openMachineDetail === 'function') openMachineDetail(m.id); } }; });
-    if (os.length) grupos.push(['Ordens de serviço', os]);
-    if (cl.length) grupos.push(['Clientes', cl]);
-    if (mq.length) grupos.push(['Máquinas', mq]);
+    if (os.length) grupos.push(['Ordens de serviço', os, kT.os, 'os']);
+    if (cl.length) grupos.push(['Clientes', cl, kT.cl, 'cl']);
+    if (mq.length) grupos.push(['Máquinas', mq, kT.mq, 'mq']);
     // PCM V327 (ProperCare-backlog#81): grupo de outro bloco (ex.: "Peças e produtos", lido do banco) logo depois de Máquinas — M1.buscaExtra(q, termos) → [título, itens]
     try { var ex = typeof M1.buscaExtra === 'function' ? M1.buscaExtra(q, termos) : null; if (ex && ex[1] && ex[1].length) grupos.push(ex); } catch (e) { console.warn('[V327] busca extra:', e && e.message); }
     if (ts.length) grupos.push(['Ir para', ts.slice(0, 6)]);
@@ -58974,13 +58981,14 @@ function _v214Mudou(ev) {
     K.itens = [];
     gs.forEach(function (g) {
       if (!g[1].length) return;
-      html += '<div class="m1-k-grp">' + esc(g[0]) + '</div>';
+      html += '<div class="m1-k-grp">' + esc(g[0]) + (window.VNOVO546xPCM && g[2] ? VNOVO546xPCM.ktitulo(g[2], g[1].length) : '') + '</div>';
       g[1].forEach(function (it) {
         K.itens.push(it);
         html += '<div class="m1-k-it" role="option" id="m1k' + i + '" data-i="' + i + '">' + svg(it.ico) +
           '<span class="m1-k-txt"><b>' + marcar(it.t, termos) + '</b>' + (it.s ? '<span>' + marcar(it.s, termos) + '</span>' : '') + '</span></div>';
         i++;
       });
+      if (window.VNOVO546xPCM && g[3]) html += VNOVO546xPCM.kmais(g[3], g[2], g[1].length);   /* VNOVO546xPCM (ProperCare-backlog#546) */
     });
     if (!K.itens.length) {
       var d = dadosDe();
@@ -69354,6 +69362,7 @@ function _crosSugPintar(cx, f) {
     return '<div class="it"><span><b>' + _crosE(x.fantasia || x.razao) + '</b> <small>' + _crosE([x.cnpj ? _crosCnpj(x.cnpj) : '', [x.cidade, x.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ')) + '</small>' + ja + '</span>' +
            '<button type="button" class="btn btn-secondary btn-sm" data-cros-sug="' + _crosE(x.codigo_omie) + '">Usar estes dados</button></div>';
   }).join('');
+  if (window.VNOVO546xPCM) h += VNOVO546xPCM.resto(r.achados, it.length, 'no Omie');   /* VNOVO546xPCM (ProperCare-backlog#546) */
   if (!box) { box = document.createElement('div'); box.className = 'cros-sug'; var nome = cx.querySelector('[' + f.attr + '="nome"]'); var alvo = nome && nome.parentNode && nome.parentNode !== cx ? nome.parentNode : nome; if (alvo) alvo.insertAdjacentElement('afterend', box); else cx.appendChild(box); }
   if (box.getAttribute('data-h') !== h) { box.setAttribute('data-h', h); box.innerHTML = h; }
 }
@@ -72995,7 +73004,7 @@ function _v235AcharHtml(l, u) {
       : (res.length ? '<ul class="v235-res">' + res.map(function (x) {
           return '<li><button type="button" data-v235="acharOk" data-linha="' + _v235E(l.id) + '" data-cod="' + _v235E(x.codigo) + '"><b>' + _v235E(x.codigo) + '</b> · ' + _v235E(x.descricao) +
             (x.preco != null ? ' <small>' + _v235Brl(x.preco) + '</small>' : '') + (x.inativo ? ' <small style="color:#B42318">inativo</small>' : '') + '</button></li>';
-        }).join('') + '</ul><small style="color:#6B6B6B">A escolha vale para esta linha e fica guardada: as próximas fichas e propostas com esta ' + (l.bloco === 'pecas' ? 'peça' : 'serviço') + ' já chegam com o código.</small>'
+        }).join('') + '</ul>' + (window.VNOVO546xPCM ? VNOVO546xPCM.fatRod(u, 'linha') : '') + '<small style="color:#6B6B6B">A escolha vale para esta linha e fica guardada: as próximas fichas e propostas com esta ' + (l.bloco === 'pecas' ? 'peça' : 'serviço') + ' já chegam com o código.</small>'
         : '<small style="color:#6B6B6B">Nada na lista lida do Omie com esse texto.</small>'));
 }
 function _v235EditarHtml(l, u) {
@@ -73015,7 +73024,7 @@ function _v235NovoHtml(u) {
     '<label>Unitário (R$)<input type="text" inputmode="decimal" id="v235NovoPreco" value="' + _v235E(sel && sel.preco != null ? String(sel.preco).replace('.', ',') : '') + '" style="width:110px" autocomplete="off"></label></div>' +
     (sel ? '<div style="font-size:12px">Código do Omie: <b>' + _v235E(sel.codigo) + '</b> <button type="button" class="v235-mini cz" data-v235="novoSemCod">tirar</button></div>' : '') +
     (u.novoRes && u.novoRes.length ? '<ul class="v235-res">' + u.novoRes.map(function (x) {
-      return '<li><button type="button" data-v235="novoEscolhe" data-cod="' + _v235E(x.codigo) + '"><b>' + _v235E(x.codigo) + '</b> · ' + _v235E(x.descricao) + (x.preco != null ? ' <small>' + _v235Brl(x.preco) + '</small>' : '') + '</button></li>'; }).join('') + '</ul>' : '') +
+      return '<li><button type="button" data-v235="novoEscolhe" data-cod="' + _v235E(x.codigo) + '"><b>' + _v235E(x.codigo) + '</b> · ' + _v235E(x.descricao) + (x.preco != null ? ' <small>' + _v235Brl(x.preco) + '</small>' : '') + '</button></li>'; }).join('') + '</ul>' + (window.VNOVO546xPCM ? VNOVO546xPCM.fatRod(u, 'novo') : '') : '') +
     '<div class="v235-form"><label style="flex:1;min-width:260px">Motivo (obrigatório — fica na trilha)<input type="text" id="v235NovoMot" name="v235_mot_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore maxlength="300" placeholder="ex.: consumível que o técnico não marcou"></label></div>' +
     '<div style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="v235-btn" data-v235="novoNao">Cancelar</button><button type="button" class="v235-btn pri" data-v235="novoOk">Acrescentar</button></div></div>';
 }
@@ -73140,6 +73149,7 @@ async function _v235Buscar(onde, q) {
     var r = await _v235Rpc('fat_buscar_omie', { p_tipo: tipo, p_q: q });
     if (!V235.ov || V235.ov.ger !== g || u.ultBusca !== chave) return;
     if (onde === 'linha') { u.acharRes = (r && r.itens) || []; u.acharErro = ''; } else { u.novoRes = (r && r.itens) || []; }
+    if (window.VNOVO546xPCM) VNOVO546xPCM.fatGuardar(u, onde, chave, tipo, q, r);   /* VNOVO546xPCM (ProperCare-backlog#546) */
   } catch (e) { if (onde === 'linha') { u.acharErro = (e && e.message) || String(e); u.acharRes = null; } }
   finally { if (onde === 'linha') u.acharLendo = false; }
   _v235PintarBusca(onde);
@@ -75209,7 +75219,7 @@ function _v238FornBuscar(q, alvoId, ctx) {
     var meu = ++V238.fornVoo, todos = !!(ctx && ctx.todos);
     box.innerHTML = '<div class="v238-fit"><small>⏳ procurando…</small></div>';
     var r;
-    try { r = await _v238Rpc('erp_fornecedores', { p_texto: q, p_limite: 8, p_todos: todos }); }
+    try { r = await _v238Rpc('erp_fornecedores', { p_texto: q, p_limite: (window.VNOVO546xPCM ? VNOVO546xPCM.lim('v238', alvoId + '|' + q + '|' + todos, 8, 200) : 8), p_todos: todos }); }   /* VNOVO546xPCM (ProperCare-backlog#546) */
     catch (e) { if (meu !== V238.fornVoo) return; box.innerHTML = '<div class="v238-fit"><small>' + _v238E(e.message || String(e)) + '</small></div>'; return; }
     if (meu !== V238.fornVoo || !document.getElementById(alvoId)) return;
     var its = (r && r.itens) || [], dataCtx = ' data-ctx="' + _v238E(ctx.ctx) + '" data-ref="' + _v238E(ctx.ref) + '"';
@@ -75220,8 +75230,9 @@ function _v238FornBuscar(q, alvoId, ctx) {
     }).join('');
     if (r && r.lido === false) h = '<div class="v238-fit"><small>' + _v238E(r.mensagem || 'O cadastro do Omie ainda não foi lido.') + '</small></div>';
     else if (!its.length) h = '<div class="v238-fit"><small>nenhum fornecedor com "' + _v238E(q) + '"' + (todos ? ' no cadastro do Omie' : ' (com a etiqueta Fornecedor no Omie)') + '</small></div>';
+    if (window.VNOVO546xPCM && r && r.lido !== false) h += VNOVO546xPCM.rod('v238', alvoId + '|' + q + '|' + todos, { total: r.achados, vistos: its.length, nome: 'forn' }, function () { _v238FornBuscar(q, alvoId, ctx); });   /* VNOVO546xPCM (ProperCare-backlog#546) */
     if (!todos && r && r.lido !== false) h += '<button type="button" class="v238-fit" data-v238="fornTodos"' + dataCtx + ' data-q="' + _v238E(q) + '" data-pw-off="1"><small>🔎 procurar em todo o cadastro do Omie (fornecedor sem a etiqueta)</small></button>';
-    h += '<button type="button" class="v238-fit" data-v238="fornLivre"' + dataCtx + ' data-nome="' + _v238E(q) + '" data-pw-off="1"><small>✎ usar "' + _v238E(q) + '" (fornecedor fora do Omie)</small></button>';
+    h += '<button type="button" class="v238-fit" data-v238="fornLivre"' + dataCtx + ' data-nome="' + _v238E(q) + '" data-pw-off="1"><small>✎ usar "' + _v238E(q) + '" (fornecedor fora do Omie)' + (window.VNOVO546xPCM ? _v238E(VNOVO546xPCM.aviso('v238', alvoId + '|' + q + '|' + todos)) : '') + '</small></button>';
     box.innerHTML = h;
   }, 280);
 }
@@ -83711,7 +83722,7 @@ var V260 = { orig: {}, abertas: {}, ultFiltro: '', escritas: 0 };
   function resHtml() {
     var F = V261.fat, d = F.d || {}, atual = d.par ? d.par.codigo_omie : null;
     if (F.res && F.res.erro) return '<div class="v261-msg vm">' + E(F.res.erro) + '</div>';
-    if (F.res && F.res.itens) return F.res.itens.length ? F.res.itens.map(function (x) { return linhaOmie(x, atual != null && String(x.codigo_omie) === String(atual)); }).join('')
+    if (F.res && F.res.itens) return F.res.itens.length ? F.res.itens.map(function (x) { return linhaOmie(x, atual != null && String(x.codigo_omie) === String(atual)); }).join('') + (window.VNOVO546xPCM ? VNOVO546xPCM.rod('v261', F.res.q, { total: F.res.achados, vistos: F.res.itens.length, nome: 'cli' }, function () { fatBuscar(); }) : '')   /* VNOVO546xPCM (ProperCare-backlog#546) */
                                                         : '<div class="v261-msg am">Nada no Omie com «' + E(F.q) + '».</div>';
     if (F.res && F.res.buscando) return '<div><small>⏳ procurando…</small></div>';
     return '';
@@ -83731,9 +83742,9 @@ var V260 = { orig: {}, abertas: {}, ultFiltro: '', escritas: 0 };
     if (q.length < 3) { F.res = null; repintarPainelBusca(); return; }
     F.res = { buscando: true }; repintarPainelBusca();
     try {
-      var r = await rpc('erp_clientes_omie', { p_texto: q, p_filtro: 'todos', p_limite: 20 });
+      var r = await rpc('erp_clientes_omie', { p_texto: q, p_filtro: 'todos', p_limite: (window.VNOVO546xPCM ? VNOVO546xPCM.lim('v261', q, 20, 300) : 20) });   /* VNOVO546xPCM (ProperCare-backlog#546) */
       if (V261.fat !== F || F.vooB !== g) return;
-      F.res = { itens: (r && r.itens) || [] };
+      F.res = { itens: (r && r.itens) || [], achados: r && r.achados, q: q };   /* VNOVO546xPCM (ProperCare-backlog#546) */
     } catch (e) { if (V261.fat !== F || F.vooB !== g) return; F.res = { erro: S(e && e.message) }; }
     repintarPainelBusca();
   }
@@ -88209,7 +88220,7 @@ async function _v274GerarPdf238(p) {   // V274: cópia literal do _v238GerarPdf 
     tBusca = setTimeout(function () {
       var meu = ++vooBusca;
       res.innerHTML = '<div class="v279-v">⏳ procurando…</div>';
-      rpc('erp_fornecedores', { p_texto: q, p_limite: 8, p_todos: !!todos }, false).then(function (r) {
+      rpc('erp_fornecedores', { p_texto: q, p_limite: (window.VNOVO546xPCM ? VNOVO546xPCM.lim('v279', q + '|' + !!todos, 8, 200) : 8), p_todos: !!todos }, false).then(function (r) {   /* VNOVO546xPCM (ProperCare-backlog#546) */
         if (meu !== vooBusca || !caixa.isConnected) return;
         var its = (r && r.itens) || [], h = '';
         if (r && r.lido === false) h = '<div class="v279-v">' + E(r.mensagem || 'O cadastro do Omie ainda não foi lido.') + '</div>';
@@ -88219,8 +88230,9 @@ async function _v274GerarPdf238(p) {   // V274: cópia literal do _v238GerarPdf 
                  (f.fornecedor ? '' : ' <span class="v279-selo">sem a etiqueta Fornecedor</span>') +
                  '<small>' + E([f.razao, f.cnpj, [f.cidade, f.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ')) + '</small></button>';
         }).join('');
+        if (window.VNOVO546xPCM && r && r.lido !== false) h += VNOVO546xPCM.rod('v279', q + '|' + !!todos, { total: r.achados, vistos: its.length, nome: 'forn' }, function () { buscar(caixa, q, todos); });   /* VNOVO546xPCM (ProperCare-backlog#546) */
         if (!todos && r && r.lido !== false) h += '<button type="button" class="v279-it" data-v279="fTodos" data-q="' + E(q) + '" data-pw-off="1"><small>🔎 procurar em todo o cadastro do Omie (fornecedor sem a etiqueta)</small></button>';
-        h += '<button type="button" class="v279-it" data-v279="fLivre" data-nome="' + E(q) + '" data-pw-off="1"><small>✎ usar "' + E(q) + '" (fornecedor fora do Omie)</small></button>';
+        h += '<button type="button" class="v279-it" data-v279="fLivre" data-nome="' + E(q) + '" data-pw-off="1"><small>✎ usar "' + E(q) + '" (fornecedor fora do Omie)' + (window.VNOVO546xPCM ? E(VNOVO546xPCM.aviso('v279', q + '|' + !!todos)) : '') + '</small></button>';
         res.innerHTML = h;
       }, function (e) {
         if (meu !== vooBusca || !caixa.isConnected) return;
@@ -96994,7 +97006,7 @@ var V295 = window.V295 = { versao: 'PCM_V295', of: { rol: {}, escritas: 0, h: 0,
     if (achouPcm) { s.busca = ''; s.pode = true; desenhar(); return; }
     s.busca = 'omie'; desenhar();
     try {
-      var r = await _v200Rpc('erp_clientes_omie', { p_texto: d, p_filtro: 'todos', p_limite: 10 });
+      var r = await _v200Rpc('erp_clientes_omie', { p_texto: d, p_filtro: 'todos', p_limite: 300 });   /* VNOVO546xPCM (ProperCare-backlog#546): o CNPJ inteiro casa com poucos — o teto do banco, para não procurar dentro de 10 */
       if (!vivo(M, nc, ger, d)) return solta(nc, s);
       if (r && r.lido === false) s.avisoOmie = 'O Omie ainda não foi lido no PCM (ainda não achei a lista de clientes dele). Segui para a Receita.';
       var ach = ((r && r.itens) || []).filter(function (x) { return dig(x.cnpj) === d && ['so_omie', 'parecido', 'no_pcm', 'inativo_omie'].indexOf(S(x.estado)) >= 0; });
@@ -100625,12 +100637,14 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   async function itensAsync(k, q) {
     var n = (seq[k] = (seq[k] || 0) + 1), r;
     if (k === 'fornecedor') {
-      r = await rpc('erp_fornecedores', { p_texto: T(q), p_limite: 30, p_todos: false });
+      r = await rpc('erp_fornecedores', { p_texto: T(q), p_limite: (window.VNOVO546xPCM ? VNOVO546xPCM.lim('v313', T(q), 30, 200) : 30), p_todos: false });   /* VNOVO546xPCM (ProperCare-backlog#546) */
       if (n !== seq[k]) return null;
       if (r && r.lido === false) return [{ vazio: S(r.mensagem || 'O cadastro do Omie ainda não foi lido.') }];
-      return ((r && r.itens) || []).filter(function (x) { return x.fornecedor && !x.inativo; }).map(function (x) {
+      var v313f = ((r && r.itens) || []).filter(function (x) { return x.fornecedor && !x.inativo; }).map(function (x) {   /* VNOVO546xPCM (ProperCare-backlog#546) */
         return { v: x.codigo, t: x.nome, label: '<b>' + E(x.nome) + '</b>' + (x.razao && x.razao !== x.nome ? ' <small>' + E(x.razao) + '</small>' : ''), sub: [x.cnpj, x.cidade && (x.cidade + (x.uf ? '/' + x.uf : ''))].filter(Boolean).join(' · ') };
       });
+      if (window.VNOVO546xPCM) v313f.vNOVO546xPCM = { total: r && r.achados, veio: ((r && r.itens) || []).length, vistos: v313f.length, nome: 'forn', chave: T(q) };   /* VNOVO546xPCM (ProperCare-backlog#546) */
+      return v313f;
     }
     if (k === 'ncm') {
       if (T(q).length < 2) return [{ vazio: 'Digite o início do NCM (ex. 8421) ou parte do nome do produto (ex. filtro de ar).' }];
@@ -100665,6 +100679,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       if (o.vazio) return '<div class="v313-vz">' + E(o.vazio) + '</div>';
       return '<button type="button" class="v313-o' + (o.novo ? ' novo' : '') + (o.sug ? ' sug' : '') + '" role="option" data-n="' + (n++) + '"><span>' + o.label + '</span>' + (o.sub ? '<small>' + E(o.sub) + '</small>' : '') + '</button>';
     }).join('');
+    if (window.VNOVO546xPCM && lista.vNOVO546xPCM) dd.innerHTML += VNOVO546xPCM.rod('v313', lista.vNOVO546xPCM.chave, lista.vNOVO546xPCM, function () { abreDD(k); });   /* VNOVO546xPCM (ProperCare-backlog#546) */
     dd.hidden = false; inp.setAttribute('aria-expanded', 'true');
   }
   function escolher(k, o) {
@@ -104394,8 +104409,8 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     }).join('');
     return '<div class="v324-bal" data-v324bal="1"><h5>' + (g.chave ? 'Trocar o fornecedor' : 'Escolher o fornecedor') + ' de ' + marc.length + ' ite' + (marc.length > 1 ? 'ns' : 'm') + '</h5>' +
       '<label>Procure no cadastro do Omie (nome, razão ou CNPJ)</label><input class="v324-in" style="width:100%;max-width:420px" data-v324c="fq" data-v324f="fq" value="' + E(b.q || '') + '" placeholder="ex.: Atlas" autocomplete="off" name="v324_forn_nofill" data-lpignore="true" data-1p-ignore readonly onfocus="this.removeAttribute(\'readonly\')">' +
-      '<div class="v324-res">' + (b.buscando ? '<small>⏳ procurando…</small>' : res) +
-      (T(b.q).length >= 2 && !b.buscando ? '<button type="button" data-v324="fornLivre">✎ usar "' + E(b.q) + '" (fornecedor fora do Omie)</button>' : '') + '</div>' +
+      '<div class="v324-res">' + (b.buscando ? '<small>⏳ procurando…</small>' : res + (window.VNOVO546xPCM && b.vNOVO546xPCM ? VNOVO546xPCM.rod('v324', b.vNOVO546xPCM.chave, { total: b.vNOVO546xPCM.total, vistos: (b.res || []).length, nome: 'forn' }, function () { buscarForn(b.q); }) : '')) +
+      (T(b.q).length >= 2 && !b.buscando ? '<button type="button" data-v324="fornLivre">✎ usar "' + E(b.q) + '" (fornecedor fora do Omie)' + (window.VNOVO546xPCM && b.vNOVO546xPCM ? E(VNOVO546xPCM.aviso('v324', b.vNOVO546xPCM.chave)) : '') + '</button>' : '') + '</div>' +
       '<div class="v324-lin"><button type="button" class="v324-bt" data-v324="balNao">Voltar</button>' + (g.chave ? '<button type="button" class="v324-bt" data-v324="fornLimpar" data-pw-off="1" title="volta para o fornecedor base ou a última compra">Tirar a escolha</button>' : '') + '</div></div>';
   }
   function pintarNaoReq(d) {
@@ -104438,11 +104453,11 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   function marcadosDo(k) { var g = ((F.d && F.d.grupos) || []).find(function (x) { return x.chave === k; }); return g ? grupoVis(g).filter(function (i) { return F.sel[i.id]; }) : []; }
   function buscarForn(q) {
     clearTimeout(V324.fT); var b = F.bal; if (!b) return;
-    b.q = q; if (T(q).length < 2) { b.res = []; b.buscando = false; return; }
+    b.q = q; if (T(q).length < 2) { b.res = []; b.buscando = false; b.vNOVO546xPCM = null; return; }
     V324.fT = setTimeout(async function () {
       var meu = V324.fVoo = (V324.fVoo || 0) + 1; b.buscando = true; pintar();
-      var r = null; try { r = await rpc('erp_fornecedores', { p_texto: T(q), p_limite: 8, p_todos: true }); } catch (e) { r = null; }
-      if (V324.fVoo !== meu || F.bal !== b) return; b.buscando = false; b.res = (r && r.itens) || []; pintar();
+      var r = null; try { r = await rpc('erp_fornecedores', { p_texto: T(q), p_limite: (window.VNOVO546xPCM ? VNOVO546xPCM.lim('v324', T(q), 8, 200) : 8), p_todos: true }); } catch (e) { r = null; }   /* VNOVO546xPCM (ProperCare-backlog#546) */
+      if (V324.fVoo !== meu || F.bal !== b) return; b.buscando = false; b.res = (r && r.itens) || []; b.vNOVO546xPCM = r && r.achados != null ? { total: r.achados, chave: T(q) } : null; pintar();
     }, 280);
   }
   async function trocarForn(forn, limpar) {
@@ -110402,7 +110417,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
       if (n.buscando === k) h += '<div class="v336-sub"><span class="v336-gira"></span> buscando no cadastro do Omie…</div>';
       else if (r && r.length) h += '<div class="v336-res" role="listbox">' + r.map(function (x, i) {
         return '<button type="button" role="option" data-v336="escolher" data-k="' + k + '" data-i="' + i + '">' + prodTxt(x) + ' <span class="v336-sub" style="display:inline">' + esc(x.unidade || '') + (x.inativo ? ' · inativo' : '') + '</span></button>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + (window.VNOVO546xPCM && n.vNOVO546xPCM && n.vNOVO546xPCM[k] ? VNOVO546xPCM.rod('v336' + k, n.vNOVO546xPCM[k].chave, { mais: n.vNOVO546xPCM[k].mais, nome: 'prod' }, function () { buscar(k); }) : '');   /* VNOVO546xPCM (ProperCare-backlog#546) */
       else if (r && !r.length && n.q[k].trim().length >= 2) h += '<div class="v336-sub">Nada no cadastro do Omie com essa busca.</div>';
       return h + '</div>';
     }
@@ -110479,11 +110494,12 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
     if (q.length < 2) { S.novo.res[k] = null; S.novo.buscando = ''; pintar(); return; }
     S.tq = setTimeout(function () {
       var g = (S.novo.gq = (S.novo.gq || 0) + 1); S.novo.buscando = k; pintar();
-      _v200Rpc('pc_produto_consultar', { p_q: q, p_limite: 30 }).then(function (r) {
+      _v200Rpc('pc_produto_consultar', { p_q: q, p_limite: (window.VNOVO546xPCM ? VNOVO546xPCM.lim('v336' + k, q, 30, 60) : 30) }).then(function (r) {   /* VNOVO546xPCM (ProperCare-backlog#546) */
         if (g !== S.novo.gq) return;
         S.novo.buscando = '';
         S.novo.res[k] = ((r && r.itens) || []).filter(function (x) { return x.tipo === 'omie' && x.codigo; })
           .map(function (x) { return { codigo: x.codigo, descricao: x.descricao, unidade: String(x.unidade || '').toUpperCase(), inativo: !!x.inativo }; });
+        (S.novo.vNOVO546xPCM = S.novo.vNOVO546xPCM || {})[k] = { mais: !!(r && r.mais), chave: q };   /* VNOVO546xPCM (ProperCare-backlog#546) */
         pintar();
       }, function (e) { if (g !== S.novo.gq) return; S.novo.buscando = ''; S.novo.res[k] = null; S.novo.erro = msgErro(e, false); pintar(); });
     }, 300);
@@ -113786,7 +113802,7 @@ body.v349-nadm [data-v200="config"]{display:none!important}
     if (E.buscando) h += '<span class="v350-sub">Procurando…</span>';
     else if (E.res && E.res.length && !inf) h += '<div class="v350-res" role="listbox">' + E.res.map(function (r, i) {
       return '<button type="button" data-v350="eqEscolher" data-i="' + i + '"><span class="v350-cod">' + esc(r.ref || r.codigo) + '</span> ' + esc(r.descricao || '') + (r.marca ? ' · ' + esc(r.marca) : '') + '</button>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' + (window.VNOVO546xPCM && E.vNOVO546xPCMr ? VNOVO546xPCM.rod('v350e', E.vNOVO546xPCMr.chave, { mais: E.vNOVO546xPCMr.mais, nome: 'prod' }, function () { buscarEq(); }) : '');   /* VNOVO546xPCM (ProperCare-backlog#546) */
     if (inf) {
       var mesmo = inf.ref_norm === x.ref_norm, g = (S.p.grupo || []).find(function (m) { return m.ref_norm === inf.ref_norm; }),
           r = (S.p.ressalvas || []).find(function (m) { return m.ref_norm === inf.ref_norm; }), nova = !inf.existe && !inf.registrada;
@@ -113803,7 +113819,7 @@ body.v349-nadm [data-v200="config"]{display:none!important}
         if (E.fbusc) h += '<span class="v350-sub">Procurando…</span>';
         else if (E.fres && E.fres.length) h += '<div class="v350-res">' + E.fres.map(function (f, i) {
           return '<button type="button" data-v350="fornEscolher" data-i="' + i + '">' + esc(f.nome) + (f.cnpj ? ' <span class="v350-sub" style="display:inline">' + esc(f.cnpj) + '</span>' : '') + '</button>';
-        }).join('') + '</div>';
+        }).join('') + '</div>' + (window.VNOVO546xPCM && E.vNOVO546xPCMf ? VNOVO546xPCM.rod('v350f', E.vNOVO546xPCMf.chave, { total: E.vNOVO546xPCMf.total, veio: E.vNOVO546xPCMf.veio, vistos: E.fres.length, nome: 'forn' }, function () { buscarForn(); }) : '');   /* VNOVO546xPCM (ProperCare-backlog#546) */
         else if (E.fres && E.fq.trim().length >= 2) h += '<span class="v350-sub">Nenhum fornecedor do Omie com esse nome.</span>';
       }
       h += '</div>';
@@ -113942,11 +113958,12 @@ body.v349-nadm [data-v200="config"]{display:none!important}
     if (q.length < 2) { E.res = null; E.buscando = false; pintar(); return; }
     S.tq = setTimeout(function () {
       var g = ++E.gq; E.buscando = true; pintar();
-      _v200Rpc('pc_produto_consultar', { p_q: q, p_limite: 20 }).then(function (r) {
+      _v200Rpc('pc_produto_consultar', { p_q: q, p_limite: (window.VNOVO546xPCM ? VNOVO546xPCM.lim('v350e', q, 20, 60) : 20) }).then(function (r) {   /* VNOVO546xPCM (ProperCare-backlog#546) */
         if (g !== E.gq || S.eq !== E) return;
         E.buscando = false;
         E.res = ((r && r.itens) || []).filter(function (x) { return (x.ref || x.codigo) && norm(x.ref || x.codigo) !== (S.p && S.p.peca.ref_norm); })
           .map(function (x) { return { ref: x.ref || '', codigo: x.codigo || '', descricao: x.descricao || '', marca: x.marca || '' }; });
+        E.vNOVO546xPCMr = { mais: !!(r && r.mais), chave: q };   /* VNOVO546xPCM (ProperCare-backlog#546) */
         pintar();
       }, function () { if (g !== E.gq || S.eq !== E) return; E.buscando = false; E.res = null; pintar(); });
     }, 300);
@@ -113968,9 +113985,10 @@ body.v349-nadm [data-v200="config"]{display:none!important}
     if (q.length < 2) { E.fres = null; E.fbusc = false; pintar(); return; }
     S.tf = setTimeout(function () {
       var g = ++E.fgq; E.fbusc = true; pintar();
-      _v200Rpc('erp_fornecedores', { p_texto: q, p_limite: 20, p_todos: false }).then(function (r) {
+      _v200Rpc('erp_fornecedores', { p_texto: q, p_limite: (window.VNOVO546xPCM ? VNOVO546xPCM.lim('v350f', q, 20, 200) : 20), p_todos: false }).then(function (r) {   /* VNOVO546xPCM (ProperCare-backlog#546) */
         if (g !== E.fgq || S.eq !== E) return;
         E.fbusc = false; E.fres = ((r && r.itens) || []).filter(function (f) { return f && f.codigo != null && !E.forn.some(function (x) { return String(x.codigo) === String(f.codigo); }); });
+        E.vNOVO546xPCMf = r && r.achados != null ? { total: r.achados, veio: ((r && r.itens) || []).length, chave: q } : null;   /* VNOVO546xPCM (ProperCare-backlog#546) */
         pintar();
       }, function (e) { if (g !== E.fgq || S.eq !== E) return; E.fbusc = false; E.fres = null; E.erro = msgErro(e, false); pintar(); });
     }, 300);
@@ -131708,6 +131726,222 @@ document.addEventListener('click', function (ev) {
 }, false);
 </script>
 <!-- ████ FIM PCM V422 ████ -->
+<!-- ████ INICIO PCM VNOVO546xPCM · 🔎 BUSCAS QUE AINDA CORTAVAM CALADO: FORNECEDOR, CLIENTE DO OMIE, FATURAMENTO, EQUIVALÊNCIAS E CTRL K DIZEM "8 DE 41" E TÊM MOSTRAR MAIS (ProperCare-backlog#546, parte 3 da #273) ████ -->
+<style id="vNOVO546xPCM-css">
+/* PCM VNOVO546xPCM (ProperCare-backlog#546): a lista cortada diz quantos achou e traz os próximos. Chave: localStorage pcm_vNOVO546xPCM = off */
+.vNOVO546xPCM-mais{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 10px;margin:2px 0 0;cursor:pointer;font-size:12px;font-weight:600;color:#1849A9;background:#F5F8FF;border-top:1px solid #E0EAFF;text-align:center;line-height:1.35}
+.vNOVO546xPCM-mais:hover{background:#E0EAFF}
+.vNOVO546xPCM-mais:focus-visible{background:#E0EAFF;outline:2px solid #1849A9;outline-offset:-2px}
+.vNOVO546xPCM-mais[disabled]{color:#667085;background:#F9FAFB;cursor:progress}
+.vNOVO546xPCM-teto{display:block;padding:6px 10px;font-size:12px;color:#667085;background:#F9FAFB;border-top:1px solid #EAECF0;text-align:center}
+.vNOVO546xPCM-n{font-weight:600;color:#475467;text-transform:none;letter-spacing:0}
+</style>
+<script id="vNOVO546xPCMJs">
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO546xPCM · ProperCare-backlog#546 (parte 3 da #273) — as buscas que ainda cortavam a lista sem avisar.
+   Antes: o fornecedor (Compras, proposta, pedido, produto provisório, quem vende), o cliente do Omie (Faturamento › cadastro do Omie
+   do cliente, "🔶 Achei no Omie" do cliente novo), o produto/serviço do Omie no Faturamento, os seletores da 🔁 Equivalências e o
+   Ctrl K mostravam os primeiros N (4 a 30) como se fossem tudo — o que vinha depois na ordem alfabética não aparecia.
+   · Fim da lista cortada: "▾ Mostrar mais 8 fornecedores · 8 de 41" — traz os próximos (o banco já dizia o total: `achados`).
+   · No teto do banco (200 fornecedores, 300 clientes, 60 produtos da consulta): "Mostrando 200 de 340 — escreva mais para afinar".
+   · "✎ usar … (fornecedor fora do Omie)" diz quantos fornecedores do Omie ainda há por ver, como o "＋ Cadastrar" da proposta (#273).
+   · Faturamento › procurar na lista do Omie: o Mostrar mais traz a página seguinte (fat_buscar_omie_mais) — precisa do SQL
+     BUSCA_TOTAL_P3 (roda ANTES); sem ele a resposta não traz `total` e a tela fica como antes.
+   · 🔁 Equivalências: a consulta de peças só diz "há mais" (sem total): "▾ Mostrar mais · há mais resultados" até 60.
+   · Ctrl K: o título do grupo diz "Clientes · 6 de 23" e "▾ Mostrar mais 6" traz os próximos (a lista já está na tela; zero chamada).
+   Nada é gravado aqui: só leitura. O "Mostrar mais" não tira o cursor do campo da busca (mousedown sem foco).
+   Ganchos nas linhas antigas (sem este bloco, ou com ele desligado, fazem o mesmo de antes): V238 (proposta/pedido), V279 (quem vende),
+   V313 (produto provisório), V324 (Requisições › fornecedor), V350 (Equivalências › quem vende e "Equivale a"), V336 (＋ Novo par),
+   V235 (Faturamento › lista do Omie), V261 (Faturamento › cadastro do Omie do cliente), CROS ("🔶 Achei no Omie"), V303 (CNPJ no
+   Omie) e V215 (Ctrl K).
+   ═════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  function off() { try { return localStorage.getItem('pcm_vNOVO546xPCM') === 'off'; } catch (e) { return false; } }
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function num(x) { var n = Number(x); return x === null || x === undefined || x === '' || !isFinite(n) ? null : Math.max(0, Math.floor(n)); }
+  var NOMES = { forn: ['fornecedor', 'fornecedores'], cli: ['cliente', 'clientes'], prod: ['produto', 'produtos'], serv: ['serviço', 'serviços'],
+                res: ['resultado', 'resultados'] };
+  function nome(k, n) { var x = NOMES[k] || NOMES.res; return n === 1 ? x[0] : x[1]; }
+
+  // ── a página de cada lista: site (quem busca) + chave (o que foi digitado; muda ⇒ volta ao começo) ─────────────────────
+  // base = a página de antes (8, 20, 30…); teto = o máximo que o banco devolve numa chamada (acima dele: "escreva mais")
+  var S = {};
+  function estado(site, chave, base, teto) {
+    var st = S[site];
+    if (!st || st.chave !== chave) st = S[site] = { chave: chave, lim: base, base: base, teto: teto || base, fn: null, voo: false, info: null };
+    return st;
+  }
+  // o p_limite da próxima chamada daquela lista
+  function lim(site, chave, base, teto) { if (off()) return base; return estado(site, chave, base, teto).lim; }
+
+  // ── o rodapé da lista: "▾ Mostrar mais 8 fornecedores · 8 de 41" | "Mostrando 200 de 340 — escreva mais para afinar" ──────
+  // info: { total (o banco), vistos (o que a lista mostra), veio (o que o banco mandou; a lista pode filtrar — sai do total),
+  //         mais (o banco só diz que há mais, sem total), nome ('forn', 'cli', 'prod', 'serv') }
+  // refazer(): pinta a lista de novo, já com a página maior (a busca da própria tela) ou com a página seguinte (o Faturamento)
+  function falta(info) {
+    var t = num(info && info.total), v = num(info && info.vistos) || 0, veio = num(info && info.veio);
+    if (t === null) return null;
+    if (veio !== null && veio > v) t = Math.max(0, t - (veio - v));   // o que a lista tira (já escolhido, inativo) não é "falta ver"
+    return { total: t, vistos: v, falta: Math.max(0, t - v) };
+  }
+  function rod(site, chave, info, refazer) {
+    try {
+      if (off() || !site) return '';
+      var st = S[site];
+      if (!st || st.chave !== chave) st = estado(site, chave, num(info && info.vistos) || 8, num(info && info.vistos) || 8);
+      st.fn = typeof refazer === 'function' ? refazer : null; st.info = info || null;
+      var f = falta(info), k = (info && info.nome) || 'res', dado = ' data-vNOVO546xPCM-site="' + E(site) + '"';
+      if (f) {
+        if (!f.falta) return st.clicou ? '<span hidden' + dado + '></span>' : '';
+        if (st.lim >= st.teto || !st.fn) return '<span class="vNOVO546xPCM-teto"' + dado + '>Mostrando ' + f.vistos + ' de ' + f.total + ' — escreva mais para afinar</span>';
+        var q = Math.min(st.base, f.falta);
+        return '<button type="button" class="vNOVO546xPCM-mais" data-vNOVO546xPCM="mais"' + dado + ' data-pw-off="1"' + (st.voo ? ' disabled' : '') + '>' +
+          (st.voo ? '⏳ procurando…' : '▾ Mostrar mais ' + q + ' ' + nome(k, q) + ' · ' + f.vistos + ' de ' + f.total) + '</button>';
+      }
+      if (info && info.mais === true) {
+        if (st.lim >= st.teto || !st.fn) return '<span class="vNOVO546xPCM-teto"' + dado + '>Há mais resultados — escreva mais para afinar</span>';
+        return '<button type="button" class="vNOVO546xPCM-mais" data-vNOVO546xPCM="mais"' + dado + ' data-pw-off="1"' + (st.voo ? ' disabled' : '') + '>' +
+          (st.voo ? '⏳ procurando…' : '▾ Mostrar mais · há mais ' + nome(k, 2)) + '</button>';
+      }
+      return st.clicou ? '<span hidden' + dado + '></span>' : '';
+    } catch (e) { return ''; }
+  }
+  // " — ainda há 33 fornecedores do Omie acima (Mostrar mais)": para o botão de usar/cadastrar o que não achou
+  function aviso(site, chave) {
+    try {
+      var st = S[site]; if (off() || !st || st.chave !== chave) return '';
+      var f = falta(st.info); if (!f || !f.falta) return '';
+      var k = (st.info && st.info.nome) || 'res';
+      return ' — ainda há ' + f.falta + ' ' + nome(k, f.falta) + ' do Omie na lista (Mostrar mais)';
+    } catch (e) { return ''; }
+  }
+  // lista que só mostra um resumo (a sugestão "🔶 Achei no Omie"): "3 de 57 no Omie — escreva mais do nome ou o CNPJ"
+  function resto(total, vistos, onde) {
+    try {
+      var t = num(total), v = num(vistos) || 0; if (off() || t === null || t <= v) return '';
+      return '<div class="vNOVO546xPCM-teto" style="text-align:left">Mostrando ' + v + ' de ' + t + ' ' + E(onde || '') + ' — escreva mais do nome ou o CNPJ para afinar</div>';
+    } catch (e) { return ''; }
+  }
+
+  // ── o clique: a lista cresce no mesmo lugar (a rolagem volta) e o cursor fica no campo ───────────────────────────────
+  function rolavel(el) {
+    for (var x = el, i = 0; x && x !== document.body && i < 8; x = x.parentElement, i++) {
+      var cs = getComputedStyle(x);
+      if (/(auto|scroll)/.test(cs.overflowY) && x.scrollHeight > x.clientHeight + 1) return x;
+    }
+    return null;
+  }
+  function voltarRolagem(site, topo) {
+    if (!(topo > 0)) return;
+    var ate = Date.now() + 4000, obs = null, pend = false;
+    var por = function () {
+      pend = false;
+      var m = document.querySelector('[data-vNOVO546xPCM-site="' + site + '"]'), cx = m && rolavel(m);
+      if (cx && cx.scrollTop < topo) cx.scrollTop = topo;
+      if (Date.now() > ate && obs) { obs.disconnect(); obs = null; }
+    };
+    // uma conferência por quadro (o PCM muda o DOM o tempo todo: nada de querySelector a cada mutação)
+    var agenda = function () { if (!pend) { pend = true; requestAnimationFrame(por); } };
+    try { obs = new MutationObserver(agenda); obs.observe(document.body, { childList: true, subtree: true }); } catch (e) { /* sem observador: sem rolagem */ }
+    setTimeout(function () { por(); if (obs) { obs.disconnect(); obs = null; } }, 4100);
+  }
+  function mais(site) {
+    var st = S[site]; if (!st || !st.fn || st.voo || off()) return;
+    st.clicou = true;
+    st.lim = Math.min(st.teto, st.lim + st.base);
+    try { st.fn(st); } catch (e) { console.warn('[VNOVO546xPCM] mostrar mais:', e && e.message); }
+  }
+  document.addEventListener('mousedown', function (ev) {   // o campo da busca não perde o foco (o balão fecha quando o foco sai)
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-vNOVO546xPCM="mais"]'); if (b) ev.preventDefault();
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-vNOVO546xPCM="mais"]'); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (b.disabled) return;
+    var site = String(b.getAttribute('data-vNOVO546xPCM-site') || ''), cx = rolavel(b);
+    voltarRolagem(site, cx ? cx.scrollTop : 0);
+    mais(site);
+  }, true);
+
+  // ── Faturamento › procurar na lista do Omie (V235): a página SEGUINTE vem do banco e entra no fim da lista ─────────────
+  // u = V235.ov.ui · onde = 'linha' | 'novo'. O total vem do SQL BUSCA_TOTAL_P3; sem ele, nada muda.
+  function fatInfo(u, onde) {
+    var x = u && u.vNOVO546xPCM && u.vNOVO546xPCM[onde]; if (!x || x.chave !== u.ultBusca) return null;
+    var res = onde === 'linha' ? u.acharRes : u.novoRes;
+    return { total: x.total, vistos: (res || []).length, nome: x.tipo === 'servicos' ? 'serv' : 'prod' };
+  }
+  function fatGuardar(u, onde, chave, tipo, q, r) {
+    try {
+      if (!u || off()) return;
+      u.vNOVO546xPCM = u.vNOVO546xPCM || {};
+      u.vNOVO546xPCM[onde] = r ? { chave: chave, tipo: tipo, q: q, total: num(r.total), fim: false } : null;   // sem total (banco de antes): o rodapé não aparece
+    } catch (e) { /* sem total: como antes */ }
+  }
+  function fatRod(u, onde) {
+    try {
+      var info = fatInfo(u, onde); if (!info) return '';
+      var x = u.vNOVO546xPCM[onde], site = 'v235' + onde;
+      if (x.fim) info.total = info.vistos;
+      // a página é a do banco (20); o teto é o total: a lista cresce de 20 em 20 até o fim
+      var st = estado(site, x.chave, 20, 1e9);
+      return rod(site, x.chave, info, function () { fatMais(onde); });
+    } catch (e) { return ''; }
+  }
+  async function fatMais(onde) {
+    var O = window.V235 && V235.ov; if (!O) return;
+    var u = O.ui, g = O.ger, x = u && u.vNOVO546xPCM && u.vNOVO546xPCM[onde]; if (!x || x.chave !== u.ultBusca) return;
+    var site = 'v235' + onde, st = S[site]; if (!st || st.voo) return;
+    var lista = onde === 'linha' ? u.acharRes : u.novoRes; if (!Array.isArray(lista)) return;
+    var vivo = function () { return window.V235 && V235.ov === O && O.ger === g && u.ultBusca === x.chave && (onde === 'linha' ? u.acharRes : u.novoRes) === lista; };
+    st.voo = true; _v235PintarBusca(onde);
+    try {
+      var r = await _v235Rpc('fat_buscar_omie_mais', { p_tipo: x.tipo, p_q: x.q, p_a_partir: lista.length, p_limite: 20 });
+      if (!vivo()) return;
+      var tem = {}; lista.forEach(function (it) { tem[String(it.codigo)] = 1; });
+      var veio = (r && r.itens) || [], novos = veio.filter(function (it) { return !tem[String(it.codigo)] && (tem[String(it.codigo)] = 1); });
+      if (num(r && r.total) !== null) x.total = num(r.total);
+      if (!novos.length) x.fim = true;                       // a lista do Omie mudou no meio: o botão some
+      Array.prototype.push.apply(lista, novos);
+    } catch (e) {
+      if (vivo()) aviso2('Não consegui trazer mais resultados — tente de novo.');
+      console.warn('[VNOVO546xPCM] faturamento:', e && e.message);
+    } finally {
+      st.voo = false;
+      if (vivo()) _v235PintarBusca(onde);
+    }
+  }
+  function aviso2(txt) { try { if (typeof toast === 'function') toast(txt, 'error'); } catch (e) { /* sem toast */ } }
+
+  // ── Ctrl K (V215): quantos de cada grupo aparecem; "Mostrar mais" soma 6 (só a lista da tela; zero chamada) ───────────────
+  var K = { q: null, n: {} };
+  function klim(g, q) { if (off()) return 6; if (K.q !== q) { K.q = q; K.n = {}; } return K.n[g] || 6; }
+  function ktitulo(total, mostrados) { try { return !off() && total > mostrados ? ' <span class="vNOVO546xPCM-n">· ' + mostrados + ' de ' + total + '</span>' : ''; } catch (e) { return ''; } }
+  function kmais(g, total, mostrados) {
+    try {
+      if (off() || !g || !(total > mostrados)) return '';
+      var q = Math.min(6, total - mostrados);
+      return '<button type="button" class="vNOVO546xPCM-mais" data-vNOVO546xPCM="kmais" data-g="' + E(g) + '" data-pw-off="1">▾ Mostrar mais ' + q + ' · ' + mostrados + ' de ' + total + '</button>';
+    } catch (e) { return ''; }
+  }
+  document.addEventListener('mousedown', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-vNOVO546xPCM="kmais"]'); if (b) ev.preventDefault();
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-vNOVO546xPCM="kmais"]'); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (off()) return;
+    var g = String(b.getAttribute('data-g') || ''), res = document.getElementById('m1BuscaRes'), topo = res ? res.scrollTop : 0;
+    K.n[g] = (K.n[g] || 6) + 6;
+    try { if (window.M1 && typeof M1.repintarBusca === 'function') M1.repintarBusca(); } catch (e) { /* caixa fechada */ }
+    res = document.getElementById('m1BuscaRes'); if (res) res.scrollTop = topo;
+  }, true);
+
+  window.VNOVO546xPCM = { BUILD: 'VNOVO546xPCM', off: off, lim: lim, rod: rod, aviso: aviso, resto: resto, mais: mais,
+                          fatGuardar: fatGuardar, fatRod: fatRod, fatMais: fatMais, klim: klim, ktitulo: ktitulo, kmais: kmais, _S: S };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO546xPCM ████ -->
 
 </body>
 </html>
