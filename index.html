@@ -6056,6 +6056,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   quando ja tem valor (R5). Salvar / aplicar / descartar fator pelo banco. Sai o "Recalcular pelas visitas".
   Linhas antigas: o botao e a funcao do Recalcular, a frase que mandava usa-lo e as marcas PAINEL / ENGANO na tabela do cartao
   antigo (declaradas). Chave de volta: localStorage pcm_v430 = off.
+  PCM VNOVO532 — 13/12/2026 — A CAIXA DE ENTRADA DE CADA PAPEL MOSTRA AS ETAPAS DA VEZ DELE (ProperCare-backlog#532, parte 2 da #531).
+  Grupo novo "Suas etapas" no Inicio: as etapas das OS abertas cujo perfil no roteiro e do papel da pessoa (Orcamento, Comercial, Compras,
+  Almoxarifado, Lider, Financeiro) ou que foram designadas a ela; o banco decide (SQL CAIXA_ETAPAS_PAPEL, pc_caixa_etapas). O cartao e o
+  da tarefa do Adm (Concluir, Decidir, formulario, Ver a OS). Quem ve tudo segue com a Mesa do ADM e Decisoes. Chave de volta:
+  localStorage pcm_vNOVO532 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V430)</title>
 <meta name="app-build" content="PCM_V430" data-date="2026-12-13">
@@ -133559,6 +133564,132 @@ document.addEventListener('focusin', function (ev) {
 })();
 </script>
 <!-- ████ FIM PCM V430 ████ -->
+<!-- ████ INICIO PCM VNOVO532 · 📋 A CAIXA DE ENTRADA DE CADA PAPEL MOSTRA AS ETAPAS DA VEZ DELE (ProperCare-backlog#532) ████ -->
+<style>
+.v218-tp.eta{background:#E8F5FF;color:#0B4F7A}
+</style>
+<script>
+/* PCM VNOVO532 (ProperCare-backlog#532, parte 2 da #531 — decisões do Fernando de 13/12): o Roteiro da OS passa a ter os seis papéis
+   da Caixa (Orçamento, Comercial, Compras, Almoxarifado, Líder, Financeiro) e a Caixa de entrada de cada papel mostra as etapas da VEZ dele.
+   · Grupo novo "Suas etapas" no Início: o banco decide (pc_caixa_etapas, SQL CAIXA_ETAPAS_PAPEL) — etapa aberta e liberada, em OS viva,
+     designada a você ou, sem ninguém designado, com o perfil do roteiro num papel seu. Designada a outra pessoa não aparece (#502).
+   · O cartão é o mesmo da tarefa do Adm (_v218CardTarefa): ✓ Concluir, Decidir, formulário e Ver a OS, com as mesmas ações e regras do GAS
+     (quem pode concluir continua sendo decidido lá, pelo perfil da pessoa). O selo diz o papel e se a etapa foi designada a você.
+   · Quem vê tudo (administrador, PCM completo, perfil administrador ou Administração/PCP): nada muda — a Mesa do ADM e "Decisões"
+     continuam com todas. A mesma etapa nunca aparece duas vezes: se ela já veio em "Decisões" (tarefa do Adm), o cartão passa para
+     "Suas etapas" (a chave é a mesma, ta:<OS>:<tarefa>).
+   · A etapa concluída ou decidida aqui sai na hora e não volta enquanto o espelho do roteiro não alcança (até 20 min).
+   Uma leitura a mais ao abrir o Início, em paralelo com o pc_inicio. Sem o SQL: o grupo não aparece (aviso só no console).
+   Nenhuma linha antiga muda: embrulha _v218Carregar, _v218Cards e _v218Sair. Chave de volta: localStorage pcm_vNOVO532 = off. */
+(function () {
+  'use strict';
+  if (window.VNOVO532) return;
+  var X = window.VNOVO532 = { BUILD: 'VNOVO532', orig: {}, d: null, em: 0, uid: '', voo: null, feitas: {}, erro: '' };
+  var PAPEL = { comercial: 'Comercial', orcamento: 'Orçamento', compras: 'Compras', almox: 'Almoxarifado', lider: 'Líder', financeiro: 'Financeiro' };
+  var SEGURA_MS = 20 * 60 * 1000;
+  function off() { try { return localStorage.getItem('pcm_vNOVO532') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uid() { try { var s = window.PROPER_SESSION || {}; return String(s.id_tecnico || (s.tecnico && s.tecnico.id) || '').trim(); } catch (e) { return ''; } }
+  function chave(it) { return 'ta:' + it.os_id + ':' + it.tarefa_id; }
+  function feita(k) { var t = X.feitas[k]; if (!t) return false; if (Date.now() - t > SEGURA_MS) { delete X.feitas[k]; return false; } return true; }
+  function minha() { return X.d && X.uid && X.uid === uid() ? X.d : null; }
+
+  // ── a leitura (uma por vez; 20 s de folga como o Início) ──
+  function ler(forcar) {
+    if (off() || typeof _v218Rpc !== 'function') return Promise.resolve(null);
+    var quem = uid(); if (!quem) return Promise.resolve(null);
+    if (X.voo && X.vooUid === quem) return X.voo;
+    if (!forcar && minha() && Date.now() - X.em < 20000) return Promise.resolve(X.d);
+    var antes = JSON.stringify(minha());
+    X.vooUid = quem;
+    var voo = X.voo = _v218Rpc('pc_caixa_etapas', {}).then(function (d) {
+      if (quem !== uid()) return null;
+      X.d = d && d.ok ? d : null; X.uid = quem; X.em = Date.now(); X.erro = '';
+      return { mudou: JSON.stringify(minha()) !== antes };
+    }, function (e) {
+      X.em = Date.now(); X.erro = (e && e.v218) || 'erro';
+      if (X.erro === 'sem_sql') { X.d = null; }
+      try { console.warn('[VNOVO532] pc_caixa_etapas:', e && e.message); } catch (x) {}
+      return null;
+    }).then(function (x) { if (X.voo === voo) X.voo = null; return x; });
+    return voo;
+  }
+  X.ler = ler;
+
+  // ── o cartão: o da tarefa do Adm, com o selo do papel ──
+  function cartao(it) {
+    var h = _v218CardTarefa(it);
+    var dec = String(it.tipo) === 'decisao';
+    var selo = (dec ? 'Decidir · ' : '') + (PAPEL[it.papel] ? PAPEL[it.papel] + (it.designada ? ' · designada a você' : '') : (it.designada ? 'Designada a você' : 'Sua etapa'));
+    h = h.replace(/<span class="v218-tp dec">[^<]*<\/span>/, '<span class="v218-tp eta" data-vnovo532="selo">' + esc(selo) + '</span>');
+    if (it.com) h = h.replace(/(<div class="v218-tit">)/, '<div class="v218-sub" data-vnovo532="com">Em andamento agora por ' + esc(it.com) + '</div>$1');
+    return h;
+  }
+  X.cartao = cartao;
+
+  function embrulhar() {
+    if (X.orig.cards || typeof _v218Cards !== 'function' || typeof _v218Carregar !== 'function') return false;
+    try {
+      if (Array.isArray(window.V218_GRUPOS) && !V218_GRUPOS.some(function (g) { return g[0] === 'eta'; })) {
+        var i = -1; V218_GRUPOS.forEach(function (g, j) { if (g[0] === 'tudo') i = j; });
+        V218_GRUPOS.splice(i + 1, 0, ['eta', 'Suas etapas']);
+      }
+    } catch (e) {}
+    X.orig.cards = _v218Cards;
+    // ⚠ SOBRESCREVE _v218Cards
+    _v218Cards = function () {
+      var out = X.orig.cards.apply(this, arguments);
+      try {
+        var d = minha();
+        if (!off() && Array.isArray(out) && d && !d.todos && Array.isArray(d.itens) && d.itens.length) {
+          var onde = {}; out.forEach(function (c, i) { if (c && !Object.prototype.hasOwnProperty.call(onde, String(c.k))) onde[String(c.k)] = i; });
+          var pos = 0;
+          d.itens.forEach(function (it) {
+            var k = chave(it);
+            if (feita(k)) return;
+            var c = { k: k, g: 'eta', ordem: 1.5, t: -(Number(it.dias_parada) || 0), html: cartao(it) };
+            pos++;
+            /* a mesma etapa já veio como tarefa do Adm (Decisões): passa para Suas etapas, um cartão só */
+            if (Object.prototype.hasOwnProperty.call(onde, k)) { out[onde[k]] = c; return; }
+            onde[k] = out.length; out.push(c);
+          });
+          if (pos) out.sort(function (a, b) { return a.ordem - b.ordem || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0); });
+        }
+      } catch (e) { try { console.warn('[VNOVO532] cartões:', e && e.message); } catch (x) {} }
+      return out;
+    };
+    X.orig.carregar = _v218Carregar;
+    // ⚠ SOBRESCREVE _v218Carregar
+    _v218Carregar = async function (forcar) {
+      var p = ler(!!forcar);
+      var r = await X.orig.carregar.apply(this, arguments);
+      try { p.then(function (x) { if (x && x.mudou && !off()) { try { _v218Pintar(); } catch (e) {} } }); } catch (e) {}
+      return r;
+    };
+    if (typeof _v218Sair === 'function') {
+      X.orig.sair = _v218Sair;
+      // ⚠ SOBRESCREVE _v218Sair
+      _v218Sair = function (btn, msg) {
+        try {
+          var a = btn && btn.getAttribute && btn.getAttribute('data-v218');
+          if (a === 'concluir' || a === 'decidir') {
+            var k = 'ta:' + btn.getAttribute('data-os') + ':' + btn.getAttribute('data-tar');
+            X.feitas[k] = Date.now();
+          }
+        } catch (e) {}
+        return X.orig.sair.apply(this, arguments);
+      };
+    }
+    return true;
+  }
+  if (!embrulhar()) {
+    var tentativas = 0;
+    var iv = setInterval(function () { if (embrulhar() || ++tentativas > 40) clearInterval(iv); }, 250);
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO532 ████ -->
 
 </body>
 </html>
