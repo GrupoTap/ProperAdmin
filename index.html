@@ -6041,6 +6041,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   antigo getSaturacaoUsuarios), o ciente, o contador da barra e o celular deixam de mostrar a "Cobrar a OS" automatica (tipo cobranca +
   origem crm:auto); a cobranca escrita a mao segue. Pulso: "a faturar (fichas)" conta as fichas aguardando e leva ao 💵 A faturar.
   Ganchos: embrulho do gsGet e do fetch do pc_agenda, e a linha do Pulso (V218). Chave: localStorage pcm_v428 = off.
+  PCM VNOVO596 — 13/12/2026 — A PECA CONFIRMADA NA MAQUINA SOBE PARA O MODELO (ProperCare-backlog#596, parte 1; decisoes D1-D3 e R1).
+  SQL CATALOGO_SUBIDA roda ANTES. Zero GAS. Catalogo > Modelos e pecas > (o modelo): sob o nome de cada peca com evidencia, o selo
+  da origem (troca em campo em N maquinas, confirmacoes do escritorio, manual; seta quando veio da maquina). O selo abre o balao
+  "Origem da peca" (manual e pagina, quando subiu, cada confirmacao com dia, maquina, OS e quem). Na peca que veio da maquina, quem
+  decide a fila de pendencias tira do modelo com motivo. Embrulha renderCatalog. Chave: localStorage pcm_vNOVO596 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V428)</title>
 <meta name="app-build" content="PCM_V428" data-date="2026-12-13">
@@ -132828,6 +132833,240 @@ document.addEventListener('focusin', function (ev) {
 })();
 </script>
 <!-- ████ FIM PCM V427 ████ -->
+<!-- ████ INICIO PCM VNOVO596 · ⬆ A PEÇA CONFIRMADA NA MÁQUINA SOBE PARA O MODELO: SELO DA ORIGEM NA LISTA DO MODELO, FICHA DE ORIGEM E "TIRAR DO MODELO" COM MOTIVO (ProperCare-backlog#596, parte 1) ████ -->
+<style id="x596-css">
+/* PCM VNOVO596 · ProperCare-backlog#596 — o selo da origem sob o nome da peça (Catálogo › Modelos e peças) e o balão da ficha de origem */
+.x596-selo{display:inline-flex;align-items:center;gap:6px;margin-top:3px;padding:2px 8px;border:1px solid #D0D5DD;border-radius:10px;background:#F9FAFB;
+  font-size:11px;font-weight:500;color:#344054;line-height:1.4;cursor:pointer;white-space:nowrap;transition:background-color .12s,border-color .12s}
+.x596-selo:hover,.x596-selo:focus-visible{background:#EEF4FF;border-color:#84ADFF;outline:none}
+.x596-selo:active{background:#D1E0FF}
+.x596-selo .x596-up{color:#067647;font-weight:600}
+.x596-sel-wrap{display:block}
+.x596-balao{position:absolute;z-index:9100;width:380px;max-width:calc(100vw - 16px);max-height:min(70vh,520px);overflow:auto;background:#fff;
+  border:1px solid #D0D5DD;border-radius:10px;box-shadow:0 12px 32px rgba(16,24,40,.18);padding:12px 14px;font-size:12px;color:#1D2939}
+.x596-balao h4{margin:0 26px 2px 0;font-size:13px;font-weight:700}
+.x596-balao .x596-ref{font-family:var(--font-mono),monospace;font-size:11px;color:#475467}
+.x596-balao .x596-x{position:absolute;top:6px;right:8px;border:0;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:#667085;padding:4px 6px;border-radius:6px}
+.x596-balao .x596-x:hover{background:#F2F4F7}
+.x596-balao ul{list-style:none;margin:8px 0 0;padding:0}
+.x596-balao li{padding:6px 0;border-top:1px solid #EAECF0;line-height:1.45}
+.x596-balao li:first-child{border-top:0}
+.x596-balao .x596-q{color:#475467;font-size:11px}
+.x596-balao .x596-mais{color:#667085;font-size:11px;padding-top:6px}
+.x596-balao .x596-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.x596-balao textarea{width:100%;box-sizing:border-box;min-height:56px;margin-top:4px;font:inherit;font-size:12px;padding:6px 8px;border:1px solid #D0D5DD;border-radius:6px;resize:vertical}
+.x596-balao .x596-erro{color:#B42318;font-size:11px;margin-top:6px}
+.x596-balao .x596-desf label{display:block;margin-top:10px;font-weight:600;font-size:12px}
+</style>
+<script>
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO596 — 13/12/2026 — ProperCare-backlog#596, parte 1 (decisões D1–D3 e R1 do Fernando, 12/12).
+   SQL: CATALOGO_SUBIDA (roda ANTES). Zero GAS. Prefixo VNOVO596 / x596- / data-x596.
+   O banco faz o trabalho: a peça confirmada numa máquina (a troca que a OS aplicou direto, #151, e a ✔ do escritório na 🧹 Peça nova
+   da máquina, #62/#151) entra DIRETO na lista do modelo da máquina (R1) — ou só conta, se o modelo já tem a peça (mesmo código ou grupo
+   de equivalência total). Este bloco só mostra e desfaz:
+   · Catálogo › Modelos e peças › (o modelo): sob o nome de cada peça com evidência, um selo "🔧 2 máq · ✔ 1 · 📘" (⬆ quando a peça veio
+     da máquina). Leitura: rpc cat_evidencia_modelo (1 chamada ao abrir o modelo, guardada 30 s por modelo; o guardado pinta antes).
+   · O selo abre o balão "Origem da peça": o manual e a página (carga #539), a data em que subiu e cada confirmação (🔧 trocada em campo
+     · ✔ confirmada no escritório, dia, máquina, OS, quem, "pelo código" do grupo, código instalado).
+   · Na peça que veio da máquina, para quem decide a 🧹 (administrador, PCM completo, PCM comercial): "Tirar do modelo" com motivo
+     (rpc cat_subida_desfazer). A peça sai da lista na hora e o mesmo código não volta sozinho a este modelo.
+   Embrulha window.renderCatalog. Linhas antigas alteradas: nenhuma.
+   Chave de volta: localStorage pcm_vNOVO596 = off (a lista fica como antes; o banco segue subindo as peças).
+   ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO596) return;
+  var X = window.VNOVO596 = { cache: {}, lendo: {}, log: [], escritas: 0, B: null };
+  function off() { try { return localStorage.getItem('pcm_vNOVO596') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  if (off()) return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { X.log.push({ onde: onde, msg: String((e && e.message) || e), em: Date.now() }); if (X.log.length > 30) X.log.shift(); console.warn('[x596] ' + onde + ':', e && e.message); } catch (x) {} }
+  function toastSeguro(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function dataBR(s) { s = String(s || ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : s; }
+  function plural(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
+  function msgErro(e) { return String((e && (e.msg || e.message)) || e || 'Erro').replace(/^NÃO foi gravada:\s*/, '').replace(/^Catálogo:\s*/, ''); }
+
+  // ═══ 1 · LER (uma chamada por modelo, guardada 30 s) ═════════════════════════════════════════════════════════════════════
+  function ler(mid) {
+    if (X.lendo[mid]) return X.lendo[mid];
+    var pr = X.lendo[mid] = _v200Rpc('cat_evidencia_modelo', { p: { model_id: String(mid) } }, false).then(function (r) {
+      delete X.lendo[mid];
+      if (r && Array.isArray(r.pecas)) {
+        var por = {}; r.pecas.forEach(function (q) { if (q && q.part_id) por[String(q.part_id)] = q; });
+        X.cache[mid] = { em: Date.now(), por: por, pode: !!r.pode_desfazer };
+      }
+      return X.cache[mid] || null;
+    }, function (e) { delete X.lendo[mid]; nota(e, 'ler ' + mid); return null; });   // sem o SQL ou sem rede: a lista fica como antes
+    return pr;
+  }
+
+  // ═══ 2 · O SELO sob o nome da peça ══════════════════════════════════════════════════════════════════════════════════════
+  function seloTxt(q) {
+    var p = [];
+    if (q.subiu_em) p.push('<span class="x596-up">⬆</span>');
+    if (q.campo_maquinas) p.push('🔧 ' + q.campo_maquinas + ' máq');
+    if (q.escritorio) p.push('✔ ' + q.escritorio);
+    if (q.manual) p.push(q.manual.situacao === 'conferido' ? '📘' : '📘?');
+    return p.join(' · ');
+  }
+  function seloTitulo(q) {
+    var p = [];
+    if (q.campo_maquinas) p.push('trocada em ' + plural(q.campo_maquinas, 'máquina', 'máquinas'));
+    if (q.escritorio) p.push('confirmada ' + q.escritorio + '× no escritório');
+    if (q.manual) p.push(q.manual.situacao === 'conferido' ? 'do manual' : 'carga a conferir');
+    if (q.subiu_em) p.push('veio da máquina');
+    return (p.join(' · ') + ' — ver a origem').slice(0, 90);
+  }
+  // o id da peça da linha: o Editar da linha leva openEditPart('<modelo>','<tipo>',<sub>,'<peça>')
+  var RX = /openEditPart\('((?:[^'\\]|\\.)*)','(?:direct|sub)',(?:null|'(?:[^'\\]|\\.)*'),'((?:[^'\\]|\\.)*)'\)/;
+  function linhas() {
+    var el = document.getElementById('viewCatalog'); if (!el) return [];
+    var out = [], bts = el.querySelectorAll('tr button[onclick^="openEditPart("]');
+    for (var i = 0; i < bts.length; i++) {
+      var m = RX.exec(bts[i].getAttribute('onclick') || ''); if (!m) continue;
+      var tr = bts[i].closest('tr'), nome = tr && tr.querySelector('.td-name'); if (!nome) continue;
+      out.push({ mid: m[1].replace(/\\(.)/g, '$1'), pid: m[2].replace(/\\(.)/g, '$1'), nome: nome, tr: tr });
+    }
+    return out;
+  }
+  function decorar(mid, c) {
+    if (!c || !c.por || typeof selModelId === 'undefined' || String(selModelId) !== String(mid)) return;   // a tela já é de outro modelo
+    linhas().forEach(function (l) {
+      if (String(l.mid) !== String(mid)) return;
+      var q = c.por[String(l.pid)], quer = q ? seloTxt(q) : '', velho = l.nome.querySelector('.x596-sel-wrap');
+      if (velho && velho.getAttribute('data-x596-s') === quer) return;     // já está como deve (não escreve à toa)
+      if (velho) velho.parentNode.removeChild(velho);
+      if (!quer) return;
+      X.escritas++;
+      l.nome.insertAdjacentHTML('beforeend', '<span class="x596-sel-wrap" data-x596-s="' + esc(quer) + '"><button type="button" class="x596-selo" data-x596="' +
+        esc(l.pid) + '" data-x596-m="' + esc(mid) + '" title="' + esc(seloTitulo(q)) + '">' + quer + '</button></span>');
+    });
+  }
+  X.decorar = decorar; X.ler = ler; X.linhas = linhas;
+  function aoPintar() {
+    if (typeof selModelId === 'undefined' || !selModelId) { fechar(); return; }
+    var mid = String(selModelId), c = X.cache[mid];
+    if (X.B && X.B.mid !== mid) fechar();
+    if (c) decorar(mid, c);                                        // o guardado pinta antes da rede
+    if (!c || Date.now() - c.em > 30000) ler(mid).then(function (r) { if (r) decorar(mid, r); });
+  }
+  var oR = window.renderCatalog;
+  if (typeof oR === 'function' && !oR.__x596) {
+    var fR = function () {
+      var out = oR.apply(this, arguments);
+      try { aoPintar(); } catch (e) { nota(e, 'catálogo'); }
+      return out;
+    };
+    Object.keys(oR).forEach(function (k) { try { fR[k] = oR[k]; } catch (e) {} });
+    fR.__x596 = true; window.renderCatalog = fR;
+  }
+
+  // ═══ 3 · O BALÃO "Origem da peça" ═══════════════════════════════════════════════════════════════════════════════════════
+  function evHtml(e) {
+    var maq = [e.tag ? 'TAG ' + e.tag : '', e.serie ? 'série ' + e.serie : '', e.cliente || ''].filter(Boolean).join(' · ');
+    var cab = (e.tipo === 'campo' ? '🔧 Trocada em campo' : '✔ Confirmada no escritório') + (e.dia ? ' · ' + dataBR(e.dia) : '') + (e.subiu ? ' · <b>subiu para o modelo</b>' : '');
+    var q = [maq, e.os_numero ? 'OS ' + e.os_numero : '', e.quem || ''].filter(Boolean).join(' · ');
+    var cod = [];
+    if (e.pelo_grupo && e.ref) cod.push('pelo código <b>' + esc(e.ref) + '</b> (equivalente)');
+    if (e.instalada) cod.push('instalado <b>' + esc(e.instalada) + '</b>');
+    return '<li data-x596-ev="' + esc(e.tipo) + '"><div>' + cab + '</div>' + (q ? '<div class="x596-q">' + esc(q) + '</div>' : '') +
+      (cod.length ? '<div class="x596-q">' + cod.join(' · ') + '</div>' : '') + '</li>';
+  }
+  function balaoHtml(B) {
+    var q = B.q, h = '<button type="button" class="x596-x" data-x596-a="fechar" title="Fechar">×</button>';
+    h += '<h4>Origem da peça</h4><div class="x596-ref">' + esc(B.nome) + (B.ref ? ' · ' + esc(B.ref) : '') + '</div><ul>';
+    if (q.manual) h += '<li data-x596-ev="manual">' + (q.manual.situacao === 'conferido'
+      ? '📘 Do manual' + (q.manual.manual ? ': <b>' + esc(q.manual.manual) + '</b>' : '') + (q.manual.pagina ? ' · pág. ' + esc(q.manual.pagina) : '')
+      : '📘 Carga em lote sem manual (a conferir)') + '</li>';
+    if (q.subiu_em) h += '<li data-x596-ev="subiu">⬆ Veio da máquina em ' + esc(dataBR(String(q.subiu_em).slice(0, 10))) + '</li>';
+    (q.evidencias || []).forEach(function (e) { h += evHtml(e); });
+    h += '</ul>';
+    if ((q.n_evidencias || 0) > (q.evidencias || []).length) h += '<div class="x596-mais">+' + (q.n_evidencias - q.evidencias.length) + ' confirmações mais antigas</div>';
+    if (q.subiu_em && B.pode) {
+      if (!B.desf) h += '<div class="x596-acoes"><button type="button" class="btn btn-secondary btn-sm" data-x596-a="desfazer">Tirar do modelo</button></div>';
+      else h += '<div class="x596-desf"><label>Por que esta peça não é deste modelo?<textarea data-x596-f="motivo" maxlength="300">' + esc(B.motivo) + '</textarea></label>' +
+        '<div class="x596-acoes"><button type="button" class="btn btn-secondary btn-sm" data-x596-a="cancelar">Cancelar</button>' +
+        '<button type="button" class="btn btn-danger btn-sm" data-x596-a="confirmar">Tirar do modelo</button></div></div>';
+    }
+    if (B.msg) h += '<div class="x596-erro" role="alert">' + esc(B.msg) + '</div>';
+    return h;
+  }
+  function posicionar(B) {
+    if (!B.el || !B.ancora || !B.ancora.isConnected) return;
+    var r = B.ancora.getBoundingClientRect(), w = B.el.offsetWidth, hh = B.el.offsetHeight;
+    var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    var top = r.bottom + 6; if (top + hh > window.innerHeight - 8 && r.top - hh - 6 > 8) top = r.top - hh - 6;
+    B.el.style.left = (left + window.scrollX) + 'px'; B.el.style.top = (top + window.scrollY) + 'px';
+  }
+  function pintar() {
+    var B = X.B; if (!B) return;
+    if (!B.el) { B.el = document.createElement('div'); B.el.className = 'x596-balao'; B.el.setAttribute('role', 'dialog'); document.body.appendChild(B.el); }
+    B.el.innerHTML = balaoHtml(B); posicionar(B);
+  }
+  function fechar() { var B = X.B; X.B = null; if (B && B.el && B.el.parentNode) B.el.parentNode.removeChild(B.el); }
+  function abrir(bt) {
+    var pid = bt.getAttribute('data-x596'), mid = bt.getAttribute('data-x596-m'), c = X.cache[mid], q = c && c.por[pid];
+    if (!q) return;
+    if (X.B && X.B.pid === pid && X.B.mid === mid) { fechar(); return; }
+    fechar();
+    var p = null; try { var mo = getModel(mid); p = mo && [].concat(mo.directParts || [], (mo.subsystems || []).reduce(function (a, s) { return a.concat(s.parts || []); }, [])).find(function (x) { return String(x.id) === String(pid); }); } catch (e) {}
+    X.B = { pid: pid, mid: mid, q: q, pode: !!c.pode, nome: (p && p.name) || 'Peça', ref: (p && p.ref) || '', ancora: bt, desf: false, motivo: '', msg: '' };
+    pintar();
+  }
+  function tirarLocal(mid, pid) {
+    // como o × da linha (deletePart): some da lista na hora e o tombstone segura a releitura até o catálogo do banco chegar
+    try {
+      var m = getModel(mid); if (!m) return;
+      m.directParts = (m.directParts || []).filter(function (x) { return String(x.id) !== String(pid); });
+      (m.subsystems || []).forEach(function (s) { s.parts = (s.parts || []).filter(function (x) { return String(x.id) !== String(pid); }); });
+      if (!db._deletedPartIds) db._deletedPartIds = {};
+      db._deletedPartIds[pid] = Date.now();
+      if (typeof save === 'function') save();
+    } catch (e) { nota(e, 'tirar local'); }
+  }
+  function confirmar(bt) {
+    var B = X.B; if (!B || (bt && bt.getAttribute('data-pcm-enviando'))) return;
+    var mot = String(B.motivo || '').trim();
+    if (mot.length < 3) { B.msg = 'Diga em poucas palavras por que a peça não é deste modelo.'; pintar(); return; }
+    var rot0 = bt ? bt.innerHTML : '';
+    if (bt) { bt.disabled = true; bt.setAttribute('data-pcm-enviando', '1'); bt.innerHTML = 'Tirando…'; }
+    var pid = B.pid, mid = B.mid;
+    return _v200Rpc('cat_subida_desfazer', { p: { part_id: pid, motivo: mot } }, true).then(function () {
+      fechar(); delete X.cache[mid];
+      tirarLocal(mid, pid);
+      toastSeguro('Peça tirada do modelo.', 'success');
+      try { renderCatalog(); } catch (e) { nota(e, 'repintar'); }
+    }, function (e) {
+      if (bt && bt.isConnected) { bt.disabled = false; bt.removeAttribute('data-pcm-enviando'); bt.innerHTML = rot0; }
+      var m = msgErro(e);
+      if (/já foi tirada|atualize a tela|não veio de uma máquina/i.test(m)) { fechar(); delete X.cache[mid]; toastSeguro(m, 'warning'); try { renderCatalog(); } catch (x) {} return; }
+      if (X.B) { X.B.msg = m; pintar(); }
+    });
+  }
+  X.abrir = abrir; X.fechar = fechar;
+  document.addEventListener('click', function (ev) {
+    var t = ev.target; if (!t || !t.closest) return;
+    var sel = t.closest('.x596-selo');
+    if (sel) { ev.preventDefault(); ev.stopPropagation(); abrir(sel); return; }
+    var B = X.B; if (!B || !B.el) return;
+    if (!B.el.contains(t)) { if (!B.desf || !String(B.motivo || '').trim()) fechar(); return; }   // com motivo escrito, só fecha pelo ×
+    var a = t.closest('[data-x596-a]'), q = a && a.getAttribute('data-x596-a'); if (!q) return;
+    if (q === 'fechar') { fechar(); return; }
+    if (q === 'desfazer') { B.desf = true; B.msg = ''; pintar(); var ta = B.el.querySelector('[data-x596-f="motivo"]'); if (ta) try { ta.focus({ preventScroll: true }); } catch (x) {} return; }
+    if (q === 'cancelar') { B.desf = false; B.motivo = ''; B.msg = ''; pintar(); return; }
+    if (q === 'confirmar') confirmar(a);
+  }, true);
+  document.addEventListener('input', function (ev) {
+    var B = X.B, t = ev.target; if (!B || !B.el || !t || !B.el.contains(t)) return;
+    if (t.getAttribute('data-x596-f') === 'motivo') { B.motivo = t.value; if (B.msg) { B.msg = ''; var er = B.el.querySelector('.x596-erro'); if (er) er.parentNode.removeChild(er); } }
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && X.B && !(X.B.desf && String(X.B.motivo || '').trim())) fechar(); });
+  window.addEventListener('resize', function () { if (X.B) posicionar(X.B); });
+})();
+</script>
+<!-- ████ FIM PCM VNOVO596 ████ -->
 
 </body>
 </html>
