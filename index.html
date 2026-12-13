@@ -6047,6 +6047,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   ganha o selo interno "sem aplicacao nesta maquina"; no Revisar e emitir, UM aviso com as linhas ("servem? da para emitir assim",
   com Ver). No painel da OS, o mesmo selo na peca do + (a escolhida e as acrescentadas). O PDF nao muda; o PCF nao muda.
   Bloco no fim do body; nenhuma linha antiga muda. Chave de volta: localStorage pcm_v429 = off.
+  PCM VNOVO506 — 13/12/2026 — CADA NUMERO CONTA O QUE A LISTA QUE ELE ABRE MOSTRA (ProperCare-backlog#506, parte 2: D1 a, D2 a, D3 a).
+  Pulso: "tarefas sem ninguem" abre a Agenda em Sem designacao (o banco conta o mesmo numero, SQL REGUA_CONTADORES); "OS atrasadas"
+  abre a lista de OS no filtro Atrasadas; "oportunidades em pe" (colunas 1 a 6) abre o Quadro nesse filtro. Mesa do ADM pelo menu:
+  abre em vencidos + hoje (o numero do menu). Caixa de entrada: "Paradas (3 dias ou mais)", chips com o total do banco e "Ver todas (N)"
+  quando a caixa corta. Chave de volta: localStorage pcm_vNOVO506 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V429)</title>
 <meta name="app-build" content="PCM_V429" data-date="2026-12-13">
@@ -60013,6 +60018,7 @@ function _v218Pintar(forcar) {
   // formulário aberto de um cartão que já saiu da caixa (decidido em outro lugar) não pode travar a atualização automática
   Object.keys(V218.aberto).forEach(function (k) { if (!cards.some(function (c) { return c.k === k; })) { delete V218.aberto[k]; _v218Esquecer(k); } });
   cards.forEach(function (c) { cont[c.g] = (cont[c.g] || 0) + 1; });
+  try { if (window.VNOVO506 && typeof VNOVO506.totais === 'function') VNOVO506.totais(cont, cards); } catch (e) {}   /* PCM VNOVO506: o total do banco no chip */
   var hr = new Date().getHours(), saud = hr < 12 ? 'Bom dia' : (hr < 18 ? 'Boa tarde' : 'Boa noite');
   var h = '<div class="v218">';
   h += '<div class="v218-topo"><div><h2>' + (nome ? saud + ', ' + _v218E(nome) : 'Início') + '</h2><div class="v218-dia">' + _v218E(dia) + '</div></div><span class="v218-sp"></span>' +
@@ -60053,9 +60059,11 @@ function _v218LadoHtml() {
     return _v218Pode(alvo) ? '<button type="button" data-v218="ir" data-k="' + alvo + '">' + miolo + '</button>' : '<div class="v218-pulso-it">' + miolo + '</div>';
   };
   h += '<div class="v218-caixa"><h3>Pulso da operação</h3><div class="v218-pulso">' +
-    bt('atr', p.os_atrasadas, 'OS atrasadas de ' + _v218E(p.os_abertas || 0) + ' em aberto', 'os', true) +
+    /* PCM VNOVO506 (ProperCare-backlog#506): cada botão abre a lista já no filtro que o número conta; sem o bloco, como antes */
+    ((window.VNOVO506 && typeof VNOVO506.pulso === 'function') ? VNOVO506.pulso(bt, p) :
+    (bt('atr', p.os_atrasadas, 'OS atrasadas de ' + _v218E(p.os_abertas || 0) + ' em aberto', 'os', true) +
     bt('sem', p.tarefas_sem_ninguem, 'tarefas sem ninguém', 'saturacao', true) +
-    (_v218Pode('comercial') ? bt('neg', p.negocios_abertos, 'oportunidades em andamento', 'comercial') : '') +
+    (_v218Pode('comercial') ? bt('neg', p.negocios_abertos, 'oportunidades em andamento', 'comercial') : ''))) +
     /* PCM V428 (ProperCare-backlog#504): "a faturar" conta as fichas 💵 e leva ao 💵 A faturar; sem o bloco (ou desligado), como antes */
     ((window.V428 && typeof V428.pulsoCob === 'function') ? V428.pulsoCob(bt, p) : (_v218Pode('comercial') ? bt('cob', p.a_cobrar, 'a cobrar (Faturamento)', 'comercial', true) : '')) +
     bt('pre', p.presas_os_encerrada, 'tarefas presas em OS encerrada', 'saturacao', true) +
@@ -106535,14 +106543,14 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   function itens() { return (S.d && S.d.itens) || []; }
   function grupos() { return (S.d && S.d.grupos) || []; }
   function passa(it) {
-    if (S.urg !== 'todos' && it.urg !== S.urg) return false;
+    if (S.urg === 'vh' ? (it.urg !== 'vencido' && it.urg !== 'hoje') : (S.urg !== 'todos' && it.urg !== S.urg)) return false;   /* PCM VNOVO506: vh = vencidos + hoje (o número do menu) */
     if (S.grupo !== 'todos' && it.grupo !== S.grupo) return false;
     var q = semAcento(S.busca).trim(); if (!q) return true;
     var alvo = semAcento([it.rot, it.sub, it.quem, grupoRot(it.grupo), it.tipo].join(' '));
     return q.split(/\s+/).every(function (p) { return alvo.indexOf(p) >= 0; });
   }
   function conta(f) { return itens().filter(f).length; }
-  function mostraPipe() { return S.grupo === 'todos' || S.grupo === 'operacao'; }
+  function mostraPipe() { return (S.grupo === 'todos' || S.grupo === 'operacao') && S.urg !== 'vh'; }   /* PCM VNOVO506: o número do menu não conta o roteiro */
   async function carregar() {
     var g = ++S.ger; S.carregando = !S.d; S.erro = ''; pintar();
     try {
@@ -106592,7 +106600,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     var rs = S.d.resumo || {}, pg = rs.grupos || {};
     h += '<div class="v328-chips">' + URGS.map(function (u) {
       var n = u[0] === 'todos' ? itens().length : N(rs[u[0]]);
-      return '<button type="button" class="v328-chip' + (S.urg === u[0] ? ' on' : '') + (u[2] && n ? ' ' + u[2] : '') + '" data-v328="urg" data-f="' + u[0] + '">' + E(u[1]) + '<b>' + n + '</b></button>';
+      return '<button type="button" class="v328-chip' + (S.urg === u[0] || (S.urg === 'vh' && (u[0] === 'vencido' || u[0] === 'hoje')) ? ' on' : '') + (u[2] && n ? ' ' + u[2] : '') + '" data-v328="urg" data-f="' + u[0] + '">' + E(u[1]) + '<b>' + n + '</b></button>';
     }).join('') + '<span class="v328-sep"></span>' +
       '<button type="button" class="v328-chip' + (S.grupo === 'todos' ? ' on' : '') + '" data-v328="grupo" data-f="todos">Todos os grupos</button>' +
       GRUPOS.filter(function (g) { return grupos().indexOf(g[0]) >= 0; }).map(function (g) {
@@ -133077,6 +133085,172 @@ document.addEventListener('focusin', function (ev) {
 })();
 </script>
 <!-- ████ FIM PCM V429 ████ -->
+<!-- ████ INICIO PCM VNOVO506 · 📏 CADA NÚMERO CONTA O QUE A LISTA QUE ELE ABRE MOSTRA: PULSO, MESA DO ADM E CAIXA DE ENTRADA (ProperCare-backlog#506, parte 2) ████ -->
+<script id="vNOVO506Js">
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO506 · ProperCare-backlog#506 parte 2 — a régua única (decisão de 13/12 na issue: D1 a · D2 a · D3 a).
+   Todo contador conta exatamente o que a lista que ele abre mostra:
+   · Pulso › "tarefas sem ninguém" — o banco (SQL REGUA_CONTADORES) conta o "Sem designação" da Agenda; o botão abre a Agenda nessa
+     vista, só com as prontas, sem setor nem busca (D1).
+   · Pulso › "OS atrasadas" — abre Ordens de serviço já no filtro "Atrasadas" (a mesma régua: aberta, prazo antes de hoje).
+   · Pulso › "oportunidades em pé" — o banco conta só as colunas 1 a 6 (o "em pé" do Quadro); o botão abre o Quadro nesse filtro (D3).
+   · Menu › Mesa do ADM — o número é "vencidos + hoje"; entrando pelo menu, a Mesa abre filtrada assim (Vencido e Hoje marcados, a parte
+     do roteiro escondida); um toque em "Tudo" mostra o resto (D2).
+   · Caixa de entrada — o chip "Paradas" diz "3 dias ou mais"; os chips Agenda e Paradas mostram o TOTAL do banco, e quando a caixa corta
+     (15 pedidos de ciente, 8 paradas) a lista termina em "Ver todas (N)" — que abre a Agenda, ou a Mesa › Operação nas paradas.
+   Linhas pré-existentes alteradas (cada uma chama este bloco e, sem ele ou desligado, faz o de antes): o Pulso e a contagem dos chips
+   do Início (V218) e o filtro, os chips e a parte do roteiro da Mesa (V328).
+   Chamadas: nenhuma a mais (os números vêm do pc_inicio e do pc_mesa_adm de sempre).
+   Chave de volta: localStorage pcm_vNOVO506 = off (o Pulso, a Mesa e a Caixa voltam ao de antes; os números do banco seguem os do SQL).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO506) return;
+  function off() { try { return localStorage.getItem('pcm_vNOVO506') === 'off'; } catch (e) { return false; } }
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function N(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+  function E(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function mesaOff() { try { return localStorage.getItem('pcm_v328') === 'off'; } catch (e) { return false; } }
+  function pode(v) { try { return typeof _v218Pode === 'function' ? !!_v218Pode(v) : true; } catch (e) { return false; } }
+
+  // ═══ 1 · a INTENÇÃO: o clique diz para onde vai e com qual filtro; a troca de tela a aplica depois que a tela abriu ═══════════
+  // (o botão segue com data-v218="ir" / o onclick de sempre: quem abre a tela é o dono dela; este bloco só põe o filtro em seguida)
+  var intento = null;   // { k, v, em }
+  function marcar(k, v) { intento = { k: k, v: v, em: Date.now() }; }
+  document.addEventListener('click', function (ev) {
+    if (off() || !ev.target || !ev.target.closest) return;
+    var b = ev.target.closest('[data-v506]');
+    if (b) { marcar(b.getAttribute('data-v506'), b.getAttribute('data-k')); return; }
+    // D2: a Mesa do ADM aberta PELO MENU (o item da barra lateral e a aba do lugar Início)
+    if (ev.target.closest('#navTarefasAdm, #m1Abas [data-m1-aba="tarefasAdm"]')) marcar('mesaMenu', 'tarefasAdm');
+  }, true);
+
+  function aplicar(v) {
+    var it = intento;
+    if (!it || Date.now() - it.em > 4000) { intento = null; return; }
+    var alvo = it.v === 'saturacao' ? ['saturacao', (window.R3A && R3A.view) || 'r3aAgenda'] : [it.v];
+    if (alvo.indexOf(v) < 0) return;
+    intento = null;
+    try {
+      if (it.k === 'sem') agendaSem();
+      else if (it.k === 'atr') osAtrasadas();
+      else if (it.k === 'neg') quadroEmPe();
+      else if (it.k === 'mesaMenu') mesa('vh', 'todos', '');
+      else if (it.k === 'mesaParadas') mesa('todos', 'operacao', 'tarefa sem ninguem');
+    } catch (e) { console.warn('[VNOVO506] filtro:', e); }
+  }
+  // D1 · a Agenda em "Sem designação", só as prontas (o número do Pulso é o número ao lado do nome da vista)
+  function agendaSem() {
+    var R = window.R3A; if (!R || !R.st || (typeof R.ativo === 'function' && !R.ativo())) return;
+    var P = R.st.pool || {}; P.aguardam = false; P.setor = ''; P.q = '';
+    if (R.st.vista !== 'sem' && typeof R.trocarVista === 'function') R.trocarVista('sem');
+    else if (typeof R.pintar === 'function') R.pintar(true);
+  }
+  // as OS atrasadas: o chip "Atrasadas" da lista de OS, sem tipo, local nem busca
+  function osAtrasadas() {
+    var R = window.R2A; if (!R || !R.f || (typeof R.ativo === 'function' && !R.ativo())) return;
+    R.f = { st: 'atr', tipo: '', local: '', q: '' };
+    var b = document.getElementById('r2aBusca'); if (b) b.value = '';
+    ['r2aTipo', 'r2aLocal'].forEach(function (id) { var s = document.getElementById(id); if (s) s.value = ''; });
+    if (typeof R.pintarLista === 'function') R.pintarLista();
+  }
+  // D3 · o Quadro no filtro "em pé" (colunas 1 a 6), sem os outros filtros — os mesmos que o "limpar filtros" do quadro tira
+  function quadroEmPe() {
+    if (typeof _v200 === 'undefined') return;
+    _v200.aba = 'quadro'; _v200.filtroDono = ''; _v200.filtroEtq = ''; _v200.soParados = false; _v200.filtroCol = -6;
+    try { V202.soMinha = false; V202.soSemContato = false; } catch (e) {}
+    try { V256.soNaoEnv = false; } catch (e) {}
+    try { V230.crm.q = ''; } catch (e) {}
+    if (typeof _v200Pintar === 'function') _v200Pintar();
+  }
+  // D2 e "Ver todas" das paradas · a Mesa num filtro (a Mesa lê o banco ao entrar: o estado vale para a pintura que vem)
+  function mesa(urg, grupo, busca) {
+    var M = window.V328; if (!M || !M.S || mesaOff()) return;
+    M.S.urg = urg; M.S.grupo = grupo; M.S.busca = busca;
+    var el = document.querySelector('#v328Mesa .v328-busca'); if (el) el.value = busca;
+    if (M.S.d && typeof M.pintar === 'function') M.pintar();   // a Mesa já lida pinta no filtro agora (a releitura do banco pinta de novo)
+  }
+
+  // ═══ 2 · a troca de tela: depois que a tela abriu (o filtro entra na pintura que ela já pediu) ═══════════════════════════════
+  try {
+    var oSV = showView;
+    // ⚠ SOBRESCREVE showView
+    showView = function (v) {
+      var r = oSV.apply(this, arguments);
+      if (intento) { try { aplicar(v); } catch (e) {} }
+      return r;
+    };
+  } catch (e) { console.warn('[VNOVO506] showView:', e); }
+
+  // ═══ 3 · o Pulso do Início (chamado pela linha do V218): os três botões levam à lista já filtrada ═════════════════════════════
+  function pulso(bt, p) {
+    var neg = pode('comercial');
+    if (off()) return bt('atr', p.os_atrasadas, 'OS atrasadas de ' + E(p.os_abertas || 0) + ' em aberto', 'os', true) +
+                      bt('sem', p.tarefas_sem_ninguem, 'tarefas sem ninguém', 'saturacao', true) +
+                      (neg ? bt('neg', p.negocios_abertos, 'oportunidades em andamento', 'comercial') : '');
+    var com = function (k, html) { return html.replace('data-v218="ir"', 'data-v218="ir" data-v506="' + k + '"'); };
+    return com('atr', bt('atr', p.os_atrasadas, 'OS atrasadas de ' + E(p.os_abertas || 0) + ' em aberto', 'os', true)) +
+           com('sem', bt('sem', p.tarefas_sem_ninguem, 'tarefas sem ninguém', 'saturacao', true)) +
+           (neg ? com('neg', bt('neg', p.negocios_abertos, 'oportunidades em pé', 'comercial')) : '');
+  }
+
+  // ═══ 4 · a Caixa de entrada: os totais do banco nos chips e o "Ver todas (N)" quando ela corta ═══════════════════════════════
+  try {
+    if (!off() && Array.isArray(window.V218_GRUPOS)) V218_GRUPOS.forEach(function (g) { if (g[0] === 'par' && g[1] === 'Paradas') g[1] = 'Paradas (3 dias ou mais)'; });
+  } catch (e) {}
+  // quantas a caixa tem no banco × quantas mostra, por grupo (só onde o grupo aparece para quem vê: a caixa por papel decide)
+  function cortes(cards) {
+    var d = window.V218 && V218.dados, out = {};
+    if (!d || off() || !Array.isArray(cards)) return out;
+    var tem = {}; cards.forEach(function (c) { if (c && c.g) tem[c.g] = (tem[c.g] || 0) + 1; });
+    var nAg = d.demandas ? N(d.demandas.n) : 0, mAg = d.demandas ? (d.demandas.itens || []).length : 0;
+    var nPa = d.paradas ? N(d.paradas.n) : 0, mPa = d.paradas ? (d.paradas.itens || []).length : 0;
+    // corta = o banco tem mais do que mandou E a caixa mostra tudo o que ele mandou (cartões de outra fonte não contam como corte)
+    if (tem.ag && nAg > mAg && tem.ag >= mAg) out.ag = { n: nAg, mostra: tem.ag };
+    if (tem.par && nPa > mPa && tem.par >= mPa) out.par = { n: nPa, mostra: tem.par };
+    return out;
+  }
+  function totais(cont, cards) {
+    var c = cortes((cards || []).filter(function (x) { return x && !x.v506; }));
+    Object.keys(c).forEach(function (g) {
+      var antes = cont[g] || 0;
+      cont[g] = c[g].n;
+      cont.tudo = (cont.tudo || 0) + (c[g].n - antes);   // (antes = os mostrados + o cartão "Ver todas", que não é item)
+    });
+  }
+  function cartaoVerTodas(g, x) {
+    var dest, rot;
+    if (g === 'ag') { dest = '<button type="button" class="btn btn-secondary btn-sm" data-v218="ir" data-k="saturacao" data-v506="agenda">Ver todas (' + x.n + ') na Agenda</button>'; rot = 'pedidos de ciente'; }
+    else {
+      var M = window.V328, gr = M && M.ini && Array.isArray(M.ini.grupos) ? M.ini.grupos : [];
+      var naMesa = M && !mesaOff() && gr.indexOf('operacao') >= 0 && pode('tarefasAdm');
+      dest = naMesa ? '<button type="button" class="btn btn-secondary btn-sm" data-v218="ir" data-k="tarefasAdm" data-v506="mesaParadas">Ver todas (' + x.n + ') na Mesa do ADM</button>'
+                    : '<button type="button" class="btn btn-secondary btn-sm" data-v218="ir" data-k="saturacao" data-v506="sem">Ver todas na Agenda (Sem designação)</button>';
+      rot = 'paradas há 3 dias ou mais';
+    }
+    return '<div class="v218-cab"><span class="v218-tp">' + (g === 'ag' ? 'Agenda' : 'Paradas') + '</span><span>' + E('mostrando ' + x.mostra + ' de ' + x.n + ' ' + rot) + '</span></div>' +
+           '<div class="v218-acoes">' + dest + '</div>';
+  }
+  if (typeof _v218Cards === 'function') {
+    var oCards = _v218Cards;
+    // ⚠ SOBRESCREVE _v218Cards
+    _v218Cards = function () {
+      var out = oCards.apply(this, arguments);
+      try {
+        var c = cortes(out);
+        if (c.ag) out.push({ k: 'vertodas:ag', g: 'ag', ordem: 2.9, t: 'zzzz', v506: true, html: cartaoVerTodas('ag', c.ag) });
+        if (c.par) out.push({ k: 'vertodas:par', g: 'par', ordem: 5.9, t: 0, v506: true, html: cartaoVerTodas('par', c.par) });
+        if (c.ag || c.par) out.sort(function (a, b) { return a.ordem - b.ordem || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0); });
+      } catch (e) { console.warn('[VNOVO506] ver todas:', e); }
+      return out;
+    };
+  }
+
+  window.VNOVO506 = { BUILD: 'VNOVO506', off: off, pulso: pulso, totais: totais, cortes: cortes,
+                      _intento: function () { return intento; } };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO506 ████ -->
 
 </body>
 </html>
