@@ -6056,6 +6056,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   quando ja tem valor (R5). Salvar / aplicar / descartar fator pelo banco. Sai o "Recalcular pelas visitas".
   Linhas antigas: o botao e a funcao do Recalcular, a frase que mandava usa-lo e as marcas PAINEL / ENGANO na tabela do cartao
   antigo (declaradas). Chave de volta: localStorage pcm_v430 = off.
+  PCM VNOVO610 — 13/12/2026 — O REALINHAR LEVA O PERFIL DO ROTEIRO AS OS ABERTAS (ProperCare-backlog#610, depois da #532).
+  O botao Realinhar carimbos conta tambem as etapas abertas sem designacao cujo perfil no roteiro mudou (do escritorio para o escritorio,
+  GAS vNOVO610) e ganha uma linha em Administracao > Roteiros. Mesma simulacao e confirmacao. Chave de volta: localStorage pcm_vNOVO610 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V430)</title>
 <meta name="app-build" content="PCM_V430" data-date="2026-12-13">
@@ -133559,6 +133562,86 @@ document.addEventListener('focusin', function (ev) {
 })();
 </script>
 <!-- ████ FIM PCM V430 ████ -->
+<!-- ████ INICIO PCM VNOVO610 · 🔧 O REALINHAR LEVA O PERFIL DO ROTEIRO ÀS OS ABERTAS (ProperCare-backlog#610) ████ -->
+<style>
+.vnovo610-barra { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: -8px 0 16px; padding: 10px 14px; border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px; background: var(--bg-card, #f9fafb); font-size: 13px; color: var(--text, #111827); }
+.vnovo610-barra span { flex: 1; min-width: 240px; }
+</style>
+<script>
+/* PCM VNOVO610 (ProperCare-backlog#610, decisão do Bruno de 13/12 na #532): a OS guarda o perfil de cada etapa de quando nasceu. Depois
+   de trocar o perfil das etapas nos roteiros (#532: Adm → Orçamento, Vendedor, Compras, Almoxarifado, Líder de oficina, Financeiro), o
+   🔧 Realinhar carimbos (GAS vNOVO610) também leva o perfil novo às etapas abertas SEM designação das OS ativas, sempre do escritório
+   para o escritório. Aqui:
+   · O botão conta as duas coisas: carimbos (como sempre) e perfis — antes, sem carimbo a realinhar, ele dizia "Nada a realinhar".
+   · Em Administração › Roteiros, uma linha com o mesmo botão: trocar Adm por Orçamento não muda o executor, então o aviso da Mesa do
+     ADM (que só aparece com carimbo divergente) não apareceria.
+   Mesma simulação (dry_run) e mesma confirmação de sempre; só grava depois do OK. Chave de volta: localStorage pcm_vNOVO610 = off. */
+(function () {
+  if (window.VNOVO610) return;
+  var off = false;
+  try { off = localStorage.getItem('pcm_vNOVO610') === 'off'; } catch (e) {}
+  window.VNOVO610 = { BUILD: 'VNOVO610', off: off };
+  if (off) return;
+
+  // ⚠ SOBRESCREVE _tadmReconciliarExecutor — o mesmo fluxo do V122, contando também os perfis (resposta do GAS vNOVO610; GAS antigo
+  //   não manda perfis_realinhados e o botão fica como era)
+  window._tadmReconciliarExecutor = async function (btnEl) {
+    let gravou = false;
+    await _comLoadingBtn_(btnEl, async () => {
+      try {
+        const sim = await syncToGS('reconciliarExecutorPipeline', { dry_run: 'true' });
+        const n = (sim && sim.tarefas_carimbadas) || 0;
+        const np = (sim && sim.perfis_realinhados) || 0;
+        const orf = (sim && sim.orfaos_total) || 0;
+        if (!n && !np) {
+          toast(orf
+            ? 'Nada a realinhar automaticamente. ' + orf + ' tarefa(s) têm Perfil Responsável que não existe mais em Perfis — corrija o perfil primeiro.'
+            : 'Nada a realinhar: os carimbos e os perfis das OS abertas já estão de acordo com os Perfis e os roteiros.', 'warn');
+          return;
+        }
+        const linhas = [];
+        if (np) linhas.push('Levar o perfil do roteiro a ' + np + ' etapa(s) aberta(s) sem designação, em ' + ((sim && sim.perfis_os) || '?') + ' OS.');
+        if (n) linhas.push('Realinhar o carimbo Executor de ' + n + ' tarefa(s), em ' + ((sim && sim.os_afetadas) || '?') + ' OS.');
+        if (!confirm(linhas.join('\n') + '\n\n' +
+            'Só tarefas ABERTAS de OSs ativas são tocadas — histórico concluído não muda.\n' +
+            (np ? 'Etapa designada a alguém não muda; nenhuma etapa passa do escritório para o campo.\n' : '') +
+            (orf ? '\n' + orf + ' tarefa(s) NÃO serão tocadas: o Perfil Responsável delas não existe mais em Perfis.\n' : '') +
+            '\nRecomendado duplicar a aba PIPELINE_TAREFAS antes.')) return;
+        const r = await syncToGS('reconciliarExecutorPipeline', { dry_run: 'false' });
+        gravou = true;
+        const feito = [];
+        if ((r && r.perfis_realinhados) || np) feito.push(((r && r.perfis_realinhados) || 0) + ' etapa(s) com o perfil do roteiro');
+        feito.push(((r && r.tarefas_carimbadas) || 0) + ' tarefa(s) realinhada(s)');
+        toast(feito.join(' · ') + '.', 'success');
+      } catch (e) { toast('Erro ao realinhar: ' + e.message, 'error'); }
+    });
+    if (gravou && document.getElementById('viewTarefasAdm')) {
+      try { await renderTarefasAdm(); } catch (e) { console.warn('[reconciliar] repintura falhou:', e.message); }
+    }
+  };
+
+  function barra() {
+    var lista = document.getElementById('tplListContainer');
+    if (!lista || document.querySelector('#viewTemplates [data-vnovo610="barra"]')) return;
+    lista.insertAdjacentHTML('beforebegin',
+      '<div class="vnovo610-barra" data-vnovo610="barra"><span>As OS já abertas guardam o perfil de cada etapa de quando nasceram. '
+      + 'Depois de trocar o perfil das etapas aqui, leve a troca às OS abertas.</span>'
+      + '<button class="btn btn-secondary btn-sm" data-vnovo610="botao" title="Simula, mostra quantas etapas mudam e só grava depois da sua confirmação" '
+      + 'onclick="_tadmReconciliarExecutor(this)">🔧 Levar os perfis às OS abertas</button></div>');
+  }
+  // ⚠ SOBRESCREVE _renderTemplateListUI — a lista de roteiros como era + a linha do botão acima dela
+  var origLista = window._renderTemplateListUI;
+  if (typeof origLista === 'function') {
+    window._renderTemplateListUI = function () {
+      var r = origLista.apply(this, arguments);
+      try { barra(); } catch (e) { console.warn('[VNOVO610] barra:', e && e.message); }
+      return r;
+    };
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO610 ████ -->
 
 </body>
 </html>
