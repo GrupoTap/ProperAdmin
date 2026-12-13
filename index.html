@@ -132202,5 +132202,145 @@ document.addEventListener('focusin', function (ev) {
 </script>
 <!-- ████ FIM PCM V424 ████ -->
 
+<!-- ████ INICIO PCM VNOVO151 · 🔧 A PEÇA TROCADA NA OS CHEGA À MÁQUINA: A FICHA DIZ "ÚLTIMA TROCA PELA OS · DIA · INSTALADO" E A FILA 🧹 DIZ A ORIGEM (ProperCare-backlog#151) ████ -->
+<style id="x151-css">
+/* PCM VNOVO151 · ProperCare-backlog#151 — a linha "última troca pela OS" sob o nome da peça (Resumo da máquina) */
+.x151-ult{display:block;margin-top:2px;font-size:11px;font-weight:400;color:#475467;line-height:1.35;white-space:normal}
+.x151-ult b{font-weight:600;color:#1D2939}
+.x151-ult .x151-eq{color:#067647;font-weight:600}
+</style>
+<script>
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO151 — 13/12/2026 — ProperCare-backlog#151, PR 1 de 2 (rascunho R1/R2/R4 aprovado pelo Fernando em 13/12, "ok pra tudo").
+   SQL: APLICACAO_OS (roda ANTES). Zero GAS. Prefixo VNOVO151 / x151- / data-x151.
+   O banco faz o trabalho: no fechamento da OS, a peça das Peças da OS marcada ✅ Trocada no PCF e a do ＋ Peça "já troquei" chegam à
+   máquina — a que ela já tem (mesma peça, mesmo código ou grupo de equivalência total) direto, só a última troca andando; a nova (ou a
+   de código estranho) vai à 🧹 Pendências › 🔩 Peça nova da máquina, a MESMA fila e o MESMO cartão da #62 (V418), sem nada novo aqui.
+   Este bloco só mostra:
+   · Máquinas › ficha › Resumo: sob o nome da peça, "🔧 última troca pela OS <nº> · <dia> · <h> · instalado <código> (equivalente)" —
+     o código instalado de fato (R2), que não muda a referência da peça. Leitura: rpc pc_maquina_trocas_os (1 chamada ao abrir a ficha,
+     guardada 30 s por máquina; o que está guardado pinta antes da rede).
+   · 🧹 Pendências › 🔩 Peça nova da máquina: no cartão de uma linha que veio de OS, "Peça da OS: Trocada" (ou "＋ Peça (já troquei)")
+     no lugar de "Do campo", sem a contagem de fotos, e o código usado quando difere da referência.
+   Embrulha window._renderMdetResumo (depois do V296) e V338.linhaDe.peca_maquina (do V418). Linhas antigas alteradas: nenhuma.
+   Chave de volta: localStorage pcm_vNOVO151 = off (a ficha e o cartão ficam como antes; o banco segue aplicando).
+   ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO151) return;
+  var X = window.VNOVO151 = { versao: 'NOVO151', cache: {}, lendo: {}, log: [] };
+  function off() { try { return localStorage.getItem('pcm_vNOVO151') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  if (off()) return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { X.log.push({ onde: onde, msg: String((e && e.message) || e), em: Date.now() }); if (X.log.length > 30) X.log.shift(); console.warn('[VNOVO151] ' + onde + ':', e && e.message); } catch (x) {} }
+  function dataBR(s) { s = String(s || ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : s; }
+  function horas(v) { var n = Number(v); return (v === null || v === undefined || v === '' || !isFinite(n)) ? '' : Math.round(n).toLocaleString('pt-BR'); }
+  function norm(s) { return String(s == null ? '' : s).replace(/[^A-Za-z0-9]/g, '').toUpperCase(); }
+
+  // ═══ 1 · A FICHA DA MÁQUINA (Resumo): a última troca de cada peça pelas OS ════════════════════════════════════════════════
+  function frase(t) {
+    var inst = String(t.instalada || '').trim();
+    return '🔧 última troca pela OS <b>' + esc(t.os_numero || t.os_id || '') + '</b>' + (t.dia ? ' · ' + esc(dataBR(t.dia)) : '') +
+      (t.horim !== null && t.horim !== undefined && t.horim !== '' ? ' · ' + horas(t.horim) + ' h' : '') +
+      (inst ? ' · instalado <b>' + esc(inst) + '</b>' + (t.equivalente ? ' <span class="x151-eq">(equivalente)</span>' : '') : '');
+  }
+  function tabela(res) {
+    var ts = res.querySelectorAll('table');
+    for (var i = 0; i < ts.length; i++) {
+      var th = ts[i].tHead; if (th && /Últ\. troca/.test(th.textContent || '')) return ts[i];
+    }
+    return null;
+  }
+  function decorar(eq, r) {
+    var res = document.getElementById('mdetResumo');
+    if (!res || !eq || !r || !Array.isArray(r.trocas)) return;
+    if (typeof _mdetMachineId !== 'undefined' && String(_mdetMachineId) !== String(eq.id)) return;   // a ficha já é de outra máquina
+    var tb = tabela(res); if (!tb || !tb.tBodies[0]) return;
+    var por = {}; r.trocas.forEach(function (t) { if (t && t.part_id) por[String(t.part_id)] = t; });
+    var partes = []; try { partes = _getEffectiveParts(eq) || []; } catch (e) { nota(e, 'peças'); return; }
+    var rows = tb.tBodies[0].rows;
+    for (var i = 0; i < rows.length && i < partes.length; i++) {
+      var p = partes[i], nome = rows[i].querySelector('.td-name'); if (!p || !nome) continue;
+      var t = por[String(p.id)], quer = t ? frase(t) : '', velho = nome.querySelector('.x151-ult');
+      if (velho && velho.getAttribute('data-x151-s') === quer) continue;   // já está como deve (o observador não escreve à toa)
+      if (velho) velho.parentNode.removeChild(velho);
+      X.escritas++;
+      if (t) nome.insertAdjacentHTML('beforeend', '<span class="x151-ult" data-x151="' + esc(p.id) + '" data-x151-s="' + esc(quer) + '">' + quer + '</span>');
+    }
+  }
+  // outro bloco repinta a tabela do Resumo sem passar pela _renderMdetResumo (as peças que chegam do banco depois): um observador
+  //   redecora do guardado; só escreve o que falta (assinatura do que ELE gravou) e tem disjuntor de escritas.
+  X.escritas = 0;
+  var janela = { ini: Date.now(), n: 0 }, agendado = false;
+  function observar() {
+    var res = document.getElementById('mdetResumo'); if (!res || res.__x151obs || typeof MutationObserver !== 'function') return;
+    res.__x151obs = new MutationObserver(function () {
+      if (agendado) return; agendado = true;
+      setTimeout(function () {
+        agendado = false;
+        try {
+          if (Date.now() - janela.ini > 5000) { janela.ini = Date.now(); janela.n = 0; }
+          var mid = typeof _mdetMachineId !== 'undefined' ? _mdetMachineId : null, c = mid != null && X.cache[mid];
+          if (!c || !c.r || !window.db || !Array.isArray(db.machines)) return;
+          var eq = db.machines.find(function (m) { return String(m.id) === String(mid); }); if (!eq) return;
+          var antes = X.escritas; decorar(eq, c.r); janela.n += X.escritas - antes;
+          if (janela.n > 60) { res.__x151obs.disconnect(); nota(new Error('disjuntor: escritas demais em 5 s'), 'observador'); }
+        } catch (e) { nota(e, 'observador'); }
+      }, 0);
+    });
+    res.__x151obs.observe(res, { childList: true, subtree: true });
+  }
+  function ler(mid) {
+    if (X.lendo[mid]) return X.lendo[mid];
+    var pr = X.lendo[mid] = _v200Rpc('pc_maquina_trocas_os', { p: { machine_id: String(mid) } }, false).then(function (r) {
+      delete X.lendo[mid];
+      if (r && Array.isArray(r.trocas)) X.cache[mid] = { em: Date.now(), r: r };
+      return r || null;
+    }, function (e) { delete X.lendo[mid]; nota(e, 'ler ' + mid); return null; });   // sem o SQL ou sem rede: a ficha fica como antes
+    return pr;
+  }
+  X.ler = ler; X.decorar = decorar;
+  var oR = window._renderMdetResumo;
+  if (typeof oR === 'function' && !oR.__x151) {
+    var fR = function (eq) {
+      var out = oR.apply(this, arguments);
+      try {
+        observar();
+        if (eq && eq.id) {
+          var c = X.cache[eq.id];
+          if (c && c.r) decorar(eq, c.r);   // o guardado pinta antes da rede
+          if (!c || Date.now() - c.em > 30000) ler(eq.id).then(function (r) { if (r) decorar(eq, r); });
+        }
+      } catch (e) { nota(e, 'Resumo'); }
+      return out;
+    };
+    Object.keys(oR).forEach(function (k) { try { fR[k] = oR[k]; } catch (e) {} });   // as marcas dos embrulhos de antes (ex.: __v296)
+    fR.__x151 = true; window._renderMdetResumo = fR;
+  }
+
+  // ═══ 2 · A FILA 🧹 (cartão do V418): a linha que veio de OS diz a origem ════════════════════════════════════════════════════
+  function origem(h, pc) {
+    var rot = pc.origem === 'peca_os' ? 'Peça da OS' : '＋ Peça (já troquei)';
+    h = h.replace('<span>Do campo: <b>', '<span>' + esc(rot) + ': <b>');
+    h = h.replace(/<span>📷 <b>\d+ fotos?<\/b><\/span>/, '');
+    h = h.replace(' visitas</b> com esta peça', ' OS</b> com esta peça');
+    var inst = String(pc.instalada || '').trim();
+    if (inst && norm(inst) !== norm(pc.ref)) h = h.replace('<div class="x62-ev">', '<div class="x62-ev"><span data-x151="usado">Código usado: <b>' + esc(inst) + '</b></span>');
+    return h;
+  }
+  if (window.V338 && V338.linhaDe && typeof V338.linhaDe.peca_maquina === 'function' && !V338.linhaDe.peca_maquina.__x151) {
+    var oL = V338.linhaDe.peca_maquina;
+    var fL = function (x) {
+      var h = oL.apply(this, arguments);
+      try { if (x && x.peca && x.peca.origem) h = origem(h, x.peca); } catch (e) { nota(e, 'cartão'); }
+      return h;
+    };
+    fL.__x151 = true; V338.linhaDe.peca_maquina = fL;
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO151 ████ -->
+
 </body>
 </html>
