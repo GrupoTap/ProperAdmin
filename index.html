@@ -6061,6 +6061,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   da origem (troca em campo em N maquinas, confirmacoes do escritorio, manual; seta quando veio da maquina). O selo abre o balao
   "Origem da peca" (manual e pagina, quando subiu, cada confirmacao com dia, maquina, OS e quem). Na peca que veio da maquina, quem
   decide a fila de pendencias tira do modelo com motivo. Embrulha renderCatalog. Chave: localStorage pcm_v431 = off.
+  PCM VNOVO596 — 13/12/2026 — A PECA VENDIDA PARA A MAQUINA APARECE NA ORIGEM DA PECA DO MODELO (ProperCare-backlog#596, parte 2; D1).
+  SQL CATALOGO_HISTORICO roda ANTES. Zero GAS. Catalogo > Modelos e pecas > (o modelo): o selo da origem ganha "proposta N maq" (vendida
+  para N maquinas em proposta aceita); peca so com venda ganha o selo. No balao "Origem da peca", a venda aparece como "Vendida em proposta
+  aceita" com o dia e a oportunidade. Pede a ficha com v 2 na MESMA chamada do V431. Chave: localStorage pcm_vNOVO596 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V431)</title>
 <meta name="app-build" content="PCM_V431" data-date="2026-12-13">
@@ -133798,6 +133802,121 @@ document.addEventListener('focusin', function (ev) {
 })();
 </script>
 <!-- ████ FIM PCM V431 ████ -->
+<!-- ████ INICIO PCM VNOVO596 · 📝 A PEÇA VENDIDA PARA A MÁQUINA NUMA PROPOSTA ACEITA APARECE NO SELO E NA FICHA DE ORIGEM (ProperCare-backlog#596, parte 2) ████ -->
+<style id="x596v-css">
+/* PCM VNOVO596 · ProperCare-backlog#596, parte 2 — a parte 📝 do selo (o resto é do V431) */
+.x596-selo .x596v-n{color:#344054}
+</style>
+<script>
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO596 — 13/12/2026 — ProperCare-backlog#596, parte 2 (decisão D1 do Fernando, 12/12: toda fonte conta, cada uma com a sua
+   origem). SQL: CATALOGO_HISTORICO (roda ANTES). Zero GAS. Prefixo X596V / x596v- / data-x596v.
+   A carga do histórico (e daqui para frente a mesma régua) conta como confirmação a peça VENDIDA para a máquina numa proposta aceita.
+   O V431 não conhece esse tipo: este bloco só o mostra, sem tocar nas linhas do V431:
+   · pede a ficha nova à rpc cat_evidencia_modelo ({"v":2}: a evidência 'vendida' vem na lista — sem o v ela não vem, então o V431
+     sozinho nunca a chamaria de "confirmada no escritório"). A MESMA chamada do V431 (nenhuma a mais ao abrir o modelo);
+   · selo sob o nome da peça: + "📝 N máq" (vendida para N máquinas); peça só com venda ganha o selo, que abre o balão do V431;
+   · balão "Origem da peça": a linha da venda diz "📝 Vendida em proposta aceita · dia", com a oportunidade.
+   Embrulha _v200Rpc (só a cat_evidencia_modelo) e window.renderCatalog. Linhas antigas alteradas: nenhuma.
+   Chave de volta: localStorage pcm_vNOVO596 = off (a ficha volta a ser a do V431).
+   ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X596V) return;
+  var Y = window.X596V = { log: [], escritas: 0 };
+  function off() { try { return localStorage.getItem('pcm_vNOVO596') === 'off'; } catch (e) { return false; } }
+  Y.off = off;
+  if (off() || !window.V431 || window.V431.off()) return;      // sem o V431 (ou com ele desligado) não há selo nem balão a completar
+  var X = window.V431;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { Y.log.push({ onde: onde, msg: String((e && e.message) || e), em: Date.now() }); if (Y.log.length > 30) Y.log.shift(); console.warn('[x596v] ' + onde + ':', e && e.message); } catch (x) {} }
+  function dataBR(s) { s = String(s || ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : s; }
+
+  // ═══ 1 · a ficha nova: a MESMA chamada do V431, com {"v":2} ═════════════════════════════════════════════════════════════════
+  var oRpc = window._v200Rpc;
+  if (typeof oRpc === 'function' && !oRpc.__x596v) {
+    var fRpc = function (fn, args) {
+      var a = Array.prototype.slice.call(arguments);
+      if (fn === 'cat_evidencia_modelo' && args && args.p && typeof args.p === 'object' && args.p.v == null) {
+        a[1] = Object.assign({}, args, { p: Object.assign({}, args.p, { v: 2 }) });
+      }
+      var pr = oRpc.apply(this, a);
+      if (fn === 'cat_evidencia_modelo' && pr && typeof pr.then === 'function') {
+        pr.then(function () { setTimeout(decorarAgora, 0); }, function () {});   // depois do decorar do V431 (que vem antes na fila)
+      }
+      return pr;
+    };
+    Object.keys(oRpc).forEach(function (k) { try { fRpc[k] = oRpc[k]; } catch (e) {} });
+    fRpc.__x596v = true; window._v200Rpc = fRpc;
+  }
+
+  // ═══ 2 · o selo: + "📝 N máq" ═════════════════════════════════════════════════════════════════════════════════════════════
+  function parteV(q) { return q && q.vendida ? '📝 ' + (q.vendida_maquinas || 1) + ' máq' : ''; }
+  function decorar(mid, c) {
+    if (!c || !c.por || typeof selModelId === 'undefined' || String(selModelId) !== String(mid)) return;
+    X.linhas().forEach(function (l) {
+      if (String(l.mid) !== String(mid)) return;
+      var q = c.por[String(l.pid)], pv = parteV(q);
+      var wrap = l.nome.querySelector('.x596-sel-wrap'), bt = wrap && wrap.querySelector('.x596-selo'), tem = bt && bt.querySelector('.x596v-n');
+      if (tem && tem.getAttribute('data-x596v') === pv) return;          // já está como deve
+      if (tem) tem.parentNode.removeChild(tem);
+      if (!pv) return;
+      Y.escritas++;
+      if (!bt) {
+        // peça só com venda: o V431 não pôs selo (o texto dele é vazio); este selo abre o mesmo balão do V431
+        l.nome.insertAdjacentHTML('beforeend', '<span class="x596-sel-wrap" data-x596-s=""><button type="button" class="x596-selo" data-x596="' +
+          esc(l.pid) + '" data-x596-m="' + esc(mid) + '" title="vendida para a máquina em proposta aceita — ver a origem"></button></span>');
+        bt = l.nome.querySelector('.x596-sel-wrap .x596-selo');
+      } else {
+        if (!bt.hasAttribute('data-x596v-t')) bt.setAttribute('data-x596v-t', String(bt.title || ''));   // o título do V431, uma vez
+        bt.title = bt.getAttribute('data-x596v-t').replace(/ — ver a origem$/, '') + ' · vendida em proposta — ver a origem';
+      }
+      bt.insertAdjacentHTML('beforeend', (bt.textContent ? '<span class="x596v-n" data-x596v="' + esc(pv) + '"> · ' : '<span class="x596v-n" data-x596v="' + esc(pv) + '">') + esc(pv) + '</span>');
+    });
+  }
+  function decorarAgora() {
+    try {
+      if (typeof selModelId === 'undefined' || !selModelId) return;
+      var mid = String(selModelId); decorar(mid, X.cache[mid]);
+    } catch (e) { nota(e, 'selo'); }
+  }
+  Y.decorar = decorarAgora;
+  var oR = window.renderCatalog;
+  if (typeof oR === 'function' && !oR.__x596v) {
+    var fR = function () {
+      var out = oR.apply(this, arguments);
+      decorarAgora();                                                    // o guardado: o V431 já pintou o dele de forma síncrona
+      return out;
+    };
+    Object.keys(oR).forEach(function (k) { try { fR[k] = oR[k]; } catch (e) {} });
+    fR.__x596v = true; window.renderCatalog = fR;
+  }
+
+  // ═══ 3 · o balão: a linha da venda ═══════════════════════════════════════════════════════════════════════════════════════
+  // o V431 pinta a evidência 'vendida' com o rótulo do escritório (ele só conhece campo e escritório): este bloco troca o cabeçalho
+  function arrumarBalao() {
+    var B = X.B; if (!B || !B.el) return;
+    var lis = B.el.querySelectorAll('li[data-x596-ev="vendida"]:not([data-x596v])'); if (!lis.length) return;
+    var evs = ((B.q && B.q.evidencias) || []).filter(function (e) { return e && e.tipo === 'vendida'; });
+    for (var i = 0; i < lis.length; i++) {
+      var e = evs[i] || {}, li = lis[i], cab = li.firstElementChild;
+      li.setAttribute('data-x596v', '1');
+      if (cab) cab.innerHTML = '📝 Vendida em proposta aceita' + (e.dia ? ' · ' + esc(dataBR(e.dia)) : '') + (e.subiu ? ' · <b>subiu para o modelo</b>' : '');
+      if (e.card) li.insertAdjacentHTML('beforeend', '<div class="x596-q">Oportunidade ' + esc(e.card) + '</div>');
+    }
+    Y.escritas++;
+  }
+  Y.arrumarBalao = arrumarBalao;
+  try {
+    var obB = null;
+    new MutationObserver(function () {
+      var el = X.B && X.B.el;
+      if (el && el !== obB) { obB = el; new MutationObserver(arrumarBalao).observe(el, { childList: true }); arrumarBalao(); }
+    }).observe(document.body, { childList: true });
+  } catch (e) { nota(e, 'balão'); }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO596 ████ -->
 
 </body>
 </html>
