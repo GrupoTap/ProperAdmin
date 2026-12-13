@@ -6030,6 +6030,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Mostrar mais (no teto do banco: "escreva mais para afinar"); o "usar ... (fora do Omie)" diz quantos ainda ha. So leitura.
   Ganchos em linhas antigas (V215, V235, V238, V261, V279, V303, V313, V324, V336, V350, CROS), todos guardados pelo bloco.
   Chave: localStorage pcm_v424 = off.
+  PCM VNOVO504 — 13/12/2026 — "COBRAR A OS" VIRA MARCO INTERNO DO FATURAMENTO (ProperCare-backlog#504 parte 2, decisao #399-A, A1).
+  SQL COBRAR_OS_MARCO roda ANTES; GAS da mesma issue (a cobranca nasce sem responsavel e sem sino). A Agenda (pc_agenda e o caminho
+  antigo getSaturacaoUsuarios), o ciente, o contador da barra e o celular deixam de mostrar a "Cobrar a OS" automatica (tipo cobranca +
+  origem crm:auto); a cobranca escrita a mao segue. Pulso: "a faturar (fichas)" conta as fichas aguardando e leva ao 💵 A faturar.
+  Ganchos: embrulho do gsGet e do fetch do pc_agenda, e a linha do Pulso (V218). Chave: localStorage pcm_vNOVO504 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V424)</title>
 <meta name="app-build" content="PCM_V424" data-date="2026-12-12">
@@ -60037,7 +60042,9 @@ function _v218LadoHtml() {
   h += '<div class="v218-caixa"><h3>Pulso da operação</h3><div class="v218-pulso">' +
     bt('atr', p.os_atrasadas, 'OS atrasadas de ' + _v218E(p.os_abertas || 0) + ' em aberto', 'os', true) +
     bt('sem', p.tarefas_sem_ninguem, 'tarefas sem ninguém', 'saturacao', true) +
-    (_v218Pode('comercial') ? bt('neg', p.negocios_abertos, 'oportunidades em andamento', 'comercial') + bt('cob', p.a_cobrar, 'a cobrar (Faturamento)', 'comercial', true) : '') +
+    (_v218Pode('comercial') ? bt('neg', p.negocios_abertos, 'oportunidades em andamento', 'comercial') : '') +
+    /* PCM VNOVO504 (ProperCare-backlog#504): "a faturar" conta as fichas 💵 e leva ao 💵 A faturar; sem o bloco (ou desligado), como antes */
+    ((window.VNOVO504 && typeof VNOVO504.pulsoCob === 'function') ? VNOVO504.pulsoCob(bt, p) : (_v218Pode('comercial') ? bt('cob', p.a_cobrar, 'a cobrar (Faturamento)', 'comercial', true) : '')) +
     bt('pre', p.presas_os_encerrada, 'tarefas presas em OS encerrada', 'saturacao', true) +
     (d.pecas ? bt('pc', d.pecas.pendentes, 'peças a trocar (' + _v218E(d.pecas.urgentes || 0) + ' urgentes)', 'pecasTrocar', d.pecas.urgentes > 0) : '') +
     '</div></div>';
@@ -132201,6 +132208,95 @@ document.addEventListener('focusin', function (ev) {
 })();
 </script>
 <!-- ████ FIM PCM V424 ████ -->
+<!-- ████ INICIO PCM VNOVO504 · 💵 "COBRAR A OS" VIRA MARCO INTERNO DO FATURAMENTO: SAI DA AGENDA E DO CIENTE; O PULSO CONTA AS FICHAS E LEVA AO 💵 A FATURAR (ProperCare-backlog#504, parte 2) ████ -->
+<script id="vNOVO504Js">
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO504 · ProperCare-backlog#504 parte 2 — decisão #399-A do Fernando (08/12), escolha A1 (10/12).
+   "💵 Cobrar a OS" deixa de ser compromisso: é o MARCO INTERNO do faturamento (o relógio abre a ficha por ela e a ficha faturada a
+   conclui, tirando o card da coluna 8). O trabalho é só na ficha 💵 A faturar. Então:
+   · a Agenda não a mostra — nem pelo banco (rpc pc_agenda, env.demandas), nem pelo caminho antigo (getSaturacaoUsuarios e
+     getAgendaDemandas, que também alimentam o ciente, o contador da barra e o celular), nem pela cópia da sessão (pcm_r3a_cache);
+   · o Pulso do Início mostra "a faturar (fichas)" — o pc_inicio do SQL COBRAR_OS_MARCO conta as fichas aguardando — e o botão leva
+     ao 💵 A faturar (quem não o tem no perfil e vê o Comercial vai ao quadro, como antes).
+   A régua é a MESMA do banco (_agenda_marco_interno): tipo "cobranca" (sem acento, sem caixa) com origem "crm:auto". A cobrança que
+   alguém escreveu à mão (origem pcm) segue na Agenda. O Início (pc_inicio) e a Caixa de entrada já vêm do banco sem o marco.
+   Chamadas: nenhuma a mais (só filtra o que já chega). Linha pré-existente alterada: a do Pulso (V218), guardada por este bloco.
+   Chave de volta: localStorage pcm_vNOVO504 = off (a Agenda volta a mostrar tudo; o Pulso volta ao texto antigo).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO504) return;
+  function off() { try { return localStorage.getItem('pcm_vNOVO504') === 'off'; } catch (e) { return false; } }
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function norm(x) { return T(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  // a régua do marco — a mesma do banco (_agenda_marco_interno)
+  function ehMarco(d) { return !!d && norm(d.tipo) === 'cobranca' && T(d.origem).toLowerCase() === 'crm:auto'; }
+  // tira o marco de um envelope ({ demandas: [...] } ou { data: [...] }); devolve quantas saíram. Mexe no próprio objeto (idempotente).
+  function limpar(env) {
+    var n = 0;
+    if (!env || typeof env !== 'object' || off()) return 0;
+    ['demandas', 'data'].forEach(function (k) {
+      var l = env[k];
+      if (!Array.isArray(l) || !l.some(ehMarco)) return;
+      var f = l.filter(function (d) { return !ehMarco(d); });
+      n += l.length - f.length; env[k] = f;
+    });
+    return n;
+  }
+
+  // 1 · o caminho antigo (Apps Script ou o motor PC_LEITURA): getSaturacaoUsuarios e getAgendaDemandas
+  var ACOES = { getSaturacaoUsuarios: 1, getAgendaDemandas: 1 };
+  var oG = window.gsGet;
+  if (typeof oG === 'function' && !oG.__vNOVO504) {
+    var fG = function (action) {
+      var p = oG.apply(this, arguments);
+      if (!ACOES[action] || !p || typeof p.then !== 'function') return p;
+      return p.then(function (r) { try { limpar(r); } catch (e) {} return r; });
+    };
+    fG.__vNOVO504 = true; try { Object.keys(oG).forEach(function (k) { if (!(k in fG)) fG[k] = oG[k]; }); } catch (e) {}
+    window.gsGet = fG;
+  }
+
+  // 2 · a Agenda pelo banco (R3A): a resposta do rpc pc_agenda, antes de a tela ler
+  var oF = window.fetch;
+  if (typeof oF === 'function' && !oF.__vNOVO504) {
+    var fF = function (u) {
+      var p = oF.apply(this, arguments), url = '';
+      try { url = typeof u === 'string' ? u : T(u && (u.url || u.href)); } catch (e) { url = ''; }
+      if (url.indexOf('/rest/v1/rpc/pc_agenda') < 0 || off() || typeof Response !== 'function') return p;
+      return p.then(function (r) {
+        if (!r || !r.ok) return r;
+        return r.clone().text().then(function (txt) {
+          var j = null; try { j = JSON.parse(txt); } catch (e) { return r; }
+          if (!j || !j.env || !limpar(j.env)) return r;
+          return new Response(JSON.stringify(j), { status: r.status, statusText: r.statusText, headers: r.headers });
+        }, function () { return r; });
+      });
+    };
+    fF.__vNOVO504 = true; try { Object.keys(oF).forEach(function (k) { if (!(k in fF)) fF[k] = oF[k]; }); } catch (e) {}
+    window.fetch = fF;
+  }
+
+  // 3 · a cópia da Agenda guardada na sessão (abre antes de o banco responder)
+  try {
+    var c = JSON.parse(sessionStorage.getItem('pcm_r3a_cache') || 'null');
+    if (c && c.env && limpar(c.env)) sessionStorage.setItem('pcm_r3a_cache', JSON.stringify(c));
+  } catch (e) {}
+  try { if (window._satPayload) limpar(window._satPayload); } catch (e) {}
+
+  // 4 · o Pulso do Início (chamado pela linha do V218): "a faturar (fichas)" → 💵 A faturar
+  function pulsoCob(bt, p) {
+    var podeCom = typeof _v218Pode === 'function' && _v218Pode('comercial');
+    if (off()) return podeCom ? bt('cob', p.a_cobrar, 'a cobrar (Faturamento)', 'comercial', true) : '';
+    var podeFat = typeof _v218Pode === 'function' && _v218Pode('v333AFaturar');
+    if (!podeFat && !podeCom) return '';
+    return bt('cob', p.a_cobrar, 'a faturar (fichas 💵)', podeFat ? 'v333AFaturar' : 'comercial', true);
+  }
+
+  window.VNOVO504 = { BUILD: 'VNOVO504', off: off, ehMarco: ehMarco, limpar: limpar, pulsoCob: pulsoCob };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO504 ████ -->
 
 </body>
 </html>
