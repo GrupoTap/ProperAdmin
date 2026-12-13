@@ -6036,6 +6036,15 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   lista de servicos, "+ Cadastrar produto" no fim da busca, filtro "A completar (N)" para quem completa, "+ Criar produto desta
   peca" na ficha da peca sem produto no Omie (avisa o equivalente que ja vende) e Ctrl K > Novo produto / Novo servico.
   Ganchos em linhas antigas (V215, V310, V313, V327, V330, V423), todos guardados pelo bloco. Chave: localStorage pcm_v425 = off.
+  PCM VNOVO95 — 13/12/2026 — LANCAR LEITURA DO HORIMETRO PELA TELA (ProperCare-backlog#95, parte 2 de 2). Par: SQL HORIM_LEITURA
+  e GAS da parte 1 (rodam ANTES; a tela nova so aparece depois da virada do horimetro no Apps Script).
+  Calibracao (painel e cartao do modal) e cadastro da maquina: "+ Lancar leitura" com dia, horimetro, origem e foto opcional; a
+  previa diz o ritmo medido, o fator ideal, a confianca, quanto o sistema estimava e se o fator muda sozinho (banda de 15%) ou vira
+  recomendacao. A leitura vira a base do horimetro de hoje (R1). Leitura menor que a ultima: "Foi engano" ou "Painel trocado"
+  (com foto, vira marco); a menor que chegou pelo tecnico fica a espera no topo das Leituras (R2). Hor.Total do cadastro travado
+  quando ja tem valor (R5). Salvar / aplicar / descartar fator pelo banco. Sai o "Recalcular pelas visitas".
+  Linhas antigas: o botao e a funcao do Recalcular, a frase que mandava usa-lo e as marcas PAINEL / ENGANO na tabela do cartao
+  antigo (declaradas). Chave de volta: localStorage pcm_vNOVO95 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V425)</title>
 <meta name="app-build" content="PCM_V425" data-date="2026-12-13">
@@ -17303,7 +17312,7 @@ async function renderCalibHorim(machineId){
        </div>`
     : (_amostraTxt ? `<div style="flex-basis:100%;font-size:11px;color:var(--text3);margin-top:2px">Na última amostra, ${_amostraTxt}.</div>` : '');
   const baseNota = (r.baseline_origem==='visita')
-    ? `<div style="font-size:11px;color:#b45309;margin:-2px 0 8px">⚠ Base tirada da última visita${r.baseline_visit_id?' ('+r.baseline_visit_id+')':''} — a calibração ainda não consolidou essa leitura. Use "↻ Recalcular pelas visitas".</div>`
+    ? `<div style="font-size:11px;color:#b45309;margin:-2px 0 8px">⚠ Base tirada da última visita${r.baseline_visit_id?' ('+r.baseline_visit_id+')':''} — a calibração ainda não consolidou essa leitura.</div>`   /* PCM VNOVO95 (#95): linha mudada — sem o "Recalcular pelas visitas" */
     : '';
   const rows = hist.slice(0,12).map(h=>{
     const err = (h.erro_horas===''||h.erro_horas==null||isNaN(Number(h.erro_horas))) ? null : Number(h.erro_horas);
@@ -17317,7 +17326,7 @@ async function renderCalibHorim(machineId){
     // V174 (C4) — 'PARADO' é o estado novo do GAS v139: leitura igual à base,
     // que deixou de virar amostra. Sem rótulo próprio ele cairia em "—" e a
     // linha mais importante do histórico seria a mais muda.
-    const apTxt = (h.fator_amostra==='override') ? '✎' : (ap==='SIM' ? 'SIM' : ap==='REPLAY' ? '<span title="leitura mais antiga que a base — ignorada" style="color:#b45309">replay</span>' : ap==='REGRESSAO' ? '<span title="horímetro menor que a base — ignorado" style="color:#b45309">regressão</span>' : ap==='PARADO' ? '<span title="a leitura veio igual à base: a máquina não andou nada no período, ou o horímetro foi lançado errado — não virou amostra" style="color:#b91c1c">parado</span>' : ap==='AUTO' ? '<span title="dentro da banda segura: aplicada automaticamente" style="color:#15803d">auto</span>' : (ap==='NÃO'||ap==='NAO') ? 'não' : '—');
+    const apTxt = (h.fator_amostra==='override') ? '✎' : (ap==='SIM' ? 'SIM' : ap==='REPLAY' ? '<span title="leitura mais antiga que a base — ignorada" style="color:#b45309">replay</span>' : ap==='REGRESSAO' ? '<span title="horímetro menor que a base — ignorado" style="color:#b45309">regressão</span>' : ap==='PARADO' ? '<span title="a leitura veio igual à base: a máquina não andou nada no período, ou o horímetro foi lançado errado — não virou amostra" style="color:#b91c1c">parado</span>' : ap==='PAINEL' ? '<span title="painel do horímetro trocado/zerado (com foto): a conta recomeça aqui" style="color:#1d4ed8">painel trocado</span>' : ap==='ENGANO' ? '<span title="leitura menor que a última, descartada: foi engano" style="color:#b45309">foi engano</span>' : ap==='AUTO' ? '<span title="dentro da banda segura: aplicada automaticamente" style="color:#15803d">auto</span>' :   /* PCM VNOVO95 (#95): linha mudada — marcas PAINEL e ENGANO */ (ap==='NÃO'||ap==='NAO') ? 'não' : '—');
     return `<tr>
       <td style="padding:3px 6px;white-space:nowrap">${data}${tipo}</td>
       <td style="padding:3px 6px;text-align:right;font-family:var(--font-mono),monospace">${fmt(h.estimado)}</td>
@@ -17376,7 +17385,6 @@ async function renderCalibHorim(machineId){
         style="width:90px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px">
       <button class="btn btn-secondary btn-sm" onclick="salvarFatorHorim('${machineId}', this)">Salvar fator</button>
       <span style="font-size:11px;color:var(--text3)">1,00 = sem correção · 1,10 = +10%</span>
-      <button class="btn btn-secondary btn-sm" id="calibReprocessar" title="Consolida na calibração as visitas com horímetro que ficaram fora dela (GAS v115)" onclick="reprocessarCalibHorim('${machineId}', this)">↻ Recalcular pelas visitas</button>
     </div>
     <div id="calibFatorMsg" style="font-size:12px;margin-top:6px"></div>`;
 }
@@ -17417,24 +17425,7 @@ async function descartarSugestaoHorim(machineId, btnEl){
   });
 }
 
-// V134 (H3) — consolida as visitas na calibração (action reprocessarHorimetroCalib, GAS v115)
-async function reprocessarCalibHorim(machineId, btnEl){
-  const msg = document.getElementById('calibFatorMsg');
-  if(msg){ msg.style.color='var(--text3)'; msg.textContent='Recalculando pelas visitas…'; }
-  await _comLoadingBtn_(btnEl, async () => {
-  try{
-    const r = await gsPost({ action:'reprocessarHorimetroCalib', machine_id: machineId, dry_run: false });
-    if(r && r.status==='ok'){
-      const item = (r.relatorio||[])[0];
-      const n = item ? (item.passos||[]).length : 0;
-      if(msg){ msg.style.color='var(--success,#15803d)'; msg.textContent = n ? ('✅ ' + n + ' leitura(s) consolidada(s) na calibração.') : '✅ Nada a consolidar — a calibração já está em dia.'; }
-      renderCalibHorim(machineId);
-    } else {
-      if(msg){ msg.style.color='#b91c1c'; msg.textContent='⚠ '+((r&&r.error)||'Falha ao recalcular'); }
-    }
-  }catch(e){ if(msg){ msg.style.color='#b91c1c'; msg.textContent='⚠ '+e.message; } }
-  });
-}
+// PCM VNOVO95 (#95): a reprocessarCalibHorim (V134 H3, "↻ Recalcular pelas visitas") saiu — a leitura entra na conta sozinha
 // V134 — 'yyyy-mm-dd…' ou ISO → dd/mm/aaaa (respeita o fuso local; ISO à
 // meia-noite de SP cai no dia certo, o slice(0,10) do ISO em UTC caía no anterior).
 function _pcmDataBr134(v){
@@ -132586,6 +132577,496 @@ document.addEventListener('focusin', function (ev) {
 })();
 </script>
 <!-- ████ FIM PCM V425 ████ -->
+<!-- ████ INICIO PCM VNOVO95 · ⏱ LANÇAR LEITURA DO HORÍMETRO PELA TELA, LEITURA MENOR À ESPERA E O FATOR PELO BANCO (ProperCare-backlog#95) ████ -->
+<style id="vN95Css">
+/* PCM VNOVO95 · ProperCare-backlog#95 — só pinta o que o JS abaixo cria (.vN95-*); chave pcm_vNOVO95 = off ⇒ nada aparece. */
+.vN95-lanca{margin-left:8px;vertical-align:middle;padding:3px 10px;font-size:12px}
+.vN95-alerta{margin:0 0 10px;padding:9px 11px;border:1px solid #F2B8B5;background:#FDF0EF;border-radius:9px;font-size:12.5px;color:#8A1C12;line-height:1.5}
+.vN95-alerta + .vN95-alerta{margin-top:-4px}
+.vN95-acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.vN95-vazio{font-size:12px;color:var(--text-muted,#6B6B6B);padding:4px 0 2px}
+.vN95-bal{position:fixed;z-index:100060;width:340px;max-width:calc(100vw - 16px);background:#fff;border:1px solid #E0E0E0;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:12px 14px;font-size:13px;color:#262626;box-sizing:border-box}
+.vN95-bcab{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}
+.vN95-bcab b{font-size:14px}
+.vN95-bcab small{display:block;color:var(--text-muted,#6B6B6B);font-size:11.5px;margin-top:1px}
+.vN95-bcab .vN95-x{all:unset;cursor:pointer;margin-left:auto;padding:2px 6px;border-radius:6px;color:#6B6B6B}
+.vN95-bcab .vN95-x:hover{background:#F2F2F2}
+.vN95-grade{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.vN95-grade label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--text-muted,#6B6B6B);min-width:0}
+.vN95-grade .form-input,.vN95-grade .form-select{min-width:0;width:100%;box-sizing:border-box}
+.vN95-foto{display:flex;align-items:center;gap:6px;min-width:0}
+.vN95-foto span{font-size:11.5px;color:#404040;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vN95-prev{margin-top:10px;padding:8px 10px;background:#F7F7F7;border-radius:9px;font-size:12.5px;line-height:1.5;color:#404040;min-height:18px}
+.vN95-prev.verm{background:#FDF0EF;color:#8A1C12}
+.vN95-prev.amar{background:#FFF7E6;color:#8A5A00}
+.vN95-prev .vN95-acoes .is-on{border-color:#EE7625;color:#9A3412;background:#FFF4EC}
+.vN95-erro{margin-top:8px;font-size:12px;color:#B42318;font-weight:600}
+.vN95-bpe{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.vN95-trava{background:#F7F7F7 !important;color:#404040}
+.vN95-hbt{margin-top:6px;align-self:flex-start}
+@media (max-width:520px){.vN95-bal{left:8px !important;right:8px;width:auto}}
+</style>
+<script>
+/* PCM VNOVO95 — 13/12/2026 · ProperCare-backlog#95 (parte 2 de 2; a parte 1 é o SQL HORIM_LEITURA + o GAS vNOVO95xGAS, que rodam ANTES).
+   O QUE ERA: o horímetro só mudava pela visita do técnico (ou digitando o Hor.Total no cadastro, sem rastro); a leitura menor que a
+     última era jogada fora calada; aplicar / descartar fator passava pelo Apps Script.
+   O QUE É (decisões R1–R5 do rascunho aprovado em 12/12):
+     ・ "＋ Lançar leitura" na seção Leituras da Calibração (painel e cartão do modal) e ao lado do Hor.Total do cadastro: dia da leitura,
+       horímetro, origem (foto do cliente / telefone / outro) e foto opcional. A prévia (pc_horim_lancar modo previa) diz o ritmo medido,
+       o fator ideal, a confiança, quanto o sistema estimava e se o fator vai mudar sozinho (dentro da banda de ±15%) ou fica como
+       recomendação. Salvar grava pelo banco (modo gravar, com chave: o reenvio não duplica).
+     ・ R1: a leitura vira a base do "horímetro de hoje" com a data dela — a conta parte da mais nova entre a leitura e a última visita
+       (_pcmProjHorim sem calibração, a fonte única das preventivas, lê a base de horimetro_calib).
+     ・ R2: leitura menor que a última pergunta "Foi engano (não salva)" ou "Painel trocado/zerado em [dia]" (pede foto; vira marco).
+       A menor que chegou pelo técnico fica À ESPERA no topo das Leituras, com os mesmos dois botões (pc_horim_pendencias).
+     ・ R3: uma regra só (a do banco): dentro da banda aplica; fora, recomendação. ・ R4: a planilha congela (parte 1).
+     ・ R5: o Hor.Total do cadastro fica travado quando já tem valor (muda pela leitura); vazio, continua digitável.
+     ・ setHorimetroFator / aplicarHorimetroFatores / descartarHorimetroSugestao vão ao banco (pc_horim_fator); sem a virada, o
+       Apps Script de sempre. Sai o "↻ Recalcular pelas visitas" (a leitura entra na conta sozinha).
+   SEM A VIRADA (ou sem o crachá de escrita): nada de novo aparece; o resto da tela é o de antes.
+   Linhas antigas: o botão e a função do "Recalcular pelas visitas", a frase que mandava usá-lo e as marcas "painel trocado" /
+   "foi engano" na tabela do cartão antigo — declaradas "PCM VNOVO95 (#95)".
+   Chave de volta: localStorage pcm_vNOVO95 = 'off'. */
+(function () {
+  'use strict';
+  if (window.VNOVO95) return;
+  var V = window.VNOVO95 = { versao: 'NOVO95', est: null, estEm: 0, estJson: '', bases: null, basesEm: 0, bal: null, conf: {}, ocupado: {} };
+  V.off = function () { try { return localStorage.getItem('pcm_vNOVO95') === 'off'; } catch (e) { return false; } };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function num(x, casas) {
+    if (x === null || x === undefined || x === '' || !isFinite(Number(x))) return '—';
+    return Number(x).toLocaleString('pt-BR', { minimumFractionDigits: casas || 0, maximumFractionDigits: casas || 0 });
+  }
+  function fat(x) { return (x === null || x === undefined || x === '' || !isFinite(Number(x))) ? '—' : Number(x).toFixed(3).replace('.', ','); }
+  function dia(s, ano) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + (ano ? '/' + m[1] : '') : '—'; }
+  function hojeIso() { var n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
+  function diaLocal(v) {   // timestamptz → 'aaaa-mm-dd' no fuso do navegador (a base fica à meia-noite de SP)
+    if (!v) return '';
+    var d = new Date(v); if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  // número digitado em pt-BR: "6.200" e "6200" = 6200; "6200,5" = 6200,5. null = vazio · NaN = não é número
+  V.ler = function (s) {
+    s = String(s == null ? '' : s).replace(/\s+/g, '').replace(/h$/i, '');
+    if (!s) return null;
+    if (!/^\d[\d.]*(,\d+)?$/.test(s)) return NaN;
+    return Number(s.replace(/\./g, '').replace(',', '.'));
+  };
+  function maq(mid) { try { return (db.machines || []).find(function (x) { return String(x.id) === String(mid); }) || null; } catch (e) { return null; } }
+  function rotMaq(eq) { return eq ? ((eq.brand || '') + ' ' + (eq.model || '')).trim() + (eq.serial ? ' · S/N ' + eq.serial : '') + (eq.tag ? ' · TAG ' + eq.tag : '') : ''; }
+  function eu() { try { return typeof _h281Eu === 'function' ? _h281Eu() : ((window._usuarioAtual && (_usuarioAtual.nome || _usuarioAtual.id)) || 'adm'); } catch (e) { return 'adm'; } }
+  function aviso(msg, tipo) { try { toast(msg, tipo || ''); } catch (e) {} }
+  async function rpc(fn, p, escrita) {
+    if (typeof _v222Rpc !== 'function') { var e = new Error('PCM sem o transporte do banco'); e.v222 = 'sem_sql'; throw e; }
+    return _v222Rpc(fn, { p: p || {} }, !!escrita);
+  }
+
+  // ── 1 · o estado: virada feita? posso gravar? as leituras menores à espera ────────────────────────────────────────────────────
+  V.carregarEst = function (forcar) {
+    if (V.off()) return Promise.resolve(null);
+    if (!forcar && V.est && Date.now() - V.estEm < 60000) return Promise.resolve(V.est);
+    if (V._voo) return V._voo;
+    V._voo = rpc('pc_horim_pendencias', { op: 'listar' }, false).then(function (r) {
+      if (r && r.ok === true) {
+        V.est = { graduado: !!r.graduado, pode_escrever: !!r.pode_escrever, pendencias: Array.isArray(r.pendencias) ? r.pendencias : [] };
+        V.estEm = Date.now();
+        var j = JSON.stringify(V.est);
+        if (j !== V.estJson) { V.estJson = j; V.repintar(); }
+        if (V.est.graduado) V.carregarBases(false);
+      }
+      return V.est;
+    }).catch(function (e) {
+      // sem o SQL / sem o crachá: fica tudo como antes (nada novo aparece)
+      if (e && (e.v222 === 'sem_sql' || e.v222 === 'permissao')) { V.est = { graduado: false, pode_escrever: false, pendencias: [] }; V.estEm = Date.now(); }
+      return V.est;
+    }).then(function (x) { V._voo = null; return x; });
+    return V._voo;
+  };
+  V.ligado = function () { return !V.off() && !!(V.est && V.est.graduado); };
+  V.podeLancar = function () { return V.ligado() && !!V.est.pode_escrever; };
+  V.pendDe = function (mid) { return V.ligado() ? (V.est.pendencias || []).filter(function (p) { return String(p.machine_id) === String(mid); }) : []; };
+  V.repintar = function () {
+    try {
+      if (document.getElementById('h281Tela') && typeof _h281Pintar === 'function') _h281Pintar();
+      var box = document.getElementById('mdetCalibHorim'), mid = box && box.getAttribute('data-h281-mid');
+      if (mid && typeof _h281RepintarCard === 'function') _h281RepintarCard(mid);
+      var mod = document.getElementById('modalMachine');
+      if (mod && mod.classList.contains('open') && V._modalId) V.travarHor(V._modalId);
+    } catch (e) { console.warn('[VNOVO95] repintar', e); }
+  };
+
+  // ── 2 · R1: a base da conta (horimetro_calib: a última leitura que conta e o dia dela) ─────────────────────────────────────────
+  V.carregarBases = function (forcar) {
+    if (!forcar && V.bases && Date.now() - V.basesEm < 300000) return Promise.resolve(V.bases);
+    if (V._vooB) return V._vooB;
+    V._vooB = (async function () {
+      try {
+        var sel = 'machine_id,ultimo_horimetro_real,ultimo_real_at,ativo', l;
+        try { l = await _supaGetAuthDireto_('horimetro_calib', sel); } catch (e) { l = await supaGet_('horimetro_calib', sel); }
+        var b = {};
+        (Array.isArray(l) ? l : []).forEach(function (x) {
+          if (!x || !x.machine_id || /^n[aã]o$/i.test(String(x.ativo || '').trim())) return;
+          var v = Number(String(x.ultimo_horimetro_real == null ? '' : x.ultimo_horimetro_real).replace(',', '.')), d = diaLocal(x.ultimo_real_at);
+          if (String(x.ultimo_horimetro_real || '').trim() !== '' && isFinite(v) && d) b[String(x.machine_id).trim()] = { valor: v, dia: d };
+        });
+        V.bases = b; V.basesEm = Date.now();
+      } catch (e) { console.warn('[VNOVO95] base do horímetro não carregou (a conta segue pela última visita)', e); }
+      V._vooB = null;
+      return V.bases;
+    })();
+    return V._vooB;
+  };
+  if (typeof _pcmProjHorim === 'function') {
+    var projOrig = _pcmProjHorim;
+    window._pcmProjHorim = function (eq, calib) {
+      try {
+        if (calib == null && eq && V.ligado() && V.bases) {
+          var b = V.bases[String(eq.id)];
+          var tb = b ? _pcmTs(b.dia) : 0, tv = _pcmTs(eq.lastVisit);
+          if (b && tb && (!tv || tb >= tv)) return projOrig.call(this, eq, { fator_correcao: 1, ultimo_horimetro_real: b.valor, ultimo_real_at: b.dia });
+        }
+      } catch (e) {}
+      return projOrig.apply(this, arguments);
+    };
+  }
+
+  // ── 3 · as Leituras da Calibração: a menor à espera no topo e o "＋ Lançar leitura" ────────────────────────────────────────────
+  V.htmlPend = function (mid) {
+    return V.pendDe(mid).map(function (p) {
+      var id = esc(p.id), pelo = /^pcm:/.test(String(p.origem || '')) ? 'lançada no PCM' : 'pelo técnico';
+      var acoes = '';
+      if (V.est.pode_escrever) {
+        acoes = V.conf[p.id]
+          ? '<div class="vN95-acoes"><span>A leitura de ' + num(p.valor) + ' h sai da espera e não entra na conta.</span>' +
+            '<button type="button" class="h281-mini perigo" data-vn95="enganoSim" data-id="' + id + '">Confirmar: foi engano</button>' +
+            '<button type="button" class="h281-mini" data-vn95="enganoNao" data-id="' + id + '">Voltar</button></div>'
+          : '<div class="vN95-acoes"><button type="button" class="h281-mini perigo" data-vn95="engano" data-id="' + id + '">Foi engano</button>' +
+            '<button type="button" class="h281-mini" data-vn95="painel" data-id="' + id + '" data-mid="' + esc(mid) + '">Painel trocado em ' + esc(dia(p.dia)) + ' (com foto)</button></div>';
+      }
+      return '<div class="vN95-alerta" data-vn95-pid="' + id + '">⚠ Leitura menor que a última: <b>' + num(p.valor) + ' h</b> em ' + esc(dia(p.dia)) + ', ' + pelo + '. ' +
+        'A última que conta é <b>' + num(p.ultimo_valor) + ' h</b> em ' + esc(dia(p.ultimo_dia)) + '.' + acoes + '</div>';
+    }).join('');
+  };
+  if (typeof _h281Leituras === 'function') {
+    var leiOrig = _h281Leituras;
+    window._h281Leituras = function (m, d) {
+      var h = leiOrig.apply(this, arguments);
+      try {
+        if (V.off() || !m) return h;
+        V.carregarEst(false);
+        if (!V.ligado()) return h;
+        var mid = m.machine_id, caixa = '<div data-vn95-pend="' + esc(mid) + '">' + V.htmlPend(mid) + '</div>';
+        var bt = V.podeLancar() ? '<button type="button" class="btn btn-primary btn-sm vN95-lanca" data-vn95="abrir" data-mid="' + esc(mid) + '">＋ Lançar leitura</button>' : '';
+        if (!h) return (bt || V.pendDe(mid).length) ? '<div class="h281-sec">' + caixa + '<h4>Leituras (0)' + bt + '</h4><div class="vN95-vazio">Nenhuma leitura ainda.</div></div>' : '';
+        h = h.replace('<div class="h281-sec">', function () { return '<div class="h281-sec">' + caixa; });
+        if (bt) h = h.replace(/(<h4>Leituras \([^<]*)<\/h4>/, function (x, a) { return a + bt + '</h4>'; });
+        return h;
+      } catch (e) { console.warn('[VNOVO95] leituras', e); return h; }
+    };
+  }
+  function repintarPend() {
+    document.querySelectorAll('[data-vn95-pend]').forEach(function (el) { el.innerHTML = V.htmlPend(el.getAttribute('data-vn95-pend')); });
+  }
+  async function depoisDeGravar(mid) {
+    try { await V.carregarEst(true); } catch (e) {}
+    V.carregarBases(true).then(function () { try { if (typeof renderDashboard === 'function' && typeof currentView !== 'undefined' && currentView === 'dashboard') renderDashboard(); } catch (e) {} });
+    try {
+      if (typeof _h281CarregarUma === 'function') await _h281CarregarUma(mid);
+      if (typeof _h281Pintar === 'function') _h281Pintar();
+      if (typeof _h281RepintarCard === 'function') _h281RepintarCard(mid);
+      if (typeof _h281AtualizarContador === 'function') _h281AtualizarContador();
+    } catch (e) { console.warn('[VNOVO95] recarregar a calibração', e); }
+  }
+  // a foto vai ao Drive pelo Apps Script de sempre (salvarFotoCatalogo, a galeria da máquina); devolve o link
+  async function subirFoto(mid, file) {
+    var eq = maq(mid);
+    var dataUrl = await new Promise(function (res, rej) { var r = new FileReader(); r.onload = function (e) { res(e.target.result); }; r.onerror = rej; r.readAsDataURL(file); });
+    var b64 = String(dataUrl).split(',')[1] || '';
+    if (!b64) throw new Error('não consegui ler a foto');
+    var r = await syncToGS('salvarFotoCatalogo', { tipo: 'maquina', entity_id: mid, cliente: (eq && eq.client) || '_CATALOGO', maquina_id: (eq && (eq.serial || eq.tag)) || mid,
+      maquina_label: rotMaq(eq) || '_MAQUINA', base64: b64, mime: file.type || 'image/jpeg', fileName: Date.now() + '_horimetro_' + (file.name || 'foto.jpg'), createdBy: eu() });
+    var url = r && (r.url || r.file_url);
+    if (!url) throw new Error('o Drive não devolveu o link da foto');
+    try { window._docsCache = []; } catch (e) {}
+    return url;
+  }
+  function escolherFoto() {
+    return new Promise(function (res) {
+      var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.style.display = 'none';
+      i.addEventListener('change', function () { var f = i.files && i.files[0]; i.remove(); res(f || null); });
+      document.body.appendChild(i); i.click();
+    });
+  }
+  function ocupar(b, fn) {
+    if (!b || b.getAttribute('data-pcm-enviando')) return;
+    var txt = b.textContent; b.disabled = true; b.setAttribute('data-pcm-enviando', '1'); b.textContent = '⏳ ' + txt;
+    return Promise.resolve().then(fn).catch(function (e) { aviso((e && e.message) || 'Não consegui.', 'error'); })
+      .then(function () { if (b.isConnected) { b.disabled = false; b.removeAttribute('data-pcm-enviando'); b.textContent = txt; } });
+  }
+  async function resolver(b, id, res, foto) {
+    var r = await rpc('pc_horim_pendencias', { op: 'resolver', id: Number(id), resolucao: res, foto: foto || '' }, true);
+    if (r && r.nao_graduado) throw new Error('A leitura pela tela liga depois da virada do horímetro (avise o administrador).');
+    if (!r || r.ok !== true) throw new Error((r && r.erro) || 'o banco não confirmou');
+    var p = (V.est.pendencias || []).find(function (x) { return String(x.id) === String(id); });
+    delete V.conf[id];
+    aviso(res === 'engano' ? '✅ Leitura descartada: foi engano, não entra na conta.' : '✅ Painel trocado registrado. A conta recomeça nessa leitura.', 'success');
+    await depoisDeGravar(p ? p.machine_id : '');
+  }
+
+  // ── 4 · o balão "Lançar leitura" ─────────────────────────────────────────────────────────────────────────────────────────────
+  function visivel(b) {
+    var r = b.getBoundingClientRect(); if (!r.width || !r.height) return false;
+    var x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
+    var el = document.elementFromPoint(x, y);
+    return !!el && (el === b || b.contains(el));
+  }
+  V.fechar = function () { var b = document.getElementById('vN95Bal'); if (b) b.remove(); V.bal = null; };
+  V.abrir = function (btn, mid, alvo) {
+    if (!V.podeLancar()) return;
+    V.fechar();
+    if (!visivel(btn)) { try { btn.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    if (!visivel(btn)) return;
+    var eq = maq(mid), hoje = hojeIso();
+    V.bal = { mid: mid, alvo: alvo || '', btn: btn, uid: 'pcm95-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), foto: null, painel: false, previa: null, seq: 0, mexeu: false };
+    var d = document.createElement('div');
+    d.id = 'vN95Bal'; d.className = 'vN95-bal'; d.setAttribute('data-j1-livre', '1'); d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Lançar leitura do horímetro');
+    d.innerHTML = '<div class="vN95-bcab"><div><b>Lançar leitura</b><small>' + esc(rotMaq(eq) || mid) + '</small></div><button type="button" class="vN95-x" data-vn95="fechar" title="Fechar">✕</button></div>' +
+      '<div class="vN95-grade">' +
+      '<label>Dia da leitura<input class="form-input" type="date" id="vN95Dia" max="' + hoje + '" value="' + hoje + '"></label>' +
+      '<label>Horímetro (h)<input class="form-input" type="text" inputmode="decimal" id="vN95Val" name="vn95horim_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore="true" placeholder="' + (eq && Number(eq.hourTotal) > 0 ? esc(num(eq.hourTotal)) : 'ex: 5.091') + '"></label>' +
+      '<label>Origem<select class="form-select form-input" id="vN95Orig"><option value="foto_cliente">Foto do cliente</option><option value="telefone">Telefone</option><option value="outro">Outro</option></select></label>' +
+      '<label>Foto (opcional)<span class="vN95-foto"><button type="button" class="btn btn-secondary btn-sm" data-vn95="foto">📷 Escolher foto</button><span id="vN95FotoNome"></span></span></label>' +
+      '</div><div class="vN95-prev" id="vN95Prev">Digite o horímetro lido para ver o que muda.</div><div class="vN95-erro" id="vN95Erro" hidden></div>' +
+      '<div class="vN95-bpe"><button type="button" class="btn btn-secondary btn-sm" data-vn95="fechar">Cancelar</button><button type="button" class="btn btn-primary btn-sm" data-vn95="salvar">Salvar leitura</button></div>';
+    document.body.appendChild(d);
+    V.posicionar();
+    try { document.getElementById('vN95Val').focus(); } catch (e) {}
+  };
+  V.posicionar = function () {
+    var d = document.getElementById('vN95Bal'); if (!d || !V.bal) return;
+    var b = V.bal.btn, r = b && b.isConnected ? b.getBoundingClientRect() : null;
+    if (!r) { V.fechar(); return; }
+    var w = d.offsetWidth, h = d.offsetHeight, x = Math.min(Math.max(8, r.left), innerWidth - w - 8), y = r.bottom + 6;
+    if (y + h > innerHeight - 8 && r.top - h - 6 >= 8) y = r.top - h - 6;
+    d.style.left = x + 'px'; d.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+  };
+  addEventListener('resize', function () { if (V.bal) V.posicionar(); });
+  addEventListener('scroll', function () { if (V.bal) V.posicionar(); }, true);
+  function erroBal(t) { var e = document.getElementById('vN95Erro'); if (!e) return; e.hidden = !t; e.textContent = t || ''; }
+  function lerBal() {
+    var dv = (document.getElementById('vN95Dia') || {}).value || '', vv = V.ler((document.getElementById('vN95Val') || {}).value);
+    return { dia: dv, valor: vv, origem: (document.getElementById('vN95Orig') || {}).value || 'outro' };
+  }
+  V.agendarPrevia = function () {
+    if (!V.bal) return;
+    clearTimeout(V._tp); erroBal('');
+    V._tp = setTimeout(V.previa, 400);
+  };
+  V.previa = async function () {
+    var B = V.bal; if (!B) return;
+    var f = lerBal(), box = document.getElementById('vN95Prev'); if (!box) return;
+    if (f.valor === null) { box.className = 'vN95-prev'; box.textContent = 'Digite o horímetro lido para ver o que muda.'; B.previa = null; return; }
+    if (isNaN(f.valor)) { box.className = 'vN95-prev verm'; box.textContent = 'O horímetro tem de ser um número de horas (ex.: 6.200).'; B.previa = null; return; }
+    if (!f.dia || f.dia > hojeIso()) { box.className = 'vN95-prev verm'; box.textContent = 'O dia da leitura não pode ser depois de hoje.'; B.previa = null; return; }
+    var seq = ++B.seq;
+    box.className = 'vN95-prev'; box.textContent = 'Calculando…';
+    try {
+      var r = await rpc('pc_horim_lancar', { modo: 'previa', machine_id: B.mid, dia: f.dia, valor: f.valor, origem: f.origem }, false);
+      if (V.bal !== B || seq !== B.seq) return;
+      B.previa = (r && r.previa) || null;
+      if (!B.previa || !B.previa.menor) B.painel = false;
+      pintarPrevia();
+    } catch (e) {
+      if (V.bal !== B || seq !== B.seq) return;
+      B.previa = null; box.className = 'vN95-prev verm'; box.textContent = '⚠ ' + ((e && e.message) || 'O banco não respondeu.');
+    }
+  };
+  function pintarPrevia() {
+    var B = V.bal, p = B && B.previa, box = document.getElementById('vN95Prev'); if (!box || !p) return;
+    var eq = maq(B.mid), hpw = Number(eq && eq.hpw) || 0, h = '', cls = 'vN95-prev';
+    if (!p.graduado) { box.className = 'vN95-prev amar'; box.textContent = 'A leitura pela tela liga depois da virada do horímetro (avise o administrador).'; return; }
+    if (p.menor) {
+      cls += ' verm';
+      h = '⚠ A leitura (' + num(p.valor) + ' h) é menor que a última que conta (' + num(p.ultimo && p.ultimo.valor) + ' h em ' + esc(dia(p.ultimo && p.ultimo.dia)) + ').' +
+        '<div class="vN95-acoes"><button type="button" class="h281-mini" data-vn95="balEngano">Foi engano (não salva)</button>' +
+        '<button type="button" class="h281-mini' + (B.painel ? ' is-on' : '') + '" data-vn95="balPainel">Painel trocado/zerado em ' + esc(dia(p.dia)) + '</button></div>' +
+        (B.painel ? '<div style="margin-top:6px">A conta recomeça nesta leitura. ' + (B.foto ? 'Foto escolhida.' : '<b>Escolha a foto do painel</b> (obrigatória).') + '</div>' : '');
+    } else if (p.antes_da_base) {
+      cls += ' amar';
+      h = 'Esta leitura é de antes da última que conta (' + num(p.ultimo && p.ultimo.valor) + ' h em ' + esc(dia(p.ultimo && p.ultimo.dia)) + '): fica só no histórico, a conta não muda.';
+    } else {
+      var linha1 = (p.fator_sugerido != null && hpw > 0)
+        ? 'Ritmo medido ' + num(Number(p.fator_sugerido) * hpw) + ' h/sem · fator ideal ' + fat(p.fator_sugerido) + (p.confianca ? ' · confiança ' + esc(p.confianca) : '')
+        : (p.status === 'conferir' ? 'Leitura fora da curva das outras: vai para "Conferir leitura" na Calibração.' : 'Ainda não há leituras bastantes para medir o ritmo: a conta passa a partir desta leitura.');
+      var linha2 = p.estimado != null
+        ? 'Pelo sistema, ' + (p.dia === p.hoje ? 'hoje' : 'em ' + esc(dia(p.dia))) + ' seriam ' + num(p.estimado) + ' h (' + (Number(p.diferenca) >= 0 ? '+' : '') + num(p.diferenca) + ' h).'
+        : '';
+      var linha3 = p.vai_aplicar ? 'Vai aplicar ' + fat(p.fator_atual) + ' → ' + fat(p.fator_sugerido) + '.'
+        : p.motivo === 'regime' ? 'O regime do cadastro parece errado (fator ideal ' + fat(p.fator_sugerido) + '): fica como recomendação; revise o regime.'
+        : p.motivo === 'confianca' ? 'Confiança ainda ' + esc(p.confianca || 'baixa') + ': o fator ' + fat(p.fator_atual) + ' fica; ' + fat(p.fator_sugerido) + ' vira recomendação.'
+        : p.motivo === 'desvio' ? 'Muda mais de ±' + num(Number(p.banda || 0.15) * 100) + '%: o fator ' + fat(p.fator_atual) + ' fica; ' + fat(p.fator_sugerido) + ' vira recomendação para você decidir.'
+        : 'O fator continua ' + fat(p.fator_atual) + '.';
+      h = linha1 + (linha2 ? '<br>' + linha2 : '') + '<br>' + linha3;
+    }
+    box.className = cls; box.innerHTML = h;
+    V.posicionar();
+  }
+  V.salvar = async function (btn) {
+    var B = V.bal; if (!B) return;
+    var f = lerBal();
+    erroBal('');
+    if (f.valor === null || isNaN(f.valor)) return erroBal('Digite o horímetro lido (número de horas).');
+    if (!f.dia || f.dia > hojeIso()) return erroBal('O dia da leitura não pode ser depois de hoje.');
+    if (!B.previa || Number(B.previa.valor) !== f.valor || B.previa.dia !== f.dia) { clearTimeout(V._tp); await V.previa(); if (V.bal !== B) return; }
+    var p = B.previa;
+    if (p && p.menor && !B.painel) return erroBal('A leitura é menor que a última: escolha "Foi engano" ou "Painel trocado".');
+    if (B.painel && !B.foto) return erroBal('Painel trocado pede a foto do painel.');
+    await ocupar(btn, async function () {
+      var foto = '';
+      if (B.foto) {
+        try { foto = await subirFoto(B.mid, B.foto); }
+        catch (e) { erroBal('A foto não subiu (' + ((e && e.message) || 'falha') + '). Nada foi gravado.'); return; }
+      }
+      var r;
+      try {
+        r = await rpc('pc_horim_lancar', { modo: 'gravar', machine_id: B.mid, dia: f.dia, valor: f.valor, origem: f.origem, foto: foto, painel: !!B.painel,
+          motivo: B.painel ? 'painel trocado/zerado' : '', chave: B.uid + '-' + f.dia + '-' + f.valor + (B.painel ? '-p' : '') }, true);
+      } catch (e) { erroBal((e && e.message) || 'O banco não respondeu.'); return; }
+      if (r && r.nao_graduado) { erroBal('A leitura pela tela liga depois da virada do horímetro (avise o administrador).'); return; }
+      if (r && r.menor) { B.previa = r.previa || B.previa; pintarPrevia(); erroBal('A leitura é menor que a última: escolha "Foi engano" ou "Painel trocado".'); return; }
+      if (!r || r.ok !== true) { erroBal('NÃO foi gravado: ' + ((r && r.erro) || 'o banco não confirmou')); return; }
+      var x = r.resultado || {}, mid = B.mid, alvo = B.alvo, eq = maq(mid);
+      if (x.base_movida && x.ultimo_real_at) { V.bases = V.bases || {}; V.bases[String(mid)] = { valor: f.valor, dia: diaLocal(x.ultimo_real_at) || f.dia }; }
+      if (x.hor_total && eq) {
+        eq.hourTotal = Math.round(f.valor);
+        var inp = alvo && document.getElementById(alvo);
+        if (inp) {
+          var limpo = typeof _hasDirtyState === 'function' ? !_hasDirtyState('modalMachine') : false;
+          inp.value = String(Math.round(f.valor));
+          if (limpo && typeof _captureFormSnapshot === 'function') _captureFormSnapshot('modalMachine');
+        }
+      }
+      V.fechar();
+      aviso(x.aplicado === 'PAINEL' ? '✅ Painel trocado registrado. A conta recomeça em ' + num(f.valor) + ' h.'
+        : !x.base_movida ? '✅ Leitura salva no histórico (é de antes da última que conta).'
+        : x.auto_aplicou ? '✅ Leitura salva. Fator ajustado para ' + fat(x.fator_correcao) + ' (dentro da banda).'
+        : '✅ Leitura salva. O horímetro de hoje passa a contar a partir dela.' + (x.fator_sugerido !== '' && x.fator_sugerido != null ? ' Recomendação: fator ' + fat(x.fator_sugerido) + ', na Calibração.' : ''), 'success');
+      await depoisDeGravar(mid);
+    });
+  };
+
+  // ── 5 · R5: o Hor.Total do cadastro travado quando já tem valor (muda pela leitura) ───────────────────────────────────────────
+  V.travarHor = function (id) {
+    var inp = document.getElementById('mcHour'); if (!inp) return;
+    var velho = document.getElementById('vN95HorBt'); if (velho) velho.remove();
+    inp.readOnly = false; inp.classList.remove('vN95-trava'); if (inp.getAttribute('data-vn95-tit') != null) { inp.title = inp.getAttribute('data-vn95-tit'); inp.removeAttribute('data-vn95-tit'); }
+    if (V.off() || !id || !V.ligado()) return;
+    var eq = maq(id);
+    if (!eq || !(Number(eq.hourTotal) > 0)) return;
+    inp.setAttribute('data-vn95-tit', inp.title || '');
+    inp.readOnly = true; inp.classList.add('vN95-trava');
+    inp.title = 'Vem da última leitura que conta. Para mudar, use "＋ Lançar leitura".';
+    if (V.podeLancar()) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.id = 'vN95HorBt'; b.className = 'btn btn-secondary btn-sm vN95-hbt'; b.textContent = '＋ Lançar leitura';
+      b.setAttribute('data-vn95', 'abrir'); b.setAttribute('data-mid', id); b.setAttribute('data-alvo', 'mcHour');
+      inp.insertAdjacentElement('afterend', b);
+      var g = inp.parentElement; if (g && getComputedStyle(g).display !== 'flex') { g.style.display = 'flex'; g.style.flexDirection = 'column'; }
+    }
+  };
+  if (typeof openModalMachine === 'function') {
+    var abrirOrig = openModalMachine;
+    window.openModalMachine = function (id) {
+      var r = abrirOrig.apply(this, arguments);
+      try {
+        V._modalId = id || null;
+        V.travarHor(id);
+        if (id && !V.off()) V.carregarEst(false).then(function () { if (V._modalId === id) V.travarHor(id); });
+      } catch (e) { console.warn('[VNOVO95] cadastro', e); }
+      return r;
+    };
+  }
+
+  // ── 6 · aplicar / salvar / descartar fator pelo banco (pc_horim_fator); sem a virada, o Apps Script de sempre ────────────────
+  if (typeof gsPost === 'function' && !gsPost.__vN95) {
+    var gsOrig = gsPost;
+    var TRADUZ = { setHorimetroFator: 1, aplicarHorimetroFatores: 1, descartarHorimetroSugestao: 1 };
+    var n = async function (params) {
+      var a = params && params.action;
+      if (!TRADUZ[a] || V.off() || (V.est && V.est.graduado === false)) return gsOrig.apply(this, arguments);
+      var p = a === 'setHorimetroFator' ? { op: 'salvar', machine_id: params.machine_id, fator: params.fator }
+            : a === 'aplicarHorimetroFatores' ? { op: 'lote', itens: params.itens || [] }
+            : { op: 'descartar', machine_ids: Array.isArray(params.machine_ids) ? params.machine_ids : [params.machine_id] };
+      var r;
+      try { r = await rpc('pc_horim_fator', p, true); }
+      catch (e) {
+        if (e && (e.v222 === 'sem_sql' || e.v222 === 'sem_token' || e.v222 === 'token')) return gsOrig.apply(this, arguments);
+        return { status: 'error', error: (e && e.message) || 'o banco não respondeu' };
+      }
+      if (r && r.nao_graduado) { if (V.est) V.est.graduado = false; return gsOrig.apply(this, arguments); }
+      if (r && r.ok === true && r.resultado) return r.resultado;
+      return { status: 'error', error: (r && r.erro) || 'o banco não confirmou' };
+    };
+    n.__vN95 = true; window.gsPost = n;
+  }
+
+  // ── 7 · cliques, teclas e o começo ──────────────────────────────────────────────────────────────────────────────────────────
+  document.addEventListener('click', function (ev) {
+    try {
+      var bal = document.getElementById('vN95Bal');
+      var b = ev.target.closest && ev.target.closest('[data-vn95]');
+      if (bal && !bal.contains(ev.target) && !(b && b.getAttribute('data-vn95') === 'abrir') && V.bal && !V.bal.mexeu) V.fechar();
+      if (!b) return;
+      var a = b.getAttribute('data-vn95'), id = b.getAttribute('data-id');
+      if (a === 'abrir') { ev.preventDefault(); ev.stopPropagation(); return V.abrir(b, b.getAttribute('data-mid'), b.getAttribute('data-alvo')); }
+      if (a === 'fechar') return V.fechar();
+      if (a === 'salvar') return V.salvar(b);
+      if (a === 'foto') {
+        return escolherFoto().then(function (f) {
+          if (!f || !V.bal) return;
+          V.bal.foto = f; V.bal.mexeu = true;
+          var s = document.getElementById('vN95FotoNome'); if (s) s.textContent = f.name || 'foto';
+          if (V.bal.painel) pintarPrevia();
+        });
+      }
+      if (a === 'balEngano') { V.fechar(); return aviso('Nada foi gravado.', ''); }
+      if (a === 'balPainel') { if (V.bal) { V.bal.painel = true; V.bal.mexeu = true; erroBal(''); pintarPrevia(); } return; }
+      if (a === 'engano') { V.conf[id] = true; return repintarPend(); }
+      if (a === 'enganoNao') { delete V.conf[id]; return repintarPend(); }
+      if (a === 'enganoSim') return ocupar(b, function () { return resolver(b, id, 'engano', ''); });
+      if (a === 'painel') {
+        return escolherFoto().then(function (f) {
+          if (!f) return;
+          return ocupar(b, async function () {
+            var url;
+            try { url = await subirFoto(b.getAttribute('data-mid'), f); }
+            catch (e) { throw new Error('A foto não subiu (' + ((e && e.message) || 'falha') + '). Nada foi gravado.'); }
+            return resolver(b, id, 'painel', url);
+          });
+        });
+      }
+    } catch (e) { console.warn('[VNOVO95] clique', e); }
+  }, true);
+  document.addEventListener('input', function (ev) {
+    if (!V.bal || !ev.target || !ev.target.closest || !ev.target.closest('#vN95Bal')) return;
+    V.bal.mexeu = true;
+    if (ev.target.id === 'vN95Val' || ev.target.id === 'vN95Dia') V.agendarPrevia();
+  });
+  document.addEventListener('change', function (ev) {
+    if (!V.bal || !ev.target || !ev.target.closest || !ev.target.closest('#vN95Bal')) return;
+    V.bal.mexeu = true;
+    if (ev.target.id === 'vN95Dia') V.agendarPrevia();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (!V.bal) return;
+    if (ev.key === 'Escape') { ev.stopPropagation(); if (!V.bal.mexeu) V.fechar(); return; }
+    if (ev.key === 'Enter' && ev.target && ev.target.id === 'vN95Val') { ev.preventDefault(); var s = document.querySelector('#vN95Bal [data-vn95="salvar"]'); if (s) V.salvar(s); }
+  }, true);
+  setTimeout(function () { if (!V.off()) V.carregarEst(false); }, 4000);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO95 ████ -->
 
 </body>
 </html>
