@@ -132259,9 +132259,15 @@ document.addEventListener('focusin', function (ev) {
     var tb = tabela(res); if (!tb || !tb.tBodies[0]) return;
     var por = {}; r.trocas.forEach(function (t) { if (t && t.part_id) por[String(t.part_id)] = t; });
     var partes = []; try { partes = _getEffectiveParts(eq) || []; } catch (e) { nota(e, 'peças'); return; }
+    // a linha da tabela pelo NOME da peça (outros blocos reordenam ou escondem linhas: a posição não é confiável)
+    //   (nome repetido — a peça padrão e a do banco com o mesmo nome: a k-ésima linha com o nome é a k-ésima peça com ele, na mesma ordem)
+    var porNome = {}, vistos = {};
+    partes.forEach(function (q) { var k = String(q && q.name || '').trim(); if (k) (porNome[k] = porNome[k] || []).push(q); });
     var rows = tb.tBodies[0].rows;
-    for (var i = 0; i < rows.length && i < partes.length; i++) {
-      var p = partes[i], nome = rows[i].querySelector('.td-name'); if (!p || !nome) continue;
+    for (var i = 0; i < rows.length; i++) {
+      var nome = rows[i].querySelector('.td-name'); if (!nome) continue;
+      var k = String(nome.firstChild && nome.firstChild.nodeType === 3 ? nome.firstChild.nodeValue : '').trim(), n = vistos[k] = (vistos[k] || 0) + 1;
+      var p = porNome[k] && porNome[k][n - 1]; if (!p) continue;
       var t = por[String(p.id)], quer = t ? frase(t) : '', velho = nome.querySelector('.x151-ult');
       if (velho && velho.getAttribute('data-x151-s') === quer) continue;   // já está como deve (o observador não escreve à toa)
       if (velho) velho.parentNode.removeChild(velho);
@@ -132282,7 +132288,7 @@ document.addEventListener('focusin', function (ev) {
         try {
           if (Date.now() - janela.ini > 5000) { janela.ini = Date.now(); janela.n = 0; }
           var mid = typeof _mdetMachineId !== 'undefined' ? _mdetMachineId : null, c = mid != null && X.cache[mid];
-          if (!c || !c.r || !window.db || !Array.isArray(db.machines)) return;
+          if (!c || !c.r || typeof db === 'undefined' || !db || !Array.isArray(db.machines)) return;
           var eq = db.machines.find(function (m) { return String(m.id) === String(mid); }); if (!eq) return;
           var antes = X.escritas; decorar(eq, c.r); janela.n += X.escritas - antes;
           if (janela.n > 60) { res.__x151obs.disconnect(); nota(new Error('disjuntor: escritas demais em 5 s'), 'observador'); }
