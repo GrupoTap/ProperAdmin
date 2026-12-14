@@ -6078,6 +6078,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   SQL CATALOGO_HISTORICO roda ANTES. Zero GAS. Catalogo > Modelos e pecas > (o modelo): o selo da origem ganha "proposta N maq" (vendida
   para N maquinas em proposta aceita); peca so com venda ganha o selo. No balao "Origem da peca", a venda aparece como "Vendida em proposta
   aceita" com o dia e a oportunidade. Pede a ficha com v 2 na MESMA chamada do V431. Chave: localStorage pcm_v435 = off.
+  PCM VNOVO596 — 14/12/2026 — A TROCA DA PREVENTIVA QUE SUBIRIA PARA O MODELO PASSA PELA CONFERENCIA (ProperCare-backlog#596, ajuste).
+  SQL CATALOGO_CONFERENCIA roda ANTES. Zero GAS. Catalogo > Pendencias de cadastro ganha o tipo "Do historico para o modelo": uma linha
+  por modelo e codigo, com as trocas (maquina, dia, OS, tecnico, o que foi digitado) e o que o modelo ja tem. Subir para o modelo (a
+  regua da parte 1) ou Descartar com motivo (nao volta na proxima carga). So admin, PCM completo e PCM comercial. Chave: pcm_vNOVO596 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V435)</title>
 <meta name="app-build" content="PCM_V435" data-date="2026-12-14">
@@ -134306,6 +134310,218 @@ document.addEventListener('focusin', function (ev) {
 })();
 </script>
 <!-- ████ FIM PCM V435 ████ -->
+<!-- ████ INICIO PCM VNOVO596 · 🧹 PENDÊNCIAS: "🔧 DO HISTÓRICO PARA O MODELO" — A TROCA DA PREVENTIVA QUE SUBIRIA PASSA PELA CONFERÊNCIA (ProperCare-backlog#596, ajuste) ████ -->
+<style id="x596c-css">
+/* PCM VNOVO596 · ProperCare-backlog#596 (ajuste de 14/12) — o tipo "🔧 Do histórico para o modelo" da 🧹 Pendências */
+.v338-tipo.carga_modelo{background:#EFF8FF;border-color:#B2DDFF;color:#175CD3}
+tr.x596c-aberta>td{background:#FCFCFD}
+.x596c-cartao{border:1px solid #E4E7EC;border-radius:10px;background:#fff;padding:12px 14px;margin:2px 0 6px;white-space:normal;font-size:13px;color:#1D2939}
+.x596c-cab{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.x596c-cab b{font-weight:700}
+.x596c-cab small{color:#667085;font-size:12px}
+.x596c-tb{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px}
+.x596c-tb th{text-align:left;font-weight:600;color:#475467;border-bottom:1px solid #E4E7EC;padding:4px 8px 4px 0}
+.x596c-tb td{border-bottom:1px solid #F2F4F7;padding:4px 8px 4px 0;vertical-align:top}
+.x596c-tb td.dig{color:#93370D}
+.x596c-tem{margin-top:10px;font-size:12.5px;color:#344054;background:#F9FAFB;border:1px solid #E4E7EC;border-radius:8px;padding:6px 10px}
+.x596c-tem span{display:inline-block;margin:2px 10px 2px 0}
+.x596c-aviso{margin-top:10px;font-size:12.5px;color:#7A4A00;background:#FFFAEB;border:1px solid #FEDF89;border-radius:8px;padding:6px 10px}
+.x596c-msg{margin-top:10px;font-size:12.5px;color:#912018;background:#FEF3F2;border:1px solid #FDA29B;border-radius:8px;padding:6px 10px}
+.x596c-bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.x596c-bts .esp{flex:1}
+.v338-bt.x596c-pri{background:#1D2939;border-color:#1D2939;color:#fff}
+.v338-bt.x596c-pri:hover,.v338-bt.x596c-pri:focus-visible{background:#344054;border-color:#344054}
+.v338-bt.x596c-rec{color:#B42318;border-color:#FDA29B}
+.x596c-desc{margin-top:10px;border:1px solid #FDA29B;border-radius:8px;background:#FEF3F2;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.x596c-desc label{flex:1 1 320px;font-size:12px;font-weight:600;color:#912018}
+.x596c-desc textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px;min-height:52px;border:1px solid #FDA29B;border-radius:8px;padding:6px 9px;font:13px var(--font-sans,Inter,system-ui,sans-serif);resize:vertical}
+@media (max-width:900px){.x596c-tb th:nth-child(4),.x596c-tb td:nth-child(4){display:none}}
+</style>
+<script>
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO596 — 14/12/2026 — ProperCare-backlog#596, ajuste da carga do histórico (decisão do Fernando, 14/12 8h30, "Ajuste").
+   SQL: CATALOGO_CONFERENCIA (roda ANTES). Zero GAS. Prefixo X596C / x596c- / data-x596c.
+   · Catálogo › 🧹 Pendências de cadastro (V338) ganha o tipo "🔧 Do histórico para o modelo": a troca da preventiva que a carga do
+     histórico SUBIRIA para o modelo (código digitado à mão no PCF) espera aqui. Uma linha por modelo × código, com as trocas que a
+     trouxeram (máquina, dia, OS, técnico, o nome e o código digitados) e o que o modelo JÁ tem com o mesmo nome.
+   · ✔ Subir para o modelo = a régua da parte 1 (a 1ª troca sobe, as outras somam) · ✖ Descartar (pede o motivo; não volta na próxima
+     carga). Rpc cad_carga_modelo_fila / cad_carga_modelo_decidir: o banco confere quem pode e o que a pessoa VIU.
+   · Só admin, PCM Completo e PCM Comercial veem o tipo (o banco devolve pode=false para os outros) — a régua do "Tirar do modelo".
+   · Usa os quatro ganchos do V338 que o V418 abriu (TIPOS, ler, linhaDe, irPara), encadeando a leitura do V418 (não a troca).
+     Linhas antigas alteradas: nenhuma.
+   Chave de volta: localStorage pcm_vNOVO596 = off (o tipo some da fila; nada mais muda).
+   ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X596C) return;
+  var TIPO = 'carga_modelo', ROT = '🔧 Do histórico para o modelo', CHAVE = 'pcm_vNOVO596';
+  var X = window.X596C = { linhas: {}, podia: false, log: [], S: { aberta: '', ed: {}, enviando: false } };
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  if (off() || !window.V338 || !Array.isArray(V338.TIPOS)) return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { X.log.push({ onde: onde, msg: String((e && e.message) || e), em: Date.now() }); if (X.log.length > 30) X.log.shift(); console.warn('[x596c] ' + onde + ':', e && e.message); } catch (x) {} }
+  function toastSeguro(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function dataBR(s) { s = String(s || ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : s; }
+  function cssEsc(s) { try { return CSS.escape(s); } catch (e) { return String(s).replace(/["\\]/g, '\\$&'); } }
+  function pintar() { try { V338.pintar(); } catch (e) { nota(e, 'pintar'); } }
+  function reler() { try { V338.carregar(); } catch (e) { nota(e, 'reler'); } }
+
+  // ═══ 1 · O TIPO NA FILA: a leitura de antes (V338 + V418) e a desta conferência, juntas ═══════════════════════════════════
+  if (!V338.TIPOS.some(function (t) { return t[0] === TIPO; })) V338.TIPOS.push([TIPO, ROT]);
+  function minha(p) {
+    return _v200Rpc('cad_carga_modelo_fila', { p: p }, false).then(function (r) { return r || {}; }, function (e) { return { __erro: e }; });
+  }
+  function juntar(a, b, so) {
+    var d = a || {};
+    d.pode = Object.assign({}, d.pode || {}); d.contagem = Object.assign({}, d.contagem || {}); d.cortado = Object.assign({}, d.cortado || {});
+    d.falhou = Array.isArray(d.falhou) ? d.falhou.slice() : [];
+    var lin = Array.isArray(d.linhas) ? d.linhas.slice() : [];
+    if (b && !b.__erro) {
+      X.podia = !!b.pode; d.pode[TIPO] = !!b.pode;
+      if (b.pode) {
+        d.contagem[TIPO] = Number(b.contagem) || 0;
+        d.contagem.todos = (Number(d.contagem.todos) || 0) + (Number(b.contagem) || 0);
+        if (b.cortado) d.cortado[TIPO] = true;
+      }
+    } else {
+      var e = b && b.__erro, c = e && e.v200;
+      // sem o SQL (ou sem acesso): o tipo simplesmente não aparece; o resto da fila segue igual
+      if (c === 'sem_sql' || c === 'acesso') { d.pode[TIPO] = false; nota(e, 'fila (o tipo ficou de fora)'); }
+      else { d.pode[TIPO] = X.podia; if (X.podia) d.falhou.push(TIPO); nota(e, 'fila'); }
+    }
+    var minhas = (b && !b.__erro && Array.isArray(b.linhas)) ? b.linhas : [];
+    X.linhas = {};
+    minhas.forEach(function (x) { X.linhas[x.chave] = x; });
+    if (so) { lin = minhas.slice(); d.cortado = {}; if (b && b.cortado) d.cortado[TIPO] = true; d.tipo = TIPO; d.max = (b && b.max) || d.max; }
+    else lin = lin.concat(minhas);
+    d.linhas = lin; d.n = lin.length;
+    if (X.S.aberta && !X.linhas[X.S.aberta]) X.S.aberta = '';   // a linha aberta saiu da fila (decidida por outra pessoa)
+    return d;
+  }
+  var lerAntes = typeof V338.ler === 'function' ? V338.ler : function (p) { return _v200Rpc('cad_pendencias', { p: p }, false); };
+  V338.ler = function (p) {
+    p = p || {};
+    var mp = {}; if (p.busca) mp.busca = p.busca;
+    if (p.tipo === TIPO) {
+      // a leitura de antes não conhece este tipo: pede só as contagens dela (max 1) para os chips; as linhas são todas daqui
+      var pa = { max: 1 }; if (p.busca) pa.busca = p.busca;
+      mp.max = p.max || 300;
+      return Promise.all([lerAntes(pa), minha(mp)]).then(function (r) { return juntar(r[0], r[1], true); });
+    }
+    if (p.tipo) mp.contar = true; else mp.max = p.max || 60;
+    return Promise.all([lerAntes(p), minha(mp)]).then(function (r) { return juntar(r[0], r[1], false); });
+  };
+
+  // ═══ 2 · A LINHA E O CARTÃO ════════════════════════════════════════════════════════════════════════════════════════
+  function ed(chave) { if (!X.S.ed[chave]) X.S.ed[chave] = { desc: false, motivo: '', msg: '' }; return X.S.ed[chave]; }
+  function maquina(t) {
+    return [t.cliente, t.maquina, t.tag ? 'TAG ' + t.tag : '', t.serie ? 'série ' + t.serie : ''].filter(Boolean).join(' · ') || '—';
+  }
+  function cartao(x) {
+    var c = x.conf || {}, e = ed(x.chave), k = esc(x.chave), tr = Array.isArray(c.trocas) ? c.trocas : [], tem = Array.isArray(c.modelo_tem) ? c.modelo_tem : [];
+    var n = Number(c.n) || tr.length;
+    var h = '<div class="x596c-cartao" data-x596c-k="' + k + '">' +
+      '<div class="x596c-cab"><span>Sobe para <b>' + esc(c.modelo || '') + '</b> como <b>' + esc(c.nome || '') + '</b> — código <b>' + esc(c.ref || '') + '</b></span>' +
+      '<small>' + n + (n === 1 ? ' troca' : ' trocas') + ' em ' + (Number(c.maquinas) || 0) + (Number(c.maquinas) === 1 ? ' máquina' : ' máquinas') +
+      ' · o código e o nome foram digitados no campo (PCF)</small></div>' +
+      '<table class="x596c-tb"><thead><tr><th>Dia</th><th>Máquina</th><th>OS</th><th>Técnico</th><th>Digitado no campo</th></tr></thead><tbody>' +
+      tr.map(function (t) {
+        return '<tr><td>' + esc(dataBR(t.dia)) + '</td><td>' + esc(maquina(t)) + '</td><td>' + esc(t.os_numero || '—') + '</td><td>' + esc(t.quem || '—') + '</td>' +
+          '<td class="dig">' + esc([t.nome, t.ref].filter(Boolean).join(' · ')) + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      (n > tr.length ? '<div class="x596c-tem">Mostrando ' + tr.length + ' de ' + n + ' trocas.</div>' : '');
+    h += tem.length
+      ? '<div class="x596c-tem">O modelo já tem: ' + tem.map(function (p) { return '<span><b>' + esc(p.nome || '') + '</b>' + (p.ref ? ' · ' + esc(p.ref) : '') + '</span>'; }).join('') + '</div>'
+      : '<div class="x596c-tem">O modelo não tem peça com nome parecido.</div>';
+    h += '<div class="x596c-aviso">✔ Subir põe o código na lista do modelo (aparece na proposta) e conta as ' + n + (n === 1 ? ' troca' : ' trocas') +
+      ' como confirmação. Não é peça, ou o código está errado? ✖ Descartar — não volta na próxima carga.</div>';
+    if (e.msg) h += '<div class="x596c-msg" role="alert">' + esc(e.msg) + '</div>';
+    h += '<div class="x596c-bts"><button type="button" class="v338-bt x596c-pri" data-x596c="aprovar">✔ Subir para o modelo</button><span class="esp"></span>' +
+      '<button type="button" class="v338-bt x596c-rec" data-x596c="descartar">✖ Descartar</button></div>';
+    if (e.desc) h += '<div class="x596c-desc"><label>Por que descartar? (fica na história da carga)<textarea data-x596cf="motivo" maxlength="300">' + esc(e.motivo) + '</textarea></label>' +
+      '<button type="button" class="v338-bt x596c-rec" data-x596c="descartar_ok">✖ Descartar o código</button><button type="button" class="v338-bt" data-x596c="descartar_nao">Cancelar</button></div>';
+    return h + '</div>';
+  }
+  V338.linhaDe = V338.linhaDe || {};
+  V338.linhaDe[TIPO] = function (x) {
+    var ab = X.S.aberta === x.chave, k = esc(TIPO + '|' + x.chave);
+    var tr = '<tr data-v338-k="' + k + '"' + (ab ? ' class="x596c-aberta"' : '') + '>' +
+      '<td><span class="v338-tipo ' + TIPO + '">' + esc(ROT) + '</span></td>' +
+      '<td><span class="v338-nome">' + esc(x.titulo || '—') + '</span>' + (x.sub ? '<span class="v338-sub">' + esc(x.sub) + '</span>' : '') + '</td>' +
+      '<td>' + esc(x.quem || '') + '</td>' +
+      '<td class="n" data-cfx-val="' + (x.dias === null || x.dias === undefined ? '-1' : Number(x.dias)) + '"><span class="v338-dias' + (Number(x.dias) >= 7 ? ' velho' : '') + '">' + (Number(x.dias) || 0) + '</span></td>' +
+      '<td class="acao"><button type="button" class="v338-bt mini" data-v338="ir" data-k="' + TIPO + '" data-v="' + esc(x.chave) + '" aria-expanded="' + ab + '">' + (ab ? 'Fechar' : 'Conferir') + '</button></td></tr>';
+    if (ab) tr += '<tr class="x596c-aberta" data-v338-k="' + k + '|cartao"><td colspan="5">' + cartao(x) + '</td></tr>';
+    return tr;
+  };
+  V338.irPara = V338.irPara || {};
+  V338.irPara[TIPO] = function (chave) {
+    X.S.aberta = X.S.aberta === chave ? '' : chave;
+    if (X.S.aberta) ed(chave).msg = '';
+    pintar();
+    if (X.S.aberta) setTimeout(function () {
+      try { var c = document.querySelector('#viewV338Pendencias [data-x596c-k="' + cssEsc(chave) + '"]'); if (c) c.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }, 0);
+  };
+
+  // ═══ 3 · A DECISÃO (o banco confere quem pode e o que a pessoa viu) ═══════════════════════════════════════════════════
+  function decidir(chave, acao, bt) {
+    if (X.S.enviando || (bt && bt.getAttribute('data-pcm-enviando'))) return;
+    var x = X.linhas[chave], e = ed(chave), c = (x && x.conf) || {};
+    if (!x) { reler(); return; }
+    if (acao === 'descartar' && String(e.motivo || '').trim().length < 3) { e.msg = 'Diga em poucas palavras por que descarta.'; pintar(); return; }
+    var p = { chave: chave, assin: c.assin, acao: acao };
+    if (acao === 'descartar') p.motivo = String(e.motivo || '').trim();
+    X.S.enviando = true;
+    var rot0 = bt ? bt.innerHTML : '';
+    if (bt) { bt.disabled = true; bt.setAttribute('data-pcm-enviando', '1'); bt.innerHTML = '<span class="v338-gira"></span> Gravando…'; }
+    e.msg = '';
+    return _v200Rpc('cad_carga_modelo_decidir', { p: p }, true).then(function (r) {
+      X.S.enviando = false;
+      delete X.S.ed[chave]; X.S.aberta = '';
+      r = r || {};
+      toastSeguro(acao === 'descartar' ? 'Descartado — não volta na próxima carga.'
+        : (Number(r.subiu) > 0 ? '✔ Subiu para o modelo.' : Number(r.somou) > 0 ? '✔ O modelo já tinha o código — as trocas contaram nele.'
+           : Number(r.desfeita) > 0 ? 'Este código já saiu do modelo antes — não voltou.' : '✔ Conferido.'), 'success');
+      reler();
+    }, function (err) {
+      X.S.enviando = false;
+      var m = String((err && err.message) || 'A decisão não foi gravada. Tente de novo.');
+      nota(err, 'decidir');
+      if (bt && bt.isConnected) { bt.disabled = false; bt.removeAttribute('data-pcm-enviando'); bt.innerHTML = rot0; }
+      if (/enquanto você conferia|já foi decidida|atualize a fila|mudou desde a carga/i.test(m)) { toastSeguro(m.replace(/^NÃO foi gravada:\s*/, ''), 'warning'); delete X.S.ed[chave]; reler(); return; }
+      e.msg = m; pintar();
+    });
+  }
+
+  // ═══ 4 · OS GESTOS (delegados no documento: o V338 repinta o corpo) ═════════════════════════════════════════════════
+  function chaveDe(el) { var c = el && el.closest && el.closest('[data-x596c-k]'); return c ? c.getAttribute('data-x596c-k') : ''; }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-x596c]'); if (!b || !b.closest('#viewV338Pendencias')) return;
+    var chave = chaveDe(b); if (!chave || !X.linhas[chave]) return;
+    var a = b.getAttribute('data-x596c'), e = ed(chave);
+    ev.stopPropagation();
+    if (a === 'aprovar') { decidir(chave, 'aprovar', b); return; }
+    if (a === 'descartar') {
+      e.desc = !e.desc; e.msg = ''; pintar();
+      if (e.desc) setTimeout(function () { var t = document.querySelector('#viewV338Pendencias [data-x596c-k="' + cssEsc(chave) + '"] [data-x596cf="motivo"]'); if (t) t.focus(); }, 0);
+      return;
+    }
+    if (a === 'descartar_nao') { e.desc = false; e.motivo = ''; e.msg = ''; pintar(); return; }
+    if (a === 'descartar_ok') { decidir(chave, 'descartar', b); return; }
+  }, false);
+  document.addEventListener('input', function (ev) {
+    var el = ev.target, f = el && el.getAttribute && el.getAttribute('data-x596cf'); if (!f || !el.closest('#viewV338Pendencias')) return;
+    var chave = chaveDe(el); if (!chave || !X.linhas[chave]) return;
+    if (f === 'motivo') ed(chave).motivo = String(el.value || '');
+  }, false);
+
+  // ═══ 5 · LIGAR: se a fila já está na tela, relê com o tipo novo ════════════════════════════════════════════════════
+  try { if (typeof currentView === 'string' && currentView === 'v338Pendencias') reler(); } catch (e) {}
+})();
+</script>
+<!-- ████ FIM PCM VNOVO596 ████ -->
 
 </body>
 </html>
