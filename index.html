@@ -6086,6 +6086,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   SQL CATALOGO_OMIE roda ANTES. Zero GAS. A carga da planilha do Omie poe a Aplicacao de cada produto como evidencia no modelo casado
   pelo nome: o selo da peca ganha "Omie N" e o balao Origem da peca mostra a linha da aplicacao (produto e texto da planilha); a peca
   que subiu pelo Omie diz que veio da aplicacao do Omie. So leitura. Chave: pcm_v437 = off.
+  PCM VNOVO536 — 15/12/2026 — POS-VENDA: DESFECHO EM UM TOQUE E FECHAMENTO AUTOMATICO AOS 30 DIAS (ProperCare-backlog#536).
+  SQL CRM_POS_VENDA_DESFECHO roda ANTES; GAS da mesma issue (o aviso do lote no sino). Oportunidade no Pos-venda: o Desfecho do
+  pos-venda abre tres botoes (Satisfeito, Com ressalva, Sem retorno do cliente) com a observacao opcional; um toque grava. Com
+  ressalva abre a oportunidade de retorno ligada. A caixa diz ha quantos dias ela esta no Pos-venda; aos 30 o banco fecha sozinho
+  como sem retorno (registro automatico na trilha). Chave de volta: localStorage pcm_vNOVO536 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V437)</title>
 <meta name="app-build" content="PCM_V437" data-date="2026-12-14">
@@ -134650,6 +134655,98 @@ tr.x596c-aberta>td{background:#FCFCFD}
 })();
 </script>
 <!-- ████ FIM PCM V437 ████ -->
+<!-- ████ INICIO PCM VNOVO536 · 🏁 PÓS-VENDA: DESFECHO EM UM TOQUE (SATISFEITO, COM RESSALVA, SEM RETORNO) E FECHAMENTO AUTOMÁTICO AOS 30 DIAS (ProperCare-backlog#536) ████ -->
+<style id="x536-css">
+/* PCM VNOVO536 · ProperCare-backlog#536 — o desfecho do pós-venda em três botões */
+#x536Box .x536-ops{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#x536Box .x536-ops .btn{flex:1 1 150px;min-height:44px;font-size:14px;font-weight:600}
+#x536Box .x536-dias{font-size:12px;color:var(--text-muted);margin-top:4px}
+#x536Box .x536-pe{margin-top:8px}
+</style>
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO536 — 15/12/2026 — ProperCare-backlog#536 (#531 parte 6, passagem P13; decisão #531-D6 e as escolhas do Fernando de
+   13/12: opções "a" e lote "b"). SQL: CRM_POS_VENDA_DESFECHO (roda ANTES). GAS: o aviso do lote no sino (mesma issue). Prefixo X536 /
+   x536- / data-x536.
+   A oportunidade no 9 · Pós-venda: o 🏁 Desfecho do pós-venda (na aba ⚙ Ações ou pelo "Para andar") abre TRÊS botões — ✅ Satisfeito ·
+   ⚠ Com ressalva · 📵 Sem retorno do cliente — com a observação opcional em cima: um toque grava (crm_desfecho, a mesma rpc). O ⚠ abre
+   no banco a oportunidade de RETORNO ligada a esta (a mensagem diz o número). Sai o "nova oportunidade" da escolha (o banco ainda o
+   aceita); a linha diz há quantos dias ela está no Pós-venda e que aos 30 fecha sozinha. O que o banco fecha sozinho aparece como
+   "📵 sem retorno do cliente — fechada automaticamente…" e, na trilha, como "sistema · registro automático" (nada muda na tela para isso).
+   Embrulha _v200FormHtml (só o 'desfecho') e _v200AcaoCard (só o 'desfecho' vindo de um dos três botões); acerta os rótulos do
+   V200_DESFECHO. Linhas antigas alteradas: nenhuma.
+   Chave de volta: localStorage pcm_vNOVO536 = off e recarregar (volta o formulário de antes; o banco segue fechando aos 30 dias).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X536) return;
+  var CHAVE = 'pcm_vNOVO536';
+  var Y = window.X536 = { versao: 'VNOVO536', escolha: '', log: [] };
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  Y.off = off;
+  if (off() || typeof _v200FormHtml !== 'function' || typeof _v200AcaoCard !== 'function' || typeof V200_DESFECHO !== 'object') return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { Y.log.push({ onde: onde, msg: String((e && e.message) || e), em: Date.now() }); if (Y.log.length > 30) Y.log.shift(); console.warn('[x536] ' + onde + ':', e && e.message); } catch (x) {} }
+
+  // os três desfechos (decisão de 13/12, opção "a"); o código 'reclamacao' é o de sempre, o rótulo é o novo
+  var OPS = [['satisfeito', '✅ Satisfeito', ''], ['reclamacao', '⚠ Com ressalva', 'Fecha esta e abre uma oportunidade de retorno ligada a ela'],
+             ['sem_retorno', '📵 Sem retorno do cliente', '']];
+  Y.OPS = OPS;
+  V200_DESFECHO.satisfeito = '✅ satisfeito';
+  V200_DESFECHO.reclamacao = '⚠ com ressalva';
+  V200_DESFECHO.sem_retorno = '📵 sem retorno do cliente';
+
+  function diasNoPosVenda() {
+    try {
+      var e = (_v200.modal && _v200.modal.d && _v200.modal.d.estado) || {};
+      if (e.coluna !== 9 || !e.desde) return null;
+      return Math.max(0, Math.floor((Date.now() - new Date(e.desde).getTime()) / 864e5));
+    } catch (x) { return null; }
+  }
+  function caixa() {
+    var d = diasNoPosVenda();
+    return '<div class="v200-form" id="x536Box"><b>🏁 Desfecho do pós-venda</b>' +
+      (d == null ? '' : '<div class="x536-dias">No pós-venda há ' + d + (d === 1 ? ' dia' : ' dias') + ' · aos 30, fecha sozinha como sem retorno</div>') +
+      '<label>Observação (opcional)</label><input id="v200DesfObs" autocomplete="off" name="v200_desf_nofill" data-lpignore="true" data-1p-ignore>' +
+      '<div class="x536-ops">' + OPS.map(function (x) {
+        return '<button type="button" class="btn btn-secondary" data-v200="desfecho" data-x536="' + x[0] + '"' + (x[2] ? ' title="' + esc(x[2]) + '"' : '') + '>' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="x536-pe"><button type="button" class="btn btn-secondary btn-sm" data-v200="form" data-k="">Cancelar</button></div></div>';
+  }
+
+  var oForm = _v200FormHtml;
+  // ⚠ SOBRESCREVE _v200FormHtml
+  _v200FormHtml = function (k, o) {
+    if (k !== 'desfecho') return oForm.apply(this, arguments);
+    try { return caixa(); } catch (e) { nota(e, 'caixa'); return oForm.apply(this, arguments); }
+  };
+
+  // o botão diz QUAL desfecho: a escolha fica guardada na captura do clique, antes do despachante do V200 (que trava o botão)
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('#x536Box [data-x536]') : null;
+    Y.escolha = b ? String(b.getAttribute('data-x536') || '') : '';
+  }, true);
+
+  var oAcao = _v200AcaoCard;
+  // ⚠ SOBRESCREVE _v200AcaoCard
+  _v200AcaoCard = async function (acao) {
+    var escolha = Y.escolha; Y.escolha = '';
+    if (acao !== 'desfecho') return oAcao.apply(this, arguments);
+    if (!escolha) return document.getElementById('x536Box') ? undefined : oAcao.apply(this, arguments);   // nossa caixa sem escolha: nunca o caminho antigo
+    var M = _v200.modal, o = (M && M.d && M.d.card) || {}; if (!o.id) return;
+    try {
+      var r = await _v200Rpc('crm_desfecho', { p_id: o.id, p_desfecho: escolha, p_obs: _v200Val('v200DesfObs') || null }, true);
+      toast(escolha === 'reclamacao'
+        ? 'Desfecho registrado (com ressalva) — aberta a oportunidade de retorno' + (r && r.novo ? ' ' + r.novo : '') + ', na coluna Oportunidade.'
+        : 'Desfecho registrado — oportunidade fechada.', 'success');
+      M.form = ''; _v200.perdidas = null;
+      if (_v200.modal === M) await _v200AbrirCard(o.id);   // o modal pode ter sido fechado enquanto gravava
+      _v200Carregar();
+    } catch (e) { toast((e && e.message) || 'Não consegui gravar.', 'error'); }
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO536 ████ -->
 
 </body>
 </html>
