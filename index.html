@@ -6086,6 +6086,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   SQL CATALOGO_OMIE roda ANTES. Zero GAS. A carga da planilha do Omie poe a Aplicacao de cada produto como evidencia no modelo casado
   pelo nome: o selo da peca ganha "Omie N" e o balao Origem da peca mostra a linha da aplicacao (produto e texto da planilha); a peca
   que subiu pelo Omie diz que veio da aplicacao do Omie. So leitura. Chave: pcm_v437 = off.
+  PCM VNOVO459 — 16/12/2026 — ASSINATURAS: OS CARTOES SEGUEM A BUSCA E O CANAL (ProperCare-backlog#459). Sem SQL, sem GAS.
+  Em Documentos > Assinaturas os cartoes e o contador contam o que a busca e o canal deixam (o selo da aba segue global); com busca,
+  a linha "Filtrando por ... - Limpar a busca" acima dos cartoes; busca sem resultado (pedidos e Falta pedir) diz quantos ha sem a
+  busca e onde esta o que casa. Chave de volta: localStorage pcm_vNOVO459 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V437)</title>
 <meta name="app-build" content="PCM_V437" data-date="2026-12-14">
@@ -134650,6 +134654,161 @@ tr.x596c-aberta>td{background:#FCFCFD}
 })();
 </script>
 <!-- ████ FIM PCM V437 ████ -->
+<!-- ████ INICIO PCM VNOVO459 · ✍ ASSINATURAS: OS CARTÕES SEGUEM A BUSCA E O CANAL, E A BUSCA VAZIA DIZ ONDE ESTÁ O QUE CASA (ProperCare-backlog#459) ████ -->
+<style id="x459-css">
+/* PCM VNOVO459 · ProperCare-backlog#459 — a linha "Filtrando por" e o vazio com busca da aba ✍ Assinaturas */
+.x459-filtro{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;padding:6px 10px;border-radius:8px;background:var(--blue-light);color:var(--text);font-size:12px}
+.x459-filtro b{word-break:break-all}
+.x459-vazio .empty-sub a{white-space:nowrap}
+</style>
+<script>
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO459 — 16/12/2026 — ProperCare-backlog#459 (complementa o #303: o painel V184 dentro da aba ✍ Assinaturas). Zero SQL,
+   zero GAS. Prefixo X459 / x459- / data-x459.
+   Em Documentos › ✍ Assinaturas os cartões contavam TODOS os pedidos e a lista só o que a busca e o canal deixam (7 "Precisa de ação"
+   em cima, "Nada com essa busca." embaixo). Este bloco:
+   · cartões e contador do pé contam o que a BUSCA e o CANAL deixam ("2 de 13 pedidos"); o selo da aba e o do menu seguem globais;
+   · com busca, uma linha acima dos cartões: "🔎 Filtrando por farmax · Limpar a busca" (a busca é a mesma das outras abas);
+   · busca sem resultado (lista de pedidos E 📝 Falta pedir): "Nada de “farmax” em Vencidos", quantos há sem a busca e onde está o
+     que casa ("1 em 📝 Falta pedir", que leva lá), com o botão Limpar a busca.
+   Embrulha _v184Render (decora no fim da MESMA pintura) e _v184Resumo (só durante essa pintura). Filtros e textos de busca são os do
+   V184 (_v184FiltrarPedidos, _v184PassaBusca, _v184APedirVisivel). Linhas antigas alteradas: nenhuma.
+   Chave de volta: localStorage pcm_vNOVO459 = off (a aba volta a ser a do V184 como estava).
+   ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X459) return;
+  var CHAVE = 'pcm_vNOVO459';
+  var Y = window.X459 = { log: [] };
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  Y.off = off;
+  if (off()) return;
+  if (typeof _v184Render !== 'function' || typeof _v184Resumo !== 'function' || typeof _v184FiltrarPedidos !== 'function' ||
+      typeof _v184PassaBusca !== 'function' || typeof _v184APedirVisivel !== 'function') return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { Y.log.push({ onde: onde, msg: String((e && e.message) || e), em: Date.now() }); if (Y.log.length > 30) Y.log.shift(); console.warn('[x459] ' + onde + ':', e && e.message); } catch (x) {} }
+
+  var ROT = { acao: 'Precisa de ação', aguardando: 'Aguardando', vencendo: 'Vencem em até 3 dias', vencidos: 'Vencidos', assinados: 'Assinados',
+              cancelados: 'Cancelados', apedir: '📝 Falta pedir', todos: 'Todos' };
+  // onde pode estar o que casa: grupos que não se cruzam (a situação do pedido) + os documentos sem pedido
+  var ONDE = ['aguardando', 'vencidos', 'assinados', 'cancelados', 'apedir'];
+
+  function busca() { return String(typeof _docsQuery === 'string' ? _docsQuery : '').trim(); }
+  function filtrando() { return !!busca() || (typeof _v184Canal === 'string' && _v184Canal !== 'todos'); }
+  // os mesmos campos que o _v184HtmlAPedir (V184) usa na busca de "Falta pedir"
+  function textoAPedir(x) { return [x.documento_nome, x.os_numero, x.cliente, x.maquina, (typeof _V184_ROT_TIPO === 'object' && _V184_ROT_TIPO[x.tipo]) || ''].join(' '); }
+
+  // _v184FiltrarPedidos com outro filtro (e, se pedido, sem a busca), devolvendo o estado de antes
+  function pedidosCom(d, agora, filtro, semBusca) {
+    var f0 = _v184Filtro, q0 = _docsQuery;
+    try {
+      _v184Filtro = filtro;
+      if (semBusca) _docsQuery = '';
+      return _v184FiltrarPedidos(d, agora);
+    } finally { _v184Filtro = f0; _docsQuery = q0; }
+  }
+  function aPedirCom(d, agora, semBusca) {
+    return ((d && d.a_pedir) || []).filter(function (x) {
+      return (semBusca || _v184PassaBusca(textoAPedir(x))) && _v184APedirVisivel(x, agora, !!_v184Antigos);
+    });
+  }
+  function conta(d, agora, filtro, semBusca) {
+    return filtro === 'apedir' ? aPedirCom(d, agora, semBusca).length : pedidosCom(d, agora, filtro, semBusca).length;
+  }
+  // os dados como a busca e o canal deixam (pedidos pelo filtro "todos" do V184; documentos sem pedido pela busca do V184)
+  function visivel(d, agora) {
+    var o = {}; Object.keys(d || {}).forEach(function (k) { o[k] = d[k]; });
+    o.pedidos = pedidosCom(d, agora, 'todos', false);
+    o.a_pedir = ((d && d.a_pedir) || []).filter(function (x) { return _v184PassaBusca(textoAPedir(x)); });
+    return o;
+  }
+  Y.visivel = visivel;
+
+  // ═══ 1 · os cartões: o resumo do V184 sobre o que está à vista, só durante a pintura do painel ═══════════════════════════
+  var oResumo = _v184Resumo, pintando = false;
+  // ⚠ SOBRESCREVE _v184Resumo
+  _v184Resumo = function (d, agora) {
+    if (pintando && filtrando()) { try { return oResumo.call(this, visivel(d, agora), agora); } catch (e) { nota(e, 'resumo'); } }
+    return oResumo.apply(this, arguments);
+  };
+
+  // ═══ 2 · a pintura: a do V184 + a linha da busca, o contador do pé e o vazio que diz onde está ═══════════════════════════
+  var oRender = _v184Render;
+  // ⚠ SOBRESCREVE _v184Render
+  _v184Render = function (list) {
+    pintando = true;
+    var r;
+    try { r = oRender.apply(this, arguments); } finally { pintando = false; }
+    try { decorar(list); } catch (e) { nota(e, 'decorar'); }
+    return r;
+  };
+  Y.oRender = oRender;
+
+  function decorar(list) {
+    var d = _v184Dados;
+    if (!list || !d || _v184Erro || !list.querySelector('.v184-cards')) return;   // carregando ou erro: o V184 já diz
+    var agora = Date.now(), q = busca();
+    if (q) {
+      var cards = list.querySelector('.v184-cards');
+      var lin = document.createElement('div');
+      lin.className = 'x459-filtro';
+      lin.innerHTML = '<span>🔎 Filtrando por <b>' + esc(q) + '</b></span> <button type="button" class="btn btn-secondary btn-xs" data-x459="limpar">Limpar a busca</button>';
+      cards.parentNode.insertBefore(lin, cards);
+    }
+    if (filtrando()) {
+      var counter = document.getElementById('docsCounter');
+      if (counter) {
+        var n = (d.pedidos || []).length, m = pedidosCom(d, agora, 'todos', false).length;
+        var R = oResumo(visivel(d, agora), agora);
+        counter.innerHTML = m + ' de ' + n + ' pedido' + (n === 1 ? '' : 's') +
+          (R.acao ? ' · <span style="color:var(--red);font-weight:700">' + R.acao + ' precisa' + (R.acao === 1 ? '' : 'm') + ' de ação</span>' : ' · nada pendente de ação');
+      }
+    }
+    if (q) vazio(list, d, agora, q);
+  }
+
+  function vazio(list, d, agora, q) {
+    var f = _v184Filtro;
+    var semNada = f === 'apedir' ? !((d.a_pedir || []).filter(function (x) { return _v184PassaBusca(textoAPedir(x)); }).length)
+                                 : !pedidosCom(d, agora, f, false).length;
+    if (!semNada) return;
+    var el = list.querySelector(':scope > .empty');
+    if (!el) return;
+    var sem = conta(d, agora, f, true);
+    var partes = [];
+    if (sem) partes.push(sem + ' sem a busca');
+    ONDE.forEach(function (k) {
+      if (k === f) return;
+      var n = conta(d, agora, k, false);
+      if (n) partes.push('<a href="#" data-v184="filtro" data-k="' + k + '">' + n + ' em ' + esc(ROT[k]) + '</a>');
+    });
+    var onde = f === 'todos' ? 'nos pedidos' : 'em ' + ROT[f];
+    if (f !== 'apedir' && typeof _v184Canal === 'string' && _v184Canal !== 'todos') onde += _v184Canal === 'portal' ? ' (só portal)' : ' (só link)';
+    var qc = q.length > 30 ? q.slice(0, 29) + '…' : q;
+    var div = document.createElement('div');
+    div.className = 'empty x459-vazio';
+    div.innerHTML = '<div class="empty-icon">🔎</div><div class="empty-title" title="' + esc(q) + '">Nada de “' + esc(qc) + '” ' + esc(onde) + '</div>' +
+      '<div class="empty-sub">' + (partes.length ? partes.join(' · ') : 'Nenhum pedido nem documento com essa busca.') + '</div>' +
+      '<div style="margin-top:12px"><button type="button" class="btn btn-secondary" data-x459="limpar">Limpar a busca</button></div>';
+    el.parentNode.replaceChild(div, el);
+  }
+
+  // ═══ 3 · Limpar a busca (a mesma _docsQuery das outras abas de Documentos) ═══════════════════════════════════════════════
+  function limpar() {
+    _docsQuery = '';
+    document.querySelectorAll('#v381Busca, .docs-controls input[name="pcm_docs_busca_nofill"]').forEach(function (i) { i.value = ''; });
+    try { _v184Repintar(); } catch (e) { nota(e, 'limpar'); }
+  }
+  Y.limpar = limpar;
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-x459="limpar"]') : null;
+    if (!b || !b.closest('#docsList')) return;
+    ev.preventDefault(); ev.stopPropagation();
+    limpar();
+  }, true);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO459 ████ -->
 
 </body>
 </html>
