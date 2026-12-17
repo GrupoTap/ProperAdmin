@@ -6107,6 +6107,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Caixa de entrada: grupo OS sem oportunidade (a grade decide quem ve) com Ligar, Criar, Sem orcamento e Abrir a OS; pega as OS de
   antes. Administracao > Tipos de OS: a marca em cada tipo (so o administrador). Precisa do SQL OS_ORCAMENTO (roda ANTES).
   Chave de volta: localStorage pcm_v441 = off.
+  PCM VNOVO682 — 17/12/2026 — OPORTUNIDADE DA OS SEM MAQUINA: O REQUISITO NO TOPO E O RASCUNHO QUE NAO SE PERDE
+  (ProperCare-backlog#682 parte 1; decisoes #674-D8 e #674-D9). Janela + Oportunidade da OS (V415): OS sem maquina mostra no topo
+  as maquinas do cliente e + Cadastrar maquina aqui (o cadastro de maquina por cima); escolher grava a maquina na OS pelo saveOS
+  (o mesmo vinculo do painel da OS) e a janela segue com tudo o que foi digitado; o botao diz o que falta. O que foi marcado e
+  digitado fica neste computador por 7 dias, por pessoa e por OS, e volta ao reabrir (Descartar o rascunho). Sem SQL e sem GAS.
+  Linhas antigas alteradas no V415 (declaradas): o estado da janela, a linha nova do ler, o retorno do montar, a linha Maquina e o
+  botao do pintar e do atualizarTotais, os campos/tirar/pedido/depois dos eventos e a frase do Esc. V265: 1 linha acrescentada.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V441)</title>
 <meta name="app-build" content="PCM_V441" data-date="2026-12-16">
@@ -84922,6 +84929,7 @@ function _v262Embrulhar() {
     try { closeModalSafe('modalMachine'); } catch (e) { ov.classList.remove('open'); }
   }, true);
   V265.cadastrarMaquina = cadastrarMaquina;
+  V265.maqsLocais = maqsLocais; V265.rotLocal = rotLocal;   /* PCM VNOVO682 (#682): a Oportunidade da OS lista as máquinas do cliente por aqui */
 
   // ═══ 2 · ＋ OPORTUNIDADE ══════════════════════════════════════════════════════════════════════════════════════════
   function lerForm(M) {
@@ -130276,6 +130284,23 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
   .vn552-it>:nth-child(4){grid-area:q;text-align:left}.vn552-it>:nth-child(5){grid-area:p}.vn552-it>:nth-child(6){grid-area:t}.vn552-it>:nth-child(7){grid-area:r;text-align:right}
   .vn552-lin2,.vn552-grid{grid-template-columns:1fr}
 }
+/* PCM VNOVO682 (#682): o requisito no topo, as máquinas do cliente, o rascunho */
+.vn682-rasc{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 10px;padding:6px 10px;border-radius:8px;background:#eef4ff;border:1px solid #c7d7fb;font-size:12.5px}
+.vn682-rasc .vn552-lk{margin-left:auto}
+.vn682-req{border-radius:10px;padding:10px 12px;margin:0 0 12px;background:#fef3c7;border:1px solid #f1d39b;font-size:13px}
+.vn682-req b.t{display:block;margin:0 0 8px}
+.vn682-maqs{display:grid;gap:6px;margin:0 0 10px}
+.vn682-maqs label{display:flex;gap:9px;align-items:center;padding:8px 10px;border:1px solid #E4D3A8;border-radius:8px;background:#fff;cursor:pointer;min-height:40px;box-sizing:border-box;font-weight:400}
+.vn682-maqs label.on{border-color:#EE7625;background:#FFF6ED}
+.vn682-maqs label:hover{border-color:#EE7625}
+.vn682-maqs input{width:18px;height:18px;margin:0;flex:none}
+.vn682-maqs small{display:block;color:#667085;font-size:11.5px}
+.vn682-acs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.vn682-falta-m{color:#9A5B00;font-weight:600}
+.vn682-salvo{font-size:11.5px;color:#667085}
+.vn682-vazio{font-size:12.5px;color:#475467;margin:0 0 8px}
+#modalMachine.vn682-acima{z-index:10080!important}
+@media (max-width:700px){.vn682-maqs label{min-height:48px}.vn682-rasc .vn552-lk{margin-left:0}}
 @media print{.vn552-ov{display:none!important}}
 </style>
 <script>
@@ -130320,6 +130345,174 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
   V.cent = cent;
   function parseQtd(t) { var s = S(t).replace(/\s/g, '').replace(',', '.'); if (!/^\d+(\.\d{1,3})?$/.test(s)) return NaN; return Number(s); }
   function uid() { return 'vn552-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
+
+  // ═══ PCM VNOVO682 · ProperCare-backlog#682 parte 1 (decisões #674-D8 e #674-D9; prévia aprovada em 17/12) ════════════════════════
+  //   OS sem máquina: o aviso no topo com as máquinas do cliente (o filtro do V265) e ＋ Cadastrar máquina aqui (a janela de máquina
+  //   do V265, por cima); escolher grava a máquina na OS pelo saveOS de sempre (o vínculo do painel da OS) e relê a janela — o que
+  //   foi digitado fica. O botão diz o que falta. O rascunho (marcações, preços, produto do Omie, acrescentados, quem chamou, pedido)
+  //   fica neste computador por 7 dias, por pessoa e por OS; volta ao reabrir, com Descartar. Nada de SQL nem de GAS novo.
+  var RASC = 'vn552_rasc:', RASC_MS = 7 * 864e5, tRasc = 0, ESPERAS = [0, 2500, 5000, 9000];
+  function eu() {
+    var s = window.PROPER_SESSION;
+    if (!s || !(s.id_tecnico || (s.tecnico && s.tecnico.id))) { try { s = JSON.parse(localStorage.getItem('proper_session') || 'null'); } catch (e) { s = null; } }
+    s = s || {}; return { id: S((s.tecnico && s.tecnico.id) || s.id_tecnico || ''), nome: S((s.tecnico && s.tecnico.nome) || s.nome_tecnico || s.nome || '') }; }
+  function rascChave(os) { return RASC + (eu().id || '-') + ':' + S(os); }
+  function lsLer(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function lsPor(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  (function () {   // rascunho com mais de 7 dias some na carga
+    try {
+      var velhos = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(RASC) === 0) { var r = lsLer(k); if (!r || !(Date.now() - Number(r.salvoEm || 0) < RASC_MS)) velhos.push(k); }
+      }
+      velhos.forEach(function (k) { lsPor(k, null); });
+    } catch (e) {}
+  })();
+  function linhaNova(it) { return { incluir: !!it.incluir, preco: it.preco != null ? num2(it.preco) : '', produto: null, mexeu: false }; }
+  function podeRasc(J) { return !!(J && J.d && J.d.avulsa && J.d.pode && J.rascVisto); }
+  function salvarRasc(J) {
+    if (!podeRasc(J) || !J.mexida) return;
+    var lin = {};
+    Object.keys(J.lin).forEach(function (k) { var L = J.lin[k]; lin[k] = { incluir: !!L.incluir, preco: S(L.preco), produto: L.produto || null, mexeu: !!L.mexeu }; });
+    var em = Date.now();
+    J.rascFalhou = !lsPor(rascChave(J.os), { v: 1, salvoEm: em, assinatura: J.d.assinatura || null, lin: lin, extras: J.extras,
+                             quem: S(J.quem), pedido: S(J.pedido), abrirDepois: !!J.abrirDepois });
+    if (!J.rascFalhou) J.rascEm = em;     // "salvo" só quando gravou (o computador sem espaço não guarda: a tela diz)
+    var sp = V.J === J && document.querySelector('#vn552Corpo .vn682-salvo'); if (sp) sp.textContent = salvoTxt(J);
+  }
+  function rascDepois(J) { if (!podeRasc(J) || !J.mexida) return; clearTimeout(tRasc); tRasc = setTimeout(function () { if (V.J === J) salvarRasc(J); }, 250); }
+  function rascApagar(J) { clearTimeout(tRasc); if (J) { J.mexida = false; J.rasc = null; J.rascEm = 0; lsPor(rascChave(J.os), null); } }
+  function recuperar(J) {
+    if (!J.d || !J.d.avulsa || !J.d.pode) return;
+    var r = lsLer(rascChave(J.os));
+    if (!r || typeof r !== 'object') return;
+    if (!(Date.now() - Number(r.salvoEm || 0) < RASC_MS)) { lsPor(rascChave(J.os), null); return; }
+    Object.keys(r.lin || {}).forEach(function (k) {
+      var L = J.lin[k], R = r.lin[k];
+      if (L && R) { L.incluir = !!R.incluir; L.preco = S(R.preco); L.produto = R.produto || null; L.mexeu = !!R.mexeu; }
+    });
+    J.extras = Array.isArray(r.extras) ? r.extras.filter(function (x) { return x && x.descricao; }) : [];
+    J.quem = S(r.quem); J.pedido = S(r.pedido); J.abrirDepois = !!r.abrirDepois;
+    J.mexida = true; J.rascEm = Number(r.salvoEm);
+    J.rasc = { em: Number(r.salvoEm), mudou: !!(r.assinatura && J.d.assinatura && r.assinatura !== J.d.assinatura) };
+  }
+  function hora(ms) {
+    var d = new Date(ms), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? h : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + h;
+  }
+  function salvoTxt(J) { return J.rascFalhou ? 'Não consegui guardar o rascunho neste computador' : J.rascEm ? 'Rascunho salvo neste computador · ' + hora(J.rascEm) : ''; }
+  function salvoHtml(J) { return '<span class="vn682-salvo">' + E(salvoTxt(J)) + '</span>'; }
+  function rascHtml(J) {
+    if (!J.rasc) return '';
+    return '<div class="vn682-rasc" role="status" data-vn682="rasc"><span>↺ <b>Rascunho de ' + E(hora(J.rasc.em)) + ' recuperado</b> — itens, preços, acrescentados e quem chamou voltaram como estavam.' +
+      (J.rasc.mudou ? ' <b>O técnico mexeu nos itens desde então — confira.</b>' : '') + '</span>' +
+      '<button type="button" class="vn552-lk" data-vn552="descartar">Descartar o rascunho</button></div>';
+  }
+  function descartar(J) {
+    rascApagar(J);
+    J.lin = {}; ((J.d && J.d.itens) || []).forEach(function (it) { J.lin[it.chave] = linhaNova(it); });
+    J.extras = []; J.quem = ''; J.pedido = ''; J.abrirDepois = false; J.busca = null; J.msg = null;
+    pintar();
+  }
+  // ── a máquina que falta (#674-D9) ──
+  function pmVazio() { return { sel: '', gravando: false, chegando: false, erro: '', tentar: false, rot: '', lista: null }; }
+  function semMaq(d) { return !!(d && d.avulsa && d.pode && !(d.maquinas || []).length); }
+  function maqsCli(J) {
+    var P = J.pm || (J.pm = pmVazio());
+    if (P.lista) return P.lista;
+    var d = J.d || {}, l = [], vistos = {};
+    try { if (window.V265 && typeof V265.maqsLocais === 'function') l = V265.maqsLocais(S(d.cliente_id), S(d.cliente)) || []; } catch (e) { l = []; }
+    P.lista = l.filter(function (m) {
+      var id = S(m && m.id); if (!id || vistos[id] || S(m.ativo || 'SIM').toUpperCase() === 'NÃO') return false;
+      vistos[id] = 1; return true;
+    }).map(function (m) {
+      var rot = ''; try { rot = S(V265.rotLocal(m)); } catch (e) { rot = ''; }
+      rot = rot || S(m.id);
+      return { id: S(m.id), rot: rot, sub: S(m.tag) && rot.indexOf(S(m.tag)) < 0 ? 'TAG ' + S(m.tag) : '' };
+    });
+    return P.lista;
+  }
+  function rotuloCriar(M) {
+    return M.semMaq ? 'Falta: ' + M.falta[0] + (M.falta.length > 1 ? ' (+' + (M.falta.length - 1) + ')' : '') : 'Criar oportunidade aceita · ' + brl(M.total);
+  }
+  function reqHtml(J) {
+    var P = J.pm, ms = maqsCli(J);
+    if (!P.sel && ms.length === 1) P.sel = ms[0].id;
+    var h = '<div class="vn682-req" role="status" data-vn682="req"><b class="t">⚠ Esta OS não tem máquina — a oportunidade de serviço nasce com ela.' + (ms.length ? ' Escolha a máquina:' : '') + '</b>';
+    if (ms.length) {
+      h += '<div class="vn682-maqs" role="radiogroup" aria-label="Máquinas do cliente">' + ms.map(function (m) {
+        var on = P.sel === m.id;
+        return '<label class="' + (on ? 'on' : '') + '"><input type="radio" name="vn682_maq" data-vn552="maqSel" value="' + E(m.id) + '"' + (on ? ' checked' : '') + (P.gravando ? ' disabled' : '') + '>' +
+          '<span>' + E(m.rot) + (m.sub ? '<small>' + E(m.sub) + '</small>' : '') + '</span></label>';
+      }).join('') + '</div>';
+    } else if (!(window.db && Array.isArray(db.machines) && db.machines.length)) {
+      // a lista local de máquinas ainda não chegou a este computador: "nenhuma" seria dado ausente como fato (telas.md C4)
+      h += '<p class="vn682-vazio" data-vn682="semLista">As máquinas ainda não carregaram neste computador. <button type="button" class="vn552-lk" data-vn552="relerLista">Ver de novo</button></p>';
+    } else h += '<p class="vn682-vazio">Nenhuma máquina deste cliente no cadastro.</p>';
+    if (P.erro) h += '<div class="vn552-av ' + (P.tentar ? 'amar' : 'verm') + '" style="margin:0 0 8px" data-vn682="erro">' + E(P.erro) + '</div>';
+    h += '<div class="vn682-acs">';
+    if (P.tentar) h += '<button type="button" class="btn btn-primary btn-sm" data-vn552="relerMaq">Tentar de novo</button>';
+    else if (ms.length) h += '<button type="button" class="btn btn-primary btn-sm" data-vn552="porMaq"' + (!P.sel || P.gravando ? ' disabled' : '') + (P.gravando ? ' data-pcm-enviando="1"' : '') + '>' +
+      (P.gravando ? (P.chegando ? '⏳ Chegando ao banco…' : '⏳ Pondo na OS…') : 'Pôr esta máquina na OS') + '</button>';
+    h += '<button type="button" class="btn ' + (ms.length || P.tentar ? 'btn-secondary' : 'btn-primary') + ' btn-sm" data-vn552="cadMaq"' + (P.gravando ? ' disabled' : '') + '>＋ Cadastrar máquina aqui</button></div></div>';
+    return h;
+  }
+  // grava a máquina na OS pelo vínculo do painel da OS: as máquinas que a OS já tem (a leitura do Desvincular) + a escolhida, no saveOS
+  async function porMaquina(J, id, rot) {
+    var P = J && J.pm; id = S(id);
+    if (!P || !id || J.enviando || P.gravando) return;
+    P.gravando = true; P.chegando = false; P.erro = ''; P.tentar = false; P.rot = S(rot || id); J.msg = null; pintar();
+    try {
+      if (typeof gsPost !== 'function') throw new Error('tela indisponível — avise o administrador');
+      var base = [];
+      if (typeof _loadOSLinkedMachines === 'function') base = await _loadOSLinkedMachines(J.os);
+      if (V.J !== J) return;
+      var lista = (base || []).map(S).filter(Boolean); if (lista.indexOf(id) < 0) lista.push(id);
+      var r = await gsPost({ action: 'saveOS', id_os: J.os, maquinas_vinculadas: lista, responsavel: eu().nome || eu().id || 'pcm' });
+      if (r && r.status === 'error') throw new Error(r.error || 'erro ao salvar');
+      try { if (typeof _v173MaqOSInvalidar === 'function') _v173MaqOSInvalidar(J.os); } catch (e) {}
+      try { var o = (_osList || []).find(function (x) { return S(x && x.id_os) === S(J.os); }); if (o) { o.maquinas_vinculadas = lista; o.total_maquinas = lista.length; } } catch (e) {}
+    } catch (e) {
+      if (V.J !== J) return;
+      P.gravando = false; P.erro = 'A máquina NÃO foi posta na OS (' + ((e && e.message) || e) + '). Tente de novo.'; pintar(); return;
+    }
+    if (V.J !== J) return;
+    J.mexida = true;
+    await chegar(J);
+  }
+  // relê a janela até a máquina chegar ao banco (o saveOS grava no banco antes de responder; banco fora ⇒ o acionador de 5 min leva)
+  async function chegar(J) {
+    var P = J.pm; P.gravando = true; P.erro = ''; P.tentar = false;
+    for (var i = 0; i < ESPERAS.length; i++) {
+      var ms = ESPERAS[i];
+      if (ms) { P.chegando = true; pintar(); await new Promise(function (ok) { setTimeout(ok, ms); }); }
+      if (V.J !== J) return;
+      await ler(J);
+      if (V.J !== J) return;
+      if (J.d && (J.d.maquinas || []).length) {
+        var rot = P.rot; J.pm = pmVazio();
+        J.msg = { erro: false, txt: '✓ ' + E(rot) + ' entrou na OS ' + E(J.d.numero_os || J.os) + '. Confira e crie a oportunidade.' };
+        pintar(); return;
+      }
+    }
+    P.gravando = false; P.chegando = false; P.tentar = true;
+    P.erro = 'A máquina entrou na OS e ainda está chegando ao banco — espere um minuto e clique em Tentar de novo.';
+    pintar();
+  }
+  // ＋ Cadastrar máquina aqui: o cadastro de sempre por cima (V265); gravou ⇒ a máquina nova entra na OS
+  function cadastrar(J) {
+    var d = J.d || {};
+    if (!window.V265 || typeof V265.cadastrarMaquina !== 'function') { J.pm.erro = 'O cadastro de máquina não abriu aqui — avise o administrador.'; pintar(); return; }
+    var abriu = V265.cadastrarMaquina(S(d.cliente_id), S(d.cliente), function (novas) {
+      var ov2 = document.getElementById('modalMachine'); if (ov2) ov2.classList.remove('vn682-acima');
+      if (V.J !== J) return;
+      J.pm.lista = null;      // a lista do cliente relê (a máquina nova entra)
+      if (novas && novas.length) porMaquina(J, novas[0].id, novas[0].rotulo); else pintar();
+    });
+    if (abriu) { var ov = document.getElementById('modalMachine'); if (ov) ov.classList.add('vn682-acima'); }
+  }
+  V.rascChave = rascChave;
   async function rpc(fn, a, escrita) {
     if (typeof _v200Rpc !== 'function') throw new Error('Tela indisponível — avise o administrador.');
     return _v200Rpc(fn, a, escrita);
@@ -130406,7 +130599,8 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       if (window.V235 && V235.ov) return;
     }
     var J = V.J = { os: S(os), onde: onde, d: null, carregando: true, erro: '', lin: {}, extras: [], quem: '', pedido: '', abrirDepois: false,
-                    msg: null, enviando: false, uid: uid(), busca: null, novaOk: false, mexida: false };
+                    msg: null, enviando: false, uid: uid(), busca: null, novaOk: false, mexida: false,
+                    rasc: null, rascVisto: false, rascEm: 0, pm: pmVazio() };
     raiz().classList.add('open'); document.body.style.overflow = 'hidden';
     document.getElementById('vn552Tit').textContent = '＋ Oportunidade da OS';
     pintar();
@@ -130421,10 +130615,11 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       J.d = d || {}; J.carregando = false; J.erro = '';
       (J.d.itens || []).forEach(function (it) {
         var L = J.lin[it.chave];
-        if (!L) J.lin[it.chave] = L = { incluir: !!it.incluir, preco: it.preco != null ? num2(it.preco) : '', produto: null, mexeu: false };
+        if (!L) J.lin[it.chave] = L = linhaNova(it);
         else if (!L.mexeu && it.preco != null && !L.preco) L.preco = num2(it.preco);
       });
       Object.keys(J.lin).forEach(function (k) { if (!(J.d.itens || []).some(function (it) { return it.chave === k; })) delete J.lin[k]; });
+      if (!J.rascVisto) { J.rascVisto = true; recuperar(J); }   /* PCM VNOVO682: o rascunho deste computador volta (#674-D8) */
       document.getElementById('vn552Tit').textContent = '＋ Oportunidade da OS ' + S(J.d.numero_os || J.os);
     } catch (e) {
       if (V.J !== J) return;
@@ -130433,6 +130628,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     pintar();
   }
   function fechar() {
+    var J0 = V.J; if (J0) { clearTimeout(tRasc); salvarRasc(J0); }   /* PCM VNOVO682: fechar no meio guarda o rascunho (#674-D8) */
     V.J = null;
     var r = document.getElementById('vn552Modal'); if (r) r.classList.remove('open');
     document.body.style.overflow = '';
@@ -130467,8 +130663,9 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       linhas.push(y);
     });
     if (!n) falta.unshift('marcar ao menos um item');
+    if (semMaq(d)) falta.unshift(maqsCli(J).length ? 'escolher a máquina' : 'cadastrar a máquina');   /* PCM VNOVO682 (#674-D9) */
     if (S(J.quem).trim().length < 3) falta.push('dizer quem chamou');
-    return { linhas: linhas, falta: falta, total: tot / 100, n: n, semPreco: semPreco, temPeca: temPeca };
+    return { linhas: linhas, falta: falta, total: tot / 100, n: n, semPreco: semPreco, temPeca: temPeca, semMaq: semMaq(d) };
   }
 
   function selo(it) {
@@ -130512,6 +130709,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
             '<div class="vn552-pe"><button type="button" class="btn btn-secondary btn-sm" data-vn552="fechar">Fechar</button></div>');
       return;
     }
+    h += rascHtml(J);   /* PCM VNOVO682 */
     if (J.msg) h += '<div class="vn552-av ' + (J.msg.erro ? 'verm' : 'azul') + '" role="status">' + J.msg.txt + '</div>';
     var ab = d.abertas || [];
     if (ab.length && !J.novaOk) {
@@ -130521,8 +130719,10 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
             '<button type="button" class="btn btn-secondary btn-sm" data-vn552="ligar" data-card="' + E(a.id) + '">🔗 Ligar a OS a ela</button></li>';
         }).join('') + '</ul><div class="vn552-acs"><button type="button" class="btn btn-primary btn-sm" data-vn552="nova">Criar nova</button></div></div>';
     }
+    if (semMaq(d)) h += reqHtml(J);   /* PCM VNOVO682: o requisito no topo, resolvido ali (#674-D9) */
     h += '<div class="vn552-grid"><div>Conta</div><div><b>' + E(d.cliente || d.cliente_id) + '</b></div>' +
-      '<div>Máquina</div><div>' + ((d.maquinas || []).map(function (m) { return E(m.rotulo || m.id); }).join('<br>') || '—') + '</div>' +
+      '<div>Máquina</div><div>' + ((d.maquinas || []).map(function (m) { return E(m.rotulo || m.id); }).join('<br>') ||
+        (semMaq(d) ? '<span class="vn682-falta-m">falta — ' + (maqsCli(J).length ? 'escolha' : 'cadastre') + ' acima</span>' : '—')) + '</div>' +
       '<div>OS</div><div>' + E(d.numero_os) + (d.externa ? ' · em campo' : ' · na oficina') + '</div>' +
       '<div>Origem</div><div><span class="v200-chip laranja">Urgência (OS antes da proposta)</span></div></div>';
     if (d.cnpj_ok === false) h += '<div class="vn552-av amar" data-vn552-cnpj="1">O cliente está sem CNPJ/CPF no cadastro — a oportunidade é criada, mas a ficha vai pedir o cadastro do Omie antes de marcar faturada.</div>';
@@ -130572,11 +130772,12 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       '<label class="ck"><input type="checkbox" data-vn552="depois"' + (J.abrirDepois ? ' checked' : '') + '> Abrir a oportunidade depois, para gerar e mandar o PDF da proposta ao cliente</label>' +
       (M.temPeca ? '<label class="ck"><input type="checkbox" checked disabled> 📥 Requisição: não precisa de peças — saíram com a OS</label>' : '') + '</div>';
     h += '<div class="vn552-pe"><button type="button" class="btn btn-primary" data-vn552="criar"' + (M.falta.length || J.enviando ? ' disabled' : '') + (J.enviando ? ' data-pcm-enviando="1"' : '') + '>' +
-      (J.enviando ? '⏳ Criando…' : 'Criar oportunidade aceita · ' + E(brl(M.total))) + '</button>' +
-      (M.falta.length ? '<span class="vn552-falta">Falta: ' + E(M.falta[0]) + (M.falta.length > 1 ? ' (+' + (M.falta.length - 1) + ')' : '') + '</span>' : '') + '</div>';
+      (J.enviando ? '⏳ Criando…' : E(rotuloCriar(M))) + '</button>' +
+      (M.falta.length && !M.semMaq ? '<span class="vn552-falta">Falta: ' + E(M.falta[0]) + (M.falta.length > 1 ? ' (+' + (M.falta.length - 1) + ')' : '') + '</span>' : '') + salvoHtml(J) + '</div>';
     var foco = document.activeElement && document.activeElement.id, sel = foco && document.activeElement.selectionStart;
     corpo(h);
     if (foco) { var f = document.getElementById(foco); if (f) { try { f.focus(); if (sel != null && f.setSelectionRange) f.setSelectionRange(sel, sel); } catch (e) {} } }
+    rascDepois(J);   /* PCM VNOVO682 */
   }
   V.pintar = pintar;
 
@@ -130629,6 +130830,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       var r = await rpc('crm_oportunidade_da_os', { p: p }, true);
       if (V.J !== J) return;
       var onde = J.onde, depois = J.abrirDepois;
+      rascApagar(J);   /* PCM VNOVO682 */
       fechar();
       if (r && r.outro_conteudo) {
         // a resposta do 1º envio se perdeu e a pessoa mexeu antes de reenviar: a oportunidade JÁ existe com o que foi no 1º — abre para conferir
@@ -130660,6 +130862,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     J.enviando = true; pintar();
     try {
       await rpc('crm_vincular', { p_id: card, p_tipo: 'os', p_ref: J.os }, true);
+      rascApagar(J);   /* PCM VNOVO682 */
       fechar();
       toast('OS ligada à oportunidade ' + card + '.', 'success');
       try { if (typeof _v200Carregar === 'function' && typeof currentView !== 'undefined' && currentView === 'comercial') _v200Carregar(); } catch (e) {}
@@ -130676,52 +130879,61 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     var a = t.getAttribute('data-vn552');
     if (a === 'abrir') { ev.preventDefault(); ev.stopPropagation(); abrir(t.getAttribute('data-os'), t.getAttribute('data-onde')); return; }
     var J = V.J; if (!J) return;
-    if (['inc', 'q', 'preco', 'precoN', 'qtd', 'quem', 'pedido', 'depois'].indexOf(a) >= 0) return;   // os campos se tratam no input/change
+    if (['inc', 'q', 'preco', 'precoN', 'qtd', 'quem', 'pedido', 'depois', 'maqSel'].indexOf(a) >= 0) return;   // os campos se tratam no input/change
     ev.preventDefault();
     if (a === 'fechar') { if (J.enviando) return; fechar(); return; }   // gravando: a resposta não pode se perder
     if (a === 'reler') { ler(J); return; }
     if (a === 'nova') { J.novaOk = true; pintar(); return; }
     if (a === 'ligar') { ligar(t.getAttribute('data-card')); return; }
     if (a === 'criar') { criar(t); return; }
-    if (a === 'tirar') { J.extras.splice(Number(t.getAttribute('data-i')), 1); pintar(); return; }
+    if (a === 'tirar') { J.extras.splice(Number(t.getAttribute('data-i')), 1); J.mexida = true; pintar(); return; }
     if (a === 'buscar') { J.busca = { alvo: t.getAttribute('data-alvo'), natureza: 'peca', q: '', opcoes: [], ger: 0 }; pintar(); var q = document.getElementById('vn552Q'); if (q) q.focus(); return; }
     if (a === 'nat') { if (J.busca) { J.busca.natureza = t.getAttribute('data-k'); J.busca.opcoes = []; pintar(); buscar(J); var q2 = document.getElementById('vn552Q'); if (q2) q2.focus(); } return; }
     if (a === 'escolher') { escolher(J, Number(t.getAttribute('data-i'))); return; }
+    // PCM VNOVO682 (#682): a máquina que falta, o cadastro no lugar e o rascunho
+    if (a === 'porMaq') { var sm = maqsCli(J).filter(function (x) { return x.id === J.pm.sel; })[0]; if (sm) porMaquina(J, sm.id, sm.rot); return; }
+    if (a === 'relerMaq') { if (!J.pm.gravando) chegar(J); return; }
+    if (a === 'cadMaq') { if (!J.pm.gravando && !J.enviando) cadastrar(J); return; }
+    if (a === 'descartar') { if (!J.enviando) descartar(J); return; }
+    if (a === 'relerLista') { J.pm.lista = null; pintar(); return; }
   }, true);
   function campo(ev) {
     var t = ev.target; if (!t || !t.getAttribute) return;
     var a = t.getAttribute('data-vn552'), J = V.J; if (!a || !J) return;
     var k = t.getAttribute('data-chave'), i = Number(t.getAttribute('data-i'));
+    if (a === 'maqSel') { if (!J.pm.gravando) J.pm.sel = S(t.value); pintar(); return; }   /* PCM VNOVO682 */
     if (a === 'inc' && J.lin[k]) { J.lin[k].incluir = !!t.checked; J.mexida = true; pintar(); return; }
     if (a === 'preco' && J.lin[k]) { J.lin[k].preco = t.value; J.lin[k].mexeu = true; J.mexida = true; if (ev.type === 'change') pintar(); else atualizarTotais(); return; }
     if (a === 'precoN' && J.extras[i]) { J.extras[i].preco = t.value; J.mexida = true; if (ev.type === 'change') pintar(); else atualizarTotais(); return; }
     if (a === 'qtd' && J.extras[i]) { J.extras[i].qtd = t.value; J.mexida = true; if (ev.type === 'change') pintar(); else atualizarTotais(); return; }
     if (a === 'quem') { J.quem = t.value; J.mexida = true; atualizarTotais(); return; }
-    if (a === 'pedido') { J.pedido = t.value; J.mexida = true; return; }
-    if (a === 'depois') { J.abrirDepois = !!t.checked; return; }
+    if (a === 'pedido') { J.pedido = t.value; J.mexida = true; rascDepois(J); return; }
+    if (a === 'depois') { J.abrirDepois = !!t.checked; rascDepois(J); return; }
     if (a === 'q' && J.busca) { J.busca.q = t.value; clearTimeout(tBusca); tBusca = setTimeout(function () { buscar(J); }, 160); return; }
   }
   // enquanto digita: só o botão e o total mudam (repintar tudo tiraria o cursor do campo)
   function atualizarTotais() {
     var J = V.J; if (!J) return;
     var M = montar(J), b = document.querySelector('#vn552Corpo [data-vn552="criar"]'), tt = document.querySelector('#vn552Corpo .vn552-tot');
-    if (b && !J.enviando) { b.disabled = !!M.falta.length; b.textContent = 'Criar oportunidade aceita · ' + brl(M.total); }
+    if (b && !J.enviando) { b.disabled = !!M.falta.length; b.textContent = rotuloCriar(M); }
     if (tt) tt.innerHTML = '<span>' + M.n + (M.n === 1 ? ' item' : ' itens') + ' a cobrar' + (M.semPreco ? ' · ' + M.semPreco + ' sem preço' : '') + '</span><span>Total <b>' + E(brl(M.total)) + '</b></span>';
     var fz = document.querySelector('#vn552Corpo .vn552-falta'), pe = b && b.parentNode;
-    if (M.falta.length) {
+    if (M.falta.length && !M.semMaq) {
       if (!fz && pe) { pe.insertAdjacentHTML('beforeend', '<span class="vn552-falta"></span>'); fz = pe.querySelector('.vn552-falta'); }
       if (fz) fz.textContent = 'Falta: ' + M.falta[0] + (M.falta.length > 1 ? ' (+' + (M.falta.length - 1) + ')' : '');
     } else if (fz) fz.remove();
+    rascDepois(J);   /* PCM VNOVO682 */
   }
   document.addEventListener('input', campo, true);
   document.addEventListener('change', campo, true);
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Escape' || !V.J) return;
+    if (window.V265 && V265.cad) return;   /* PCM VNOVO682: o cadastro de máquina por cima fecha só ele (o Esc do V265) */
     var r = document.getElementById('vn552Modal'); if (!r || !r.classList.contains('open')) return;
     ev.stopPropagation(); ev.preventDefault();
     if (V.J.busca) { V.J.busca = null; pintar(); return; }          // 1º Esc fecha a busca
     if (V.J.enviando) return;                                        // gravando: espera
-    if (V.J.mexida) { V.J.msg = { erro: false, txt: 'Você já preencheu esta janela — para sair sem criar, use o ✕.' }; pintar(); return; }
+    if (V.J.mexida) { V.J.msg = { erro: false, txt: 'Você já preencheu esta janela — para sair, use o ✕ (o que foi digitado fica guardado neste computador).' }; pintar(); return; }
     fechar();
   }, true);
 })();
