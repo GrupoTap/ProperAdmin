@@ -6114,6 +6114,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Desfazer por 5 s; o endereco da ficha de rotores abre num campo no balao; os avisos ficam na tela sem travar. Componente
   generico CONFIRMA_V1 (pergunta, reversivel + feito, campo, aviso) para as outras areas. Chave de volta: localStorage
   pcm_vNOVO680 = off (as janelas de antes).
+  PCM VNOVO680 — 17/12/2026 — AGENDA, INICIO E GESTAO SEM JANELA DO NAVEGADOR (ProperCare-backlog#680, parte Agenda).
+  Sem SQL, sem GAS. Usa o CONFIRMA_V1 da parte Administracao. Mesa do ADM: registrar saida da oficina, concluir tarefa com
+  formulario e a observacao ao concluir (campo no balao), realinhar carimbos (o de antes e o do V434); Agenda: excluir
+  demanda (computador e celular), demanda nao encontrada, erro, titulo vazio, responsavel sem aviso; portal: remover a
+  marca faz na hora com Desfazer por 5 s (publica de novo a mesma marca); Omie: mostrar o estoque na proposta (balao).
+  Chave de volta: a mesma da parte Administracao (localStorage pcm_vNOVO680 = off).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V441)</title>
 <meta name="app-build" content="PCM_V441" data-date="2026-12-16">
@@ -31792,11 +31798,10 @@ function _tadmCustodiaHtml() {
     ${linhas}</div>`;
 }
 
-async function _tadmBaixarCustodia(id, nome) {
-  if (!confirm('Registrar a saída de "' + nome + '" da oficina?\n\n' +
-               'Use isto só se a peça JÁ SAIU fisicamente. Se ela ainda está na bancada, cancele — ' +
-               'a baixa acontece sozinha quando você concluir a OS.\n\n' +
-               'Ela continua no parque do cliente, com todo o histórico — só deixa de constar como em posse da Proper.')) return;
+async function _tadmBaixarCustodia(id, nome) {   // PCM VNOVO680: balão no botão (#680, parte Agenda)
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Registrar a saída de "' + nome + '" da oficina?',
+      texto: 'Só se a peça já saiu de verdade. Se ainda está na bancada, a baixa acontece sozinha ao concluir a OS. Ela continua no parque do cliente, com todo o histórico.',
+      sim: 'Registrar saída' }))) return;
   try {
     await syncToGS('baixarCustodiaItem', { id, custodia: '', usuario: 'admin' });
     _tadmItensOficina = _tadmItensOficina.filter(x => String(x.id) !== String(id));
@@ -32572,14 +32577,12 @@ function _tadmAbrirForm(osId, tarefaId, osNumero, cliente, formUrl) {
 // continua PERMITIDO — é a válvula de escape do admin, princípio D4 do desenho
 // de 03/08 — mas deixa de acontecer por inércia.
 async function _tadmConcluir(osId, tarefaId, nome, btnEl, temForm) {
-  if (temForm === true && !confirm(
-      'A tarefa "' + nome + '" tem um FORMULÁRIO vinculado.\n\n' +
-      'Marcar concluído agora fecha a tarefa SEM registrar o formulário — ' +
-      'não haverá termo/laudo em PDF na Gestão de Documentos desta OS, e o ' +
-      'relatório da OS sairá sem essas respostas.\n\n' +
-      'Se a intenção é preencher, cancele e use "📄 Abrir formulário".\n\n' +
-      'Concluir mesmo assim?')) return;
-  const obs = prompt('Observação (opcional) ao concluir "' + nome + '":', '');
+  // PCM VNOVO680 (#680, parte Agenda): a pergunta e a observação abrem no balão preso ao botão
+  if (temForm === true && !(await CONFIRMA_V1.pergunta({ ancora: btnEl, titulo: 'Concluir "' + nome + '" sem o formulário?',
+      texto: 'A tarefa tem formulário vinculado: concluir agora não gera o termo/laudo em PDF na Gestão de Documentos e o relatório da OS sai sem essas respostas. Para preencher, use "📄 Abrir formulário".',
+      sim: 'Concluir sem formulário', perigo: true }))) return;
+  const obs = await CONFIRMA_V1.campo({ ancora: btnEl, titulo: 'Concluir "' + nome + '"?', texto: 'Observação (opcional).', valor: '',
+    sim: 'Concluir tarefa' });
   if (obs === null) return;                       // cancelou
   const _alvo = _tadmAlvoDaAcao(btnEl);           // V143 — o card/linha do clique
   _tadmMarcarIndo(_alvo);
@@ -32674,12 +32677,12 @@ async function _tadmReconciliarExecutor(btnEl) {
           : 'Nada a realinhar: os carimbos já estão de acordo com os Perfis.', 'warn');
         return;
       }
-      if (!confirm(
-          'Realinhar o carimbo Executor de ' + n + ' tarefa(s), em ' +
-          ((sim && sim.os_afetadas) || '?') + ' OS?\n\n' +
-          'Só tarefas ABERTAS de OSs ativas são tocadas — histórico concluído não muda.\n' +
-          (orf ? '\n' + orf + ' tarefa(s) NÃO serão tocadas: o Perfil Responsável delas não existe mais em Perfis.\n' : '') +
-          '\nRecomendado duplicar a aba PIPELINE_TAREFAS antes.')) return;
+      if (!(await CONFIRMA_V1.pergunta({ ancora: btnEl,   // PCM VNOVO680 (#680, parte Agenda)
+          titulo: 'Realinhar o carimbo Executor de ' + n + ' tarefa(s), em ' + ((sim && sim.os_afetadas) || '?') + ' OS?',
+          texto: 'Só tarefas abertas de OS ativas são tocadas — o histórico concluído não muda.' +
+            (orf ? ' ' + orf + ' tarefa(s) não serão tocadas: o Perfil Responsável delas não existe mais em Perfis.' : '') +
+            ' Recomendado duplicar a aba PIPELINE_TAREFAS antes.',
+          sim: 'Realinhar' }))) return;
       const r = await syncToGS('reconciliarExecutorPipeline', { dry_run: 'false' });
       gravou = true;
       toast(((r && r.tarefas_carimbadas) || 0) + ' tarefa(s) realinhada(s).', 'success');
@@ -34091,7 +34094,7 @@ window._v156AbrirRecusa = function(id){
 function _v135AbrirDemanda(id){
   const dems = (window._satPayload && _satPayload.demandas) || [];
   const dm = dems.find(x => String(x.demanda_id) === String(id));
-  if(!dm){ alert('Demanda não encontrada nesta carga da agenda. Clique em ↻ Atualizar.'); return; }
+  if(!dm){ CONFIRMA_V1.aviso({ titulo: 'Demanda não encontrada nesta carga da agenda', texto: 'Clique em ↻ Atualizar.' }); return; }   // PCM VNOVO680 (#680)
   const quando = dm.sem_hora
     ? (dm.dia ? _v130DiaCurto(dm.dia) + ' · dia inteiro' : 'sem data')
     : _v130DiaCurto(dm.dia) + ' · ' + _satHHMM(dm.inicio_previsto) + (dm.fim_previsto ? '–' + _satHHMM(dm.fim_previsto) : '');
@@ -34200,11 +34203,12 @@ function _v135AbrirDemanda(id){
     toast('Cópia aberta — confira o cliente e a data antes de agendar.', 'success');
   };
   document.getElementById('mdemExcluir').onclick  = () => _v135DemandaAcao('deleteAgendaDemanda', dm.demanda_id,
-    'Excluir esta demanda? (ela sai da agenda, mas fica no histórico)');
+    { ancora: document.getElementById('mdemExcluir'), titulo: 'Excluir esta demanda?', texto: 'Ela sai da agenda, mas fica no histórico.',   // PCM VNOVO680 (#680)
+      sim: 'Excluir demanda', perigo: true });
   openModal('modalDemandaDesk');
 }
-async function _v135DemandaAcao(action, id, pergunta){
-  if(pergunta && !confirm(pergunta)) return;
+async function _v135DemandaAcao(action, id, pergunta){   // PCM VNOVO680: a pergunta abre no balão (texto ou {titulo, …}) (#680)
+  if(pergunta && !(await CONFIRMA_V1.pergunta(typeof pergunta === 'string' ? { titulo: pergunta, sim: 'Confirmar' } : pergunta))) return;
   try{
     const usuario = (window._usuarioAtual && (_usuarioAtual.nome||_usuarioAtual.id)) || 'admin';
     const r = await gsPost({ action: action, demanda_id: id, usuario: usuario });
@@ -34212,7 +34216,7 @@ async function _v135DemandaAcao(action, id, pergunta){
     closeModal('modalDemandaDesk');
     _saturacaoCacheHtml = null;      // a grade tem de ser redesenhada sem ela
     renderSaturacao();
-  }catch(e){ alert('Erro: ' + e.message); }
+  }catch(e){ CONFIRMA_V1.aviso({ titulo: 'Não consegui concluir', texto: e.message, erro: true }); }   // PCM VNOVO680 (#680)
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -38566,8 +38570,8 @@ body.mob-forced #mobApp{max-width:430px;margin:0 auto;box-shadow:0 0 60px rgba(0
       _mobFechaSheet(); _mobToast('Demanda concluída.', 'success'); await _mobCarregar(true);
     } catch (e) { _mobToast('Erro: ' + e.message, 'error'); }
   };
-  window._mobApagarDemanda = async function (id) {
-    if (!confirm('Excluir esta demanda? (ela sai da agenda, mas fica no histórico)')) return;
+  window._mobApagarDemanda = async function (id) {   // PCM VNOVO680: balão (#680)
+    if (!(await CONFIRMA_V1.pergunta({ titulo: 'Excluir esta demanda?', texto: 'Ela sai da agenda, mas fica no histórico.', sim: 'Excluir demanda', perigo: true }))) return;
     try {
       var r = await gsPost({ action: 'deleteAgendaDemanda', demanda_id: id, usuario: _mobNomeUsuario() || 'admin' });
       if (r && r.status === 'error') throw new Error(r.error);
@@ -41400,7 +41404,11 @@ function _v139DemSat() {
 
 async function _v139SalvarDemanda() {
   const d = _v139DemLer();
-  if (!String(d.titulo || '').trim()) { alert('Escreva o que precisa ser feito.'); return; }
+  if (!String(d.titulo || '').trim()) {   // PCM VNOVO680: aviso junto do campo (#680)
+    const _t680 = document.getElementById('v139DemTit');
+    CONFIRMA_V1.aviso({ ancora: _t680, titulo: 'Escreva o que precisa ser feito.' });
+    return;
+  }
   const bt = document.getElementById('v139DemSalvar');
   bt.disabled = true; bt.textContent = 'Agendando…';
   // 🔑 data LOCAL verbatim, nunca toISOString() — é o que fazia a demanda cair
@@ -41440,14 +41448,13 @@ async function _v139SalvarDemanda() {
     var _espera = (r && r.esperados !== undefined) ? Number(r.esperados) : null;
     if (d.responsavel && r && r.notificado === false && (_espera === null || _espera > 0)) {
       var _quem = (r.nao_achados && r.nao_achados.length) ? r.nao_achados.join(', ') : d.responsavel;
-      alert('Demanda agendada.\n\n⚠ Não consegui avisar ' + _quem +
-            ': não achei esse nome entre os usuários ATIVOS do sistema. ' +
-            'A demanda está na agenda dele, mas ele não recebeu o sino.');
+      CONFIRMA_V1.aviso({ titulo: 'Demanda agendada, mas não consegui avisar ' + _quem,   // PCM VNOVO680 (#680)
+        texto: 'Não achei esse nome entre os usuários ativos do sistema. A demanda está na agenda dele, mas ele não recebeu o sino.' });
     }
     renderSaturacao();
   } catch (e) {
-    alert('Não consegui agendar: ' + e.message);
     bt.disabled = false; bt.textContent = 'Agendar demanda';
+    CONFIRMA_V1.aviso({ ancora: bt, titulo: 'Não consegui agendar', texto: e.message, erro: true });   // PCM VNOVO680 (#680)
   }
 }
 
@@ -41841,12 +41848,18 @@ async function _mkSalvar() {
 async function _mkApagar() {
   const atual = _mkMarcaDe(_mkEscopo, _mkAlvo);
   if (!atual) return;
-  if (!confirm('Remover a marca deste ' + _mkRotuloEscopo().toLowerCase() + '?\n\n' +
-               'O portal volta a mostrar só o nome da empresa. Dá para publicar de novo depois.')) return;
+  // PCM VNOVO680 (#680): remover faz na hora e oferece Desfazer, que publica de novo a mesma marca (imagem e nome)
+  if (!(await CONFIRMA_V1.reversivel({ titulo: 'Remover a marca deste ' + _mkRotuloEscopo().toLowerCase() + '?',
+      texto: 'O portal volta a mostrar só o nome da empresa. Dá para publicar de novo depois.', sim: 'Remover marca' }))) return;
+  const _e680 = _mkEscopo, _a680 = _mkAlvo;
   try {
-    await _paPost({ action: 'portalMarcaApagar', escopo: _mkEscopo, alvo_id: _mkAlvo });
+    await _paPost({ action: 'portalMarcaApagar', escopo: _e680, alvo_id: _a680 });
     _mkPreview = '';
-    toast('Marca removida.', 'success');
+    CONFIRMA_V1.feito({ texto: 'Marca removida.', desfazer: async function () {
+      await _paPost({ action: 'portalMarcaSalvar', escopo: _e680, alvo_id: _a680, logo: atual.logo || '', nome_exibicao: atual.nome_exibicao || '' });
+      toast('Marca de volta.', 'success');
+      await _mkCarregar();
+    } });
     await _mkCarregar();
   } catch (e) {
     if (e && e.paPrecisaPin) { _paErro = e.message; _mkModo = false; await renderPortalAcessos(); return; }
@@ -60391,7 +60404,9 @@ async function _v218OmieAcao(ev) {
   try {
     if (a === 'chip') {
       var lig = b.getAttribute('data-k') === 'on';
-      if (lig && !confirm('MOSTRAR o estoque na proposta?\n\nO vendedor passa a ver "tenho N · lido HH:MM", "similar" ou "comprar" em cada peça, somando só os locais vendáveis.')) return;
+      if (lig && !(await CONFIRMA_V1.pergunta({ ancora: b, titulo: 'Mostrar o estoque na proposta?',   // PCM VNOVO680 (#680)
+          texto: 'O vendedor passa a ver "tenho N · lido HH:MM", "similar" ou "comprar" em cada peça, somando só os locais vendáveis.',
+          sim: 'Mostrar o estoque' }))) return;
       await _v214Rpc('erp_chip_ligar', { p_ligar: lig }, true, 'OMIE_42_CONCILIACAO');
       V218.chip = {}; V218.chipEm = {}; V218.chipLigado = null;
       toast(lig ? 'Chip de estoque LIGADO na proposta.' : 'Chip de estoque desligado.', 'success');
@@ -134180,11 +134195,12 @@ document.addEventListener('focusin', function (ev) {
         const linhas = [];
         if (np) linhas.push('Levar o perfil do roteiro a ' + np + ' etapa(s) aberta(s) sem designação, em ' + ((sim && sim.perfis_os) || '?') + ' OS.');
         if (n) linhas.push('Realinhar o carimbo Executor de ' + n + ' tarefa(s), em ' + ((sim && sim.os_afetadas) || '?') + ' OS.');
-        if (!confirm(linhas.join('\n') + '\n\n' +
-            'Só tarefas ABERTAS de OSs ativas são tocadas — histórico concluído não muda.\n' +
-            (np ? 'Etapa designada a alguém não muda; nenhuma etapa passa do escritório para o campo.\n' : '') +
-            (orf ? '\n' + orf + ' tarefa(s) NÃO serão tocadas: o Perfil Responsável delas não existe mais em Perfis.\n' : '') +
-            '\nRecomendado duplicar a aba PIPELINE_TAREFAS antes.')) return;
+        if (!(await CONFIRMA_V1.pergunta({ ancora: btnEl, titulo: 'Realinhar as OS abertas?', lista: linhas,   // PCM VNOVO680 (#680)
+            texto: 'Só tarefas abertas de OS ativas são tocadas — o histórico concluído não muda.' +
+              (np ? ' Etapa designada a alguém não muda; nenhuma etapa passa do escritório para o campo.' : '') +
+              (orf ? ' ' + orf + ' tarefa(s) não serão tocadas: o Perfil Responsável delas não existe mais em Perfis.' : '') +
+              ' Recomendado duplicar a aba PIPELINE_TAREFAS antes.',
+            sim: 'Realinhar' }))) return;
         const r = await syncToGS('reconciliarExecutorPipeline', { dry_run: 'false' });
         gravou = true;
         const feito = [];
