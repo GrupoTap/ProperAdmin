@@ -6112,7 +6112,8 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   conferidos e sempre mascarados, admissao, saida, vinculo, cargo, jornada padrao ou propria, bate ponto) se abre na linha; Inativar
   nao apaga (fica a data de saida). Aba Dados da empresa: nome, CNPJ, endereco, jornada padrao e as regras do ponto (so o administrador
   muda). Papeis RH e Aprova ponto (com substituto): so o administrador. Ve a aba: o administrador e quem tem o papel RH. SQL RH_BASE
-  (rodar ANTES). Linha antiga alterada: uma, no lugaresDoPapel do V330. Chave de volta: localStorage pcm_vNOVO663 = off.
+  (rodar ANTES). Linha antiga alterada: nenhuma; 2 linhas novas no desenho() do V330 (o RH que nao e administrador ve uma
+  Administracao reduzida, so com Pessoas (RH)). Chave de volta: localStorage pcm_vNOVO663 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V441)</title>
 <meta name="app-build" content="PCM_V441" data-date="2026-12-16">
@@ -107529,7 +107530,6 @@ html.v330-on #viewTarefasAdm.v330-inv > #v328Pipe{display:block!important}
     var ok = {};                                               // Administração: só administrador e PCM completo (que veem tudo) — tabela da seção 5
     P.lista.forEach(function (p) { (PAPEL_LUGARES[p] || []).forEach(function (k) { ok[k] = true; }); });
     ok.treinos = true;                                         // PCM V391 (ProperCare-backlog#256): Treinamentos é de todo papel
-    if (window.VNOVO663 && VNOVO663.souRh()) ok.admin = true;   // PCM VNOVO663 (ProperCare-backlog#663): quem tem o papel RH chega à Administração › Pessoas (RH)
     return ok;
   }
   // a MESMA régua da ficha de faturamento (_v235Financeiro) e do banco (_fin_exigir: administrador e Financeiro)
@@ -107621,9 +107621,11 @@ html.v330-on #viewTarefasAdm.v330-inv > #v328Pipe{display:block!important}
     var ok = lugaresDoPapel();
     if (ok) L = L.filter(function (x) { return ok[x.k]; });
     L.push(null);
+    if (adm && window.VNOVO663 && adm === VNOVO663.adm) adm = V330.adm = VNOVO663.inteiro || adm;   /* PCM VNOVO663: o lugar inteiro, nunca o reduzido do RH */
     if (adm && window.V378) adm = V330.adm = V378.admDe(adm);   /* PCM V378: o lugar inteiro, nunca o reduzido */
     if (adm && (!ok || ok.admin)) L.push(adm);
     else if (adm && window.V378 && V378.restrito()) L.push(V378.lugarAdm(adm));   /* PCM V378 (ProperCare-backlog#290): Suprimentos chega a Configurações › Omie */
+    else if (adm && window.VNOVO663 && VNOVO663.souRh()) L.push(VNOVO663.lugarAdm(adm));   /* PCM VNOVO663 (ProperCare-backlog#663): o RH que não é administrador chega só a Pessoas (RH) */
     return L;
   }
   V330.desenho = desenho;
@@ -135638,7 +135640,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
    (nome, CNPJ, endereço, jornada padrão e as regras do ponto) e os papéis RH e Aprova ponto (com substituto). Tudo no Postgres pelas
    rpc rh_* (SQL RH_BASE); zero Apps Script. Quem vê: o administrador e quem tem o papel RH (o banco decide e recusa os outros).
    CPF e PIS só chegam mascarados; para trocar, digita-se o número novo (campo vazio = fica o que está).
-   Linha pré-existente alterada: uma, no lugaresDoPapel() do V330 (quem tem o papel RH chega à Administração).
+   Linha pré-existente alterada: nenhuma; 2 linhas novas no desenho() do V330: o RH que não é administrador recebe uma Administração
+   reduzida (só Pessoas (RH), o MESMO objeto a cada desenho) e o lugar inteiro nunca é trocado pelo reduzido.
    Só no computador (no modo celular o menu por área não existe). Chave de volta: localStorage pcm_vNOVO663 = off.
    ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 (function () {
@@ -135677,6 +135680,12 @@ tr.x596c-aberta>td{background:#FCFCFD}
   // quem vê a aba: o administrador da sessão ou quem o banco diz ter o papel RH (lido uma vez, sem travar o boot)
   function souRh() { return ligado() && (admSessao() || !!(R.papeis && (R.papeis.rh || R.papeis.admin))); }
   R.souRh = souRh;
+  // o lugar reduzido do RH que não é administrador (o MESMO objeto a cada desenho, como o V378.lugarAdm); guarda o inteiro
+  R.lugarAdm = function (adm) {
+    if (adm && adm !== R.adm && !(window.V378 && adm === V378.adm)) R.inteiro = adm;
+    if (!R.adm) R.adm = { k: 'admin', rot: (adm && adm.rot) || 'Administração', ico: (adm && adm.ico) || 'cog', abas: [[VIEW, 'Pessoas (RH)']] };
+    return R.adm;
+  };
   function uid() { return 'rh-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
   function dataBR(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(T(iso)); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
   function horas(min) { min = Number(min) || 0; var h = Math.floor(min / 60), m = min % 60; return h + 'h' + (m ? String(m).padStart(2, '0') : ''); }
@@ -135707,7 +135716,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
     rpc('rh_minha_ficha', {}).then(function (d) {
       R.papeis = (d && d.papeis) || { rh: false };
       if (R.papeis.rh) { garantir(); try { if (window.V330 && V330.aplicar) V330.aplicar(); } catch (e) {} }
-    }, function () { R.papeis = null; });
+    }, function () { R.papeis = null; if (!R.tentouDeNovo) { R.tentouDeNovo = true; setTimeout(lerPapeis, 15000); } });
   }
 
   // ── a aba no menu (o botão do menu antigo diz quem vê; o V330 a põe na Administração) ─────────────────────────────────────
@@ -135795,7 +135804,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
              admissao: f ? T(f.admissao).slice(0, 10) : '', saida: f && f.saida ? T(f.saida).slice(0, 10) : '', vinculo: f ? f.vinculo : 'clt',
              cargo: f ? f.cargo || '' : '', bate: f ? !!f.bate_ponto : true, propria: !!j.propria,
              ent: j.propria ? j.entrada : (emp.entrada || '08:00'), sai: j.propria ? j.saida : (emp.saida || '17:24'),
-             alm: j.propria ? j.almoco_min : (emp.almoco_min == null ? 60 : emp.almoco_min), dias: (j.propria ? j.dias : emp.dias) || [1, 2, 3, 4, 5],
+             alm: j.propria ? j.almoco_min : (emp.almoco_min == null ? 60 : emp.almoco_min), dias: ((j.propria ? j.dias : emp.dias) || [1, 2, 3, 4, 5]).slice(),
              pRh: !!tem('rh'), pAp: !!ap, pSub: !!(ap && ap.substituto), sitData: '', mexeu: false,
              orig: { pRh: !!tem('rh'), pAp: !!ap, pSub: !!(ap && ap.substituto) } };
   }
@@ -135814,7 +135823,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
          (f && f.tem_pis ? esc(f.pis) + ' (trocar: digite o novo)' : '000.00000.00-0') + '"' + dis + '>' +
          (f && f.tem_pis ? '<small><label style="display:inline;font-weight:400"><input type="checkbox" data-rh1f="apagarPis" style="width:auto;height:auto"' + (F.apagarPis ? ' checked' : '') + dis + '> apagar o PIS</label></small>' : '') + '</div>';
     h += '<div><label for="rh1Adm">Admissão</label><input id="rh1Adm" type="date" data-rh1f="admissao" value="' + esc(F.admissao) + '"' + dis + '></div>';
-    h += '<div><label for="rh1Sai">Saída</label><input id="rh1Sai" type="date" data-rh1f="saida" value="' + esc(F.saida) + '"' + dis + (f && !f.ativo ? ' disabled title="Para tirar a saída, use Reativar"' : '') + '></div>';
+    h += '<div><label for="rh1Sai">Saída</label><input id="rh1Sai" type="date" data-rh1f="saida" max="' + hojeISO() + '" value="' + esc(F.saida) + '"' + dis +
+         (f ? ' disabled title="A saída muda pelo Inativar… (ou Reativar…)"' : '') + '>' + (f ? '' : '<small>só para quem já saiu</small>') + '</div>';
     h += '<div><label for="rh1Vin">Vínculo</label><select id="rh1Vin" data-rh1f="vinculo"' + dis + '>' +
          Object.keys(VINC).map(function (k) { return '<option value="' + k + '"' + (F.vinculo === k ? ' selected' : '') + '>' + VINC[k] + '</option>'; }).join('') + '</select></div>';
     h += '<div class="larga"><label for="rh1Car">Cargo</label><input id="rh1Car" data-rh1f="cargo" maxlength="80" value="' + esc(F.cargo) + '"' + dis + '></div>';
@@ -135973,11 +135983,11 @@ tr.x596c-aberta>td{background:#FCFCFD}
   async function salvar() {
     var F = S.f; if (!F || S.salvando) return;
     var x = achar(F.id); if (!x) return;
-    var p = { id_usuario: F.id, uid: F.uid, admissao: F.admissao, saida: F.saida, vinculo: F.vinculo, cargo: T(F.cargo), bate_ponto: !!F.bate, jornada_propria: !!F.propria };
+    var p = { id_usuario: F.id, uid: F.uid, admissao: F.admissao, vinculo: F.vinculo, cargo: T(F.cargo), bate_ponto: !!F.bate, jornada_propria: !!F.propria };
     if (!F.novo) p.versao = F.versao;
     if (so(F.cpf)) p.cpf = so(F.cpf);                          // vazio = fica o que está (a tela só vê a máscara)
     if (so(F.pis)) p.pis = so(F.pis); else if (F.apagarPis) p.pis = '';
-    if (x.ficha && !x.ficha.ativo) delete p.saida;            // inativa: a saída muda pelo Reativar
+    if (F.novo) p.saida = F.saida;                            // ficha que existe: a saída muda só pelo Inativar/Reativar (o banco recusa)
     if (F.propria) { p.j_entrada = F.ent; p.j_saida = F.sai; p.j_almoco_min = F.alm === '' ? null : Number(F.alm); p.j_dias = F.dias.slice(); }
     if (F.novo && !so(F.cpf)) { S.errF = 'Informe o CPF.'; pintar(); return; }
     if (!F.admissao) { S.errF = 'Informe a data de admissão.'; pintar(); return; }
@@ -135992,20 +136002,22 @@ tr.x596c-aberta>td{background:#FCFCFD}
       F.versao = r && r.ficha ? r.ficha.versao : F.versao; F.novo = false;
       for (var i = 0; i < papeis.length; i++) {
         try { await rpc('rh_papel_salvar', papeis[i], true); F.orig[papeis[i].papel === 'rh' ? 'pRh' : 'pAp'] = papeis[i].ligado; if (papeis[i].papel !== 'rh') F.orig.pSub = papeis[i].substituto; }
-        catch (e) { S.salvando = false; S.errF = 'A ficha foi gravada, mas o papel não: ' + ((e && e.message) || 'tente de novo.'); F.uid = uid(); await recarregarMantendo(); return; }
+        catch (e) { S.salvando = false; S.errF = 'A ficha foi gravada, mas o papel não: ' + ((e && e.message) || 'tente de novo.'); F.uid = uid(); F.novo = false; await recarregarMantendo(); return; }
       }
       S.salvando = false; S.aberta = ''; S.f = null; aviso('Ficha de ' + x.nome + ' gravada.', 'success');
       await recarregarMantendo();
     } catch (e) {
       S.salvando = false; S.errF = (e && e.message) || 'Não gravou. Tente de novo.';
       if (/Outra pessoa mudou/.test(S.errF)) { S.f = null; S.aberta = ''; aviso(S.errF, 'error'); await recarregarMantendo(); return; }
-      F.uid = uid(); pintar();
+      if (!rede(e)) F.uid = uid();                              // rede: mesmo uid ⇒ a nova tentativa não grava em dobro
+      pintar();
     }
   }
+  function rede(e) { return !!(e && (e.v200 === 'rede' || e.r2b === 'rede')); }
   async function situar(ativo) {
     var F = S.f; if (!F || S.salvando) return;
     var x = achar(F.id); if (!x || !x.ficha) return;
-    var p = { id_usuario: F.id, uid: uid(), versao: x.ficha.versao, ativo: ativo };
+    var p = { id_usuario: F.id, uid: F.uidSit || (F.uidSit = uid()), versao: x.ficha.versao, ativo: ativo };
     if (!ativo) p.saida = F.sitData || hojeISO();
     S.salvando = true; S.errF = ''; pintar();
     try {
@@ -136013,7 +136025,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
       S.salvando = false; S.conf = false; S.aberta = ''; S.f = null;
       aviso(ativo ? 'Ficha de ' + x.nome + ' reativada.' : 'Ficha de ' + x.nome + ' inativada (a ficha continua guardada).', 'success');
       await recarregarMantendo();
-    } catch (e) { S.salvando = false; S.errF = (e && e.message) || 'Não gravou. Tente de novo.'; pintar(); }
+    } catch (e) { S.salvando = false; S.errF = (e && e.message) || 'Não gravou. Tente de novo.'; if (!rede(e)) F.uidSit = ''; pintar(); }
   }
   async function salvarEmp() {
     var E = S.emp; if (!E || S.salvandoE || !souAdm()) return;
@@ -136027,7 +136039,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
     } catch (e) {
       S.salvandoE = false; S.errE = (e && e.message) || 'Não gravou. Tente de novo.';
       if (/Outra pessoa mudou/.test(S.errE)) { S.emp = null; await recarregarMantendo(); S.errE = (e && e.message) || ''; pintar(); return; }
-      E.uid = uid(); pintar();
+      if (!rede(e)) E.uid = uid();
+      pintar();
     }
   }
   async function recarregarMantendo() { try { await carregar(); } catch (e) {} pintar(); }
