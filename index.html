@@ -6132,6 +6132,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   fila pelo cancelar com motivo de sempre. Janela Requisitar pecas do card: "tirada da compra por quem, quando e o motivo" e o
   botao Voltar para a compra. Peca de card encerrado vai para A rever (o SQL). Precisa do SQL COM_REQ_TIRAR (roda ANTES).
   Chave de volta: localStorage pcm_vNOVO630 = off.
+  PCM VNOVO630 (parte 2a) — 17/12/2026 — PEDIDOS DE COMPRA: CANCELAR NA LISTA E AVISO DO RASCUNHO PARADO (ProperCare-backlog#630 parte 2a).
+  Compras > Pedidos de compra: em cada pedido aberto (rascunho ou enviado) "Cancelar" e a caixa de marcar; marcados = "Cancelar os
+  marcados (n)". O motivo se escreve no balao da propria linha (3 atalhos so preenchem o texto); grava pelo cancelar com motivo de
+  sempre, um por vez; "Nao, voltar" e Esc nao gravam. Inicio > Caixa de entrada, grupo Compras: rascunho parado ha mais de 30 dias
+  vira o cartao "Cancelar ou enviar?" (so aviso), que abre a lista so com eles. Sem SQL novo. Chave de volta: localStorage pcm_vNOVO630 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V444)</title>
 <meta name="app-build" content="PCM_V444" data-date="2026-12-17">
@@ -136540,6 +136545,228 @@ tr.x596c-aberta>td{background:#FCFCFD}
 })();
 </script>
 <!-- ████ FIM PCM V443 ████ -->
+<!-- ████ INICIO PCM VNOVO630 · 🛒 PEDIDOS DE COMPRA: ✕ CANCELAR NA LINHA E EM LOTE, COM O MOTIVO; RASCUNHO PARADO HÁ +30 DIAS NA CAIXA (ProperCare-backlog#630 parte 2a) ████ -->
+<style>
+.p630-ck{margin:0 6px 0 0;vertical-align:middle;width:16px;height:16px;cursor:pointer}
+.p630-bt{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 9px;margin-top:4px;border:1px solid #D0D5DD;border-radius:8px;background:#fff;color:#B42318;font:600 12px var(--font-sans,Inter,system-ui,sans-serif);cursor:pointer}
+.p630-bt:hover,.p630-bt:focus-visible{background:#FEF3F2;border-color:#FDA29B;outline:none}
+.p630-bt.pri{background:#B42318;border-color:#B42318;color:#fff;min-height:32px;padding:0 12px;font-size:13px}
+.p630-bt.pri[disabled]{opacity:.6;cursor:wait}
+.p630-bt.neu{color:#344054;min-height:32px;padding:0 12px;font-size:13px}
+.p630-bt.neu:hover,.p630-bt.neu:focus-visible{background:#F9FAFB;border-color:#98A2B3}
+.p630-lote{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;padding:7px 10px;border:1px solid #D0D5DD;border-radius:10px;background:#F9FAFB;font-size:13px;color:#344054}
+.p630-bal{margin:6px 0;padding:10px 12px;border:1px solid #FDA29B;border-radius:10px;background:#FFFBFA;max-width:640px;cursor:default}
+.p630-bal h5{margin:0 0 6px;font-size:14px;color:#1D2939}
+.p630-bal label{display:block;font-size:12.5px;color:#475467;margin:4px 0}
+.p630-in{width:100%;box-sizing:border-box;border:1px solid #D0D5DD;border-radius:8px;padding:6px 10px;font-size:14px;min-height:34px}
+.p630-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
+.p630-chip{border:1px solid #D0D5DD;background:#fff;border-radius:999px;padding:4px 11px;font:13px var(--font-sans,Inter,system-ui,sans-serif);cursor:pointer;min-height:30px;color:#344054}
+.p630-chip:hover,.p630-chip:focus-visible{background:#F2F4F7;outline:none}
+.p630-lin{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.p630-err{margin-top:6px;color:#B42318;font-size:12.5px}
+.p630-velho{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:#FFFAEB;border:1px solid #FEDF89;color:#93370D;font-size:11.5px;white-space:nowrap}
+</style>
+<script>
+/* PCM VNOVO630 — 17/12/2026 — ProperCare-backlog#630 parte 2a (Compras › 🛒 Pedidos de compra; o Bruno em 17/12: "só cancelar e aviso").
+   · Na lista: "✕ Cancelar" em cada pedido aberto (rascunho ou enviado) e a caixa de marcar; marcados ⇒ faixa "✕ Cancelar os marcados (n)".
+     O motivo se escreve no balão da própria linha (ou da faixa), com 3 atalhos que só preenchem o texto; sem janela do navegador (geral 4.1).
+     Grava pelo cancelar com motivo de sempre (com_pedido_acao, ação cancelar: o banco confere estado e motivo e escreve a trilha); em lote,
+     um por vez e o mesmo motivo. "Não, voltar" e Esc fecham sem gravar. Sai da vista padrão (rascunho + enviado) na releitura.
+     Pode passar ao CONFIRMA_V1 (ProperCare-backlog#680) quando ele estiver na main.
+   · Início › Caixa de entrada (grupo Compras): rascunho parado há mais de 30 dias (pela data de criação) vira o cartão "cancelar ou enviar?",
+     que abre a lista só com eles. É aviso: nada se cancela sozinho. +1 leitura ao abrir o Início, só para quem vê os Pedidos de compra.
+   Nenhuma linha antiga muda: embrulha _v238TabPintar, _v218Carregar e _v218Cards (no fim do body). Chave de volta: localStorage pcm_vNOVO630 = off. */
+(function () {
+  'use strict';
+  if (window.P630B) return;
+  var X = window.P630B = { orig: {}, sel: {}, bal: null, gravando: false, velhos: null, velhosEm: 0, voo: null, soVelhos: false };
+  var DIAS = 30, MOT = ['Já comprado por fora', 'Não precisa mais', 'Pedido repetido'];
+  function off() { try { return localStorage.getItem('pcm_vNOVO630') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function E(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function aberto(est) { return est === 'rascunho' || est === 'enviado'; }
+  function dias(v) { var t = Date.parse(v || ''); return isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : -1; }
+  function velho(x) { return x && x.estado === 'rascunho' && dias(x.criado_em) > DIAS; }
+  function naAba() { try { return typeof _v238NaAba === 'function' && _v238NaAba(); } catch (e) { return false; } }
+  function lista() { try { return (V238.tab.dados && V238.tab.dados.itens) || []; } catch (e) { return []; } }
+  function doId(id) { return lista().filter(function (x) { return x.id === id; })[0] || null; }
+  function marcados() { return lista().filter(function (x) { return aberto(x.estado) && X.sel[x.id]; }); }
+  function repintar() { try { if (naAba()) _v238TabPintar(); } catch (e) {} }
+  function pode() {   /* quem vê 🛒 Pedidos de compra (o botão do menu antigo do V330 decide, como no V337); o banco confere de novo */
+    var b = document.querySelector('.nav-groups .nav-item[data-view="v330Pedidos"]');
+    if (b) return !b.hidden && !(b.style && b.style.display === 'none');
+    try { return !!(window.V324 && V324.ini && V324.ini.comprador); } catch (e) { return false; }
+  }
+
+  // ═══ 1 · A LISTA: a caixa de marcar e o ✕ em cada aberto; a faixa dos marcados; o balão do motivo ═══════════════
+  function balHtml(b, its) {
+    var n = its.length;
+    return '<div class="p630-bal" data-p630bal="1"><h5>✕ Cancelar ' + (n === 1 ? 'o pedido ' + E(its[0].id) : n + ' pedidos') + '?</h5>' +
+      (n > 1 ? '<div class="v238-sub">' + its.slice(0, 8).map(function (x) { return E(x.id) + ' (' + E(T(x.fornecedor).slice(0, 30)) + ')'; }).join(' · ') + (n > 8 ? ' e mais ' + (n - 8) : '') + '</div>' : '') +
+      '<label for="p630Mot">Por quê? Fica no pedido e na oportunidade, com o seu nome. As peças voltam a ficar livres para outro pedido.</label>' +
+      '<div class="p630-chips">' + MOT.map(function (m) { return '<button type="button" class="p630-chip" data-p630="mot" data-k="' + E(m) + '">' + E(m) + '</button>'; }).join('') + '</div>' +
+      '<input id="p630Mot" class="p630-in" data-p630i="mot" maxlength="300" value="' + E(b.mot || '') + '" placeholder="escreva o motivo"' +
+      ' autocomplete="off" name="p630_mot_nofill" data-lpignore="true" data-1p-ignore>' +
+      (b.err ? '<div class="p630-err" role="alert">' + E(b.err) + '</div>' : '') +
+      '<div class="p630-lin"><button type="button" class="p630-bt pri" data-p630="ok" data-pw-off="1"' + (b.indo ? ' disabled data-pcm-enviando="1"' : '') + '>' +
+      (b.indo ? '⏳ Cancelando…' : '✕ Cancelar ' + (n === 1 ? 'o pedido' : 'os ' + n)) + '</button>' +
+      '<button type="button" class="p630-bt neu" data-p630="nao">Não, voltar</button></div></div>';
+  }
+  function depois() {
+    if (off() || !naAba()) return;
+    var el = document.getElementById('viewComercial'), tb = el && el.querySelector('#v238Lista'); if (!tb) return;
+    var its = lista(), vis = {}, b = X.bal;
+    its.forEach(function (x) { vis[x.id] = x; });
+    Object.keys(X.sel).forEach(function (id) { if (!vis[id] || !aberto(vis[id].estado)) delete X.sel[id]; });
+    if (b && b.um && !(vis[b.id] && aberto(vis[b.id].estado))) X.bal = b = null;
+    var nVelhos = 0, vistos = 0;
+    tb.querySelectorAll('tr[data-v238="tabPed"]').forEach(function (tr) {
+      var id = tr.getAttribute('data-id'), x = vis[id], td = tr.children[0]; if (!x || !td || td.querySelector('[data-p630]')) return;
+      if (velho(x)) { nVelhos++; var ts = tr.children[1]; if (ts) ts.insertAdjacentHTML('beforeend', '<span class="p630-velho" title="Rascunho criado há ' + dias(x.criado_em) + ' dias">⏳ ' + dias(x.criado_em) + ' dias</span>'); }
+      if (X.soVelhos && !velho(x)) { tr.hidden = true; var dt = tr.nextElementSibling; if (dt && dt.classList.contains('v238-det')) dt.hidden = true; return; }
+      if (!tr.hidden) vistos++;
+      if (!aberto(x.estado)) return;
+      td.insertAdjacentHTML('afterbegin', '<input type="checkbox" class="p630-ck" data-p630="sel" data-id="' + E(id) + '"' + (X.sel[id] ? ' checked' : '') + ' aria-label="Marcar ' + E(id) + '">');
+      td.insertAdjacentHTML('beforeend', '<div><button type="button" class="p630-bt" data-p630="abrir" data-id="' + E(id) + '" title="Cancelar este pedido (com o motivo)">✕ Cancelar</button></div>');
+      if (b && b.um && b.id === id) {
+        var ap = tr.nextElementSibling && tr.nextElementSibling.classList.contains('v238-det') ? tr.nextElementSibling : tr;
+        ap.insertAdjacentHTML('afterend', '<tr class="p630-trbal"><td colspan="10">' + balHtml(b, [x]) + '</td></tr>');
+      }
+    });
+    var marc = marcados(), abertos = its.filter(function (x) { return aberto(x.estado) && !(X.soVelhos && !velho(x)); });
+    if (b && !b.um && !marc.length) X.bal = b = null;
+    var h = '';
+    if (X.soVelhos) h += '<div class="p630-lote" data-p630lote="velhos">⏳ Só os rascunhos parados há mais de ' + DIAS + ' dias (' + vistos + '): cancele ou envie cada um.' +
+      ' <button type="button" class="p630-bt neu" data-p630="todos">Mostrar todos</button></div>';
+    if (abertos.length) {
+      h += '<div class="p630-lote" data-p630lote="1">' + (marc.length ? '<b>' + marc.length + ' marcado' + (marc.length > 1 ? 's' : '') + '</b>' : 'Marque os pedidos para cancelar vários de uma vez') +
+        ' <button type="button" class="p630-bt neu" data-p630="marcarTodos">' + (marc.length === abertos.length ? 'Desmarcar todos' : 'Marcar os ' + abertos.length + ' abertos') + '</button>' +
+        (marc.length ? '<button type="button" class="p630-bt" data-p630="abrirLote">✕ Cancelar os marcados (' + marc.length + ')</button>' : '') + '</div>';
+      if (b && !b.um) h += balHtml(b, marc);
+    }
+    var cx = tb.parentNode; if (h && cx) cx.insertAdjacentHTML('beforebegin', '<div data-p630topo="1">' + h + '</div>');
+    if (b && b.foco) { b.foco = false; var f = document.getElementById('p630Mot'); if (f) try { f.focus({ preventScroll: true }); var n = f.value.length; f.setSelectionRange(n, n); } catch (e) {} }
+  }
+  async function cancelar() {
+    var b = X.bal; if (!b || X.gravando) return;
+    var its = b.um ? [doId(b.id)].filter(Boolean) : marcados();
+    if (!its.length) { X.bal = null; return repintar(); }
+    var mot = T(b.mot);
+    if (mot.length < 3) { b.err = 'Escreva o motivo (3 letras ou mais).'; b.foco = true; return repintar(); }
+    X.gravando = true; b.indo = true; b.err = ''; repintar();
+    var ok = [], falhou = [];
+    for (var i = 0; i < its.length; i++) {
+      try { await _v200Rpc('com_pedido_acao', { p_id: its[i].id, p_acao: 'cancelar', p_motivo: mot }, true); ok.push(its[i].id); }
+      catch (e) { falhou.push(its[i].id + ': ' + T((e && e.message) || e).replace(/^Compras:\s*/, '')); }
+    }
+    X.gravando = false; X.bal = null;
+    ok.forEach(function (id) { delete X.sel[id]; });
+    var Tb = V238.tab;
+    Tb.msg = falhou.length ? { erro: true, txt: (ok.length ? '✕ ' + ok.length + ' cancelado(s). ' : '') + 'Não cancelou ' + falhou.length + ': ' + E(falhou.join(' · ')) }
+                           : { txt: '✕ ' + (ok.length === 1 ? 'Pedido ' + E(ok[0]) + ' cancelado' : ok.length + ' pedidos cancelados') + ' — o motivo ficou no pedido e as peças ficaram livres.' };
+    if (ok.indexOf(Tb.aberto) >= 0) { Tb.aberto = ''; Tb.det = null; }
+    try { V238.res = {}; } catch (e) {}
+    try { if (window.V324) V324.iniEm = 0; } catch (e) {}
+    X.velhosEm = 0;
+    await _v238TabCarregar();
+  }
+
+  // ═══ 2 · INÍCIO › Caixa de entrada (grupo Compras): o rascunho parado há mais de 30 dias ═══════════════════════
+  function lerVelhos() {
+    if (off() || !pode()) return Promise.resolve(null);
+    if (X.voo) return X.voo;
+    if (X.velhos && Date.now() - X.velhosEm < 60000) return Promise.resolve(X.velhos);
+    X.voo = _v200Rpc('com_pedidos', { p_filtro: { estados: ['rascunho'], limite: 1000 } }, false)
+      .then(function (r) { X.velhos = ((r && r.itens) || []).filter(velho); X.velhosEm = Date.now(); return X.velhos; },
+            function (e) { X.velhosEm = Date.now(); try { console.warn('[630b] rascunhos:', e); } catch (x) {} return null; })
+      .then(function (x) { X.voo = null; return x; });
+    return X.voo;
+  }
+  function cartao(vs) {
+    var n = vs.length;
+    return '<div class="v218-cab"><span class="v218-tp">Compras</span><span>⏳ ' + n + ' rascunho' + (n > 1 ? 's' : '') + ' de pedido parado' + (n > 1 ? 's' : '') + ' há mais de ' + DIAS + ' dias</span></div>' +
+      '<div class="v218-tit">Cancelar ou enviar?</div>' +
+      '<div class="v218-sub">' + vs.slice(0, 4).map(function (x) { return E(x.id) + ' · ' + E(T(x.fornecedor).slice(0, 30)) + ' · ' + dias(x.criado_em) + ' dias'; }).join('<br>') + (n > 4 ? '<br>e mais ' + (n - 4) : '') + '</div>' +
+      '<div class="v218-acoes" data-p630ini="1"><button type="button" class="btn btn-primary btn-sm" data-p630="iniVer">🛒 Ver os rascunhos parados</button></div>';
+  }
+  function pintarCaixa() { try { if ((typeof currentView === 'undefined' || currentView === 'inicio') && typeof _v218Pintar === 'function') _v218Pintar(); } catch (e) {} }
+  function irVelhos() {
+    try { var Tb = V238.tab; Tb.estados = ['rascunho']; Tb.q = ''; Tb.dados = null; Tb.aberto = ''; Tb.det = null; Tb.msg = null; } catch (e) {}
+    X.soVelhos = true; X.sel = {}; X.bal = null;
+    try { if (window.V330 && V330.visivel && V330.visivel('v330Pedidos')) { showView('v330Pedidos'); return; } } catch (e) {}
+    try { showView('comercial'); _v200.aba = 'compras'; _v238TabPintar(); } catch (e) {}
+  }
+
+  // ═══ 3 · EMBRULHOS (este bloco é o último do body) ═══════════════════════════════════════════════════════════
+  if (typeof _v238TabPintar === 'function') {
+    X.orig.tabPintar = _v238TabPintar;
+    // ⚠ SOBRESCREVE _v238TabPintar
+    _v238TabPintar = function () {
+      var r = X.orig.tabPintar.apply(this, arguments);
+      try { depois(); } catch (e) { console.warn('[630b] lista:', e); }
+      return r;
+    };
+  }
+  if (typeof _v218Cards === 'function') {
+    X.orig.cards = _v218Cards;
+    // ⚠ SOBRESCREVE _v218Cards
+    _v218Cards = function () {
+      var out = X.orig.cards.apply(this, arguments);
+      try {
+        var vs = X.velhos;
+        if (!off() && !X.voo && Date.now() - X.velhosEm > 60000 && pode()) lerVelhos().then(function (x) { if (x && x.length) pintarCaixa(); });   /* a Caixa já estava lida antes deste bloco */
+        if (!off() && Array.isArray(out) && vs && vs.length && pode()) {
+          out.push({ k: 'p630v:' + vs.length, g: 'req', ordem: 1.66, t: 0, html: cartao(vs) });
+          out.sort(function (a, b) { return a.ordem - b.ordem || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0); });
+        }
+      } catch (e) {}
+      return out;
+    };
+  }
+  if (typeof _v218Carregar === 'function') {
+    X.orig.carregar = _v218Carregar;
+    // ⚠ SOBRESCREVE _v218Carregar
+    _v218Carregar = async function () {
+      var p = lerVelhos();
+      var r = await X.orig.carregar.apply(this, arguments);
+      try { p.then(function (x) { if (x && x.length) pintarCaixa(); }); } catch (e) {}
+      return r;
+    };
+  }
+
+  // ═══ 4 · OS CLIQUES (na janela, em captura: a linha do pedido abre o pedido — o clique aqui não chega a ela) ═════
+  window.addEventListener('click', async function (ev) {
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-p630], [data-p630bal]'); if (!t) return;
+    ev.stopPropagation();
+    var a = t.getAttribute('data-p630'); if (!a) return;   /* dentro do balão, fora dos botões: não abre o pedido */
+    if (a === 'sel') { X.sel[t.getAttribute('data-id')] = !!t.checked; if (!t.checked) delete X.sel[t.getAttribute('data-id')]; if (X.bal && !X.bal.um) X.bal.err = ''; return repintar(); }
+    ev.preventDefault();
+    if (t.disabled || X.gravando && a !== 'mot') return;
+    if (a === 'abrir') { X.bal = { um: true, id: t.getAttribute('data-id'), mot: '', err: '', foco: true }; return repintar(); }
+    if (a === 'abrirLote') { X.bal = { um: false, mot: '', err: '', foco: true }; return repintar(); }
+    if (a === 'marcarTodos') {
+      var abs = lista().filter(function (x) { return aberto(x.estado) && !(X.soVelhos && !velho(x)); }), todos = abs.every(function (x) { return X.sel[x.id]; });
+      X.sel = {}; if (!todos) abs.forEach(function (x) { X.sel[x.id] = true; }); return repintar();
+    }
+    if (a === 'mot') { if (X.bal && !X.gravando) { X.bal.mot = t.getAttribute('data-k'); X.bal.err = ''; X.bal.foco = true; repintar(); } return; }
+    if (a === 'nao') { X.bal = null; return repintar(); }
+    if (a === 'ok') return void await cancelar();
+    if (a === 'todos') { X.soVelhos = false; try { V238.tab.estados = ['rascunho', 'enviado']; } catch (e) {} return void await _v238TabCarregar(); }
+    if (a === 'iniVer') return irVelhos();
+  }, true);
+  document.addEventListener('input', function (ev) { var t = ev.target; if (t && t.getAttribute && t.getAttribute('data-p630i') === 'mot' && X.bal) { X.bal.mot = t.value; X.bal.err = ''; } }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || !X.bal || X.gravando) return;
+    if (!naAba()) return;
+    var t = ev.target; if (t && t.closest && t.closest('input, textarea, select') && !t.closest('[data-p630bal]')) return;
+    ev.preventDefault(); ev.stopPropagation(); X.bal = null; repintar();
+  }, true);
+  /* a lista padrão volta quando se troca o filtro à mão (o "só os parados" é do cartão da Caixa) */
+  document.addEventListener('click', function (ev) { var t = ev.target && ev.target.closest && ev.target.closest('[data-v238="tabEst"]'); if (t) X.soVelhos = false; }, true);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO630 ████ -->
 
 </body>
 </html>
