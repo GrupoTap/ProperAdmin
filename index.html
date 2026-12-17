@@ -6133,6 +6133,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Proper para entregar (tipos da frota) com Quem paga e, em Mais detalhes, horario e duracao. Cancelar volta para a tela de origem;
   o rascunho de outra Nova OS fica guardado (Voltar a ela). Editar OS, Chamado do Portal e o celular seguem como antes. Sem SQL e
   sem GAS. Chave de volta: localStorage pcm_v446 = off.
+  PCM VNOVO682 — 17/12/2026 — REQUISITAR PECAS COM RASCUNHO QUE NAO SE PERDE E A SAIDA DA OFICINA COM O QUE FALTA NO TOPO
+  (ProperCare-backlog#682 parte 2a; decisoes #674-D8 e #674-D9). Requisitar pecas (V324): pecas marcadas, quantidades, data,
+  urgente e recado ficam neste computador por 7 dias, por pessoa e por oportunidade (Rascunho salvo / recuperado / Descartar);
+  o X fecha e guarda; Esc e o fundo nao fecham a janela preenchida; quantidade fora do aprovado: o botao diz o que falta.
+  Saida da oficina (V357): no topo a lista do que falta (concluir a OS, maquina montada, cobranca do diagnostico), cada item com
+  o seu botao; abrir a OS dali volta a Saida ao fechar; o botao final diz o que falta. Sem SQL e sem GAS.
+  Linhas antigas alteradas: nenhuma (1 linha acrescentada no V324 e 2 no V357). Chave de volta: localStorage pcm_vNOVO682b = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V446)</title>
 <meta name="app-build" content="PCM_V446" data-date="2026-12-17">
@@ -104322,6 +104329,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     var h = '<div class="v324-jcab"><h3>📥 Requisitar peças · ' + E(J.card) + (c.cliente ? ' · ' + E(c.cliente) : '') +
       '<small>' + E(c.titulo || '') + (c.dono ? ' · vendedor ' + E(c.dono) : '') + '</small></h3>' +
       '<button type="button" class="v324-x" data-v324="jFechar" aria-label="Fechar" title="Fechar (Esc)">✕</button></div>';
+    if (window.VNOVO682) h += VNOVO682.reqFaixa(J);   /* PCM VNOVO682 (#682 parte 2a): o rascunho volta antes das linhas e a faixa */
     if (J.ui.conf) h += '<div class="v324-aviso">Você mexeu nesta requisição e não enviou. <button type="button" class="v324-bt mini" data-v324="jDescartar">Fechar mesmo assim</button> <button type="button" class="v324-bt mini pri" data-v324="jVoltar">Continuar aqui</button></div>';
     if (J.msg) h += '<div class="v324-msg ' + (J.msg.erro ? 'erro' : 'ok') + '">' + J.msg.txt + '</div>';
     if (J.carregando && !d) { jan.innerHTML = h + '<div class="v324-esq"></div><div class="v324-esq"></div>'; return; }
@@ -116246,6 +116254,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
       '" autocomplete="off" name="v357_levou_nofill" data-lpignore="true" data-1p-ignore></div>' +
       '<div class="v357-lin"><input class="v357-campo" data-v357-campo="obs" placeholder="Observação (opcional)" maxlength="300" value="' + E(V357.ui.obs || '') +
       '" autocomplete="off" name="v357_obs_nofill" data-lpignore="true" data-1p-ignore></div>';
+    var f682 = window.VNOVO682 ? VNOVO682.saidaBotao(d) : ''; if (f682) return h + f682 + '</section>';   /* PCM VNOVO682 (#682 parte 2a): o botão diz o que falta */
     if (V357.ui.confirmar) {
       h += '<div class="v357-conf" role="alert">A máquina sai da oficina e some do quadro. Confirma a saída (' + E(MODO[V357.ui.modo]) + ')?' +
         '<div class="v357-lin"><button type="button" class="v357-b pri" data-v357="confirmar-saida">🚚 Confirmar a saída</button><button type="button" class="v357-b" data-v357="voltar-saida">Voltar</button></div></div>';
@@ -116272,6 +116281,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
       if (V357.erro) h += '<div class="v357-faixa" role="alert">' + E(V357.erro) + '</div>';            // uma faixa só: o erro da última gravação vence
       else if (d.bloqueio) h += '<div class="v357-faixa">🔒 O Financeiro segura a saída deste cliente até a nota fiscal' + (d.bloqueio.motivo ? ': ' + E(d.bloqueio.motivo) : '') + '.</div>';
       var saiu = !!(d.feito && d.feito.saida), est = d.estacao == null ? null : N(d.estacao);
+      if (window.VNOVO682) h += VNOVO682.saidaFalta(d);   /* PCM VNOVO682 (#682 parte 2a): o que falta para a saída, no topo */
       if (saiu) h += secSaida(d) + secFicha(d);
       else if (est === null) h += '<div class="v357-faixa amar">Esta OS não está no Quadro da Oficina (a máquina já saiu?).</div>' + secFicha(d);
       else if (est !== 9 && est !== 0) h += '<div class="v357-faixa amar">Esta máquina não está pronta para entrega (estação ' + E(d.estacao) + ').</div>' + secFicha(d);
@@ -136890,6 +136900,274 @@ tr.x596c-aberta>td{background:#FCFCFD}
 })();
 </script>
 <!-- ████ FIM PCM V446 ████ -->
+<!-- ████ INICIO PCM VNOVO682 · 📥 REQUISITAR PEÇAS COM RASCUNHO QUE NÃO SE PERDE · 🚚 SAÍDA DA OFICINA COM O QUE FALTA NO TOPO (ProperCare-backlog#682, parte 2a) ████ -->
+<style id="vn682bCss">
+/* PCM VNOVO682 (#682 parte 2a) — o rascunho da 📥 Requisitar peças e a lista do que falta na 🚚 Saída. Chave de volta: localStorage pcm_vNOVO682b = off. */
+.vn682b-rasc{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 10px;padding:6px 10px;border-radius:8px;background:#eef4ff;border:1px solid #c7d7fb;font-size:12.5px;color:#1e3a8a}
+.vn682b-rasc[hidden]{display:none}
+.vn682b-lk{all:unset;cursor:pointer;margin-left:auto;color:#175CD3;text-decoration:underline;font-size:12px}
+.vn682b-lk:focus-visible{outline:2px solid #EE7625;outline-offset:1px}
+.vn682b-salvo{font-size:11.5px;color:#667085}
+#v324Jan .v324-in.vn682b-ruim{border-color:#D92D20;background:#FEF3F2}
+.vn682s-lista{border-radius:10px;padding:10px 12px;margin:0 0 10px;background:#FFFAEB;border:1px solid #FEDF89;color:#7A4A00;font-size:13px}
+.vn682s-lista>b{display:block;margin:0 0 4px}
+.vn682s-it{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:6px 0 0;margin:6px 0 0;border-top:1px dashed #FEDF89}
+.vn682s-it>span{flex:1 1 160px;min-width:0}
+#v357Pan .vn682s-falta{white-space:normal;text-align:left}
+#v357Pan .vn682s-lista~[data-v357-sec="montada"] .v357-lin:has(>[data-v357="montada"]){display:none}
+@media (max-width:820px){.vn682b-lk{margin-left:0;min-height:40px;display:inline-flex;align-items:center}}
+</style>
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO682 — 17/12/2026 — ProperCare-backlog#682 parte 2a (R9 da frente #674: o requisito no começo e o digitado que não se perde;
+   decisões #674-D8 e #674-D9). Prefixo vn682b- / vn682s- / data-vnovo682r / data-vnovo682s.
+   1 · 📥 Requisitar peças (a janela do card, V324): o que foi marcado e digitado (peças, quantidades, "precisa até", ⚡ urgente e o
+       recado) fica neste computador por 7 dias, por pessoa e por oportunidade — o mesmo mecanismo da Oportunidade da OS (PCM V442):
+       "Rascunho salvo neste computador · 09:32", ao reabrir "Rascunho de 09:32 recuperado" e "Descartar o rascunho". O ✕ fecha e
+       guarda (sem o "Fechar mesmo assim"); Esc e o fundo, com a janela preenchida, dizem para usar o ✕. Enviar a Compras e "Não
+       precisa de peças" apagam o rascunho; o erro do banco nunca o limpa. Quantidade fora do aprovado: o campo fica vermelho e o botão
+       diz "Falta: corrigir a quantidade" (antes só no envio). A trava do aceite (V414) continua a mesma.
+   2 · 🚚 Saída da oficina (o painel V357): no topo, "Para registrar a saída, falta:" com cada item e o seu botão — concluir a OS
+       (🛠 Abrir a OS para concluir: ao fechar a OS, o painel volta aberto), marcar a máquina como montada (grava ali, a mesma rpc) e
+       decidir a cobrança do diagnóstico (leva ao campo do valor logo abaixo). O botão final diz "Falta: …" em vez de deixar o banco
+       recusar no fim. O 🔒 do Financeiro continua só como a faixa de sempre (regra de dinheiro: o banco decide).
+   Linhas antigas: nenhuma alterada — 1 linha acrescentada no pintarJ do V324 e 2 no V357 (pintar e secSaida), todas com VNOVO682.
+   Embrulha na hora de usar: R2A.fechar (a volta à Saída). Chamadas: nenhuma nova (a Saída relê pelo pc_oficina_saida_ler de sempre).
+   Sem SQL e sem GAS. Chave de volta: localStorage pcm_vNOVO682b = off.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO682) return;
+  var X = window.VNOVO682 = { versao: 'PCM_VNOVO682', volta: null };
+  function off() { try { return localStorage.getItem('pcm_vNOVO682b') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  try { var css0 = document.getElementById('vn682bCss'); if (css0) css0.disabled = off(); } catch (e) {}
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function aviso(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function hora(ms) {
+    var d = new Date(ms), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? h : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + h;
+  }
+
+  // ═══ 1 · 📥 REQUISITAR PEÇAS: o rascunho deste computador (7 dias, por pessoa e por oportunidade) ═══════════════════════════════
+  var RASC = 'vn682r_rasc:', RASC_MS = 7 * 864e5, tR = 0;
+  var SAIR = 'Você já preencheu esta janela — para sair, use o ✕ (o que foi digitado fica guardado neste computador).';
+  function eu() {
+    var s = window.PROPER_SESSION;
+    if (!s || !(s.id_tecnico || (s.tecnico && s.tecnico.id))) { try { s = JSON.parse(localStorage.getItem('proper_session') || 'null'); } catch (e) { s = null; } }
+    s = s || {}; return S((s.tecnico && s.tecnico.id) || s.id_tecnico || '');
+  }
+  function chave(card) { return RASC + (eu() || '-') + ':' + S(card); }
+  function lsLer(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function lsPor(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  (function () {   // rascunho com mais de 7 dias some na carga
+    try {
+      var velhos = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(RASC) === 0) { var r = lsLer(k); if (!r || !(Date.now() - Number(r.salvoEm || 0) < RASC_MS)) velhos.push(k); }
+      }
+      velhos.forEach(function (k) { lsPor(k, null); });
+    } catch (e) {}
+  })();
+  function V324J() { return window.V324 && V324.J; }
+  function aberta() { var o = document.getElementById('v324Ov'); return !!(o && !o.hidden); }
+  function travada() { try { return !!(window.V324 && typeof V324.travadoJ === 'function' && V324.travadoJ()); } catch (e) { return false; } }
+  // as linhas que a pessoa pode marcar são as que o V324 deixou em J.ui.marc (o prencher tira as que não estão livres): a régua é a dele
+  function assin(J) { return Object.keys((J.ui && J.ui.marc) || {}).sort().join('|'); }
+  function salvoTxt(st) { return st.falhou ? 'Não consegui guardar o rascunho neste computador' : st.em ? 'Rascunho salvo neste computador · ' + hora(st.em) : ''; }
+  function salvar(J) {
+    if (off() || !J || !J.r682 || !J.d || !J.ui || !J.ui.mexeu) return false;
+    var marc = {}, qtd = {};
+    Object.keys(J.ui.marc || {}).forEach(function (k) { marc[k] = !!J.ui.marc[k]; qtd[k] = S(J.ui.qtd[k]); });
+    var em = Date.now(), st = J.r682;
+    st.falhou = !lsPor(chave(J.card), { v: 1, salvoEm: em, assinatura: st.assin, marc: marc, qtd: qtd, pa: S(J.ui.pa), urg: !!J.ui.urg, rec: S(J.ui.rec) });
+    if (!st.falhou) st.em = em;          // "salvo" só quando gravou (o computador sem espaço não guarda: a tela diz)
+    var f = V324J() === J && document.querySelector('#v324Jan [data-vnovo682r="rasc"]');
+    if (f) { var sp = f.querySelector('.vn682b-salvo'); if (sp) sp.textContent = salvoTxt(st); else f.innerHTML = faixaMiolo(J); f.hidden = false; }
+    return !st.falhou;
+  }
+  function depois(J) { clearTimeout(tR); tR = setTimeout(function () { tR = 0; if (V324J() === J) salvar(J); }, 250); }
+  function agora(J) { if (tR) { clearTimeout(tR); tR = 0; } return salvar(J); }
+  function apagar(J) { if (tR) { clearTimeout(tR); tR = 0; } if (J && J.r682) { J.r682.em = 0; J.r682.rec = null; J.r682.falhou = false; } if (J) lsPor(chave(J.card), null); }
+  function recuperar(J) {
+    var k = chave(J.card), r = lsLer(k);
+    if (!r || typeof r !== 'object') return;
+    if (!(Date.now() - Number(r.salvoEm || 0) < RASC_MS)) { lsPor(k, null); return; }
+    var mudou = !!(r.assinatura && r.assinatura !== J.r682.assin);
+    Object.keys(r.marc || {}).forEach(function (id) {
+      if (id in J.ui.marc) { J.ui.marc[id] = !!r.marc[id]; if (r.qtd && r.qtd[id] != null) J.ui.qtd[id] = S(r.qtd[id]); }
+      else if (r.marc[id]) mudou = true;      // a peça marcada já foi requisitada (ou saiu da proposta): não volta
+    });
+    if (r.pa) J.ui.pa = S(r.pa);
+    J.ui.urg = !!r.urg; J.ui.rec = S(r.rec);
+    J.ui.mexeu = true; J.uid = null;
+    J.r682.rec = { em: Number(r.salvoEm), mudou: mudou }; J.r682.em = Number(r.salvoEm);
+  }
+  function faixaMiolo(J) {
+    var st = J.r682, bt = '<button type="button" class="vn682b-lk" data-vnovo682r="descartar">Descartar o rascunho</button>';
+    if (st.rec) return '<span>↺ <b>Rascunho de ' + E(hora(st.rec.em)) + ' recuperado</b> — as peças marcadas, as quantidades, a data e o recado voltaram como estavam.' +
+      (st.rec.mudou ? ' <b>A requisição mudou desde então — confira.</b>' : '') + ' <span class="vn682b-salvo">' + E(salvoTxt(st)) + '</span></span>' + bt;
+    return '<span class="vn682b-salvo">' + E(salvoTxt(st)) + '</span>' + bt;
+  }
+  // chamado pelo pintarJ do V324 logo depois do cabeçalho: na 1ª pintura com as linhas, o rascunho volta ANTES das linhas serem desenhadas
+  X.reqFaixa = function (J) {
+    try {
+      if (off() || !J || !J.d || J.erro || !J.ui) return '';
+      if (!J.r682) { J.r682 = { assin: assin(J), em: 0, rec: null, falhou: false }; recuperar(J); }
+      if (!J.ui.mexeu && (J.r682.em || J.r682.rec)) apagar(J);   // enviado, "não precisa" ou descartado: o rascunho vai embora
+      Promise.resolve().then(function () { conferirEnvio(J); });   // o botão do envio já estará na tela
+      var st = J.r682, tem = J.ui.mexeu && (st.rec || st.em || st.falhou);
+      return '<div class="vn682b-rasc" role="status" data-vnovo682r="rasc"' + (tem ? '>' + faixaMiolo(J) : ' hidden>') + '</div>';
+    } catch (e) { try { console.warn('[VNOVO682] faixa', e); } catch (x) {} return ''; }
+  };
+  // a quantidade é conferida enquanto se digita (a mesma conta do envio do V324: maior que zero e até a aprovada)
+  function conferirEnvio(J) {
+    if (off() || V324J() !== J || !J.d) return;
+    var jan = document.getElementById('v324Jan'), bt = jan && jan.querySelector('[data-v324="jEnviar"]');
+    if (!bt || bt.getAttribute('data-pcm-enviando')) return;
+    var ruins = [], numBr = window.V324 && V324.numBr;
+    ((J.d && J.d.linhas) || []).forEach(function (l) {
+      if (!(l.id in J.ui.marc)) return;
+      var q = numBr ? numBr(J.ui.qtd[l.id]) : Number(S(J.ui.qtd[l.id]).replace(',', '.'));
+      var ruim = !!J.ui.marc[l.id] && (!(q > 0) || q > Number(l.qtd));
+      var f = null;
+      Array.prototype.some.call(jan.querySelectorAll('[data-v324c="qtd"]'), function (x) { if (x.getAttribute('data-id') === S(l.id)) { f = x; return true; } return false; });
+      if (f) { f.classList.toggle('vn682b-ruim', ruim); if (ruim) f.setAttribute('aria-invalid', 'true'); else f.removeAttribute('aria-invalid'); }
+      if (ruim) ruins.push(S(l.descricao).slice(0, 40) + ' (de 0 a ' + S(l.qtd) + ')');
+    });
+    if (bt.getAttribute('data-vnovo682r-txt') == null) bt.setAttribute('data-vnovo682r-txt', bt.textContent);
+    if (ruins.length) {
+      bt.disabled = true; bt.setAttribute('data-vnovo682r', 'falta');
+      bt.textContent = 'Falta: corrigir a quantidade (' + ruins.length + (ruins.length === 1 ? ' peça)' : ' peças)'); bt.title = ruins.join(' · ').slice(0, 90);
+    } else if (bt.getAttribute('data-vnovo682r') === 'falta') {
+      bt.removeAttribute('data-vnovo682r'); bt.textContent = bt.getAttribute('data-vnovo682r-txt'); bt.removeAttribute('title'); bt.disabled = false;
+    }
+  }
+  X.conferirEnvio = function () { var J = V324J(); if (J) conferirEnvio(J); };
+  function descartar() {
+    var J = V324J(); if (!J || !J.d) return;
+    apagar(J);
+    // a janela volta ao pré-preenchido do banco (o mesmo abrir do V324, com as linhas já lidas e o modo do aceite)
+    try { V324.abrir(J.card, J.volta, { aceite: !!J.aceite, d: J.d }); } catch (e) { try { console.warn('[VNOVO682] descartar', e); } catch (x) {} }
+    aviso('Rascunho descartado.', 'info');
+  }
+  function digitou(ev) {
+    var t = ev.target; if (off() || !t || !t.closest || !t.closest('#v324Ov')) return;
+    var J = V324J(), k = t.getAttribute && t.getAttribute('data-v324c'); if (!J || !J.r682 || !k || k === 'cmot') return;
+    if (k === 'qtd' || k === 'marc') conferirEnvio(J);
+    depois(J);
+  }
+  document.addEventListener('input', digitou, true);    // depois dos ouvintes do V324 (registrados antes): o J.ui já mudou
+  document.addEventListener('change', digitou, true);
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('#v324Jan [data-vnovo682r="descartar"]'); if (!b || off()) return;
+    ev.preventDefault(); ev.stopPropagation(); descartar();
+  }, true);
+  // fechar: o ✕ guarda e fecha sem o "Fechar mesmo assim"; Esc e o fundo não fecham a janela preenchida (JANELA_V1). Na janela,
+  //   ANTES dos ouvintes do V324 (que estão no document). A janela do aceite (V414) segue a trava dela.
+  window.addEventListener('click', function (ev) {
+    if (off() || !aberta()) return;
+    var J = V324J(); if (!J || !J.r682) return;
+    if (tR) agora(J);
+    if (!J.ui.mexeu || travada()) return;
+    var t = ev.target, raiz = document.getElementById('v324Ov');
+    if (t && t.closest && t.closest('#v324Jan [data-v324="jFechar"]')) {
+      if (!agora(J)) return;                     // não deu para guardar: fica o "Você mexeu… Fechar mesmo assim" do V324
+      J.ui.mexeu = false; J.ui.conf = false;     // o V324 fecha sem perguntar: o que foi digitado está guardado
+      aviso('Rascunho salvo neste computador — ao reabrir, ele volta.', 'info');
+      return;
+    }
+    if (t === raiz) { ev.stopImmediatePropagation(); ev.preventDefault(); raiz.__fundo = false; agora(J); aviso(SAIR, 'info'); }
+  }, true);
+  window.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || off() || !aberta()) return;
+    var J = V324J(); if (!J || !J.r682 || J.cancelar || !J.ui.mexeu || travada()) return;
+    ev.stopImmediatePropagation(); ev.preventDefault(); agora(J); aviso(SAIR, 'info');
+  }, true);
+  window.addEventListener('pagehide', function () { var J = V324J(); if (J && tR) agora(J); });
+
+  // ═══ 2 · 🚚 SAÍDA DA OFICINA: o que falta, no topo, cada item com o seu botão ════════════════════════════════════════════════
+  //   A régua é a do pc_oficina_saida_registrar (OS concluída; na devolução, montada e a cobrança decidida em os_cobranca), lida dos
+  //   campos que o pc_oficina_saida_ler já devolve (os.status, feito.montada, cobranca.fonte) — o banco continua decidindo no fim.
+  function faltas(d) {
+    var r = [];
+    if (!d || !(d.pode && d.pode.escrever) || (d.feito && d.feito.saida)) return r;
+    var est = d.estacao == null ? null : Number(d.estacao);
+    if (est !== 9 && est !== 0) return r;
+    if (!(d.os && d.os.status === 'concluida')) r.push({ k: 'os', txt: '🛠 A OS ainda não foi concluída.', curto: 'concluir a OS',
+      bt: '<button type="button" class="v357-b" data-v357="os" data-vnovo682s="os" title="Ao fechar a OS, você volta a esta Saída">🛠 Abrir a OS para concluir</button>' });
+    if (est === 0 && !(d.feito && d.feito.montada)) r.push({ k: 'montada', txt: '🔧 A máquina ainda não foi marcada como montada.', curto: 'marcar a máquina como montada',
+      bt: '<button type="button" class="v357-b" data-v357="montada" data-vnovo682s="montada">🔧 Marcar como montada</button>' });
+    if (est === 0 && !(d.cobranca && d.cobranca.fonte === 'os')) r.push({ k: 'cobranca', txt: '💵 Falta decidir se o diagnóstico é cobrado.', curto: 'decidir a cobrança do diagnóstico',
+      bt: '<button type="button" class="v357-b" data-vnovo682s="cob">💵 Decidir a cobrança</button>' });
+    return r;
+  }
+  X.faltas = function (d) { return off() ? [] : faltas(d); };
+  X.saidaFalta = function (d) {
+    try {
+      if (off()) return '';
+      var it = faltas(d); if (!it.length) return '';
+      return '<section class="vn682s-lista" data-vnovo682s="lista" role="status"><b>Para registrar a saída, falta' + (it.length > 1 ? 'm ' + it.length : '') + ':</b>' +
+        it.map(function (x) { return '<div class="vn682s-it" data-vnovo682s-k="' + x.k + '"><span>' + E(x.txt) + '</span>' + x.bt + '</div>'; }).join('') + '</section>';
+    } catch (e) { try { console.warn('[VNOVO682] saída', e); } catch (x) {} return ''; }
+  };
+  // o botão final: com algo faltando (a OS concluída e ainda montagem/cobrança), diz o que falta em vez de deixar o banco recusar
+  X.saidaBotao = function (d) {
+    try {
+      if (off()) return '';
+      var it = faltas(d).filter(function (x) { return x.k !== 'os'; }); if (!it.length) return '';
+      return '<div class="v357-lin"><button type="button" class="v357-b pri vn682s-falta" data-vnovo682s="falta" disabled>Falta: ' + E(it.map(function (x) { return x.curto; }).join(' · ')) + '</button></div>';
+    } catch (e) { return ''; }
+  };
+  document.addEventListener('click', function (ev) {
+    if (off()) return;
+    var t = ev.target; if (!t || !t.closest) return;
+    var c = t.closest('#v357Pan [data-vnovo682s="cob"]');
+    if (c) {   // a decisão é a do painel (valor + Sim, cobrar / Não cobrar), logo abaixo: leva até lá
+      ev.preventDefault(); ev.stopPropagation();
+      var p = document.getElementById('v357Pan'), s = p && p.querySelector('[data-v357-sec="cobranca"]'), iv = p && p.querySelector('#v357Valor');
+      try { if (s) s.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+      try { if (iv) iv.focus({ preventScroll: true }); } catch (e) {}
+      return;
+    }
+    var o = t.closest('#v357Pan [data-v357="os"]');   // abrir a OS daqui: ao fechá-la, a Saída volta aberta
+    if (o && !o.disabled && window.V357 && V357.os) {
+      instalarVolta();
+      X.volta = { os: S(V357.os), num: S((V357.d && V357.d.os && V357.d.os.numero) || V357.num || ''), em: Date.now(),
+                  view: typeof currentView !== 'undefined' ? S(currentView) : '' };
+    }
+  }, true);
+  function voltar(v) {
+    var feito = false;
+    function ir() {
+      if (feito) return; feito = true; window.removeEventListener('popstate', pop);
+      if (off()) return;
+      try { if (v.view && typeof showView === 'function' && typeof currentView !== 'undefined' && currentView !== v.view) showView(v.view); } catch (e) {}
+      try { if (window.V357 && typeof V357.abrir === 'function') V357.abrir(v.os, v.num); } catch (e) { try { console.warn('[VNOVO682] volta', e); } catch (x) {} }
+    }
+    function pop() { setTimeout(ir, 60); }   // o fechar da OS volta o histórico: a Saída abre depois (o Voltar dela a fecharia)
+    window.addEventListener('popstate', pop); setTimeout(ir, 700);
+  }
+  function instalarVolta() {   // na hora de usar: o V446 (e quem vier) já embrulhou o R2A.fechar
+    var R = window.R2A; if (!R || typeof R.fechar !== 'function' || R.__vn682) return;
+    var orig = R.fechar;
+    // ⚠ SOBRESCREVE R2A.fechar
+    R.fechar = function () {
+      var pn = R.painel, v = X.volta;
+      var r = orig.apply(this, arguments);
+      if (v && pn && pn.tipo === 'os') {
+        X.volta = null;
+        if ((S(pn.id) === v.os || (v.num && S(pn.num) === v.num)) && Date.now() - v.em < 30 * 60000 && !off()) voltar(v);
+      }
+      return r;
+    };
+    R.__vn682 = true;
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO682 ████ -->
 
 </body>
 </html>
