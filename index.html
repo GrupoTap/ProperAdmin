@@ -6107,6 +6107,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Caixa de entrada: grupo OS sem oportunidade (a grade decide quem ve) com Ligar, Criar, Sem orcamento e Abrir a OS; pega as OS de
   antes. Administracao > Tipos de OS: a marca em cada tipo (so o administrador). Precisa do SQL OS_ORCAMENTO (roda ANTES).
   Chave de volta: localStorage pcm_v441 = off.
+  PCM VNOVO680 — 17/12/2026 — ADMINISTRACAO SEM JANELA DO NAVEGADOR: CONFIRMA_V1 (ProperCare-backlog#680, parte Administracao).
+  Sem SQL, sem GAS. As 37 janelas do navegador da Administracao (snapshots, backup, documentos, roteiros, usuarios, perfis,
+  tipos de OS, acessos do portal, ficha de rotores, demo, cache, importar, Mesa do ADM: preencher maquinas na oficina) saem:
+  pergunta num balao preso ao botao, com o botao que diz o que faz; apagar snapshot e inativar tipo de OS fazem na hora com
+  Desfazer por 5 s; o endereco da ficha de rotores abre num campo no balao; os avisos ficam na tela sem travar. Componente
+  generico CONFIRMA_V1 (pergunta, reversivel + feito, campo, aviso) para as outras areas. Chave de volta: localStorage
+  pcm_vNOVO680 = off (as janelas de antes).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V441)</title>
 <meta name="app-build" content="PCM_V441" data-date="2026-12-16">
@@ -9938,13 +9945,14 @@ function listSnapshots() {
 }
 
 // ── Restaura a partir de snapshot — exige confirmação, limpa estado residual ──
-function restoreFromSnapshot(label) {
+async function restoreFromSnapshot(label) {   // PCM VNOVO680: balão no botão (#680)
   const raw = localStorage.getItem(SNAPSHOT_PREFIX + label);
-  if (!raw) { alert('Snapshot não encontrado: ' + label); return false; }
+  if (!raw) { CONFIRMA_V1.aviso({ titulo: 'Snapshot não encontrado', texto: label, erro: true }); return false; }
   let payload;
-  try { payload = JSON.parse(raw); } catch(e) { alert('Snapshot corrompido.'); return false; }
+  try { payload = JSON.parse(raw); } catch(e) { CONFIRMA_V1.aviso({ titulo: 'Snapshot corrompido', texto: 'Não dá para restaurar este snapshot.', erro: true }); return false; }
   const ts = payload.timestamp ? new Date(payload.timestamp).toLocaleString('pt-BR') : '?';
-  if (!confirm('Restaurar snapshot "' + label + '" criado em ' + ts + '?\n\nIsso substituirá todos os dados atuais.')) return false;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Restaurar o snapshot "' + label + '"?', texto: 'Criado em ' + ts + '. Substitui todos os dados atuais.',
+      sim: 'Restaurar', perigo: true }))) return false;
   try {
     localStorage.setItem(DB_KEY, JSON.stringify(payload.data || {}));
     db = JSON.parse(localStorage.getItem(DB_KEY));
@@ -9962,11 +9970,16 @@ function restoreFromSnapshot(label) {
 }
 
 // ── Apaga um snapshot do localStorage ──
-function deleteSnapshot(label) {
-  if (!confirm('Apagar snapshot "' + label + '"? Esta ação não pode ser desfeita.')) return;
-  localStorage.removeItem(SNAPSHOT_PREFIX + label);
+async function deleteSnapshot(label) {   // PCM VNOVO680: apaga na hora e oferece Desfazer (#680)
+  if (!(await CONFIRMA_V1.reversivel({ titulo: 'Apagar o snapshot "' + label + '"?', sim: 'Apagar' }))) return;
+  const _k680 = SNAPSHOT_PREFIX + label, _v680 = localStorage.getItem(_k680);
+  localStorage.removeItem(_k680);
   if (currentView === 'config') renderConfigStats();
-  toast('Snapshot apagado.');
+  CONFIRMA_V1.feito({ texto: 'Snapshot apagado.', desfazer: function () {
+    if (_v680 != null) localStorage.setItem(_k680, _v680);
+    if (currentView === 'config') renderConfigStats();
+    toast('Snapshot de volta.', 'success');
+  } });
 }
 
 // ── Re-renderiza a view atual de forma segura (usado após restore/import) ──
@@ -12730,7 +12743,7 @@ async function auditCheckDeleted() {
 }
 
 async function auditCreateBackup() {
-  if (!confirm('Criar snapshot de backup de todas as abas no Google Sheets?\n\nIsso adiciona abas BAK_* à planilha.')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Criar backup de todas as abas?', texto: 'Adiciona abas BAK_* à planilha.', sim: 'Criar backup' }))) return;
   const el = document.getElementById('auditResult');
   if (!el) return;
   el.innerHTML = '<span style="color:var(--text2)">⏳ Criando backup...</span>';
@@ -13257,7 +13270,8 @@ window._v163RemoverDoc = async function (aid){
   const aviso = (it && _v163EhFotoDeMaquina(it))
     ? '\n\n⚠ Esta é uma FOTO DE CAMPO ligada a uma máquina: ela sai também da aba Fotos da máquina e do Catálogo.'
     : '';
-  if (!confirm('Remover "' + nome + '" da Gestão de Documentos?\n\nO arquivo CONTINUA no Drive — sai só das listas.' + aviso)) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Remover "' + nome + '" da lista?', texto: 'O arquivo continua no Drive — sai só das listas.' + aviso.replace(/^\n+⚠ /, ' '),
+      sim: 'Remover da lista', perigo: true }))) return;
   const r = await _v163Desativar([id]);
   if (!r.ok.length) { toast('Não consegui remover o documento.', 'error'); return; }
   _v163TirarDoCache(r.ok);
@@ -13279,23 +13293,20 @@ window._v163LimparOS = async function (chave, btn){
       (fotos.length === 1 ? 'ela' : 'elas') + ' depois.'
     : '';
   if (!docs.length) {
-    if (!confirm('Este grupo só tem ' + fotos.length + ' foto' + (fotos.length === 1 ? '' : 's') +
-                 ' de campo de máquina — nenhum documento da OS.\n\nRemover ' +
-                 (fotos.length === 1 ? 'essa foto' : 'essas fotos') + ' também da ficha da máquina e do Catálogo?' +
-                 '\n\nOs arquivos continuam no Drive.')) return;
+    if (!(await CONFIRMA_V1.pergunta({ ancora: btn, titulo: 'Remover ' + (fotos.length === 1 ? 'a foto' : 'as ' + fotos.length + ' fotos') + ' de campo?',
+        texto: 'Este grupo não tem documento da OS. ' + (fotos.length === 1 ? 'Ela sai' : 'Elas saem') + ' também da ficha da máquina e do Catálogo; os arquivos continuam no Drive.',
+        sim: 'Remover ' + (fotos.length === 1 ? 'a foto' : 'as fotos'), perigo: true }))) return;
     await _v163Lote(fotos, btn, 'foto');
     return;
   }
-  if (!confirm('Remover ' + docs.length + ' documento' + (docs.length === 1 ? '' : 's') +
-               ' de ' + g.rotulo + ' da Gestão de Documentos?' +
-               '\n\nOs arquivos CONTINUAM no Drive — saem só das listas.' +
-               '\n(Vale para o que está neste grupo com os filtros de agora.)' + linhaFotos)) return;
+  if (!(await CONFIRMA_V1.pergunta({ ancora: btn, titulo: 'Remover ' + docs.length + ' documento' + (docs.length === 1 ? '' : 's') + ' de ' + g.rotulo + ' da lista?',
+      texto: 'Os arquivos continuam no Drive — saem só das listas. Vale para o grupo com os filtros de agora.' + linhaFotos.replace(/^\n+⚠ /, ' '),
+      sim: 'Remover ' + docs.length + ' documento' + (docs.length === 1 ? '' : 's'), perigo: true }))) return;
   const okDocs = await _v163Lote(docs, btn, 'documento');
   if (!okDocs) return;
-  if (fotos.length && confirm('Pronto. Remover TAMBÉM ' + fotos.length +
-      (fotos.length === 1 ? ' foto de campo' : ' fotos de campo') + ' desta OS?' +
-      '\n\n' + (fotos.length === 1 ? 'Ela some' : 'Elas somem') +
-      ' da aba Fotos da máquina e do Catálogo por modelo. Os arquivos continuam no Drive.')) {
+  if (fotos.length && await CONFIRMA_V1.pergunta({ ancora: btn, titulo: 'Remover também ' + fotos.length + (fotos.length === 1 ? ' foto de campo' : ' fotos de campo') + ' desta OS?',
+      texto: (fotos.length === 1 ? 'Ela some' : 'Elas somem') + ' da aba Fotos da máquina e do Catálogo por modelo. Os arquivos continuam no Drive.',
+      sim: 'Remover ' + (fotos.length === 1 ? 'a foto' : 'as fotos'), nao: 'Deixar', perigo: true })) {
     await _v163Lote(fotos, btn, 'foto');
   }
 };
@@ -13919,15 +13930,21 @@ function _usuarioEstaDigitandoEm_(el) {
     // pendentes pede confirmação antes de descartar.
     if (view !== 'templates' && typeof currentView !== 'undefined' && currentView === 'templates'
         && _tplEditorDirty && document.getElementById('tplFasesContainer')) {
-      if (!confirm('Há alterações NÃO salvas no roteiro.\n\nSair sem salvar? As alterações serão perdidas.\n\n(Cancele e clique em "Salvar roteiro" para gravar.)')) return undefined;
-      _tplEditorDirty = false;
+      const _a680 = arguments;   // PCM VNOVO680: balão no item do menu; confirmado, refaz o mesmo showView (#680)
+      CONFIRMA_V1.pergunta({ titulo: 'Sair sem salvar o roteiro?', texto: 'As alterações que você fez se perdem. Para gravar, use "Salvar roteiro".',
+        sim: 'Sair sem salvar', nao: 'Continuar editando', perigo: true })
+        .then(function (ok) { if (!ok) return; _tplEditorDirty = false; window.showView.apply(window, _a680); });
+      return undefined;
     }
     // V182 (MENU) — clicar "Templates" no menu ESTANDO no editor repinta a lista
     // por cima dele. A trava de cima só olhava as OUTRAS telas.
     if (view === 'templates' && typeof currentView !== 'undefined' && currentView === 'templates'
         && _tplEditorDirty && document.getElementById('tplFasesContainer')) {
-      if (!confirm('Há alterações NÃO salvas no roteiro.\n\nVoltar para a lista sem salvar? As alterações serão perdidas.\n\n(Cancele e clique em "Salvar roteiro" para gravar.)')) return undefined;
-      _tplEditorDirty = false;
+      const _a680 = arguments;
+      CONFIRMA_V1.pergunta({ titulo: 'Voltar para a lista sem salvar?', texto: 'As alterações que você fez no roteiro se perdem. Para gravar, use "Salvar roteiro".',
+        sim: 'Voltar sem salvar', nao: 'Continuar editando', perigo: true })
+        .then(function (ok) { if (!ok) return; _tplEditorDirty = false; window.showView.apply(window, _a680); });
+      return undefined;
     }
     // V216 — um erro DENTRO da tela (ex.: o catálogo de 30/09) saía daqui antes de atualizar menu e trilha: a tela
     //   nova aparecia com "PCM / <tela anterior>". Guarda o erro, termina o serviço e relança no fim.
@@ -17086,8 +17103,9 @@ function _v126ConfirmarInativarMaquina(){
   if(id) deleteMachine(id, true);
 }
 
-function hardDeleteTestRecord(sheetName, id, label) {
-  if(!confirm('ATENÇÃO: excluir permanentemente este registro de TESTE?\n\n"' + label + '"\n\nEsta ação não pode ser desfeita.')) return;
+async function hardDeleteTestRecord(sheetName, id, label) {   // PCM VNOVO680 (#680)
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Excluir de vez este registro de teste?', texto: '"' + label + '" — não dá para desfazer.',
+      sim: 'Excluir de vez', perigo: true }))) return;
   _pcmEscritaOtimista_(syncToGS('hardDeleteTestRecord', { sheetName, id }), 'Exclusão do registro de teste');
   toast('Registro de teste excluído permanentemente', 'warning');
 }
@@ -18576,9 +18594,10 @@ function abrirFichaRotores(machineId){
   window.open(fichaBaseUrl + '?' + params.toString(), '_blank');
 }
 
-function configurarFichaUrl(){
+async function configurarFichaUrl(){   // PCM VNOVO680: o campo abre no balão (#680)
   const current = localStorage.getItem('proper_ficha_url') || '';
-  const novo = prompt('URL da Ficha de Rotores (proper_ficha_rotores_v8.html):', current);
+  const novo = await CONFIRMA_V1.campo({ titulo: 'Endereço da Ficha de Rotores', texto: 'O link da página proper_ficha_rotores_v8.html.',
+    valor: current, dica: 'https://…/proper_ficha_rotores_v8.html', sim: 'Salvar endereço' });
   if(novo !== null){
     localStorage.setItem('proper_ficha_url', novo.trim());
     toast('URL da ficha salva','success');
@@ -19891,7 +19910,7 @@ async function seedDemoData(){
     db.machines.some(m=>m.id===DEMO_MACHINE_ID);
 
   if(demoExists){
-    const ok=confirm('O conjunto demo já existe. Deseja sobrescrever apenas os dados demo?');
+    const ok=await CONFIRMA_V1.pergunta({ titulo: 'Sobrescrever os dados demo?', texto: 'O conjunto demo já existe; só os dados demo são trocados.', sim: 'Sobrescrever demo' });
     if(!ok) return;
   }
 
@@ -20597,7 +20616,8 @@ async function syncCatalogFromGS(gsGet, preResult){
 // planilha (fonte da verdade), sem precisar mexer nas configurações do Chrome.
 // Resolve de forma controlada dados presos/contaminados no localStorage.
 async function resetLocalCacheAndSync(){
-  if(!confirm('Isto vai apagar o cache local deste computador e recarregar tudo da planilha (fonte da verdade).\n\nDados ainda não sincronizados neste PC serão perdidos. Continuar?')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Apagar o cache deste computador e recarregar?', texto: 'Tudo volta da planilha. Dados ainda não sincronizados neste computador se perdem.',
+      sim: 'Apagar e recarregar', perigo: true }))) return;
   try { localStorage.removeItem('proper_admin_v2'); } catch(e){ console.warn(e); }
   location.reload();
 }
@@ -21239,11 +21259,11 @@ function exportJSON(){
 function importJSON(input){
   const file=input.files[0];if(!file)return;
   const reader=new FileReader();
-  reader.onload=e=>{
+  reader.onload=async e=>{
     try{
       const data=JSON.parse(e.target.result);
       if(!data.models)throw new Error('Formato inválido — arquivo não contém modelos.');
-      if(!confirm('Substituir todos os dados atuais pelos dados importados?\n\nUm snapshot automático será criado antes da substituição.'))return;
+      if (!(await CONFIRMA_V1.pergunta({ titulo: 'Substituir todos os dados pelos importados?', texto: 'Um snapshot automático é criado antes.', sim: 'Substituir dados', perigo: true }))) return;
       // Etapa 0: snapshot da base atual antes de sobrescrever
       snapshotPreMigration('pre_import_' + new Date().toISOString().slice(0,10));
       // Etapa 0: normalizar schema do arquivo importado
@@ -21387,15 +21407,16 @@ function _v182TplFrescor() {
     + '<span style="flex:1;min-width:220px">⚠ ' + escHtml(txt) + '</span>'
     + '<button class="btn btn-secondary btn-sm" onclick="_v182TplRecarregar()">' + escHtml(btn) + '</button></div>');
 }
-function _v182TplRecarregar() {
+async function _v182TplRecarregar() {   // PCM VNOVO680 (#680)
   const b = _v182TplBase;
   if (!b) return;
-  if (_tplEditorDirty && !confirm('Descartar as alterações que você fez nesta tela e abrir a versão atual do servidor?')) return;
+  if (_tplEditorDirty && !(await CONFIRMA_V1.pergunta({ titulo: 'Descartar as suas alterações?', texto: 'A tela abre a versão atual do servidor.', sim: 'Descartar e abrir', perigo: true }))) return;
   _tplEditorDirty = false;
   if (b.modo === 'duplicar') duplicarTemplate(b.id); else openTemplateEditor(b.id);
 }
-function _voltarListaTemplates() {
-  if (_tplEditorDirty && !confirm('Há alterações NÃO salvas neste roteiro.\n\nSair sem salvar? As alterações serão perdidas.\n\n(Cancele e clique em "Salvar roteiro" para gravar.)')) return;
+async function _voltarListaTemplates() {   // PCM VNOVO680 (#680)
+  if (_tplEditorDirty && !(await CONFIRMA_V1.pergunta({ titulo: 'Voltar para a lista sem salvar?', texto: 'As alterações que você fez no roteiro se perdem. Para gravar, use "Salvar roteiro".',
+      sim: 'Voltar sem salvar', nao: 'Continuar editando', perigo: true }))) return;
   _tplEditorDirty = false;
   renderTemplateList();
 }
@@ -21929,7 +21950,7 @@ async function toggleUsuarioAtivo(id, isAtivo) {
   // V103 (P3) — "este usuário" não identifica ninguém num confirm nativo disparado
   // de dentro de uma linha de tabela. Padrão correto já existia em toggleTipoOS.
   const _nomeUsu = ((_usuList || []).find(u => String(u.id || u.id_usuario) === String(id)) || {}).nome || id;
-  if (!confirm(`${isAtivo ? 'Inativar' : 'Ativar'} o usuário "${_nomeUsu}"?`)) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: `${isAtivo ? 'Inativar' : 'Ativar'} o usuário "${_nomeUsu}"?`, sim: isAtivo ? 'Inativar' : 'Ativar', perigo: isAtivo }))) return;
   try {
     await _admPost({ action: 'saveUsuario', id, ativo: isAtivo ? 'NÃO' : 'SIM' });   // V158 (C3)
     toast(`Usuário ${isAtivo ? 'inativado' : 'ativado'}.`, 'success');
@@ -22096,13 +22117,10 @@ async function savePerfilModal() {
     const _nomeAntes = _antes ? String(_antes.nome_perfil || '') : '';
     if (_nomeAntes && _nomeAntes !== nome) {
       const _uso = _contarTarefasPorPerfilNome(_nomeAntes);
-      if (_uso.tarefas > 0 && !confirm(
-          'O perfil "' + _nomeAntes + '" é apontado por ' + _uso.tarefas +
-          ' tarefa(s) em ' + _uso.templates + ' roteiro(s), PELO NOME.\n\n' +
-          'Renomeando para "' + nome + '", essas tarefas deixam de casar e passam ' +
-          'a valer como tarefa de CAMPO nas próximas instanciações.\n\n' +
-          'As OSs já instanciadas não mudam (o Executor é carimbado na criação).\n\n' +
-          'Renomear mesmo assim?')) return;
+      if (_uso.tarefas > 0 && !(await CONFIRMA_V1.pergunta({ titulo: 'Renomear o perfil "' + _nomeAntes + '" para "' + nome + '"?',
+          texto: _uso.tarefas + ' tarefa(s) em ' + _uso.templates + ' roteiro(s) apontam para ele pelo nome: nas próximas OS elas passam a valer ' +
+            'como tarefa de campo. As OS já abertas não mudam.',
+          sim: 'Renomear mesmo assim', perigo: true }))) return;
     }
   }
 
@@ -22144,7 +22162,7 @@ async function togglePerfilAtivo(id, isAtivo) {
   // `nome_perfil`. O confirm caía sempre no `|| id` e dizia "PERF-12345".
   const _p145 = (_perfilList || []).find(p => String(p.id_perfil || p.id) === String(id)) || {};
   const _nomePerf = _p145.nome_perfil || _p145.nome || id;
-  if (!confirm(`${isAtivo ? 'Desativar' : 'Ativar'} o perfil "${_nomePerf}"?`)) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: `${isAtivo ? 'Desativar' : 'Ativar'} o perfil "${_nomePerf}"?`, sim: isAtivo ? 'Desativar' : 'Ativar', perigo: isAtivo }))) return;
   try {
     await _admPost({ action: isAtivo ? 'deletePerfil' : 'savePerfil',   // V158 (C3)
       id_perfil: id, ativo: isAtivo ? 'NÃO' : 'SIM' });
@@ -27827,12 +27845,8 @@ function _avisarTemplateInvalido(resp) {
     const avisos = (resp && resp.avisos) || [];
     if (!avisos.length) return;
     toast(avisos.length + ' tarefa(s) do roteiro serão dispensadas — condição órfã.', 'error');
-    alert('⚠ Roteiro com condição apontando para decisão inexistente\n\n' +
-      avisos.map(a => '• ' + a).join('\n') +
-      '\n\nEssas tarefas serão DISPENSADAS automaticamente assim que o roteiro reconciliar' +
-      ' — a etapa some da OS sem ninguém decidir nada.\n\n' +
-      'O roteiro foi instanciado (não travamos a OS), mas corrija o roteiro em' +
-      ' Roteiros por tipo de OS antes de abrir novas OS com ele.');
+    CONFIRMA_V1.aviso({ titulo: 'Roteiro com condição apontando para decisão inexistente', lista: avisos.map(a => String(a)), erro: true,
+      texto: 'Essas tarefas serão dispensadas sozinhas quando o roteiro reconciliar. O roteiro foi aplicado; corrija-o em Roteiros por tipo de OS antes de abrir novas OS com ele.' });
   } catch (e) { console.warn('[_avisarTemplateInvalido]', e && e.message); }
 }
 
@@ -31469,8 +31483,8 @@ async function saveTemplateEditor() {
   const _v186Ruins = _v186FasesRuins(_editorTemplate.fases);
   if (_v186Ruins.length) {
     toast('Roteiro NÃO salvo: há fase sem nome definido.', 'error');
-    alert('⚠ Corrija o nome da(s) fase(s) antes de salvar — este nome é copiado para toda OS nova:\n\n' +
-      _v186Ruins.map(function (f) { return '• Fase ' + f.i + ': "' + f.nome + '" — ' + f.motivo; }).join('\n'));
+    CONFIRMA_V1.aviso({ titulo: 'Corrija o nome da(s) fase(s) antes de salvar', texto: 'Este nome é copiado para toda OS nova.', erro: true,
+      lista: _v186Ruins.map(function (f) { return 'Fase ' + f.i + ': "' + f.nome + '" — ' + f.motivo; }) });
     try { _renderFases(); } catch (e) {}
     return;
   }
@@ -31502,14 +31516,11 @@ async function saveTemplateEditor() {
   const _condOrfas = _validarCondicoesDoTemplate(tarefasFlat);
   if (_condOrfas.length) {
     const _lc = _condOrfas.slice(0, 8).map(o =>
-      '• ' + o.tarefa + ': ' + o.decisao + ' = "' + o.valor + '"' +
-      (o.validos.length ? '\n     valores válidos: ' + o.validos.join(' | ') : '\n     (a decisão não existe mais)')
-    ).join('\n');
+      o.tarefa + ': ' + o.decisao + ' = "' + o.valor + '"' +
+      (o.validos.length ? ' — valores válidos: ' + o.validos.join(' | ') : ' (a decisão não existe mais)'));
     toast('Roteiro NÃO salvo: há condição apontando para valor inexistente.', 'error');
-    alert('⚠ ' + _condOrfas.length + ' condição(ões) apontam para um valor que não existe ' +
-          'nas opções da decisão:\n\n' + _lc +
-          '\n\nEssas tarefas seriam DISPENSADAS em silêncio quando a decisão fosse respondida.' +
-          '\nAbra cada uma e escolha o valor pelo select — nunca digite.');
+    CONFIRMA_V1.aviso({ titulo: _condOrfas.length + ' condição(ões) apontam para valor que não existe na decisão', lista: _lc, erro: true,
+      texto: 'Essas tarefas seriam dispensadas em silêncio quando a decisão fosse respondida. Abra cada uma e escolha o valor pela lista — nunca digite.' });
     return;
   }
 
@@ -31518,9 +31529,8 @@ async function saveTemplateEditor() {
     const _lista = _orfas.slice(0, 6).map(o => '• "' + o.perfil + '" — ' +
       o.tarefas.slice(0, 5).join(', ') + (o.tarefas.length > 5 ? ' (+' + (o.tarefas.length - 5) + ')' : '')).join('\n');
     toast('Roteiro NÃO salvo: há perfil que não existe mais.', 'error');
-    alert('⚠ ' + _orfas.reduce((n, o) => n + o.tarefas.length, 0) +
-          ' tarefa(s) apontam para um perfil que não existe ou está inativo:\n\n' + _lista +
-          '\n\nCorrija o perfil dessas tarefas ou reative o perfil no cadastro.');
+    CONFIRMA_V1.aviso({ titulo: _orfas.reduce((n, o) => n + o.tarefas.length, 0) + ' tarefa(s) apontam para perfil que não existe ou está inativo',
+      lista: _lista.split('\n').map(l => l.replace(/^• /, '')), erro: true, texto: 'Corrija o perfil dessas tarefas ou reative o perfil no cadastro.' });
     return;
   }
 
@@ -31539,17 +31549,12 @@ async function saveTemplateEditor() {
   //   aviso explica a diferença em vez de sugerir que falta algo.
   const _temFecharOs   = tarefasFlat.some(t => String(t.acao_terminal || '') === 'fechar_os');
   const _temFecharPipe = tarefasFlat.some(t => String(t.acao_terminal || '') === 'fechar_pipeline');
-  if (!_temFecharOs) {
-    const _msg = _temFecharPipe
-      ? 'Este roteiro encerra a CAMADA (fechar_pipeline), mas nenhuma tarefa fecha a OS.\n\n' +
-        'Se ele for usado como roteiro principal, a OS chegará a 100% e continuará ABERTA, ' +
-        'esperando alguém empilhar a próxima camada ou encerrar à mão.\n\n' +
-        'É o comportamento correto para uma camada intermediária. Salvar assim mesmo?'
-      : 'Nenhuma tarefa deste roteiro tem "Ao concluir: Fechar OS".\n\n' +
-        'Sem ela NÃO EXISTE fechamento automático: a OS chegará a 100% das tarefas e ficará ' +
-        'ABERTA para sempre, entulhando a lista dos técnicos no PCF.\n\n' +
-        'Normalmente a última tarefa do fluxo é quem carrega essa ação.\n\nSalvar assim mesmo?';
-    if (!confirm('⚠ ' + _msg)) return;
+  if (!_temFecharOs) {   // PCM VNOVO680: balão no Salvar (#680)
+    if (!(await CONFIRMA_V1.pergunta({ titulo: _temFecharPipe ? 'Salvar roteiro que não fecha a OS?' : 'Salvar roteiro sem "Fechar OS"?',
+        texto: _temFecharPipe
+          ? 'Ele encerra a camada, mas nenhuma tarefa fecha a OS: usado como principal, a OS chega a 100% e fica aberta. É o certo para camada intermediária.'
+          : 'Nenhuma tarefa tem "Ao concluir: Fechar OS": a OS chega a 100% e fica aberta para sempre. Normalmente é a última tarefa que leva essa ação.',
+        sim: 'Salvar assim mesmo' }))) return;
   }
 
   try {
@@ -33056,7 +33061,7 @@ async function toggleTipoOS(tipoId, ativoAtual) {
   if (ativoAtual) {
     const tipo = _tiposOS.find(t => t.Tipo_ID === tipoId);
     const nome = tipo ? tipo.Nome : tipoId;
-    if (!confirm(`Inativar "${nome}"? OS existentes não serão afetadas.`)) return;
+    if (!(await CONFIRMA_V1.reversivel({ titulo: `Inativar "${nome}"?`, texto: 'OS existentes não serão afetadas.', sim: 'Inativar' }))) return;
   }
   try {
     const tipoObj = _tiposOS.find(t => t.Tipo_ID === tipoId);
@@ -33065,8 +33070,10 @@ async function toggleTipoOS(tipoId, ativoAtual) {
       nome: tipoObj?.Nome || '',
       ativo: !ativoAtual
     });
-    toast(ativoAtual ? 'Tipo inativado.' : 'Tipo reativado.', 'success');
     renderTiposOSList();
+    // PCM VNOVO680: inativar faz na hora e oferece Desfazer (reativar é o mesmo caminho do botão Reativar) (#680)
+    if (ativoAtual) CONFIRMA_V1.feito({ texto: 'Tipo inativado.', desfazer: () => toggleTipoOS(tipoId, false) });
+    else toast('Tipo reativado.', 'success');
   } catch(e) {
     if (e.message && e.message.includes('AUTH_GOOGLE')) { hubLogout(); return; }
     toast('Erro ao alterar status.', 'error');
@@ -33074,7 +33081,7 @@ async function toggleTipoOS(tipoId, ativoAtual) {
 }
 
 async function deleteTipoOSAction(tipoId, nome) {
-  if (!confirm(`Excluir permanentemente "${nome}"? Esta ação não pode ser desfeita.`)) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: `Excluir "${nome}" de vez?`, texto: 'Não dá para desfazer.', sim: 'Excluir de vez', perigo: true }))) return;
   try {
     const r = await syncToGS('deleteTipoOS', { tipo_id: tipoId });
     if (r && r.status === 'error') { toast(r.error || 'Erro ao excluir tipo.', 'error'); return; }
@@ -40092,13 +40099,13 @@ async function _paEnviar(soConceder) {
   //   abriria vazio e o cliente acharia que está quebrado.
   const g = ehGrupo ? _paGrupos.find(x => String(x.id) === clienteId) : null;
   if (g && g.maquinas === 0) {
-    if (!confirm('O grupo "' + g.nome + '" não tem nenhuma máquina ativa no espelho.\n\n' +
-                 'O portal vai abrir VAZIO para essa pessoa.\n\nQuer conceder mesmo assim?')) return;
+    if (!(await CONFIRMA_V1.pergunta({ titulo: 'O grupo "' + g.nome + '" não tem máquina ativa', texto: 'O portal vai abrir vazio para essa pessoa.',
+        sim: soConceder ? 'Conceder mesmo assim' : 'Convidar mesmo assim' }))) return;
   }
   const c = ehGrupo ? null : _paClientes.find(x => String(x.id) === clienteId);
   if (c && c.maquinas === 0) {
-    if (!confirm('A empresa "' + c.nome + '" não tem nenhuma máquina ativa no espelho.\n\n' +
-                 'O portal vai abrir VAZIO para essa pessoa.\n\nQuer conceder mesmo assim?')) return;
+    if (!(await CONFIRMA_V1.pergunta({ titulo: 'A empresa "' + c.nome + '" não tem máquina ativa', texto: 'O portal vai abrir vazio para essa pessoa.',
+        sim: soConceder ? 'Conceder mesmo assim' : 'Convidar mesmo assim' }))) return;
   }
 
   try {
@@ -40112,9 +40119,8 @@ async function _paEnviar(soConceder) {
       if (r && r.concedido === false) {
         // 🔴 O pior caso deste fluxo: o e-mail JÁ SAIU e a concessão falhou.
         //    Não pode passar em silêncio — o cliente clicaria e veria nada.
-        alert('⚠ O convite foi enviado, MAS a concessão falhou:\n\n' +
-              (r.erro_concessao || 'motivo desconhecido') +
-              '\n\nConceda à mão antes que a pessoa abra o link.');
+        CONFIRMA_V1.aviso({ titulo: 'O convite foi enviado, mas a concessão falhou', erro: true,
+          texto: (r.erro_concessao || 'motivo desconhecido') + ' — conceda à mão antes que a pessoa abra o link.' });
       } else {
         toast(r && r.ja_existia ? 'Já existia — acesso concedido.' : 'Convite enviado.');
       }
@@ -40123,33 +40129,31 @@ async function _paEnviar(soConceder) {
     await _paCarregar();
   } catch (e) {
     if (e && e.paPrecisaPin) { _paErro = e.message; await renderPortalAcessos(); return; }
-    alert('Não consegui concluir:\n\n' + ((e && e.message) || 'erro desconhecido'));
+    CONFIRMA_V1.aviso({ titulo: 'Não consegui concluir', texto: (e && e.message) || 'erro desconhecido', erro: true });
   }
 }
 
 async function _paRevogar(userId, escopo, alvoId, alvoNome, email) {
-  if (!confirm('Revogar o acesso de ' + email + ' a "' + alvoNome + '"?\n\n' +
-               'Ele deixa de ver as máquinas e as OS dessa empresa.\n' +
-               'O histórico é preservado — dá para conceder de novo depois.')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Revogar o acesso de ' + email + ' a "' + alvoNome + '"?',
+      texto: 'Deixa de ver as máquinas e as OS dessa empresa. O histórico fica; dá para conceder de novo depois.', sim: 'Revogar acesso', perigo: true }))) return;
   try {
     await _paPost({ action: 'portalRevogar', user_id: userId, escopo: escopo, alvo_id: alvoId });
     toast('Acesso revogado.');
     await _paCarregar();
   } catch (e) {
     if (e && e.paPrecisaPin) { _paErro = e.message; await renderPortalAcessos(); return; }
-    alert('Não consegui revogar:\n\n' + ((e && e.message) || 'erro desconhecido'));
+    CONFIRMA_V1.aviso({ titulo: 'Não consegui revogar', texto: (e && e.message) || 'erro desconhecido', erro: true });
   }
 }
 
 async function _paReenviar(email) {
-  if (!confirm('Reenviar o convite para ' + email + '?\n\n' +
-               'O link anterior deixa de valer.')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Reenviar o convite para ' + email + '?', texto: 'O link anterior deixa de valer.', sim: 'Reenviar convite' }))) return;
   try {
     await _paPost({ action: 'portalReenviarConvite', email: email });
     toast('Convite reenviado.');
   } catch (e) {
     if (e && e.paPrecisaPin) { _paErro = e.message; await renderPortalAcessos(); return; }
-    alert('Não consegui reenviar:\n\n' + ((e && e.message) || 'erro desconhecido'));
+    CONFIRMA_V1.aviso({ titulo: 'Não consegui reenviar', texto: (e && e.message) || 'erro desconhecido', erro: true });
   }
 }
 
@@ -45880,16 +45884,11 @@ async function _v190Backfill(btnEl) {
         return;
       }
       const amostra = (sim.itens || []).slice(0, 8)
-        .map(x => '• ' + (x.nome || x.id) + (x.serie ? ' (' + x.serie + ')' : '') + ' — OS ' + (x.os_numero || '?'))
-        .join('\n');
-      if (!confirm(
-        'Pôr ' + n + ' item(ns) em Máquinas na oficina?\n\n' + amostra +
-        ((sim.itens || []).length > 8 ? '\n… e mais ' + ((sim.itens || []).length - 8) : '') +
-        '\n\nSão máquinas vinculadas a OS de oficina ABERTA que ainda não constam como em posse da Proper.\n\n' +
-        'A DATA DE CHEGADA fica em branco de propósito: a única data disponível é a da abertura da OS, ' +
-        'que não é a chegada — gravá-la reordenaria a fila da oficina com um número inventado. ' +
-        'A fila continua contando como hoje para estes itens.\n\n' +
-        'Recomendado duplicar a aba MAQUINAS antes.')) return;
+        .map(x => (x.nome || x.id) + (x.serie ? ' (' + x.serie + ')' : '') + ' — OS ' + (x.os_numero || '?'));
+      if ((sim.itens || []).length > 8) amostra.push('… e mais ' + ((sim.itens || []).length - 8));
+      if (!(await CONFIRMA_V1.pergunta({ ancora: btnEl, titulo: 'Pôr ' + n + ' item(ns) em Máquinas na oficina?', lista: amostra,
+          texto: 'Máquinas de OS de oficina aberta que ainda não constam com a Proper. A data de chegada fica em branco (a da abertura da OS não é a chegada). Recomendado duplicar a aba MAQUINAS antes.',
+          sim: 'Pôr ' + n + ' item(ns)' }))) return;
       const r = await syncToGS('backfillCustodiaOficina', { dry_run: 'false' });
       gravou = true;
       toast(((r && r.total) || 0) + ' item(ns) acrescentado(s) a Máquinas na oficina.', 'success');
@@ -135568,6 +135567,207 @@ tr.x596c-aberta>td{background:#FCFCFD}
 })();
 </script>
 <!-- ████ FIM PCM V441 ████ -->
+<!-- ████ INICIO PCM VNOVO680 · 💬 CONFIRMA_V1: A PERGUNTA NO PRÓPRIO BOTÃO E O DESFAZER, SEM JANELA DO NAVEGADOR — ADMINISTRAÇÃO (ProperCare-backlog#680) ████ -->
+<style>
+#cfv1Balao { position: fixed; z-index: 99500; box-sizing: border-box; width: 360px; max-width: calc(100vw - 16px); padding: 14px 16px 12px;
+  background: var(--surface-2, #fff); color: var(--text, #18181b); border: 1px solid var(--border-strong, rgba(0,0,0,.10)); border-radius: 12px;
+  box-shadow: 0 10px 32px rgba(0,0,0,.18); font: 13px/1.45 var(--font-sans, system-ui, sans-serif); text-align: left; }
+#cfv1Balao .cfv1-seta { position: absolute; width: 12px; height: 12px; background: inherit; border: inherit; transform: rotate(45deg); }
+#cfv1Balao[data-lado="baixo"] .cfv1-seta { top: -7px; border-right: 0; border-bottom: 0; }
+#cfv1Balao[data-lado="cima"] .cfv1-seta { bottom: -7px; border-left: 0; border-top: 0; }
+#cfv1Balao[data-lado="meio"] .cfv1-seta { display: none; }
+#cfv1Balao .cfv1-tit { font-weight: 600; font-size: 14px; margin: 0 0 4px; overflow-wrap: anywhere; }
+#cfv1Balao .cfv1-txt { color: var(--text2, #4b5563); margin: 0 0 6px; overflow-wrap: anywhere; }
+#cfv1Balao .cfv1-lista { margin: 4px 0 8px; padding: 0 0 0 18px; max-height: 180px; overflow: auto; color: var(--text2, #4b5563); overflow-wrap: anywhere; }
+#cfv1Balao .cfv1-campo { display: block; box-sizing: border-box; width: 100%; margin: 6px 0 8px; padding: 8px 10px; font: inherit; color: inherit;
+  background: var(--surface, #fafafa); border: 1px solid var(--border-strong, rgba(0,0,0,.10)); border-radius: 8px; }
+#cfv1Balao .cfv1-bts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#cfv1Balao .cfv1-bts button, #cfv1Feito button { min-height: 36px; padding: 6px 14px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+#cfv1Balao .cfv1-nao { background: var(--surface-2, #fff); color: var(--text, #18181b); border: 1px solid var(--border-strong, rgba(0,0,0,.10)); }
+#cfv1Balao .cfv1-sim { background: var(--accent, #f07725); color: #fff; border: 1px solid transparent; }
+#cfv1Balao[data-perigo="1"] .cfv1-sim { background: var(--red, #b91c1c); }
+#cfv1Balao[data-tipo="aviso"] { border-left: 4px solid var(--orange, #d97706); }
+#cfv1Balao[data-tipo="aviso"][data-erro="1"] { border-left-color: var(--red, #b91c1c); }
+#cfv1Feito { position: fixed; z-index: 99550; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 16px); box-sizing: border-box; padding: 8px 8px 8px 16px; background: #18181b; color: #fafafa; border-radius: 10px;
+  box-shadow: 0 10px 32px rgba(0,0,0,.30); font: 13.5px/1.4 var(--font-sans, system-ui, sans-serif); }
+#cfv1Feito .cfv1-feito-txt { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+#cfv1Feito .cfv1-desfazer { background: transparent; color: #fdba74; border: 1px solid #fdba74; white-space: nowrap; }
+#cfv1Feito .cfv1-fechar { background: transparent; color: #a1a1aa; border: 0; padding: 6px 10px; }
+@media (max-width: 480px) { #cfv1Feito { left: 8px; right: 8px; transform: none; bottom: 12px; } }
+@media print { #cfv1Balao, #cfv1Feito { display: none !important; } }
+</style>
+<script>
+/* PCM VNOVO680 · ProperCare-backlog#680 (parte Administração; frente #674, D5: uma PR por área).
+   CONFIRMA_V1 — o componente que tira a janela do navegador (confirm/alert/prompt) da tela. Genérico: qualquer área usa igual.
+   · CONFIRMA_V1.pergunta({titulo, texto, lista, sim, nao, perigo, ancora}) → Promise<boolean>: balão ancorado no botão que foi
+     clicado, com uma pergunta curta e o botão que diz o que faz ("Excluir de vez", não "OK"). Esc, "Não" ou clique fora = não.
+   · CONFIRMA_V1.reversivel({...}) → Promise<boolean>: para ação que dá para desfazer — não pergunta (resolve true na hora);
+     depois de fazer, CONFIRMA_V1.feito({texto, desfazer, ms}) mostra "texto · Desfazer" por 5 s e chama desfazer() se tocado.
+   · CONFIRMA_V1.campo({titulo, texto, valor, dica, sim, ancora}) → Promise<string|null>: o campo abre no balão junto do botão.
+   · CONFIRMA_V1.aviso({titulo, texto, lista, erro, ancora}): o aviso que era o alert do navegador, na tela, sem travar; fecha no "Entendi"/Esc.
+   · Âncora: o último botão tocado (clique, toque ou Enter), se ainda está À VISTA e POR CIMA (lição #104); senão, o meio da tela.
+   · Um balão por vez: abrir outro responde "não" ao anterior. Texto sempre por textContent (nada de HTML vindo de dado).
+   Chave de volta: localStorage pcm_vNOVO680 = off → as janelas de antes (window.confirm/alert/prompt) e nenhum Desfazer. */
+(function () {
+  if (window.CONFIRMA_V1) return;
+  var off = false;
+  try { off = localStorage.getItem('pcm_vNOVO680') === 'off'; } catch (e) {}
+  var ult = { el: null, em: 0 }, atual = null, feitoAtual = null;
+
+  function alvo(t) {
+    try { return (t && t.closest && t.closest('button, a, [onclick], [role="button"], .nav-item, input, select, label')) || t || null; } catch (e) { return null; }
+  }
+  function marca(ev) { try { var el = alvo(ev.target); if (el && !(atual && atual.box.contains(el))) { ult.el = el; ult.em = Date.now(); } } catch (e) {} }
+  document.addEventListener('pointerdown', marca, true);
+  document.addEventListener('click', marca, true);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' || ev.key === ' ') marca({ target: document.activeElement });
+  }, true);
+
+  function aVista(el) {   // à vista e por cima: o centro dele é ele mesmo no elementFromPoint
+    try {
+      if (!el || !el.isConnected) return null;
+      var r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return null;
+      var cx = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1), cy = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+      var h = document.elementFromPoint(cx, cy);
+      if (h && atual && atual.box.contains(h)) return r;   // o próprio balão em cima dele não conta
+      return (h && (h === el || el.contains(h) || h.contains(el))) ? r : null;
+    } catch (e) { return null; }
+  }
+  function ancoraDe(o) {
+    if (o && o.ancora && o.ancora.nodeType === 1) return o.ancora;
+    return (ult.el && Date.now() - ult.em < 120000) ? ult.el : null;
+  }
+  function posicionar(a) {
+    var box = a.box, m = 8, vw = innerWidth, vh = innerHeight;
+    var bw = Math.min(360, vw - 2 * m);
+    box.style.width = bw + 'px';
+    var bh = box.offsetHeight, r = aVista(a.el), left, top, lado;
+    if (!r) { left = (vw - bw) / 2; top = Math.max(m, (vh - bh) / 2); lado = 'meio'; }
+    else {
+      left = Math.min(Math.max(m, r.right - bw), vw - bw - m);
+      if (r.bottom + 10 + bh <= vh - m) { top = r.bottom + 10; lado = 'baixo'; }
+      else if (r.top - 10 - bh >= m) { top = r.top - 10 - bh; lado = 'cima'; }
+      else { top = Math.max(m, vh - bh - m); lado = 'meio'; }
+    }
+    box.style.left = Math.round(left) + 'px'; box.style.top = Math.round(top) + 'px'; box.setAttribute('data-lado', lado);
+    if (r) a.seta.style.left = Math.round(Math.min(Math.max(r.left + r.width / 2 - left - 6, 12), bw - 24)) + 'px';
+  }
+  var raf = 0;
+  function reposicionar() { if (!atual || raf) return; raf = requestAnimationFrame(function () { raf = 0; if (atual) posicionar(atual); }); }
+  addEventListener('scroll', reposicionar, true);
+  addEventListener('resize', reposicionar);
+
+  function fechar(valor) {
+    var a = atual; if (!a) return;
+    atual = null;
+    try { a.box.remove(); } catch (e) {}
+    try { if (a.el && a.el.isConnected && a.box.contains(document.activeElement) === false && a.tipo !== 'aviso') a.el.focus({ preventScroll: true }); } catch (e) {}
+    try { a.resolver(valor); } catch (e) {}
+  }
+  document.addEventListener('pointerdown', function (ev) {
+    if (atual && atual.tipo !== 'aviso' && !atual.box.contains(ev.target)) fechar(atual.tipo === 'campo' ? null : false);
+  }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (!atual || ev.key !== 'Escape') return;
+    ev.preventDefault(); ev.stopPropagation();
+    fechar(atual.tipo === 'campo' ? null : (atual.tipo === 'aviso' ? true : false));
+  }, true);
+
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = String(txt); return e; }
+  function abrir(tipo, o) {
+    o = o || {};
+    if (atual) fechar(atual.tipo === 'campo' ? null : (atual.tipo === 'aviso' ? true : false));
+    return new Promise(function (resolver) {
+      var box = el('div'); box.id = 'cfv1Balao';
+      box.setAttribute('data-tipo', tipo);
+      box.setAttribute('role', tipo === 'aviso' ? 'alert' : 'dialog');
+      if (o.perigo) box.setAttribute('data-perigo', '1');
+      if (o.erro) box.setAttribute('data-erro', '1');
+      var seta = el('span', 'cfv1-seta'); box.appendChild(seta);
+      var tit = el('div', 'cfv1-tit', o.titulo || (tipo === 'aviso' ? 'Aviso' : 'Confirmar?')); tit.id = 'cfv1Tit'; box.appendChild(tit);
+      box.setAttribute('aria-labelledby', 'cfv1Tit');
+      if (o.texto) box.appendChild(el('div', 'cfv1-txt', o.texto));
+      if (o.lista && o.lista.length) { var ul = el('ul', 'cfv1-lista'); o.lista.forEach(function (x) { ul.appendChild(el('li', '', x)); }); box.appendChild(ul); }
+      var campo = null;
+      if (tipo === 'campo') {
+        campo = el('input', 'cfv1-campo'); campo.type = 'text'; campo.setAttribute('data-cfv1', 'campo');
+        campo.value = o.valor == null ? '' : String(o.valor); if (o.dica) campo.placeholder = o.dica;
+        campo.setAttribute('autocomplete', 'off'); campo.setAttribute('data-lpignore', 'true'); campo.setAttribute('data-1p-ignore', 'true');
+        campo.setAttribute('aria-labelledby', 'cfv1Tit');
+        box.appendChild(campo);
+      }
+      var bts = el('div', 'cfv1-bts'), nao = null, sim;
+      if (tipo === 'aviso') {
+        sim = el('button', 'cfv1-nao', o.sim || 'Entendi'); sim.type = 'button'; sim.setAttribute('data-cfv1', 'ok');
+        sim.onclick = function () { fechar(true); };
+        bts.appendChild(sim);
+      } else {
+        nao = el('button', 'cfv1-nao', o.nao || (tipo === 'campo' ? 'Cancelar' : 'Não')); nao.type = 'button'; nao.setAttribute('data-cfv1', 'nao');
+        nao.onclick = function () { fechar(tipo === 'campo' ? null : false); };
+        sim = el('button', 'cfv1-sim', o.sim || (tipo === 'campo' ? 'Salvar' : 'Confirmar')); sim.type = 'button'; sim.setAttribute('data-cfv1', 'sim');
+        sim.onclick = function () { fechar(tipo === 'campo' ? campo.value : true); };
+        bts.appendChild(nao); bts.appendChild(sim);
+      }
+      box.appendChild(bts);
+      if (campo) campo.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); fechar(campo.value); } });
+      atual = { box: box, seta: seta, el: ancoraDe(o), tipo: tipo, resolver: resolver };
+      document.body.appendChild(box);
+      posicionar(atual);
+      try { (campo || nao || sim).focus({ preventScroll: true }); if (campo) campo.select(); } catch (e) {}
+    });
+  }
+  function textoNativo(o) {
+    o = o || {};
+    return [o.titulo || '', o.texto || '', (o.lista && o.lista.length) ? '• ' + o.lista.join('\n• ') : ''].filter(Boolean).join('\n\n');
+  }
+
+  function pergunta(o) { return off ? Promise.resolve(!!window.confirm(textoNativo(o))) : abrir('pergunta', o); }
+  function reversivel(o) { return off ? Promise.resolve(!!window.confirm(textoNativo(o))) : Promise.resolve(true); }
+  function campo(o) {
+    if (off) { var v = window.prompt(textoNativo(o), (o && o.valor) || ''); return Promise.resolve(v == null ? null : v); }
+    return abrir('campo', o);
+  }
+  function aviso(o) {
+    if (off) { try { window.alert(textoNativo(o)); } catch (e) {} return Promise.resolve(true); }
+    return abrir('aviso', o);
+  }
+  function fecharFeito() { if (feitoAtual) { clearTimeout(feitoAtual.t); try { feitoAtual.bar.remove(); } catch (e) {} var r = feitoAtual.r; feitoAtual = null; r(false); } }
+  function feito(o) {
+    o = o || {};
+    if (off || typeof o.desfazer !== 'function') { try { toast(o.texto || 'Feito.', 'success'); } catch (e) {} return Promise.resolve(false); }
+    fecharFeito();
+    return new Promise(function (r) {
+      var bar = el('div'); bar.id = 'cfv1Feito'; bar.setAttribute('role', 'status');
+      bar.appendChild(el('span', 'cfv1-feito-txt', '✓ ' + (o.texto || 'Feito.')));
+      var d = el('button', 'cfv1-desfazer', 'Desfazer'); d.type = 'button'; d.setAttribute('data-cfv1', 'desfazer');
+      var x = el('button', 'cfv1-fechar', '✕'); x.type = 'button'; x.setAttribute('data-cfv1', 'fechar'); x.setAttribute('aria-label', 'Fechar');
+      bar.appendChild(d); bar.appendChild(x);
+      var f = feitoAtual = { bar: bar, r: r, t: 0 };
+      function armar(ms) { clearTimeout(f.t); f.t = setTimeout(function () { if (feitoAtual === f) fecharFeito(); }, ms); }
+      bar.addEventListener('pointerenter', function () { clearTimeout(f.t); });
+      bar.addEventListener('pointerleave', function () { armar(2000); });
+      x.onclick = function () { if (feitoAtual === f) fecharFeito(); };
+      d.onclick = async function () {
+        if (feitoAtual !== f) return;
+        clearTimeout(f.t); feitoAtual = null; d.disabled = true;
+        try { bar.remove(); } catch (e) {}
+        try { await o.desfazer(); r(true); }
+        catch (e) { try { toast('Não consegui desfazer: ' + ((e && e.message) || 'erro desconhecido'), 'error'); } catch (e2) {} r(false); }
+      };
+      document.body.appendChild(bar);
+      armar(o.ms || 5000);
+    });
+  }
+
+  window.CONFIRMA_V1 = { BUILD: 'PCM VNOVO680', off: off, pergunta: pergunta, reversivel: reversivel, campo: campo, aviso: aviso, feito: feito,
+    fechar: function () { if (atual) fechar(atual.tipo === 'campo' ? null : (atual.tipo === 'aviso' ? true : false)); fecharFeito(); },
+    ancora: function () { return ancoraDe({}); } };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO680 ████ -->
 
 </body>
 </html>
