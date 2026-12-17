@@ -136928,11 +136928,12 @@ tr.x596c-aberta>td{background:#FCFCFD}
        precisa de peças" apagam o rascunho; o erro do banco nunca o limpa. Quantidade fora do aprovado: o campo fica vermelho e o botão
        diz "Falta: corrigir a quantidade" (antes só no envio). A trava do aceite (V414) continua a mesma.
    2 · 🚚 Saída da oficina (o painel V357): no topo, "Para registrar a saída, falta:" com cada item e o seu botão — concluir a OS
-       (🛠 Abrir a OS para concluir: ao fechar a OS, o painel volta aberto), marcar a máquina como montada (grava ali, a mesma rpc) e
+       (🛠 Abrir a OS para concluir — e o 🛠 Abrir a OS do rodapé: ao fechar a OS, o painel volta aberto), marcar a máquina como montada (grava ali, a mesma rpc) e
        decidir a cobrança do diagnóstico (leva ao campo do valor logo abaixo). O botão final diz "Falta: …" em vez de deixar o banco
        recusar no fim. O 🔒 do Financeiro continua só como a faixa de sempre (regra de dinheiro: o banco decide).
    Linhas antigas: nenhuma alterada — 1 linha acrescentada no pintarJ do V324 e 2 no V357 (pintar e secSaida), todas com VNOVO682.
-   Embrulha na hora de usar: R2A.fechar (a volta à Saída). Chamadas: nenhuma nova (a Saída relê pelo pc_oficina_saida_ler de sempre).
+   Embrulha na carga _v200Rpc (só olha o SUCESSO de com_req_enviar e com_req_dispensar para apagar o rascunho daquela oportunidade,
+   mesmo com a janela já fechada) e, na hora de usar, R2A.fechar (a volta à Saída). Chamadas: nenhuma nova.
    Sem SQL e sem GAS. Chave de volta: localStorage pcm_vNOVO682b = off.
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 (function () {
@@ -136958,9 +136959,10 @@ tr.x596c-aberta>td{background:#FCFCFD}
     if (!s || !(s.id_tecnico || (s.tecnico && s.tecnico.id))) { try { s = JSON.parse(localStorage.getItem('proper_session') || 'null'); } catch (e) { s = null; } }
     s = s || {}; return S((s.tecnico && s.tecnico.id) || s.id_tecnico || '');
   }
-  function chave(card) { return RASC + (eu() || '-') + ':' + S(card); }
-  function lsLer(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
-  function lsPor(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function chave(card) { var u = eu(); return u ? RASC + u + ':' + S(card) : ''; }   // sem pessoa na sessão: sem rascunho
+  function apagarCard(card) { var k = chave(card); if (k) lsPor(k, null); }
+  function lsLer(k) { if (!k) return null; try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function lsPor(k, v) { if (!k) return false; try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   (function () {   // rascunho com mais de 7 dias some na carga
     try {
       var velhos = [];
@@ -136975,14 +136977,21 @@ tr.x596c-aberta>td{background:#FCFCFD}
   function aberta() { var o = document.getElementById('v324Ov'); return !!(o && !o.hidden); }
   function travada() { try { return !!(window.V324 && typeof V324.travadoJ === 'function' && V324.travadoJ()); } catch (e) { return false; } }
   // as linhas que a pessoa pode marcar são as que o V324 deixou em J.ui.marc (o prencher tira as que não estão livres): a régua é a dele
-  function assin(J) { return Object.keys((J.ui && J.ui.marc) || {}).sort().join('|'); }
+  function assin(J) {   // as linhas livres E a quantidade aprovada de cada uma: mudou uma das duas, o rascunho recuperado pede "confira"
+    var q = {}; ((J.d && J.d.linhas) || []).forEach(function (l) { q[S(l.id)] = S(l.qtd); });
+    return Object.keys((J.ui && J.ui.marc) || {}).sort().map(function (id) { return id + '=' + (q[id] || ''); }).join('|');
+  }
+  function hoje() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); }
   function salvoTxt(st) { return st.falhou ? 'Não consegui guardar o rascunho neste computador' : st.em ? 'Rascunho salvo neste computador · ' + hora(st.em) : ''; }
   function salvar(J) {
-    if (off() || !J || !J.r682 || !J.d || !J.ui || !J.ui.mexeu) return false;
+    if (off() || !J || !J.r682 || !J.d || !J.ui || !J.ui.mexeu || !eu() || J.r682.outra) return false;
+    var st0 = J.r682, k0 = chave(J.card);
+    // outra aba enviou ou descartou (a chave sumiu depois que esta aba a criou/recuperou): não regrava o que já saiu
+    if ((st0.em || st0.rec) && !lsLer(k0)) { st0.outra = true; st0.em = 0; st0.rec = null; marcarOutra(J); return false; }
     var marc = {}, qtd = {};
     Object.keys(J.ui.marc || {}).forEach(function (k) { marc[k] = !!J.ui.marc[k]; qtd[k] = S(J.ui.qtd[k]); });
     var em = Date.now(), st = J.r682;
-    st.falhou = !lsPor(chave(J.card), { v: 1, salvoEm: em, assinatura: st.assin, marc: marc, qtd: qtd, pa: S(J.ui.pa), urg: !!J.ui.urg, rec: S(J.ui.rec) });
+    st.falhou = !lsPor(k0, { v: 1, salvoEm: em, assinatura: st.assin, marc: marc, qtd: qtd, pa: S(J.ui.pa), urg: !!J.ui.urg, rec: S(J.ui.rec) });
     if (!st.falhou) st.em = em;          // "salvo" só quando gravou (o computador sem espaço não guarda: a tela diz)
     var f = V324J() === J && document.querySelector('#v324Jan [data-vnovo682r="rasc"]');
     if (f) { var sp = f.querySelector('.vn682b-salvo'); if (sp) sp.textContent = salvoTxt(st); else f.innerHTML = faixaMiolo(J); f.hidden = false; }
@@ -136990,7 +136999,11 @@ tr.x596c-aberta>td{background:#FCFCFD}
   }
   function depois(J) { clearTimeout(tR); tR = setTimeout(function () { tR = 0; if (V324J() === J) salvar(J); }, 250); }
   function agora(J) { if (tR) { clearTimeout(tR); tR = 0; } return salvar(J); }
-  function apagar(J) { if (tR) { clearTimeout(tR); tR = 0; } if (J && J.r682) { J.r682.em = 0; J.r682.rec = null; J.r682.falhou = false; } if (J) lsPor(chave(J.card), null); }
+  function apagar(J) { if (tR) { clearTimeout(tR); tR = 0; } if (J && J.r682) { J.r682.em = 0; J.r682.rec = null; J.r682.falhou = false; } if (J) apagarCard(J.card); }
+  function marcarOutra(J) {
+    var f = V324J() === J && document.querySelector('#v324Jan [data-vnovo682r="rasc"]');
+    if (f) { f.hidden = false; f.innerHTML = '<span class="vn682b-salvo">O rascunho foi enviado ou descartado em outra aba — o que está aqui não fica mais guardado.</span>'; }
+  }
   function recuperar(J) {
     var k = chave(J.card), r = lsLer(k);
     if (!r || typeof r !== 'object') return;
@@ -137001,22 +137014,24 @@ tr.x596c-aberta>td{background:#FCFCFD}
       else if (r.marc[id]) mudou = true;      // a peça marcada já foi requisitada (ou saiu da proposta): não volta
     });
     if (r.pa) J.ui.pa = S(r.pa);
+    var paVelha = !!(r.pa && /^\d{4}-\d{2}-\d{2}$/.test(S(r.pa)) && S(r.pa) < hoje());
     J.ui.urg = !!r.urg; J.ui.rec = S(r.rec);
     J.ui.mexeu = true; J.uid = null;
-    J.r682.rec = { em: Number(r.salvoEm), mudou: mudou }; J.r682.em = Number(r.salvoEm);
+    J.r682.rec = { em: Number(r.salvoEm), mudou: mudou, paVelha: paVelha }; J.r682.em = Number(r.salvoEm);
   }
   function faixaMiolo(J) {
     var st = J.r682, bt = '<button type="button" class="vn682b-lk" data-vnovo682r="descartar">Descartar o rascunho</button>';
     if (st.rec) return '<span>↺ <b>Rascunho de ' + E(hora(st.rec.em)) + ' recuperado</b> — as peças marcadas, as quantidades, a data e o recado voltaram como estavam.' +
-      (st.rec.mudou ? ' <b>A requisição mudou desde então — confira.</b>' : '') + ' <span class="vn682b-salvo">' + E(salvoTxt(st)) + '</span></span>' + bt;
+      (st.rec.mudou ? ' <b>A requisição mudou desde então — confira.</b>' : '') +
+      (st.rec.paVelha && J.ui.pa && S(J.ui.pa) < hoje() ? ' <b>O "precisa até" recuperado já passou — confira a data.</b>' : '') + ' <span class="vn682b-salvo">' + E(salvoTxt(st)) + '</span></span>' + bt;
     return '<span class="vn682b-salvo">' + E(salvoTxt(st)) + '</span>' + bt;
   }
   // chamado pelo pintarJ do V324 logo depois do cabeçalho: na 1ª pintura com as linhas, o rascunho volta ANTES das linhas serem desenhadas
   X.reqFaixa = function (J) {
     try {
       if (off() || !J || !J.d || J.erro || !J.ui) return '';
-      if (!J.r682) { J.r682 = { assin: assin(J), em: 0, rec: null, falhou: false }; recuperar(J); }
-      if (!J.ui.mexeu && (J.r682.em || J.r682.rec)) apagar(J);   // enviado, "não precisa" ou descartado: o rascunho vai embora
+      if (!J.r682) { J.r682 = { assin: assin(J), em: 0, rec: null, falhou: false }; if (eu()) recuperar(J); }
+      if (!J.ui.mexeu && (J.r682.em || J.r682.rec)) apagar(J);   // (o envio e o "não precisa" já apagaram no sucesso do rpc)   // enviado, "não precisa" ou descartado: o rascunho vai embora
       Promise.resolve().then(function () { conferirEnvio(J); });   // o botão do envio já estará na tela
       var st = J.r682, tem = J.ui.mexeu && (st.rec || st.em || st.falhou);
       return '<div class="vn682b-rasc" role="status" data-vnovo682r="rasc"' + (tem ? '>' + faixaMiolo(J) : ' hidden>') + '</div>';
@@ -137037,6 +137052,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
       if (f) { f.classList.toggle('vn682b-ruim', ruim); if (ruim) f.setAttribute('aria-invalid', 'true'); else f.removeAttribute('aria-invalid'); }
       if (ruim) ruins.push(S(l.descricao).slice(0, 40) + ' (de 0 a ' + S(l.qtd) + ')');
     });
+    var fpa = jan.querySelector('[data-v324c="pa"]');
+    if (fpa) { var velha = !!(J.r682 && J.r682.rec && J.r682.rec.paVelha && fpa.value && fpa.value < hoje()); fpa.classList.toggle('vn682b-ruim', velha); if (velha) fpa.setAttribute('aria-invalid', 'true'); else fpa.removeAttribute('aria-invalid'); }
     if (bt.getAttribute('data-vnovo682r-txt') == null) bt.setAttribute('data-vnovo682r-txt', bt.textContent);
     if (ruins.length) {
       bt.disabled = true; bt.setAttribute('data-vnovo682r', 'falta');
@@ -137049,8 +137066,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
   function descartar() {
     var J = V324J(); if (!J || !J.d) return;
     apagar(J);
-    // a janela volta ao pré-preenchido do banco (o mesmo abrir do V324, com as linhas já lidas e o modo do aceite)
-    try { V324.abrir(J.card, J.volta, { aceite: !!J.aceite, d: J.d }); } catch (e) { try { console.warn('[VNOVO682] descartar', e); } catch (x) {} }
+    // a janela volta ao pré-preenchido do banco: o mesmo abrir do V324, que relê as linhas (e mantém o modo do aceite)
+    try { V324.abrir(J.card, J.volta, J.aceite ? { aceite: true } : null); } catch (e) { try { console.warn('[VNOVO682] descartar', e); } catch (x) {} }
     aviso('Rascunho descartado.', 'info');
   }
   function digitou(ev) {
@@ -137070,11 +137087,13 @@ tr.x596c-aberta>td{background:#FCFCFD}
   window.addEventListener('click', function (ev) {
     if (off() || !aberta()) return;
     var J = V324J(); if (!J || !J.r682) return;
-    if (tR) agora(J);
+    var voo = !!(window.V324 && V324.gravando);
+    if (tR && !voo) agora(J);
     if (!J.ui.mexeu || travada()) return;
     var t = ev.target, raiz = document.getElementById('v324Ov');
     if (t && t.closest && t.closest('#v324Jan [data-v324="jFechar"]')) {
-      if (!agora(J)) return;                     // não deu para guardar: fica o "Você mexeu… Fechar mesmo assim" do V324
+      // com o envio em voo não regrava: o rascunho guardado é o de antes do envio e o sucesso dele o apaga (o embrulho do rpc)
+      if (!voo && !agora(J)) return;             // não deu para guardar: fica o "Você mexeu… Fechar mesmo assim" do V324
       J.ui.mexeu = false; J.ui.conf = false;     // o V324 fecha sem perguntar: o que foi digitado está guardado
       aviso('Rascunho salvo neste computador — ao reabrir, ele volta.', 'info');
       return;
@@ -137086,7 +137105,24 @@ tr.x596c-aberta>td{background:#FCFCFD}
     var J = V324J(); if (!J || !J.r682 || J.cancelar || !J.ui.mexeu || travada()) return;
     ev.stopImmediatePropagation(); ev.preventDefault(); agora(J); aviso(SAIR, 'info');
   }, true);
-  window.addEventListener('pagehide', function () { var J = V324J(); if (J && tR) agora(J); });
+  window.addEventListener('pagehide', function () { var J = V324J(); if (J && tR && !(window.V324 && V324.gravando)) agora(J); });
+  // 1 e 2 · a requisição saiu (📥 Enviar a Compras) ou "Não precisa de peças": o rascunho daquela oportunidade vai embora no SUCESSO,
+  //   com a janela aberta, fechada (✕ durante o envio) ou fechada pelo próprio aceite. O desfazer não apaga nada.
+  if (typeof _v200Rpc === 'function') {
+    X.origRpc = _v200Rpc;
+    // ⚠ SOBRESCREVE _v200Rpc
+    _v200Rpc = async function (fn, args) {
+      var r = await X.origRpc.apply(this, arguments);
+      try {
+        var p = args && args.p;
+        if (!off() && p && p.card && ((fn === 'com_req_enviar') || (fn === 'com_req_dispensar' && !p.desfazer))) {
+          apagarCard(p.card);
+          var J = V324J(); if (J && S(J.card) === S(p.card) && J.r682) { J.r682.em = 0; J.r682.rec = null; }
+        }
+      } catch (e) {}
+      return r;
+    };
+  }
 
   // ═══ 2 · 🚚 SAÍDA DA OFICINA: o que falta, no topo, cada item com o seu botão ════════════════════════════════════════════════
   //   A régua é a do pc_oficina_saida_registrar (OS concluída; na devolução, montada e a cobrança decidida em os_cobranca), lida dos
@@ -137132,7 +137168,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
       try { if (iv) iv.focus({ preventScroll: true }); } catch (e) {}
       return;
     }
-    var o = t.closest('#v357Pan [data-v357="os"]');   // abrir a OS daqui: ao fechá-la, a Saída volta aberta
+    if (t.closest('#v357Pan [data-v357="fechar"], #qofRaiz [data-qof="abrir"], #v328Mesa [data-v328]')) X.volta = null;   // fechou a Saída ou foi a outro cartão
+    var o = t.closest('#v357Pan [data-v357="os"]');   // abrir a OS daqui (a da lista ou a do rodapé): ao fechá-la, a Saída volta aberta
     if (o && !o.disabled && window.V357 && V357.os) {
       instalarVolta();
       X.volta = { os: S(V357.os), num: S((V357.d && V357.d.os && V357.d.os.numero) || V357.num || ''), em: Date.now(),

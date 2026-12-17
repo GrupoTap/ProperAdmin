@@ -457,7 +457,7 @@ window.AJUDA_BASE = {
     "📣 <b>Avisar o cliente</b>: canal, contato e texto pronto → <b>Registrar o aviso</b>.",
     "💵 <b>Faturar</b>: mostra a ficha e abre a de sempre. O faturamento não muda.",
     "🚚 <b>Registrar a saída</b>: como saiu e quem levou → confirmar.",
-    "A máquina sai do Quadro. Falta algo? O topo do painel lista o que falta, cada item com o seu botão; OS ainda aberta: <b>Abrir a OS para concluir</b> — ao fechar a OS, a Saída volta aberta."
+    "A máquina sai do Quadro. Falta algo? O topo do painel lista o que falta, cada item com o seu botão. OS ainda aberta: <b>Abrir a OS para concluir</b> (ou 🛠 Abrir a OS, no rodapé) — ao fechar a OS, a Saída volta aberta."
    ],
    "obs": "O Financeiro pode segurar a saída de um cliente até a nota: Financeiro › 💵 A faturar › 🔓 ao lado do cliente.",
    "prints": [
@@ -466,7 +466,7 @@ window.AJUDA_BASE = {
      "alt": "PCM: painel Saída"
     }
    ],
-   "mudou": "O topo do painel diz o que falta para a saída (cada item com o seu botão) e, ao fechar a OS aberta dali, a Saída volta."
+   "mudou": "O topo do painel diz o que falta para a saída (cada item com o seu botão) e, ao fechar a OS aberta pelo painel, a Saída volta."
   },
   "ofc-adm-devolucao": {
    "titulo": "Devolução: o cliente recusou",
