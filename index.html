@@ -136944,11 +136944,12 @@ tr.x596c-aberta>td{background:#FCFCFD}
 .esc-v1-msg.info{background:var(--bg-alt,#F5F5F5);color:var(--text2,#4F4F4F)}
 .esc-v1-par{display:flex;gap:8px;align-items:center;margin-top:6px}
 .esc-v1-par span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:820px){.esc-v1-op{min-height:46px}.esc-v1-chip{min-height:42px}.esc-v1-btn{min-height:42px}}
+@media (max-width:820px){.esc-v1-op{min-height:46px}.esc-v1-chip{min-height:42px}.esc-v1-btn{min-height:42px}.esc-v1-lnk{min-height:42px;padding:8px 6px}.esc-v1-cad input{min-height:42px}}
 </style>
 <script id="escolha-v1-js">
 /* ESCOLHA_V1 (ProperCare-backlog#677) — um componente para todo campo de escolha (regras/telas.md §5.1 "criar no lugar", §5.8).
    API:  var c = ESCOLHA.montar(caixa, cfg)   →  c.valor() · c.definir(lista, calado) · c.cadastrar(texto) · c.repintar() · c.el
+         c.resolver() → 'vazio' | 'ok' | 'pendente' (texto digitado e NÃO escolhido: o igual vira escolha; senão o aviso no campo)
    cfg:  id (prefixo dos ids) · nome ("cliente": usado nas frases) · multi (várias) · toque (todas as opções como botões, sem Ctrl)
          itens() → [{id, nome, sub, busca}]   (a lista é lida a cada busca: o cadastro novo aparece na hora)
          valor [{id, nome, sub}] · aoMudar(valor, c) · max (8) · placeholder
@@ -137048,7 +137049,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
       }
       st.lista = []; st.par = [];
       var tq = S(st.q).trim();
-      if (st.aberta && tq && !st.cad) {
+      if ((st.aberta || st.aviso) && tq && !st.cad) {
         var r = ESCOLHA.achar(itens().filter(function (it) { return !escolhido(it); }), tq, max);
         st.lista = r.lista; st.total = r.total;
         if (!r.total && cfg.parecidos) { try { st.par = (cfg.parecidos(tq) || []).filter(function (it) { return !escolhido(it); }).slice(0, 3); } catch (e) { nota(e, 'parecidos'); } }
@@ -137060,6 +137061,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
             '<b>' + E(o.it.nome) + '</b>' + (o.it.sub ? '<small>' + E(o.it.sub) + '</small>' : '') + (o.par ? '<span class="esc-v1-tag">parecido</span>' : '') + '</button>';
         }).join('');
         if (r.total > st.lista.length) h += '<div class="esc-v1-nota">' + st.lista.length + ' de ' + r.total + ' — continue digitando para afinar.</div>';
+        if (st.aviso) h += '<div class="esc-v1-msg erro" role="alert">' + E(st.aviso) + '</div>';
         if (!ops.length) h += '<div class="esc-v1-nota">Nenhum ' + E(nome) + ' com “' + E(tq) + '”.' + (cfg.criar && tq.length < 3 ? ' Escreva 3 letras ou mais para cadastrar.' : '') + '</div>';
         if (podeCriar) h += '<button type="button" role="option" class="esc-v1-op criar' + (ops.length === st.ativo ? ' ativo' : '') + '" data-esc="criar" data-i="' + ops.length + '">＋ Cadastrar ' + E(nome) + ' “' + E(tq.length > 40 ? tq.slice(0, 39) + '…' : tq) + '” aqui</button>';
         h += '</div>';
@@ -137073,7 +137075,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
       var box = document.getElementById(id + '_cad'); if (!box) return;
       var K = st.cad;
       if (!K) { box.innerHTML = ''; return; }
-      var cr = cfg.criar, foco = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : '';
+      var cr = cfg.criar, foco = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : '', sel0 = null;
+      try { if (foco && typeof document.activeElement.selectionStart === 'number') sel0 = [document.activeElement.selectionStart, document.activeElement.selectionEnd]; } catch (e) {}
       var h = '<div class="esc-v1-cad" role="group" aria-label="' + E(cr.titulo || ('Cadastrar ' + nome)) + '"><h6>' + E(cr.titulo || ('＋ ' + nome + ' novo')) + '</h6>';
       (cr.campos || []).forEach(function (f) {
         var fid = id + '_c_' + f.k;
@@ -137100,7 +137103,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
       if (cr.nota) h += '<div class="esc-v1-vazio">' + E(cr.nota) + '</div>';
       box.innerHTML = h + '</div>';
       var alvo = document.getElementById(focoEm || foco);
-      if (alvo) { try { alvo.focus({ preventScroll: true }); if (alvo.setSelectionRange) alvo.setSelectionRange(alvo.value.length, alvo.value.length); } catch (e) {} }
+      if (alvo) { try { alvo.focus({ preventScroll: true }); if (alvo.setSelectionRange) { var p0 = (!focoEm || focoEm === foco) && sel0 ? sel0 : [alvo.value.length, alvo.value.length]; alvo.setSelectionRange(p0[0], p0[1]); } } catch (e) {} }
     }
 
     // ── as ações ──
@@ -137114,10 +137117,11 @@ tr.x596c-aberta>td{background:#FCFCFD}
       if (!it) return;
       var v = { id: S(it.id), nome: S(it.nome), sub: S(it.sub), novo: !!it.novo };
       if (cfg.multi) { if (!escolhido(v)) st.valor.push(v); } else st.valor = [v];
-      st.q = ''; st.ativo = -1; st.aberta = !!cfg.multi; st.cad = null;
+      st.q = ''; st.ativo = -1; st.aberta = !!cfg.multi; st.cad = null; st.aviso = '';
       var q = campo(); if (q) q.value = '';
       pintarSel(); pintarLista(); pintarCad(); mudou();
       if (cfg.multi && q) { try { q.focus({ preventScroll: true }); } catch (e) {} }
+      else if (!cfg.multi) { var tr = el.querySelector('[data-esc="trocar"]'); if (tr) { try { tr.focus({ preventScroll: true }); } catch (e) {} } }
     }
     function alternar(idv, nm) {
       var i = st.valor.findIndex(function (v) { return S(v.id) === S(idv) && S(v.nome) === S(nm); });
@@ -137146,7 +137150,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
       if (falta) { K.erro = 'Preencha ' + falta.rot.toLowerCase() + '.'; return pintarCad(id + '_c_' + falta.k); }
       K.enviando = true; pintarCad();
       var r = null;
-      try { r = await cfg.criar.salvar(Object.assign({}, K.dados, K.extra), !!confirmar && !!(K.parVisto && K.parVisto.length), K.uid); }
+      try { r = await cfg.criar.salvar(Object.assign({}, K.dados, K.extra), !!confirmar && !!(K.parecidos && K.parecidos.length), K.uid); }
       catch (e) { K.erro = S((e && e.message) || e) || ('Não consegui cadastrar o ' + nome + '.'); }
       K.enviando = false;
       if (st.cad !== K) return;                                   // a janela trocou: a resposta não vale aqui
@@ -137197,7 +137201,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
     });
     el.addEventListener('input', function (ev) {
       var t = ev.target;
-      if (t && t.id === id + '_q') { st.q = t.value; st.aberta = true; st.ativo = -1; pintarLista(); return; }
+      if (t && t.id === id + '_q') { st.q = t.value; st.aberta = true; st.ativo = -1; st.aviso = ''; pintarLista(); return; }
       if (t && t.getAttribute && t.getAttribute('data-esc-c') && st.cad) {
         var k = t.getAttribute('data-esc-c'), antes = st.cad.dados[k];
         st.cad.dados[k] = t.value;
@@ -137224,14 +137228,17 @@ tr.x596c-aberta>td{background:#FCFCFD}
         if (ev.key === 'Enter') {
           if (!st.nops) return;
           ev.preventDefault(); ev.stopPropagation();
+          // sem seta, o Enter só escolhe a 1ª opção se ela não é "parecido" (parecido se escolhe pela seta ou pelo clique)
           var i = st.ativo >= 0 ? st.ativo : 0;
-          if (st.ops && i < st.ops.length) usar(st.ops[i].it); else cadastrar(st.q);
+          if (st.ops && i < st.ops.length) { if (st.ativo >= 0 || !st.ops[i].par) usar(st.ops[i].it); }
+          else if (st.nops > (st.ops ? st.ops.length : 0) && (st.ativo >= 0 || !(st.ops && st.ops.length))) cadastrar(st.q);
           return;
         }
         if (ev.key === 'Escape' && st.nops) { ev.preventDefault(); ev.stopPropagation(); st.aberta = false; pintarLista(); return; }
       }
       if (t && t.getAttribute && t.getAttribute('data-esc-c') && st.cad) {
-        if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); var bs = el.querySelector('[data-esc="salvar"]'); if (bs) salvar(bs, true); }
+        // Enter só cadastra quando não há parecido na tela ("cadastrar mesmo assim" é só pelo clique)
+        if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); var bs = el.querySelector('[data-esc="salvar"]'); if (bs && !(st.cad.parVisto && st.cad.parVisto.length)) salvar(bs, false); }
         if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); var bc = el.querySelector('[data-esc="cancelar"]'); if (bc) bc.click(); }
       }
     }, true);
@@ -137241,6 +137248,17 @@ tr.x596c-aberta>td{background:#FCFCFD}
     C.cadastrar = cadastrar;
     C.repintar = function () { pintarSel(); pintarLista(); };
     C.aberto = function () { return !!st.cad; };
+    C.texto = function () { return S(st.q).trim(); };
+    C.resolver = function () {
+      var tq = S(st.q).trim();
+      if (st.cad) { st.cad.erro = 'Termine o cadastro (Cadastrar e usar) ou Cancelar.'; pintarCad(); return 'pendente'; }
+      if (!tq || (!cfg.multi && st.valor.length)) return 'vazio';
+      var iguais = itens().filter(function (it) { return norm(it.nome) === norm(tq); });
+      if (iguais.length === 1) { usar(iguais[0]); return 'ok'; }
+      st.aviso = 'Escolha o ' + nome + ' na lista' + (cfg.criar ? ' ou ＋ Cadastrar' : '') + ' — o texto digitado sozinho não vale.';
+      st.aberta = true; pintarLista();
+      return 'pendente';
+    };
     pintar();
     return C;
   };
@@ -137266,7 +137284,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
    2. Designar & agendar (Início, aba Roteiro da OS, Agenda): a pessoa por toque, com filtro quando a equipe é grande.
    Os campos antigos (#v139DemCli, #v139DemResp, #satMdUsuario) ficam no DOM, escondidos por uma folha própria: o componente
    escreve neles (com input/change) e o Salvar, o CRMD e o M3 seguem lendo o que sempre leram. Sem SQL, sem GAS.
-   Embrulha: _v139NovaDemanda · _v139DemLer · _satAbrirDesignar. Chave de volta: localStorage pcm_vNOVO677 = off.
+   Embrulha: _v139NovaDemanda · _v139DemLer · _v139SalvarDemanda · _satAbrirDesignar. Chave de volta: localStorage pcm_vNOVO677 = off.
    ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 (function (G) {
   'use strict';
@@ -137282,6 +137300,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
   function nota(e, onde) { try { console.warn('[PCM VNOVO677] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
   function aviso(msg, tipo) { try { if (typeof toast === 'function') toast(msg, tipo || ''); } catch (e) {} }
   function marcarHtml() { try { var st = document.getElementById('v677CssLigado'); if (st) st.disabled = off(); } catch (e) {} }
+  // o componente falhou: os campos antigos voltam à vista (a tela fica como antes, nunca sem campo)
+  function desligarFolha() { try { var st = document.getElementById('v677CssLigado'); if (st) st.disabled = true; } catch (e) {} }
   function disparar(el, tipos) { (tipos || ['input', 'change']).forEach(function (t) { try { el.dispatchEvent(new Event(t, { bubbles: true })); } catch (e) {} }); }
 
   // ═══ o cliente ═════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -137325,7 +137345,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
     try { r = await _v369ReceitaCnpj(n); }
     catch (e) { return { erro: ((e && e.v369rede) ? e.message : 'Sem acesso à consulta pública agora.') + ' Preencha à mão.' }; }
     if (r.status === 404) return { erro: 'CNPJ não encontrado na base pública da Receita.' };
-    if (!r.ok) return { erro: 'A consulta pública de CNPJ não respondeu agora (HTTP ' + r.status + '). Preencha à mão.' };
+    if (!r.ok) { nota('HTTP ' + r.status, 'Receita'); return { erro: 'A Receita não respondeu agora — preencha à mão ou tente de novo.' }; }
     var x = await r.json(), tc = function (v) { try { return _v128TitleCase(v); } catch (e) { return S(v); } };
     var sit = T(x.descricao_situacao_cadastral).toUpperCase();
     return { preencher: { nome: tc(x.razao_social), cidade: tc(x.municipio), uf: T(x.uf).toUpperCase() },
@@ -137383,6 +137403,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
     var inp = document.getElementById('v139DemCli'), sel = document.getElementById('v139DemResp');
     if (!inp || !sel) return;
     var grupo = inp.closest('.form-group') || inp.parentNode;
+    var rot = grupo && grupo.querySelector('label'); if (rot) rot.htmlFor = 'v677DemCli_q';
     var velho = document.getElementById('v677DemCliBox'); if (velho) velho.remove();
     var box = document.createElement('div'); box.id = 'v677DemCliBox';
     inp.insertAdjacentElement('afterend', box);
@@ -137410,6 +137431,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
     if (av) av.innerHTML = (typeof window.PROPER_EQUIPE_COMPLETA === 'function' && !window.PROPER_EQUIPE_COMPLETA()) ? '⚠ Lista curta: só quem já tem tarefa na fila.' : '';
   }
   function desmontarDemanda() {
+    try { var g = document.getElementById('v139DemCli'), l = g && g.closest('.form-group') && g.closest('.form-group').querySelector('label'); if (l && l.htmlFor === 'v677DemCli_q') l.removeAttribute('for'); } catch (e) {}
     ['v677DemCliBox', 'v677DemRespBox'].forEach(function (i) { var e = document.getElementById(i); if (e) e.remove(); });
     X.dem = null; X.resp = null; X.demCli = null;
   }
@@ -137418,7 +137440,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
     if (typeof f !== 'function' || f.__v677) return;
     var novo = function (pre) {
       var r = f.apply(this, arguments);
-      try { if (off() || !G.ESCOLHA) desmontarDemanda(); else montarDemanda(pre || {}); } catch (e) { nota(e, 'Nova demanda'); }
+      marcarHtml();
+      try { if (off() || !G.ESCOLHA) desmontarDemanda(); else montarDemanda(pre || {}); } catch (e) { nota(e, 'Nova demanda'); try { desmontarDemanda(); } catch (e2) {} desligarFolha(); }
       return r;
     };
     novo.__v677 = true; novo.__m3 = f.__m3; novo.__crmd = f.__crmd;
@@ -137457,7 +137480,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
     if (typeof f !== 'function' || f.__v677) return;
     var novo = async function () {
       var r = await f.apply(this, arguments);
-      try { if (!off() && G.ESCOLHA) montarDesignar(); } catch (e) { nota(e, 'Designar'); }
+      marcarHtml();
+      try { if (!off() && G.ESCOLHA) montarDesignar(); } catch (e) { nota(e, 'Designar'); try { var b = document.getElementById('v677DesBox'); if (b) b.remove(); } catch (e2) {} desligarFolha(); }
       return r;
     };
     novo.__v677 = true;
@@ -137466,7 +137490,28 @@ tr.x596c-aberta>td{background:#FCFCFD}
   }
 
   // quem embrulha DEPOIS da carga (CRMD, M3) fica por fora e chama o nosso por dentro: nada a refazer no 'load'
-  ligarDemanda(); ligarLer(); ligarDesignar();
+  function ligarSalvar() {
+    var f = G._v139SalvarDemanda;
+    if (typeof f !== 'function' || f.__v677) return;
+    var novo = function () {
+      try {
+        if (!off() && X.dem && document.getElementById('v677DemCli_q')) {
+          var r = X.dem.resolver();
+          if (r === 'pendente') {
+            aviso('Escolha o cliente na lista ou ＋ Cadastrar — a demanda NÃO foi gravada.', 'warn');
+            var q = document.getElementById('v677DemCli_q'); if (q && q.getClientRects().length) { try { q.focus(); } catch (e) {} }
+            return Promise.resolve();
+          }
+        }
+      } catch (e) { nota(e, 'Salvar'); }
+      return f.apply(this, arguments);
+    };
+    novo.__v677 = true; novo.__m3 = f.__m3; novo.__crmd = f.__crmd;
+    // ⚠ SOBRESCREVE _v139SalvarDemanda
+    G._v139SalvarDemanda = novo;
+  }
+
+  ligarDemanda(); ligarLer(); ligarDesignar(); ligarSalvar();
   marcarHtml();
   G.addEventListener('storage', function (ev) { if (ev.key === CHAVE677) marcarHtml(); });
 })(window);
