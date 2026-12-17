@@ -470,8 +470,8 @@ window.AJUDA_BASE = {
   },
   "ofc-adm-devolucao": {
    "titulo": "Devolução: o cliente recusou",
-   "rev": 1,
-   "conferido": "PCM V389",
+   "rev": 2,
+   "conferido": "PCM VNOVO682",
    "caminho": [
     "PCM",
     "Ordens de serviço",
@@ -490,7 +490,7 @@ window.AJUDA_BASE = {
     "Entra quando a oportunidade é perdida ou “Cliente aprovou o orçamento?” = Não.",
     "O técnico marca 🔧 <b>montada</b> quando a máquina está pronta para devolver.",
     "<b>Cobrar o diagnóstico?</b> Sim + valor, ou Não cobrar: a cobrança vai para o Financeiro.",
-    "Depois, como na 9: avisar o cliente e registrar a saída."
+    "O topo do painel lista o que ainda falta (montada, cobrança) com o botão de cada um; depois, como na 9: avisar o cliente e registrar a saída."
    ],
    "obs": "A máquina espera na área de espera, que também é a das devoluções.",
    "prints": [
@@ -498,7 +498,8 @@ window.AJUDA_BASE = {
      "src": "img/ofc-tec-montada-1.jpg",
      "alt": "PCM: painel Saída de uma devolução"
     }
-   ]
+   ],
+   "mudou": "O topo do painel lista o que falta para a saída (montada e cobrança do diagnóstico), cada item com o seu botão."
   },
   "ofc-adm-documentos": {
    "titulo": "Documentos do atendimento",
