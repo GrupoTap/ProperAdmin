@@ -6114,6 +6114,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   digitado fica neste computador por 7 dias, por pessoa e por OS, e volta ao reabrir (Descartar o rascunho). Sem SQL e sem GAS.
   Linhas antigas alteradas no V415 (declaradas): o estado da janela, a linha nova do ler, o retorno do montar, a linha Maquina e o
   botao do pintar e do atualizarTotais, os campos/tirar/pedido/depois dos eventos e a frase do Esc. V265: 1 linha acrescentada.
+  PCM VNOVO630 — 17/12/2026 — REQUISICOES: TIRAR DA COMPRA O QUE NAO VAI MAIS SER COMPRADO (ProperCare-backlog#630 parte 1; D1 de 17/12).
+  Compras > Requisicoes > A comprar: em cada linha "Tirar" e no grupo "Tirar da compra (n)" para as marcadas; o motivo numa lista na
+  propria linha (ja comprado por fora, nao precisa mais, usou do estoque, outro com o texto) e uma observacao opcional. O item sai da
+  fila pelo cancelar com motivo de sempre. Janela Requisitar pecas do card: "tirada da compra por quem, quando e o motivo" e o
+  botao Voltar para a compra. Peca de card encerrado vai para A rever (o SQL). Precisa do SQL COM_REQ_TIRAR (roda ANTES).
+  Chave de volta: localStorage pcm_vNOVO630 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V442)</title>
 <meta name="app-build" content="PCM_V442" data-date="2026-12-17">
@@ -104174,6 +104180,9 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
                              J: null, ini: null, iniEm: 0, iniVoo: null, gravando: false, janela: 0, passes: 0, parado: false, escreveu: false };
   var F = V324.F;
   function off() { try { return localStorage.getItem('pcm_v324') === 'off'; } catch (e) { return false; } }
+  function off630() { try { return localStorage.getItem('pcm_vNOVO630') === 'off'; } catch (e) { return false; } }   /* PCM VNOVO630 (ProperCare-backlog#630): ✕ tirar da compra e ↩ voltar */
+  var TIRAR_MOT = [['comprado_fora', 'Já comprado por fora'], ['nao_precisa', 'Não precisa mais'], ['usou_estoque', 'Usou do estoque'], ['outro', 'Outro (escrever)']];   /* PCM VNOVO630: D1 de 17/12 (o banco confere a lista) */
+  V324.tirarMot = TIRAR_MOT.map(function (x) { return x[0]; });
   function T(x) { return String(x == null ? '' : x).trim(); }
   function E(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function N(x) { var n = Number(x); return isFinite(n) ? n : 0; }
@@ -104252,14 +104261,14 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     V324.J = { card: card, volta: volta || '', d: null, carregando: true, erro: '', ui: { marc: {}, qtd: {}, pa: null, urg: false, rec: '', mexeu: false, conf: false }, uid: null, cancelar: null, msg: null, ger: (V324.J ? V324.J.ger : 0) + 1 };
     raiz.hidden = false; document.body.style.overflow = 'hidden';
     if (pre && pre.aceite) V324.J.aceite = true;   /* PCM V414 (ProperCare-backlog#534): só fecha com a escolha */
-    if (pre && pre.d) { V324.J.d = pre.d; V324.J.carregando = false; prencher(V324.J); pintarJ(); } else { pintarJ(); await carregarJ(); }   /* PCM V414: o aceite já leu */
+    if (pre && pre.d) { V324.J.d = pre.d; V324.J.carregando = false; prencher(V324.J); pintarJ(); lerCanc(V324.J); } else { pintarJ(); await carregarJ(); }   /* PCM V414: o aceite já leu · PCM VNOVO630: lerCanc */
     try { document.getElementById('v324Jan').focus({ preventScroll: true }); } catch (e) {}
   }
   V324.abrir = abrirJ;
   async function carregarJ(manterMsg) {
     var J = V324.J; if (!J) return; var g = ++J.ger;
     if (!manterMsg) J.msg = null;
-    try { var d = await rpc('com_req_card', { p_card: J.card }); if (!V324.J || V324.J.ger !== g) return; J.d = d; J.erro = ''; prencher(J); }
+    try { var d = await rpc('com_req_card', { p_card: J.card }); if (!V324.J || V324.J.ger !== g) return; J.d = d; J.erro = ''; prencher(J); lerCanc(J); }   /* PCM VNOVO630: lerCanc */
     catch (e) { if (!V324.J || V324.J.ger !== g) return; J.erro = msgErro(e); J.semSql = e && e.v200 === 'sem_sql'; }
     J.carregando = false; pintarJ();
   }
@@ -104271,6 +104280,21 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       if (!(l.id in J.ui.qtd)) J.ui.qtd[l.id] = Qin(l.qtd_sugerida != null ? l.qtd_sugerida : l.qtd);
     });
     if (J.ui.pa == null) J.ui.pa = T(J.d && J.d.precisa_ate_sugerido);
+  }
+  async function lerCanc(J) {   /* PCM VNOVO630 (ProperCare-backlog#630): quem tirou/cancelou, quando e o motivo — +1 chamada só com item cancelado */
+    if (!J || off630()) return;
+    var tem = ((J.d && J.d.requisicoes) || []).some(function (r) { return (r.itens || []).some(function (i) { return i.sit === 'cancelado'; }); });
+    if (!tem) { J.canc = {}; return; }
+    var g = J.cger = (J.cger || 0) + 1, r = null;
+    try { r = await rpc('com_req_cancelados', { p_card: J.card }); } catch (e) { r = null; }   /* sem o SQL: fica o "motivo:" de antes */
+    if (V324.J !== J || J.cger !== g || !r) return;
+    var mp = {}; (r.itens || []).forEach(function (x) { mp[x.item] = x; }); J.canc = mp; pintarJ();
+  }
+  function canc630(J, i) {   /* PCM VNOVO630: "✕ tirada da compra por <quem> em dd/mm — <motivo>" */
+    var c = !off630() && J.canc && J.canc[i.id];
+    if (!c) return i.cancelado_motivo ? '<span class="v324-sub">motivo: ' + E(i.cancelado_motivo) + '</span>' : '';
+    return '<span class="v324-sub" data-vnovo630="canc">' + (c.tirada ? '✕ tirada da compra' : 'cancelada') + ' por ' + E(c.por_nome || c.por || '?') + (c.em ? ' em ' + E(_v324Data(c.em)) : '') +
+      ' — ' + E(T(c.motivo).replace(/^Tirada da compra: /, '')) + '</span>' + (!c.pode_voltar && c.porque ? '<span class="v324-sub">não volta: ' + E(c.porque) + '</span>' : '');
   }
   function livre(l) { return l.pode && !l.req && !l.pedido; }
   function marcadas(J) { return ((J.d && J.d.linhas) || []).filter(function (l) { return livre(l) && J.ui.marc[l.id]; }); }
@@ -104347,8 +104371,9 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
           '<table class="v324-tab" data-cfx-off="lista curta da requisição — 03/11/2026"><tbody>' + (r.itens || []).map(function (i) {
             var canc = J.cancelar === i.id;
             return '<tr class="' + (i.sit === 'cancelado' ? 'off' : '') + '"><td>' + E(i.descricao) + (i.codigo ? '<span class="v324-sub">código ' + E(i.codigo) + '</span>' : '') + '</td><td class="n">' + Q(i.qtd) + ' ' + E(i.unidade || '') + '</td>' +
-              '<td>' + sitTag(i) + (i.cancelado_motivo ? '<span class="v324-sub">motivo: ' + E(i.cancelado_motivo) + '</span>' : '') + '</td>' +
-              '<td>' + (i.sit === 'requisitado' ? (canc ? '' : '<button type="button" class="v324-bt mini" data-v324="jCancAbrir" data-id="' + E(i.id) + '">Cancelar</button>') : '') + '</td></tr>' +
+              '<td>' + sitTag(i) + canc630(J, i) + '</td>' +   /* PCM VNOVO630: quem, quando e o motivo */
+              '<td>' + (i.sit === 'requisitado' ? (canc ? '' : '<button type="button" class="v324-bt mini" data-v324="jCancAbrir" data-id="' + E(i.id) + '">Cancelar</button>') :
+                (i.sit === 'cancelado' && !off630() && J.canc && J.canc[i.id] && J.canc[i.id].pode_voltar ? '<button type="button" class="v324-bt mini" data-v324="jVoltarCompra" data-id="' + E(i.id) + '" data-pw-off="1" title="A peça volta para a fila de Compras">↩ Voltar para a compra</button>' : '')) + '</td></tr>' +   /* PCM VNOVO630 */
               (canc ? '<tr><td colspan="4"><div class="v324-bal" style="margin:4px 0"><label>Por que cancelar esta peça? (Compras deixa de ver)</label><input class="v324-in" style="width:100%" data-v324c="cmot" data-v324f="cmot" maxlength="300" autocomplete="off" value="' + E(J.cmot || '') + '">' +
                 '<div class="v324-lin"><button type="button" class="v324-bt pri" data-v324="jCancOk" data-id="' + E(i.id) + '" data-pw-off="1">Cancelar a peça</button><button type="button" class="v324-bt" data-v324="jCancNao">Voltar</button></div></div></td></tr>' : '');
           }).join('') + '</tbody></table>';
@@ -104394,7 +104419,16 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     try {
       var r = await rpc('com_req_cancelar', { p: { item: id, motivo: mot } }, true);
       if (V324.J !== J) return;
-      J.cancelar = null; J.cmot = ''; J.d = r.dados || J.d; prencher(J); J.msg = { txt: 'Peça cancelada na requisição — Compras deixou de ver.' }; pintarJ();
+      J.cancelar = null; J.cmot = ''; J.d = r.dados || J.d; prencher(J); J.msg = { txt: 'Peça cancelada na requisição — Compras deixou de ver.' }; pintarJ(); lerCanc(J);   /* PCM VNOVO630: lerCanc */
+    } catch (e) { if (V324.J !== J) return; J.msg = { erro: true, txt: E(msgErro(e)) }; pintarJ(); }
+  }
+  async function voltarItem(id) {   /* PCM VNOVO630 (ProperCare-backlog#630): ↩ Voltar para a compra (o erro) */
+    var J = V324.J; if (!J) return;
+    try {
+      var r = await rpc('com_req_voltar', { p: { item: id } }, true);
+      if (V324.J !== J) return;
+      J.d = r.dados || J.d; prencher(J); J.msg = { txt: '↩ A peça voltou para a compra — Compras vê de novo na fila.' }; pintarJ(); lerCanc(J);
+      V324.iniEm = 0; try { delete V238.res[J.card]; } catch (e) {}
     } catch (e) { if (V324.J !== J) return; J.msg = { erro: true, txt: E(msgErro(e)) }; pintarJ(); }
   }
 
@@ -104464,10 +104498,11 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
         '<small>' + its.length + ' ite' + (its.length > 1 ? 'ns' : 'm') + ' de ' + Object.keys(cards).length + ' oportunidade' + (Object.keys(cards).length > 1 ? 's' : '') +
         (g.precisa_ate ? ' · o primeiro precisa ' + E(diaRel(g.precisa_ate)) : '') + (g.urgente ? ' · ⚡ urgente' : '') + '</small></h4>' +
         (k ? '<button type="button" class="v324-bt pri" data-v324="gerarAbrir" data-g="' + E(k) + '"' + (marc.length ? '' : ' disabled title="marque os itens"') + '>📄 Gerar 1 pedido com ' + marc.length + '</button>' : '') +
-        '<button type="button" class="v324-bt' + (k ? '' : ' pri') + '" data-v324="fornAbrir" data-g="' + E(k) + '"' + (marc.length ? '' : ' disabled title="marque os itens"') + '>' + (k ? 'Trocar fornecedor' : '💬 Escolher fornecedor') + ' (' + marc.length + ')</button></div>';
-      if (b) h += balaoHtml(b, g, marc);
+        '<button type="button" class="v324-bt' + (k ? '' : ' pri') + '" data-v324="fornAbrir" data-g="' + E(k) + '"' + (marc.length ? '' : ' disabled title="marque os itens"') + '>' + (k ? 'Trocar fornecedor' : '💬 Escolher fornecedor') + ' (' + marc.length + ')</button>' +
+        (off630() ? '' : '<button type="button" class="v324-bt" data-v324="tirarAbrir" data-g="' + E(k) + '"' + (marc.length ? '' : ' disabled title="marque os itens"') + '>✕ Tirar da compra (' + marc.length + ')</button>') + '</div>';   /* PCM VNOVO630 */
+      if (b && !(b.tipo === 'tirar' && b.um)) h += balaoHtml(b, g, marc);   /* PCM VNOVO630: o de um item abre na linha dele */
       h += '<div style="overflow:auto"><table class="v324-tab"><thead><tr><th style="width:34px"><input type="checkbox" data-v324c="selG" data-g="' + E(k) + '"' + (marc.length === its.length ? ' checked' : '') + ' aria-label="Marcar todos"></th>' +
-        '<th>Peça</th><th>Qtd</th><th>Para</th><th>Precisa</th><th class="v324-hide">Comprar de</th>' + (d.pode_custo ? '<th class="v324-hide">Última compra</th>' : '') + '</tr></thead><tbody>' +
+        '<th>Peça</th><th>Qtd</th><th>Para</th><th>Precisa</th><th class="v324-hide">Comprar de</th>' + (d.pode_custo ? '<th class="v324-hide">Última compra</th>' : '') + (off630() ? '' : '<th></th>') + '</tr></thead><tbody>' +   /* PCM VNOVO630 */
         its.map(function (i) {
           var u = i.ultima;
           return '<tr><td><input type="checkbox" data-v324c="sel" data-id="' + E(i.id) + '"' + (F.sel[i.id] ? ' checked' : '') + ' aria-label="Marcar"></td>' +
@@ -104478,12 +104513,27 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
             '<button type="button" class="v324-bt mini" data-v324="abrirReq" data-card="' + E(i.card) + '" style="margin-top:3px">📥 ver a requisição</button></td>' +
             '<td data-cfx-val="' + E(i.precisa_ate || '9999') + '">' + (i.urgente ? '<span class="v324-tag verm">⚡</span> ' : '') + E(i.precisa_ate ? diaRel(i.precisa_ate) : '—') + '</td>' +
             '<td class="v324-hide">' + (i.forn_nome ? E(i.forn_nome) + '<span class="v324-sub">' + E({ escolhido: 'escolhido', base: 'base da proposta', ultima: 'última compra' }[i.forn_origem] || '') + '</span>' : '<span class="v324-tag ambar">sem fornecedor</span>') + '</td>' +
-            (d.pode_custo ? '<td class="v324-hide">' + (u ? E(R(u.custo)) + '<span class="v324-sub">' + E(u.fornecedor || '') + (u.data ? ' · ' + E(dia(u.data)) : '') + '</span>' : '—') + '</td>' : '') + '</tr>';
+            (d.pode_custo ? '<td class="v324-hide">' + (u ? E(R(u.custo)) + '<span class="v324-sub">' + E(u.fornecedor || '') + (u.data ? ' · ' + E(dia(u.data)) : '') + '</span>' : '—') + '</td>' : '') +
+            (off630() ? '' : '<td><button type="button" class="v324-bt mini" data-v324="tirarAbrir" data-g="' + E(k) + '" data-id="' + E(i.id) + '" title="Tirar este item da compra (com o motivo)">✕ Tirar</button></td>') + '</tr>' +   /* PCM VNOVO630 */
+            (b && b.tipo === 'tirar' && b.um && b.id === i.id ? '<tr><td colspan="9" style="padding:0">' + tirarHtml(b, [i]) + '</td></tr>' : '');
         }).join('') + '</tbody></table></div></div>';
       return h;
     }).join('');
   }
+  function tirarHtml(b, its) {   /* PCM VNOVO630 (ProperCare-backlog#630, D1): o motivo numa lista, na própria linha (sem janela do navegador) */
+    var n = its.length;
+    return '<div class="v324-bal" data-v324bal="1" data-vnovo630="tirar"><h5>✕ Tirar ' + (n === 1 ? '"' + E(T(its[0].descricao).slice(0, 60)) + '"' : n + ' itens') + ' da compra</h5>' +
+      (n > 1 ? '<div class="v324-sub">' + its.slice(0, 6).map(function (i) { return E(T(i.descricao).slice(0, 40)) + ' (' + E(i.card) + ')'; }).join(' · ') + (n > 6 ? ' e mais ' + (n - 6) : '') + '</div>' : '') +
+      '<label>Por quê? Fica no card, com o seu nome</label><div class="v324-lin" style="margin-top:0" role="radiogroup">' + TIRAR_MOT.map(function (x) {
+        return '<button type="button" class="v324-chip' + (b.mot === x[0] ? ' on' : '') + '" data-v324="tirarMot" data-k="' + x[0] + '" role="radio" aria-checked="' + (b.mot === x[0]) + '">' + E(x[1]) + '</button>';
+      }).join('') + '</div>' +
+      '<input class="v324-in" style="width:100%;max-width:520px;margin-top:6px" data-v324c="tobs" data-v324f="tobs" maxlength="200" value="' + E(b.obs || '') + '" placeholder="' + (b.mot === 'outro' ? 'escreva o motivo' : 'observação (opcional)') + '"' +
+      ' autocomplete="off" name="v324_tobs_nofill" data-lpignore="true" data-1p-ignore>' + (b.err ? '<div class="v324-msg erro">' + E(b.err) + '</div>' : '') +
+      '<div class="v324-lin"><button type="button" class="v324-bt pri" data-v324="tirarOk" data-pw-off="1"' + (b.mot ? '' : ' disabled title="escolha o motivo"') + '>✕ Tirar ' + (n === 1 ? 'da compra' : n + ' da compra') + '</button>' +
+      '<button type="button" class="v324-bt" data-v324="balNao">Voltar</button></div></div>';
+  }
   function balaoHtml(b, g, marc) {
+    if (b.tipo === 'tirar') return tirarHtml(b, marc);   /* PCM VNOVO630 */
     if (b.tipo === 'gerar') {
       return '<div class="v324-bal" data-v324bal="1"><h5>📄 Um pedido de compra para ' + E(g.fornecedor ? g.fornecedor.nome : '') + ' com ' + marc.length + ' ite' + (marc.length > 1 ? 'ns' : 'm') + '</h5>' +
         '<div style="font-size:12.5px;color:#475467">Peça igual se soma no PDF do fornecedor (sem cliente nem OS). Cada oportunidade vê o MESMO número do pedido. Nasce em rascunho: depois confira preços e envie.</div>' +
@@ -104567,6 +104617,19 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       await carregar(true);
     } catch (e) { F.msg = { erro: true, txt: E(msgErro(e)) }; pintar(); }
   }
+  async function tirar() {   /* PCM VNOVO630 (ProperCare-backlog#630): ✕ tirar da compra — pelo com_req_cancelar, no banco */
+    var b = F.bal; if (!b || b.tipo !== 'tirar') return;
+    var its = b.um ? ((F.d && F.d.grupos) || []).reduce(function (a, g) { return a.concat((g.itens || []).filter(function (i) { return i.id === b.id; })); }, []) : marcadosDo(b.g);
+    if (!its.length) { b.err = 'Nenhum item marcado.'; return pintar(); }
+    if (!b.mot) { b.err = 'Escolha o motivo.'; return pintar(); }
+    if (b.mot === 'outro' && T(b.obs).length < 3) { b.err = 'Em "Outro", escreva o motivo (3 letras ou mais).'; pintar(); var fo = document.querySelector('#viewRequisicoes [data-v324f="tobs"]'); if (fo) fo.focus(); return; }
+    try {
+      var r = await rpc('com_req_tirar', { p: { itens: its.map(function (i) { return i.id; }), motivo: b.mot, obs: T(b.obs) || null } }, true);
+      var n = N(r && r.tirados) || its.length; if (F.bal === b) F.bal = null;
+      F.msg = { txt: '✕ ' + n + (n === 1 ? ' item tirado' : ' itens tirados') + ' da compra. O card mostra quem tirou e o motivo; ↩ voltar fica na requisição do card.' };
+      V324.iniEm = 0; await carregar(true);
+    } catch (e) { if (F.bal === b) { b.err = msgErro(e); pintar(); } else { F.msg = { erro: true, txt: E(msgErro(e)) }; pintar(); } }
+  }
   async function cancelarRever(id) {
     var b = F.bal; var mot = T(b && b.mot); if (mot.length < 3) { F.msg = { erro: true, txt: 'Diga o motivo (3 letras ou mais).' }; return pintar(); }
     try { await rpc('com_req_cancelar', { p: { item: id, motivo: mot } }, true); F.bal = null; F.msg = { txt: 'Item cancelado.' }; await carregar(true); }
@@ -104584,7 +104647,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   }
 
   // ═══ 3 · OUVINTES (um para a fila, um para a janela) ═════════════════════════════════════════════════════
-  var ESCRITAS = ['jEnviar', 'jCancOk', 'gerarOk', 'fornPick', 'fornLivre', 'fornLimpar', 'reverOk', 'jDispensar', 'jDesfazer'];   /* PCM V414: + os dois */
+  var ESCRITAS = ['jEnviar', 'jCancOk', 'gerarOk', 'fornPick', 'fornLivre', 'fornLimpar', 'reverOk', 'jDispensar', 'jDesfazer', 'tirarOk', 'jVoltarCompra'];   /* PCM V414: + os dois · PCM VNOVO630: + os dois */
   document.addEventListener('click', async function (ev) {
     var bt = ev.target && ev.target.closest && ev.target.closest('[data-v324]'); if (!bt) return;
     if (!bt.closest('#viewRequisicoes, #v324Ov, .v218-cards, #viewInicio, [data-v324ini], #v200ModalBody, #v238Ov')) return;
@@ -104606,11 +104669,15 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       if (a === 'jCancAbrir') { if (J) { J.cancelar = id; J.cmot = ''; pintarJ(); var f = document.querySelector('#v324Jan [data-v324f="cmot"]'); if (f) f.focus(); } return; }
       if (a === 'jCancNao') { if (J) { J.cancelar = null; pintarJ(); } return; }
       if (a === 'jCancOk') return void await cancelarItem(id);
+      if (a === 'jVoltarCompra') return void await voltarItem(id);   /* PCM VNOVO630 */
       if (a === 'reler') return void carregar();
       if (a === 'ver') { F.ver = bt.getAttribute('data-k'); F.bal = null; return pintar(); }
       if (a === 'gerarAbrir') { F.bal = { tipo: 'gerar', g: bt.getAttribute('data-g'), ent: '' }; pintar(); return; }
       if (a === 'fornAbrir') { F.bal = { tipo: 'forn', g: bt.getAttribute('data-g'), q: '', res: [] }; pintar(); var fq = document.querySelector('#viewRequisicoes [data-v324f="fq"]'); if (fq) { fq.removeAttribute('readonly'); fq.focus(); } return; }
       if (a === 'balNao') { F.bal = null; return pintar(); }
+      if (a === 'tirarAbrir') { F.bal = { tipo: 'tirar', g: bt.getAttribute('data-g') || '', um: !!id, id: id || null, mot: '', obs: '', err: '' }; return pintar(); }   /* PCM VNOVO630 */
+      if (a === 'tirarMot') { if (F.bal && F.bal.tipo === 'tirar') { F.bal.mot = bt.getAttribute('data-k'); F.bal.err = ''; pintar(); if (F.bal.mot === 'outro') { var to = document.querySelector('#viewRequisicoes [data-v324f="tobs"]'); if (to) to.focus(); } } return; }   /* PCM VNOVO630 */
+      if (a === 'tirarOk') return void await tirar();   /* PCM VNOVO630 */
       if (a === 'gerarOk') return void await gerar(bt.getAttribute('data-g'));
       if (a === 'fornPick') return void await trocarForn({ codigo: Number(bt.getAttribute('data-cod')) || null, nome: bt.getAttribute('data-nome') }, false);
       if (a === 'fornLivre') return void await trocarForn({ codigo: null, nome: T(F.bal && F.bal.q) }, false);
@@ -104642,6 +104709,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (k === 'ent' && F.bal) { F.bal.ent = t.value; return; }
     if (k === 'fq' && F.bal) { buscarForn(t.value); return; }
     if (k === 'rmot' && F.bal) { F.bal.mot = t.value; return; }
+    if (k === 'tobs' && F.bal && F.bal.tipo === 'tirar') { F.bal.obs = t.value; return; }   /* PCM VNOVO630 */
   }
   document.addEventListener('input', function (ev) { var t = ev.target; if (t && t.type === 'checkbox') return; if (t && t.type === 'date') return; digitou(ev); }, true);
   document.addEventListener('change', function (ev) { var t = ev.target; if (t && (t.type === 'checkbox' || t.type === 'date')) digitou(ev); }, true);
