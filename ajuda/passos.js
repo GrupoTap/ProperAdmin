@@ -252,8 +252,8 @@ window.AJUDA_BASE = {
   },
   "ofc-tec-montada": {
    "titulo": "Máquina devolvida: montar",
-   "rev": 1,
-   "conferido": "PCM V389",
+   "rev": 2,
+   "conferido": "PCM VNOVO682",
    "caminho": [
     "PCM",
     "Ordens de serviço",
@@ -270,7 +270,7 @@ window.AJUDA_BASE = {
    "faca": [
     "O cliente recusou a proposta: a máquina vai para <b>↩ Devolução</b>.",
     "Monte a máquina para devolver.",
-    "No painel 🚚 Saída do cartão: 🔧 <b>Marcar como montada</b>."
+    "No painel 🚚 Saída do cartão, em \"Para registrar a saída, falta\": 🔧 <b>Marcar como montada</b>."
    ],
    "obs": "A máquina espera na área de espera, que também é a das devoluções.",
    "prints": [
@@ -278,7 +278,8 @@ window.AJUDA_BASE = {
      "src": "img/ofc-tec-montada-1.jpg",
      "alt": "PCM: painel Saída de uma devolução"
     }
-   ]
+   ],
+   "mudou": "O botão 🔧 Marcar como montada agora fica no topo do painel, na lista do que falta para a saída."
   },
   "ofc-adm-abrir": {
    "titulo": "Abrir a OS",
@@ -437,8 +438,8 @@ window.AJUDA_BASE = {
   },
   "ofc-adm-saida": {
    "titulo": "Pronta: avisar, faturar e registrar a saída",
-   "rev": 1,
-   "conferido": "PCM V389",
+   "rev": 2,
+   "conferido": "PCM VNOVO682",
    "caminho": [
     "PCM",
     "Ordens de serviço",
@@ -456,7 +457,7 @@ window.AJUDA_BASE = {
     "📣 <b>Avisar o cliente</b>: canal, contato e texto pronto → <b>Registrar o aviso</b>.",
     "💵 <b>Faturar</b>: mostra a ficha e abre a de sempre. O faturamento não muda.",
     "🚚 <b>Registrar a saída</b>: como saiu e quem levou → confirmar.",
-    "A máquina sai do Quadro. OS ainda aberta? <b>Abrir a OS para concluir</b>."
+    "A máquina sai do Quadro. Falta algo? O topo do painel lista o que falta, cada item com o seu botão; OS ainda aberta: <b>Abrir a OS para concluir</b> — ao fechar a OS, a Saída volta aberta."
    ],
    "obs": "O Financeiro pode segurar a saída de um cliente até a nota: Financeiro › 💵 A faturar › 🔓 ao lado do cliente.",
    "prints": [
@@ -464,7 +465,8 @@ window.AJUDA_BASE = {
      "src": "img/ofc-adm-saida-1.jpg",
      "alt": "PCM: painel Saída"
     }
-   ]
+   ],
+   "mudou": "O topo do painel diz o que falta para a saída (cada item com o seu botão) e, ao fechar a OS aberta dali, a Saída volta."
   },
   "ofc-adm-devolucao": {
    "titulo": "Devolução: o cliente recusou",
