@@ -137139,15 +137139,17 @@ tr.x596c-aberta>td{background:#FCFCFD}
                   view: typeof currentView !== 'undefined' ? S(currentView) : '' };
     }
   }, true);
-  function voltar(v) {
+  function voltar(v, esperaVoltar) {
     var feito = false;
     function ir() {
       if (feito) return; feito = true; window.removeEventListener('popstate', pop);
-      if (off()) return;
+      if (off() || (window.V357 && V357.os)) return;   // a pessoa já abriu uma Saída (esta ou outra): não troca
+      var pn = window.R2A && R2A.painel; if (pn && pn.tipo === 'os') return;   // já abriu outra OS
       try { if (v.view && typeof showView === 'function' && typeof currentView !== 'undefined' && currentView !== v.view) showView(v.view); } catch (e) {}
       try { if (window.V357 && typeof V357.abrir === 'function') V357.abrir(v.os, v.num); } catch (e) { try { console.warn('[VNOVO682] volta', e); } catch (x) {} }
     }
     function pop() { setTimeout(ir, 60); }   // o fechar da OS volta o histórico: a Saída abre depois (o Voltar dela a fecharia)
+    if (!esperaVoltar) { setTimeout(ir, 0); return; }
     window.addEventListener('popstate', pop); setTimeout(ir, 700);
   }
   function instalarVolta() {   // na hora de usar: o V446 (e quem vier) já embrulhou o R2A.fechar
@@ -137155,11 +137157,11 @@ tr.x596c-aberta>td{background:#FCFCFD}
     var orig = R.fechar;
     // ⚠ SOBRESCREVE R2A.fechar
     R.fechar = function () {
-      var pn = R.painel, v = X.volta;
+      var pn = R.painel, v = X.volta, esp = !!(R.hist && history.state && history.state.r2a);   // vai voltar o histórico?
       var r = orig.apply(this, arguments);
       if (v && pn && pn.tipo === 'os') {
         X.volta = null;
-        if ((S(pn.id) === v.os || (v.num && S(pn.num) === v.num)) && Date.now() - v.em < 30 * 60000 && !off()) voltar(v);
+        if ((S(pn.id) === v.os || (v.num && S(pn.num) === v.num)) && Date.now() - v.em < 30 * 60000 && !off()) voltar(v, esp);
       }
       return r;
     };
