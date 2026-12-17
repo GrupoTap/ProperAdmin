@@ -135815,8 +135815,9 @@ tr.x596c-aberta>td{background:#FCFCFD}
     return m > 0 ? m : null;
   }
   function fichaHTML(x) {
-    var F = S.f, f = x.ficha, emp = (S.d && S.d.empresa && S.d.empresa.jornada) || {}, adm = souAdm(), dis = S.salvando ? ' disabled' : '';
-    var h = '<div class="rh1-g">';
+    var F = S.f, f = x.ficha, emp = (S.d && S.d.empresa && S.d.empresa.jornada) || {}, adm = souAdm(), minha = x.id === T(eu().id) && !adm;
+    var dis = (S.salvando || minha) ? ' disabled' : '';
+    var h = minha ? '<div class="rh1-dica" style="margin:4px 0 6px">A própria ficha só o administrador muda.</div><div class="rh1-g">' : '<div class="rh1-g">';
     h += '<div><label for="rh1Cpf">CPF</label><input id="rh1Cpf" data-rh1f="cpf" inputmode="numeric" autocomplete="off" maxlength="14" value="' + esc(F.cpf) + '" placeholder="' +
          (f ? esc(f.cpf) + ' (trocar: digite o novo)' : '000.000.000-00') + '"' + dis + '></div>';
     h += '<div><label for="rh1Pis">PIS (opcional)</label><input id="rh1Pis" data-rh1f="pis" inputmode="numeric" autocomplete="off" maxlength="14" value="' + esc(F.pis) + '" placeholder="' +
@@ -135854,6 +135855,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
         : '<div class="rh1-conf"><b>Reativar a ficha de ' + esc(x.nome) + '?</b> A data de saída sai.' +
           '<button type="button" class="rh1-b pri" data-rh1a="reativar"' + dis + '>Confirmar</button><button type="button" class="rh1-b" data-rh1a="naoConf"' + dis + '>Voltar</button></div>';
     }
+    if (minha) return h + '<div class="rh1-acoes"><button type="button" class="rh1-b" data-rh1a="cancelar">Fechar</button></div>';
     h += '<div class="rh1-acoes"><button type="button" class="rh1-b pri" data-rh1a="salvar"' + dis + '>' + (S.salvando ? 'Salvando…' : (F.novo ? 'Cadastrar ficha' : 'Salvar')) + '</button>' +
          '<button type="button" class="rh1-b" data-rh1a="cancelar"' + dis + '>Cancelar</button>' +
          (f && !S.conf ? '<button type="button" class="rh1-b ' + (f.ativo ? 'perigo' : '') + ' rh1-dir" data-rh1a="conf"' + dis + '>' + (f.ativo ? 'Inativar…' : 'Reativar…') + '</button>' : '') + '</div>';
@@ -135941,8 +135943,8 @@ tr.x596c-aberta>td{background:#FCFCFD}
     var t = ev.target; if (!t || !t.closest) return;
     var a = t.closest('[data-rh1aba]'); if (a) { var nova = a.getAttribute('data-rh1aba'); if (nova !== S.aba) { if (mexeu()) { aviso('Mudança não salva: Salve ou Cancele antes de trocar de aba.', 'error'); return; } S.aba = nova; S.emp = null; S.errE = ''; pintar(); } return; }
     var fl = t.closest('[data-rh1filtro]'); if (fl) { S.filtro = fl.getAttribute('data-rh1filtro'); pintar(); return; }
-    var di = t.closest('[data-rh1dia]'); if (di && S.f && !S.salvando) { var n = +di.getAttribute('data-rh1dia'), i = S.f.dias.indexOf(n); if (i >= 0) S.f.dias.splice(i, 1); else S.f.dias.push(n); S.f.dias.sort(); S.f.mexeu = true; pintar(); return; }
-    var de = t.closest('[data-rh1edia]'); if (de && S.emp && souAdm() && !S.salvandoE) { var m = +de.getAttribute('data-rh1edia'), k = S.emp.dias.indexOf(m); if (k >= 0) S.emp.dias.splice(k, 1); else S.emp.dias.push(m); S.emp.dias.sort(); S.emp.mexeu = true; pintar(); return; }
+    var di = t.closest('[data-rh1dia]'); if (di && S.f && !S.salvando && !di.disabled) { var n = +di.getAttribute('data-rh1dia'), i = S.f.dias.indexOf(n); if (i >= 0) S.f.dias.splice(i, 1); else S.f.dias.push(n); S.f.dias.sort(); S.f.mexeu = true; S.f.uid = uid(); pintar(); return; }
+    var de = t.closest('[data-rh1edia]'); if (de && S.emp && souAdm() && !S.salvandoE) { var m = +de.getAttribute('data-rh1edia'), k = S.emp.dias.indexOf(m); if (k >= 0) S.emp.dias.splice(k, 1); else S.emp.dias.push(m); S.emp.dias.sort(); S.emp.mexeu = true; S.emp.uid = uid(); pintar(); return; }
     var b = t.closest('[data-rh1a]');
     if (b) {
       var ac = b.getAttribute('data-rh1a');
@@ -135968,16 +135970,18 @@ tr.x596c-aberta>td{background:#FCFCFD}
     var k = t.getAttribute('data-rh1f');
     if (k && S.f) {
       var F = S.f;
+      if (k === 'sitData') { F.sitData = t.value; F.uidSit = ''; return; }
+      F.uid = uid();                                           // mudou o formulário: é outra gravação
       if (k === 'padrao' || k === 'propria') { F.propria = k === 'propria' && t.checked; F.mexeu = true; pintar(); return; }
       if (k === 'bate') F.bate = t.value === '1';
       else if (k === 'apagarPis' || k === 'pRh' || k === 'pAp' || k === 'pSub') { F[k] = !!t.checked; if (k === 'pAp' && !F.pAp) F.pSub = false; if (ev.type === 'change') { F.mexeu = true; pintar(); } return; }
       else F[k] = t.value;
-      if (k !== 'sitData') F.mexeu = true;
+      F.mexeu = true;
       if (ev.type === 'change' && (k === 'ent' || k === 'sai' || k === 'alm')) pintar();
       return;
     }
     var e = t.getAttribute('data-rh1e');
-    if (e && S.emp) { S.emp[e] = t.value; S.emp.mexeu = true; if (ev.type === 'change' && (e === 'ent' || e === 'sai' || e === 'alm')) pintar(); }
+    if (e && S.emp) { S.emp[e] = t.value; S.emp.mexeu = true; S.emp.uid = uid(); if (ev.type === 'change' && (e === 'ent' || e === 'sai' || e === 'alm')) pintar(); }
   }
   function so(d) { return T(d).replace(/\D/g, ''); }
   async function salvar() {
@@ -135999,6 +136003,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
     S.salvando = true; S.errF = ''; pintar();
     try {
       var r = await rpc('rh_ficha_salvar', p, true);
+      if (r && r.ok === false) { S.salvando = false; S.errF = r.erro || 'Não gravou.'; F.uid = uid(); pintar(); return; }
       F.versao = r && r.ficha ? r.ficha.versao : F.versao; F.novo = false;
       for (var i = 0; i < papeis.length; i++) {
         try { await rpc('rh_papel_salvar', papeis[i], true); F.orig[papeis[i].papel === 'rh' ? 'pRh' : 'pAp'] = papeis[i].ligado; if (papeis[i].papel !== 'rh') F.orig.pSub = papeis[i].substituto; }
@@ -136025,7 +136030,12 @@ tr.x596c-aberta>td{background:#FCFCFD}
       S.salvando = false; S.conf = false; S.aberta = ''; S.f = null;
       aviso(ativo ? 'Ficha de ' + x.nome + ' reativada.' : 'Ficha de ' + x.nome + ' inativada (a ficha continua guardada).', 'success');
       await recarregarMantendo();
-    } catch (e) { S.salvando = false; S.errF = (e && e.message) || 'Não gravou. Tente de novo.'; if (!rede(e)) F.uidSit = ''; pintar(); }
+    } catch (e) {
+      S.salvando = false; S.errF = (e && e.message) || 'Não gravou. Tente de novo.';
+      if (/Outra pessoa mudou/.test(S.errF)) { S.conf = false; S.f = null; S.aberta = ''; aviso(S.errF, 'error'); await recarregarMantendo(); return; }
+      if (!rede(e)) F.uidSit = '';
+      pintar();
+    }
   }
   async function salvarEmp() {
     var E = S.emp; if (!E || S.salvandoE || !souAdm()) return;
