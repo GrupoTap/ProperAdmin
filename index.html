@@ -139584,8 +139584,9 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
 <style id="vn689cCss">
 /* PCM VNOVO689 (#689 correção 3) — no celular (tela de até 820 px) a versão completa não se espreme mais em 360 px: ela abre como no
    computador (largura de 1280 px reduzida à tela, amplia com os dedos) e com o botão "Voltar ao app" preso no canto. O tamanho do
-   botão é multiplicado por --vn689c-k (1280 ÷ largura da tela) para ficar do tamanho do dedo depois da redução. */
-#vn689cVolta{position:fixed;right:calc(14px * var(--vn689c-k,1));bottom:calc(16px * var(--vn689c-k,1));z-index:9850;display:none;
+   botão é multiplicado por --vn689c-k (1280 ÷ largura da tela) para ficar do tamanho do dedo depois da redução. z-index 250: abaixo
+   das janelas (300) e dos avisos (999), que ficam por cima dele. */
+#vn689cVolta{position:fixed;right:calc(14px * var(--vn689c-k,1));bottom:calc(16px * var(--vn689c-k,1));z-index:250;display:none;
   align-items:center;gap:calc(8px * var(--vn689c-k,1));height:calc(48px * var(--vn689c-k,1));padding:0 calc(18px * var(--vn689c-k,1));
   border:0;border-radius:999px;background:#353434;color:#fff;font:600 calc(15px * var(--vn689c-k,1))/1 var(--font-sans,system-ui,sans-serif);
   box-shadow:0 calc(6px * var(--vn689c-k,1)) calc(18px * var(--vn689c-k,1)) rgba(0,0,0,.28);cursor:pointer}
@@ -139602,7 +139603,7 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
    · "Abrir versão completa" (Mais e os atalhos do detalhe da OS) passa a se chamar "🖥 Ver como no computador". Tocar nele faz o
      que já fazia (pcm_mob_off, o app de computador acorda) e, além disso, troca a <meta viewport> para width=1280: a tela do
      computador inteira, reduzida à largura do celular, sem rolar de lado; amplia com os dedos.
-   · Aparelho de tela estreita (screen.width ≤ 820) que abre na versão completa (pcm_mob_off de antes, ?mobile=0) também abre assim.
+   · Celular (toque e lado menor da tela ≤ 560 px) que abre na versão completa (pcm_mob_off de antes, ?mobile=0) também abre assim.
    · "📱 Voltar ao app" fica preso no canto: tira o pcm_mob_off, devolve a viewport e recarrega (o boot volta ao modo app).
    · Tablet e computador (tela larga): nada muda. Só-agenda: nada muda (o modo app é forçado).
    Linha pré-existente alterada: nenhuma (troca _mobDesktop por um que faz o mesmo sem o aviso; tela larga e só-agenda chamam o de antes). Zero chamada nova. Chave: localStorage pcm_vNOVO689 = off (vale para o bloco todo).
@@ -139612,8 +139613,13 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
   var off = false;
   try { off = localStorage.getItem('pcm_vNOVO689') === 'off'; } catch (e) {}
   if (off) { var css = document.getElementById('vn689cCss'); if (css) css.disabled = true; return; }
-  var LARG = 1280, VP0 = null;
-  function estreito() { var w = Math.min(screen.width || 9999, screen.height || 9999); return w > 0 && w <= 820; }
+  var LARG = 1280, VP0 = null, W0 = 0;
+  // celular = toque E o lado menor da tela até 560 px (celulares: 320–480; tablet: 600 ou mais; notebook: sem toque)
+  function estreito() {
+    var w = Math.min(screen.width || 9999, screen.height || 9999), dedo = false;
+    try { dedo = window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
+    return dedo && w > 0 && w <= 560;
+  }
   function meta() {
     var m = document.querySelector('meta[name="viewport"]');
     if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
@@ -139631,9 +139637,12 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
   }
   function comoPC() {   // a versão completa num aparelho estreito: a tela do computador inteira, reduzida
     if (window._PCM_SO_AGENDA === true || !estreito() || document.body.classList.contains('mob-on')) return false;
-    var m = meta(); if (VP0 === null) VP0 = m.getAttribute('content') || 'width=device-width, initial-scale=1.0';
-    m.setAttribute('content', 'width=' + LARG + ', viewport-fit=cover');
-    var k = LARG / Math.max(280, Math.min(screen.width || LARG, 820));
+    var m = meta(); if (VP0 === null) { VP0 = m.getAttribute('content') || 'width=device-width, initial-scale=1.0'; var sw = screen.width || 360, sh = screen.height || 740, deitado = false;
+      try { deitado = window.matchMedia('(orientation: landscape)').matches; } catch (e) {}
+      W0 = deitado ? Math.max(sw, sh) : Math.min(sw, sh); }   // a largura da tela no sentido em que está (o iOS não gira o screen.width)
+    var esc = Math.max(0.1, Math.min(1, W0 / LARG)).toFixed(4);   // a escala de partida: a página inteira na largura da tela (zoom antigo não fica)
+    m.setAttribute('content', 'width=' + LARG + ', initial-scale=' + esc + ', minimum-scale=' + esc + ', viewport-fit=cover');
+    var k = LARG / Math.max(280, Math.min(W0, 900));
     document.documentElement.style.setProperty('--vn689c-k', k.toFixed(3));
     document.documentElement.classList.add('vn689c-pc');
     botao();
@@ -139643,7 +139652,7 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
     try { localStorage.removeItem('pcm_mob_off'); } catch (e) {}
     try { if (VP0 !== null) meta().setAttribute('content', VP0); } catch (e) {}
     document.documentElement.classList.remove('vn689c-pc');
-    var u = location.href.replace(/([?&])mobile=0(&|$)/, function (a, p, f) { return f ? p : ''; }).replace(/[?&]$/, '');
+    var u = location.href.replace(/([?&])mobile=0(?=&|#|$)&?/, '$1').replace(/[?&](?=#|$)/, '');
     if (u !== location.href) location.href = u; else location.reload();
   }
   // os botões "Abrir versão completa" do modo app ganham o nome novo (o clique é o mesmo _mobDesktop, embrulhado abaixo)
@@ -139651,14 +139660,14 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
     Array.prototype.forEach.call(document.querySelectorAll('[onclick="_mobDesktop()"]:not([data-vn689c])'), function (b) {
       b.setAttribute('data-vn689c', '1');
       var t = b.querySelector('.b-t'), s = b.querySelector('.b-s');
-      if (t) { t.textContent = 'Ver como no computador'; if (s) s.textContent = 'A tela do computador inteira, reduzida — amplie com os dedos'; }
+      if (t) { t.textContent = 'Ver como no computador'; if (s) s.textContent = 'Todas as telas, como no computador'; }
       else b.textContent = '🖥 Ver como no computador';
     });
   }
-  var pend = false;
-  try { new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; renomear(); }); })
+  var pend = false;   // só no celular (no computador e no tablet estes botões não mudam de nome)
+  if (estreito()) try { new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; renomear(); }); })
     .observe(document.body, { childList: true, subtree: true }); } catch (e) {}
-  renomear();
+  if (estreito()) renomear();
   // ⚠ SOBRESCREVE _mobDesktop: faz o mesmo que ele (fecha a folha, guarda pcm_mob_off, acorda o app de computador) SEM o aviso
   //   "Recarregue para voltar ao modo app" — o botão preso diz como voltar — e abre como no computador. Só-agenda: o de antes.
   var orig = window._mobDesktop;
