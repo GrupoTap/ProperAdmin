@@ -137856,6 +137856,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
 .vn86-volta[hidden]{display:none}
 .vn86-trilha{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 38px 10px 0;font-size:12.5px;color:var(--text-muted,#6B6B6B)}
 .vn86-trilha b{color:var(--text,#262626);font-weight:600}
+body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn86-lado,600px);align-self:stretch}
 .vn86-alvo{outline:3px solid #EE7625!important;outline-offset:2px;box-shadow:0 0 0 6px rgba(238,118,37,.16)!important;scroll-margin:90px}
 @media (max-width:820px){.vn86-volta{height:40px;padding:0 10px;margin-right:8px}.app-header .breadcrumb>:not(.vn86-volta):not(#breadcrumb-current){display:none}}
 @media print{#vn86Fundo,.vn86-volta{display:none!important}}
@@ -138088,6 +138089,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
       f = document.createElement('div'); f.id = 'vn86Fundo'; f.setAttribute('aria-hidden', 'true'); f.setAttribute('data-j1-livre', '1');
       f.title = 'Clique para fechar a OS (ou num card de OS para trocar)';
       f.addEventListener('click', cliqueFundo);
+      f.addEventListener('wheel', rodaFundo, { passive: false });   // a roda rola o quadro de baixo (para achar o próximo card)
       document.body.appendChild(f);
     }
     return f;
@@ -138104,13 +138106,29 @@ tr.x596c-aberta>td{background:#FCFCFD}
       '<button type="button" class="r2a-lnk" data-vn86="lista" data-pw-off="1">Abrir na lista de OS</button>';
     p.insertBefore(d, p.firstChild);
   }
+  // o card que a casca cobriria (a coluna 8 · Faturamento fica à direita): o quadro anda para a esquerda enquanto a OS está por cima
+  //   (o fim do quadro ganha o espaço da casca); ao fechar, a rolagem de antes volta
+  function aoLado(G) {
+    try {
+      var el = G.alvo && G.alvo.sel ? itemDe({ view: G.de, sel: G.alvo.sel }) : null; if (!el) return;
+      var vw = window.innerWidth || document.documentElement.clientWidth, lado = Math.min(600, Math.round(vw * 0.94)), borda = vw - lado - 16;
+      var r = el.getBoundingClientRect(); if (r.right <= borda || borda < 200) return;
+      document.body.style.setProperty('--vn86-lado', lado + 'px'); document.body.classList.add('vn86-espaco');
+      var x = el.parentElement;
+      while (x && x !== document.body) { var cs = getComputedStyle(x); if (/auto|scroll/.test(cs.overflowX) && x.scrollWidth > x.clientWidth + 2) break; x = x.parentElement; }
+      if (x && x !== document.body) x.scrollLeft += Math.ceil(r.right - borda);
+    } catch (e) { nota(e, 'ao lado'); }
+  }
   function abrirCasca(P) {
     var RR = R(), id = S(RR.painel.id), era = X.gos;
-    X.gos = { de: P.de, alvo: P.alvo || (era && era.alvo), token: era ? era.token : P.token, pushes0: era ? era.pushes0 : P.pushes0, os: id };
+    X.gesto = null;
+    X.gos = { de: P.de, alvo: P.alvo || (era && era.alvo), token: era ? era.token : P.token, pushes0: era ? era.pushes0 : P.pushes0, os: id,
+              rol0: era ? era.rol0 : fotoRolagem(P.de) };
     if (era) X.n.trocas++; else X.n.gavetas++;
     document.body.classList.add('v295-gos', 'vn86-gos');
     fundo();
     if (X.gos.alvo && X.gos.alvo.sel) destacar(P.de, X.gos.alvo.sel);
+    if (!era) aoLado(X.gos);
     // a Lista nunca foi lida nesta sessão: o painel ficaria em "Carregando a OS…" (o mesmo cuidado da Oficina, V295)
     try {
       var tem = (typeof _osList !== 'undefined' && Array.isArray(_osList) ? _osList : []).some(function (o) { return o && S(o.id_os) === id; });
@@ -138131,7 +138149,10 @@ tr.x596c-aberta>td{background:#FCFCFD}
     if (poll) { clearInterval(poll); poll = 0; }
     if (obs) { try { obs.disconnect(); } catch (e) {} obs = null; }
     try { var tr = document.querySelector('#r2aPainel > .vn86-trilha'); if (tr) tr.remove(); } catch (e) {}
+    var tinhaEspaco = document.body.classList.contains('vn86-espaco');
+    document.body.classList.remove('vn86-espaco');
     if (op && op.saiu) return;
+    if (tinhaEspaco) aplicarRolagem(G.de, G.rol0);
     // de volta ao quadro: o card destacado, com o foco (sem rolar); a gaveta do card que estava aberta volta
     var el = G.alvo && G.alvo.sel ? destacar(G.de, G.alvo.sel) : null;
     if (el) focar(el);
@@ -138150,10 +138171,21 @@ tr.x596c-aberta>td{background:#FCFCFD}
     try { RR.fechar(); } catch (e) { nota(e, 'fechar'); }
     conferir();
   }
+  function sob(f, ev) { var de = null; try { f.style.pointerEvents = 'none'; de = document.elementFromPoint(ev.clientX, ev.clientY); } catch (e) {} finally { try { f.style.pointerEvents = ''; } catch (e) {} } return de; }
+  function rodaFundo(ev) {
+    var de = sob(ev.currentTarget, ev), x = de, feito = false;
+    while (x && x !== document.documentElement && !feito) {
+      var cs = getComputedStyle(x);
+      if (ev.deltaY && /auto|scroll/.test(cs.overflowY) && x.scrollHeight > x.clientHeight + 1) { var a = x.scrollTop; x.scrollTop += ev.deltaY; feito = x.scrollTop !== a; }
+      if (!feito && ev.deltaX && /auto|scroll/.test(cs.overflowX) && x.scrollWidth > x.clientWidth + 1) { var b = x.scrollLeft; x.scrollLeft += ev.deltaX; feito = x.scrollLeft !== b; }
+      x = x.parentElement;
+    }
+    if (!feito && ev.deltaY) { var se = document.scrollingElement; if (se) se.scrollTop += ev.deltaY; }
+    ev.preventDefault();
+  }
   function cliqueFundo(ev) {
     if (sujo()) { aviso('A OS tem coisa digitada (ou gravando) — termine ou feche pelo ×.'); return; }
-    var f = ev.currentTarget, de = null, G = X.gos;
-    try { f.style.pointerEvents = 'none'; de = document.elementFromPoint(ev.clientX, ev.clientY); } catch (e) {} finally { try { f.style.pointerEvents = ''; } catch (e) {} }
+    var de = sob(ev.currentTarget, ev), G = X.gos;
     var cx = G && caixaDaView(G.de), outro = de && cx && cx.contains(de) && de.closest ? de.closest(TROCA) : null;
     if (outro && cx.contains(outro)) { X.gesto = { view: G.de, em: Date.now(), el: outro, alvo: alvoDe(G.de, outro, false), nova: false }; outro.click(); return; }
     fecharGaveta();
@@ -138178,11 +138210,12 @@ tr.x596c-aberta>td{background:#FCFCFD}
   }
   function abrirNaLista() {
     var G = X.gos; if (!G) return;
-    var vo = { de: G.de, para: 'os', alvo: G.alvo, rol: fotoRolagem(G.de), token: G.token, n: Math.max(0, X.pushes - G.pushes0), em: Date.now() };
+    var vo = { de: G.de, para: 'os', alvo: G.alvo, rol: G.rol0 || fotoRolagem(G.de), token: G.token, n: Math.max(0, X.pushes - G.pushes0), em: Date.now() };
     fecharCasca({ saiu: true });
-    limparDestaque();
+    limparDestaque(); X.gesto = null;
     X.n.saltos++;
-    try { var RR = R(); if (RR) RR.vista = 'lista'; showView('os'); } catch (e) { nota(e, 'abrir na lista'); }
+    X.sair = true;
+    try { var RR = R(); if (RR) RR.vista = 'lista'; showView('os'); } catch (e) { nota(e, 'abrir na lista'); } finally { X.sair = false; }
     X.volta = vo; pintarFaixa();
   }
   document.addEventListener('click', function (ev) {
@@ -138220,9 +138253,10 @@ tr.x596c-aberta>td{background:#FCFCFD}
     RR.detalheAntigo = function () {
       var G = X.gos;
       if (G) {
-        var vo = { de: G.de, para: 'os', alvo: G.alvo, rol: fotoRolagem(G.de), token: G.token, n: Math.max(0, X.pushes - G.pushes0), em: Date.now() };
-        fecharCasca({ saiu: true }); limparDestaque();
-        try { showView('os'); } catch (e) {}
+        var vo = { de: G.de, para: 'os', alvo: G.alvo, rol: G.rol0 || fotoRolagem(G.de), token: G.token, n: Math.max(0, X.pushes - G.pushes0), em: Date.now() };
+        fecharCasca({ saiu: true }); limparDestaque(); X.gesto = null;
+        X.sair = true;
+        try { showView('os'); } catch (e) {} finally { X.sair = false; }
         X.volta = vo; X.n.saltos++;
       }
       var r = X.orig.detalheAntigo.apply(this, arguments);
@@ -138304,10 +138338,12 @@ tr.x596c-aberta>td{background:#FCFCFD}
     var de = cv(), g = X.gesto, agora = Date.now(), H0 = X.herda;
     var fresco = !!(g && agora - g.em < 1500 && g.view === de && v !== de);
     // 1 · a OS por cima: segura a troca de tela; quem chamou abre o painel da OS em seguida
-    if (v === 'os' && !H0 && fresco && !g.nova && podeGaveta(de)) {
+    //   (com a casca aberta, a R2A chama showView('os') ao abrir ou trocar a OS dela: continua por cima)
+    if (v === 'os' && !H0 && !X.sair && podeGaveta(de) && ((X.gos && X.gos.de === de) || (fresco && !g.nova))) {
       if (!X.pend) {
-        X.pend = { de: de, alvo: g.alvo, em: agora, token: X.gos ? X.gos.token : novoToken(), pushes0: X.gos ? X.gos.pushes0 : X.pushes };
-        if (!X.gos) marcarOrigem(X.pend.token);
+        var G0 = X.gos;
+        X.pend = { de: de, alvo: fresco ? g.alvo : G0.alvo, em: agora, token: G0 ? G0.token : novoToken(), pushes0: G0 ? G0.pushes0 : X.pushes };
+        if (!G0) marcarOrigem(X.pend.token);
         setTimeout(decidir, 0);
       }
       return;
