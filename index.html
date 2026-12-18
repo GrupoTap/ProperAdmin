@@ -139671,8 +139671,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     var ed = N.v676ed, enc = encerra(ed.st), canc = T(ed.st).toUpperCase() === 'CANCELADA';
     var t = tipoObj(N.tipo), prev = /PREVENT/i.test(T(t && t.Nome));
     var h = '<div class="v676b-sit" id="v676bSit"><label>Situação</label><div class="v676b-2">' +
-      '<div><label for="v676bSt">Status</label><select id="v676bSt" data-v676b-n="st">' + ST.map(function (s) { return '<option value="' + s[0] + '"' + (T(ed.st).toUpperCase().replace('-', '_') === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></div>' +
-      '<div><label for="v676bAb">Data de abertura</label><input type="date" id="v676bAb" data-v676b-n="ab" value="' + E(T(ed.ab).slice(0, 10)) + '"></div></div>';
+      '<div><label for="v676bSt">Status</label><select id="v676bSt" data-v676b-n="st">' + ST.map(function (s) { return '<option value="' + s[0] + '"' + (T(ed.st).toUpperCase().replace('-', '_') === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></div><div></div></div>';
     if (enc) {
       h += '<div><label for="v676bObs">' + (canc ? 'Motivo do cancelamento' : 'Observação de fechamento' + (prev ? '' : ' *')) + '</label>' +
         '<textarea id="v676bObs" data-v676b-n="obs" rows="3">' + E(ed.obs) + '</textarea><div class="v676b-dica">' +
@@ -139681,7 +139680,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
       if (fut) h += '<label class="v676b-limpar"><input type="checkbox" data-v676b-n="limpar"' + (ed.limpar ? ' checked' : '') + '><span>Limpar o prazo ' + E(dmy(N.prazo)) + '? A OS está sendo encerrada antes dele.</span></label>';
       var cu = ed.ini.cust || [];
       if (cu.length) h += '<div class="v676b-cust"><div class="v676b-dica">📦 Itens em posse da oficina nesta OS — marque o que JÁ SAIU com o cliente:</div>' + cu.map(function (it) {
-        return '<label><input type="checkbox" data-v676b-cust="' + E(it.id) + '"' + (ed.cust.indexOf(it.id) >= 0 ? ' checked' : '') + '><span>' + E(it.rot) + (it.dias != null ? ' <small>· na oficina há ' + E(it.dias) + 'd</small>' : '') + '</span></label>';
+        return '<label><input type="checkbox" data-v676b-cust="' + E(it.id) + '"' + (ed.cust.indexOf(it.id) >= 0 ? ' checked' : '') + '><span>' + E(it.rot) + (it.dias != null ? ' <span class="v676b-dica">· na oficina há ' + E(it.dias) + 'd</span>' : '') + '</span></label>';
       }).join('') + '</div>';
       else h += '<div class="v676b-dica">📦 Itens em posse da oficina nesta OS: nenhum.</div>';
     }
@@ -139692,13 +139691,20 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     return '<div class="v676-topo" id="v676bChTopo"><div class="v676b-faixa ch" id="v676bCh">📨 <span><b>Do chamado do portal</b>' + (ch.cliente ? ' de ' + E(ch.cliente) : '') +
       '. Ao abrir a OS, o chamado fica <b>vinculado</b> a ela.</span></div></div>';
   }
+  // a Data de abertura mora em "Mais detalhes" (a prévia aprovada): entra na caixa que o V446 desenha
+  function comAbertura(b, ed) {
+    var i = b.indexOf('id="v676Mais"'); if (i < 0) return b;
+    var f = b.indexOf('</div></details>', i); if (f < 0) return b;
+    var campo = '<div><label for="v676bAb">Data de abertura</label><input type="date" id="v676bAb" data-v676b-n="ab" value="' + E(T(ed.ab).slice(0, 10)) + '"></div>';
+    return b.slice(0, f).replace('<small>horário e duração</small>', '<small>horário, duração e data de abertura</small>') + campo + b.slice(f);
+  }
   function instalarHtml() {
     var o = window._v264AjNovaHtml;
     if (o && o.__v676b) return;
     // ⚠ SOBRESCREVE _v264AjNovaHtml
     var n = function (N) {
       var b = ''; try { b = typeof o === 'function' ? o.apply(this, arguments) : ''; } catch (e) { nota(e, 'ajudantes'); }
-      var m = ''; try { if (!off() && N && N.v676ed) m = situacaoHtml(N); else if (!off() && N && N.v676ch) m = chamadoHtml(N); } catch (e) { nota(e, 'seção'); }
+      var m = ''; try { if (!off() && N && N.v676ed) { m = situacaoHtml(N); b = comAbertura(S(b), N.v676ed); } else if (!off() && N && N.v676ch) m = chamadoHtml(N); } catch (e) { nota(e, 'seção'); }
       return S(b) + m;
     };
     n.__v676b = true; window._v264AjNovaHtml = n;
@@ -139775,7 +139781,11 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     }
     if (m.tipo) porCampo('osTipoOS', N.tipo, true);
     if (m.local || m.tipo || !/^(interno|externo)$/.test(val('osLocalAtendimento'))) porCampo('osLocalAtendimento', N.local, true);   // grafia antiga: o formulário pede o local
-    if (m.prazo) porCampo('osDataPrevista', N.prazo, true);
+    if (m.prazo) {
+      var ileg = false; try { ileg = !!(_v151Ilegivel && _v151Ilegivel.prevista); } catch (e) {}
+      if (ileg) throw new Error('não consegui ler o prazo desta OS agora — ele não pode ser trocado por aqui');
+      porCampo('osDataPrevista', N.prazo, true);
+    }
     if (m.prio) porCampo('osPrioridade', N.prio, true);
     if (m.resp) porCampo('osUsuario', N.resp, true);
     if (m.desc) porCampo('osDescricao', N.desc);
@@ -139820,8 +139830,10 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     finally { if (window.toast === tw) window.toast = t0; if (modalAberto()) fecharOculto(); else { var mm = modal(); if (mm) mm.classList.remove('v676b-oculto'); } ed.salvando = false; }
     if (ok) { X.n.salvou++; return sair(true); }
     X.n.recusou++;
-    N.erro = 'Nada foi gravado: ' + (erros.filter(Boolean).pop() || 'o formulário recusou').replace(/\.+$/, '') + '.';
+    var motivo = (erros.filter(Boolean).pop() || 'o formulário recusou').replace(/\s*\(campo destacado\)/, '').replace(/\.+$/, '');
+    N.erro = 'Nada foi gravado: ' + motivo + '.' + (/paga/i.test(motivo) ? ' Para escolher quem paga, use "Abrir no formulário completo" (o que foi mudado aqui não vai).' : '');
     pintar();
+    if (encerra(ed.st)) setTimeout(function () { var f = el('v676bObs'); if (f) try { f.focus(); } catch (e) {} }, 0);
   }
   X.salvar = salvar;
 
@@ -139915,7 +139927,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     n.__v676b = true; window.syncToGS = n;
   })();
   // o vínculo: a MESMA action do botão Vincular. A OS recém-aberta pode ainda não estar no espelho: tenta de novo (15 s, 45 s)
-  var ESPERAS = [15000, 45000];
+  X.esperas = [15000, 45000];
   async function vincular(ch, idOs, i) {
     var k = ch.id + '|' + idOs; if (X.vinc[k] === 'ok' || (X.vinc[k] === 'voo')) return;
     X.vinc[k] = 'voo';
@@ -139925,9 +139937,10 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
       try { if (_cpUltimoAberto && S(_cpUltimoAberto.id) === S(ch.id)) _cpUltimoAberto = null; } catch (e) {}
       aviso('Chamado do portal vinculado à OS ' + ((rv && rv.numero_os) || idOs) + '.', 'success');
     } catch (e) {
-      X.vinc[k] = '';
       var mot = e && e.gsEnvelope && e.gsEnvelope.motivo;
-      if (mot === 'os_fora_do_espelho' && i < ESPERAS.length) { setTimeout(function () { vincular(ch, idOs, i + 1); }, ESPERAS[i]); return; }
+      // a nova tentativa segue "em voo" durante a espera: outra chamada para o mesmo par não abre uma cadeia paralela
+      if (mot === 'os_fora_do_espelho' && i < X.esperas.length) { setTimeout(function () { X.vinc[k] = ''; vincular(ch, idOs, i + 1); }, X.esperas[i]); return; }
+      X.vinc[k] = '';
       aviso('A OS foi aberta, mas o chamado do portal NÃO foi vinculado (' + (mot === 'os_fora_do_espelho' ? 'a OS ainda não chegou ao espelho' : msgDe(e)) +
         ') — vincule em Chamados do portal › Vincular.', 'warn');
     }
