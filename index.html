@@ -6163,6 +6163,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   botao na hora; tarefas liberadas, log e a lista de OS se releem em 2o plano (o rodape da lista diz "atualizando..."). Antes o botao
   esperava a lista inteira recarregar. A releitura de antes (BAIXA 2) e o aviso "mudou... NADA foi gravado" ficam iguais.
   Trechos antigos alterados no R2A: o concluir (2 linhas) e 2 funcoes novas logo depois do depoisDeEscrever (declarados). Sem chave.
+  PCM VNOVO689 — 18/12/2026 — RODAPE PRESO NAS JANELAS E NA GAVETA: O SALVAR SEMPRE A VISTA, O MEIO ROLA
+  (ProperCare-backlog#689 correcao 1; classe K15 da frente #674). Nas janelas com rodape (Novo cliente, Nova maquina, modelo, peca,
+  usuario...) e no + Produto / + Servico do Catalogo, o rodape com Salvar/Criar fica preso embaixo e o meio rola. Na gaveta do card
+  do Comercial, o Salvar do trecho que a pessoa mexeu (dono, natureza, cobertura; de onde veio e valor) fica preso acima do "Para
+  andar". Fora: Nova OS/editar OS (#676), Nova demanda (#677), Requisitar pecas (#682), editor da proposta (ja tem).
+  Sem SQL e sem GAS. Linhas antigas alteradas: nenhuma. Chave de volta: localStorage pcm_vNOVO689 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V453)</title>
 <meta name="app-build" content="PCM_V453" data-date="2026-12-18">
@@ -138983,6 +138989,83 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
 })();
 </script>
 <!-- ████ FIM PCM V452 ████ -->
+<!-- ████ INICIO PCM VNOVO689 · 📌 RODAPÉ PRESO NAS JANELAS E NA GAVETA: O SALVAR SEMPRE À VISTA, O MEIO ROLA (ProperCare-backlog#689, correção 1) ████ -->
+<style id="vn689aCss">
+/* PCM VNOVO689 (#689 correção 1, classe K15 da frente #674) — o botão que salva/cria nunca fica abaixo da dobra: o rodapé da janela
+   fica preso embaixo (position:sticky) e o meio rola. Só CSS nas janelas; na gaveta do card, um ouvinte pequeno (ver o script).
+   Fora, de propósito (telas de outras issues em andamento): ＋ Nova OS / editar OS (#modalOS, #676), Nova demanda
+   (#modalDemandaNova, #677), Requisitar peças (V324/V449, #682) e o editor da proposta (#v204Ed, já tem rodapé fixo, V243).
+   Chave de volta: localStorage pcm_vNOVO689 = off (o script tira esta folha e não liga o ouvinte). */
+/* 1 · janelas antigas (.overlay > .modal com .modal-footer): Novo cliente, Nova máquina, modelo, peça, usuário, unidade…
+   bottom:-22px = o padding do .modal (o sticky conta da caixa de conteúdo do rolador; medido: o rodapé encosta na borda de baixo).
+   z-index 2: acima do conteúdo que rola, abaixo das listas de sugestão que abrem por cima (V313: 6). */
+.overlay:not(#modalOS):not(#modalDemandaNova):not(#v200Modal):not(#v204Ed)>.modal>.modal-footer{position:sticky;bottom:-22px;z-index:2;
+  background:#fff;margin:16px -22px -22px;padding:12px 22px 16px;box-shadow:0 -10px 16px -14px rgba(0,0,0,.30)}
+/* 2 · Catálogo › Produtos e serviços › ＋ Produto (V305/V313) e ＋ Serviço (V310): a janela cresce e quem rola é o fundo */
+.v305-jan>.v305-acoes,.v310-jan>.v310-acoes{position:sticky;bottom:0;z-index:2;background:#fff;margin:12px -18px 0;padding:8px 18px 9px;
+  border-top:1px solid var(--border,#E6E6E6);box-shadow:0 -10px 16px -14px rgba(0,0,0,.30)}
+.v305-jan>.v305-acoes:last-child,.v310-jan>.v310-acoes:last-child{margin-bottom:-18px;border-radius:0 0 14px 14px}
+/* 3 · gaveta do card do Comercial (V288): o "Salvar" do trecho que a pessoa MEXEU fica preso logo acima do "Para andar" */
+#v200Modal.v288-on #v200ModalBody .vn689-preso{position:sticky;bottom:var(--vn689-falta,0px);z-index:3}
+#v200Modal.v288-on #v200ModalBody>div.vn689-preso{background:#fff;margin-left:-18px;margin-right:-18px;padding:8px 18px;
+  border-top:1px solid var(--border,#E6E6E6);box-shadow:0 -10px 16px -14px rgba(0,0,0,.30)}
+#v200Modal.v288-on #v200ModalBody button.vn689-preso{box-shadow:0 0 0 6px #fff,0 6px 16px -4px rgba(0,0,0,.35)}
+@media print{.overlay>.modal>.modal-footer,.v305-acoes,.v310-acoes,.vn689-preso{position:static!important;box-shadow:none!important}}
+</style>
+<script id="vn689aJs">
+/* ════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO689 — ProperCare-backlog#689, correção 1 (frente #674, K15). Prefixo vn689 / --vn689.
+   · Janelas (Novo cliente e as outras .overlay > .modal com .modal-footer; ＋ Produto e ＋ Serviço do Catálogo): só a folha acima.
+   · Gaveta do card do Comercial: os campos (dono, natureza, cobertura; de onde veio e valor estimado…) ficam no meio do Resumo e o
+     "Salvar" deles caía abaixo da dobra (1.031 px numa tela de 768). Ao mexer num campo, o "Salvar" do MESMO trecho ganha a classe
+     vn689-preso e fica preso logo acima do "Para andar" até a gaveta se repintar (salvar repinta). Nada é gravado aqui; nenhum
+     clique é tomado: o botão é o mesmo, no mesmo lugar do DOM.
+   Linha pré-existente alterada: nenhuma. Zero chamada nova. Chave: localStorage pcm_vNOVO689 = off.
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var off = false;
+  try { off = localStorage.getItem('pcm_vNOVO689') === 'off'; } catch (e) {}
+  if (off) { var css = document.getElementById('vn689aCss'); if (css) css.disabled = true; return; }
+  function salvarDe(caixa) {   // o botão "Salvar…" do trecho: filho direto (a linha do salvarCard é um div com o botão dentro)
+    if (!caixa) return null;
+    var b = caixa.querySelector('[data-v200="salvarCard"]');
+    if (b) return b.parentElement && b.parentElement.parentElement && b.parentElement.parentElement.id === 'v200ModalBody' ? b.parentElement : null;
+    var bs = Array.prototype.filter.call(caixa.children, function (x) { return x.tagName === 'BUTTON' && /^\s*Salvar/i.test(x.textContent || ''); });
+    return bs.length ? bs[bs.length - 1] : null;
+  }
+  function trecho(alvo, corpo) {   // o filho direto do corpo da gaveta onde está o campo; a grade dono/natureza/cobertura aponta a linha de baixo
+    var c = alvo; while (c && c.parentElement !== corpo) c = c.parentElement;
+    if (!c) return null;
+    if (c.classList && c.classList.contains('v200-grid')) {
+      var n = c.nextElementSibling;
+      return n && n.querySelector && n.querySelector('[data-v200="salvarCard"]') ? n : null;
+    }
+    return c;
+  }
+  function aoMexer(ev) {
+    try {
+      var corpo = document.getElementById('v200ModalBody'), m = document.getElementById('v200Modal');
+      if (!corpo || !m || !m.classList.contains('v288-on') || !corpo.contains(ev.target)) return;
+      var t = ev.target; if (!t.matches || !t.matches('input,select,textarea')) return;
+      var c = trecho(t, corpo); if (!c) return;
+      var alvo = c.querySelector('[data-v200="salvarCard"]') ? c : salvarDe(c);
+      if (!alvo || alvo.disabled) return;
+      var f = corpo.querySelector(':scope>.v200-falta');
+      corpo.style.setProperty('--vn689-falta', (f && f.offsetParent ? f.offsetHeight : 0) + 'px');
+      Array.prototype.forEach.call(corpo.querySelectorAll('.vn689-preso'), function (x) { if (x !== alvo) x.classList.remove('vn689-preso'); });
+      alvo.classList.add('vn689-preso');
+    } catch (e) { try { console.warn('[vn689] gaveta:', e); } catch (e2) {} }
+  }
+  document.addEventListener('input', aoMexer, true);
+  document.addEventListener('change', aoMexer, true);
+  window.addEventListener('resize', function () {   // o "Para andar" muda de altura (girar o celular): o Salvar preso acompanha
+    try { var c = document.getElementById('v200ModalBody'), f = c && c.querySelector(':scope>.v200-falta');
+      if (c && c.querySelector('.vn689-preso')) c.style.setProperty('--vn689-falta', (f && f.offsetParent ? f.offsetHeight : 0) + 'px'); } catch (e) {}
+  });
+})();
+</script>
+<!-- ████ FIM PCM VNOVO689 ████ -->
 
 </body>
 </html>
