@@ -6158,6 +6158,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Toda saida destes lugares para outra tela (e Clientes, Maquinas) mostra "Voltar ao Comercial" (ou ao lugar de origem) no topo:
   ele e o Voltar do navegador devolvem a tela, a rolagem e o item destacado. Sem SQL e sem GAS. Linhas antigas alteradas: nenhuma.
   Chave de volta: localStorage pcm_v452 = off.
+  PCM VNOVO329 — 18/12/2026 — CONFIRMAR CONCLUSAO SOLTA O BOTAO QUANDO O SERVIDOR RESPONDE (ProperCare-backlog#329, parte A).
+  Sem SQL, sem GAS. No painel da OS, o Confirmar conclusao pinta a tarefa concluida com a resposta do updateTarefaStatus e solta o
+  botao na hora; tarefas liberadas, log e a lista de OS se releem em 2o plano (o rodape da lista diz "atualizando..."). Antes o botao
+  esperava a lista inteira recarregar. A releitura de antes (BAIXA 2) e o aviso "mudou... NADA foi gravado" ficam iguais.
+  Trechos antigos alterados no R2A: o concluir (2 linhas) e 2 funcoes novas logo depois do depoisDeEscrever (declarados). Sem chave.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V452)</title>
 <meta name="app-build" content="PCM_V452" data-date="2026-12-18">
@@ -61612,10 +61617,31 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     if (osMudou) { await R2A.carregar(true); pedirLista(); }
     pedirPainel(true);
   }
+  // #329 (parte A) — o Confirmar conclusão solta o botão quando o servidor responde. A tarefa aparece concluída na hora, com a linha
+  //   que a resposta do updateTarefaStatus traz (só as colunas que a cópia do painel já tem); sem a linha, o que se sabe do pedido.
+  function aplicarConclusao(id, tid, r, obs) {
+    var t = tarefaDe(id, tid); if (!t) return false;
+    var v = (r && r.tarefa && typeof r.tarefa === 'object') ? r.tarefa : {};
+    Object.keys(v).forEach(function (k) { if (Object.prototype.hasOwnProperty.call(t, k) && v[k] !== undefined && v[k] !== null) t[k] = v[k]; });
+    t.Status = T(v.Status) || T(r && r.novo_status) || 'completo';
+    if (obs && !T(v.Observacao)) t.Observacao = obs;
+    if (!T(t.Concluido_por)) t.Concluido_por = eu().nome || eu().id;
+    if (!isoDe(t.Data_conclusao)) t.Data_conclusao = new Date().toISOString();
+    return true;
+  }
+  //   …e o resto se relê em 2º plano, sem segurar o botão nem o painel: as tarefas que a conclusão liberou, o log e a lista de OS
+  //   (o rodapé da lista diz "atualizando…" até ela voltar; a linha da OS muda quando a lista chega)
+  function releDepoisDeConcluir(id) {
+    R2A.sat = null;
+    try { _saturacaoCacheHtml = null; } catch (e) {}
+    lerTarefas(id); lerLog(id);
+    var p = R2A.carregar(true); pedirLista();
+    Promise.resolve(p).then(function () { pedirLista(); pedirPainel(); }, function () { pedirLista(); });
+  }
   function vistoDe(id, tid) { var t = tarefaDe(id, tid) || {}; return { st: T(t.Status || 'pendente'), obs: T(t.Observacao) }; }
   async function concluir(btn, id, tid) {
     var chave = id + '|' + tid, obs = T(R2A.val['obs|' + chave]);
-    var visto = R2A.visto[chave] || vistoDe(id, tid), mudou = false;
+    var visto = R2A.visto[chave] || vistoDe(id, tid), mudou = false, concluiu = false;
     await ocupar(function () {
       return _semDuploEnvio_(btn, async function () {
         // BAIXA 2 (2ª passada, 30/09 21h30): concluir mandava "completo" sobre a cópia do painel (até ~20 s velha) — uma tarefa
@@ -61640,10 +61666,10 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
           return;
         }
         try {
-          await syncToGS('updateTarefaStatus', { os_id: id, tarefa_id: tid, status: 'completo', usuario: eu().nome || eu().id, observacao: obs, is_admin: true });
+          var rc = await syncToGS('updateTarefaStatus', { os_id: id, tarefa_id: tid, status: 'completo', usuario: eu().nome || eu().id, observacao: obs, is_admin: true });
           delete R2A.abre[chave]; delete R2A.val['obs|' + chave]; delete R2A.val['aviso|' + chave]; delete R2A.visto[chave];
+          concluiu = true; try { aplicarConclusao(id, tid, rc, obs); } catch (e2) {}   // #329: gravou; pinta com a resposta e relê em 2º plano
           aviso('Tarefa concluída.', 'success');
-          await depoisDeEscrever(id, true);
         } catch (e) {
           if (e && e.message && e.message.indexOf('AUTH_GOOGLE') >= 0) { try { hubLogout(); } catch (e2) {} return; }
           aviso('A tarefa NÃO foi concluída: ' + ((e && e.message) || e), 'error');
@@ -61651,6 +61677,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       });
     });
     if (mudou) pedirPainel(true);
+    if (concluiu) { pedirPainel(true); releDepoisDeConcluir(id); }
   }
   // V282 — retirar a pendência: relê a tarefa no servidor; só grava se ela AINDA está com pendência (o técnico pode ter
   //   mudado nesse meio-tempo); grava pela action que já existe (updateTarefaStatus → pendente, is_admin) — zero GAS.
