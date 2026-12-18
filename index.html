@@ -139539,8 +139539,9 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
   function aviso(t, tipo) { try { if (typeof toast === 'function') toast(t, tipo || ''); } catch (e) {} }
   function docOk(v) {
     var d = dig(v);
-    if (d.length === 11) { try { return window.V261 && typeof V261.cpfOk === 'function' ? !!V261.cpfOk(d) : true; } catch (e) { return true; } }
-    if (d.length === 14) { try { return typeof _v126CnpjValido === 'function' ? !!_v126CnpjValido(d) : true; } catch (e) { return true; } }
+    // falha FECHADA, como o V261 da main: sem quem confira o dígito (ou com erro na conferência), o documento não vale
+    if (d.length === 11) { try { return window.V261 && typeof V261.cpfOk === 'function' ? !!V261.cpfOk(d) : false; } catch (e) { return false; } }
+    if (d.length === 14) { try { return typeof _v126CnpjValido === 'function' ? !!_v126CnpjValido(d) : false; } catch (e) { return false; } }
     return false;
   }
   X.docOk = docOk;
@@ -139567,7 +139568,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     if (d.msg) h += '<div class="vn682p-msg ' + (d.msg.tipo || 'vm') + '" role="status">' + E(d.msg.txt) + '</div>';
     if (d.par && d.par.length) h += '<div class="vn682p-msg am">Já existe no PCM cliente com este documento: ' + d.par.map(function (p) { return '<b>' + E(p.nome || p.id) + '</b>'; }).join(', ') +
       '. Se é outro cadastro da mesma empresa (filial, por exemplo), salve mesmo assim.</div>';
-    return h + '</div>';   /* "dá para montar antes; só o Emitir espera" vai na dica do botão (regras/telas.md §5.10: sem <small>) */
+    return h + '</div>';   /* "dá para montar antes; só o Emitir espera" vai na dica do botão (regras/telas.md §5.10: sem small) */
   }
   function pintarFaixa() {
     var ED = edAtual(), body = document.getElementById('v204EdBody'); if (!body) return;
@@ -139592,10 +139593,13 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     d.enviando = true; d.msg = null; pintarFaixa();
     var r = null, erro = '';
     try {
-      var f = await _v200Rpc('pc_cliente_ficha', { p_id: d.cli });
-      var ver = f && f.cliente ? (f.cliente.atualizado || null) : null;
-      r = await _v200Rpc('pc_cliente_salvar', { p_dados: { id: d.cli, cnpj: n }, p_confirmar: !!confirmar,
-        p_client_uid: 'vn682p-' + d.cli + '-' + n + '-' + S(ver).replace(/\D/g, '').slice(-14) + (confirmar ? '-c' : ''), p_versao: ver }, true);
+      var grava = async function () {   // a barra de espera do PWAIT, como no gerar o PDF (prévia aprovada, componente 3)
+        var f = await _v200Rpc('pc_cliente_ficha', { p_id: d.cli });
+        var ver = f && f.cliente ? (f.cliente.atualizado || null) : null;
+        return _v200Rpc('pc_cliente_salvar', { p_dados: { id: d.cli, cnpj: n }, p_confirmar: !!confirmar,
+          p_client_uid: 'vn682p-' + d.cli + '-' + n + '-' + S(ver).replace(/\D/g, '').slice(-14) + (confirmar ? '-c' : ''), p_versao: ver }, true);
+      };
+      r = await (window.PWAIT && typeof PWAIT.demorado === 'function' ? PWAIT.demorado(grava, 'Gravando o CNPJ/CPF no cadastro…') : grava());
     } catch (e) { erro = S(e && e.message) || 'Sem resposta do banco — o CNPJ/CPF NÃO foi gravado.'; }
     d.enviando = false;
     if (erro) { d.msg = { tipo: 'vm', txt: erro }; pintarFaixa(); return; }            // o digitado fica (nunca limpa no erro)
