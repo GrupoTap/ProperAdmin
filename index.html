@@ -6187,6 +6187,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   marcados (n)". O motivo se escreve no balao da propria linha (3 atalhos so preenchem o texto); grava pelo cancelar com motivo de
   sempre, um por vez; "Nao, voltar" e Esc nao gravam. Inicio > Caixa de entrada, grupo Compras: rascunho parado ha mais de 30 dias
   vira o cartao "Cancelar ou enviar?" (so aviso), que abre a lista so com eles. Sem SQL novo. Chave de volta: localStorage pcm_v455 = off.
+  PCM VNOVO676 — 18/12/2026 — EDITAR OS NA GAVETA E CHAMADO DO PORTAL NA GAVETA (ProperCare-backlog#676 parte 2; previa aprovada 18/12).
+  Editar OS (painel, lista, Detalhe completo, + Vincular maquina, Mesa do ADM > Encerrar) abre a gaveta em modo Editar, com a OS
+  preenchida, a secao Situacao (status, data de abertura, observacao de fechamento, limpar o prazo, itens da oficina) e Salvar
+  alteracoes. A gravacao e a do formulario completo, que le a OS escondido e recebe so o que mudou (o saveOSModal grava, com as
+  regras dele). OS com maquina da Proper segue no formulario completo. Chamado do Portal > Abrir OS com estes dados abre a gaveta e,
+  ao abrir a OS, vincula o chamado (portalChamadoVincular, com nova tentativa). Celular: como antes. Sem SQL e sem GAS.
+  Chave de volta: localStorage pcm_vNOVO676 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V455)</title>
 <meta name="app-build" content="PCM_V455" data-date="2026-12-18">
@@ -139494,6 +139501,466 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
 })();
 </script>
 <!-- ████ FIM PCM V455 ████ -->
+<!-- ████ INICIO PCM VNOVO676 · ✏️ EDITAR OS NA GAVETA E 📨 CHAMADO DO PORTAL › GAVETA (ProperCare-backlog#676, parte 2) ████ -->
+<style id="v676bCss">
+/* PCM VNOVO676 — Editar OS e o Chamado do Portal na gaveta. Chave de volta: localStorage pcm_vNOVO676 = off. */
+#modalOS.v676b-oculto{display:none!important}
+.v676b-faixa{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:7px 10px;border-radius:8px;font-size:12.5px;margin:8px 0 4px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412}
+.v676b-faixa.ch{background:#ecfeff;border-color:#a5f3fc;color:#155e75;margin:0}
+.v676b-sit{display:grid;gap:8px}
+.v676b-sit .v676b-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.v676b-sit select,.v676b-sit input[type=date],.v676b-sit textarea{width:100%;box-sizing:border-box}
+.v676b-sit .v676b-cust label,.v676b-sit .v676b-limpar{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border:1px solid var(--border,#E6E6E6);border-radius:8px;font-size:12.5px;font-weight:400}
+.v676b-sit .v676b-dica{font-size:11.5px;color:var(--text-muted,#667085)}
+#r2aPainel.v676b-ed #r2aRasc,#r2aPainel.v676b-ed #v676Guardado{display:none}
+</style>
+<script id="v676bJs">
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO676 · ProperCare-backlog#676 parte 2 (prévia aprovada em 18/12: D1, D2 = a, D3) — Editar OS e Chamado do Portal na gaveta.
+   · ✏️ EDITAR OS (painel › Editar, lista, Detalhe completo, + Vincular máquina, Mesa do ADM › 🏁 Encerrar): abre a gaveta ＋ Nova OS em
+     modo "Editar ordem de serviço", com a OS preenchida, a seção Situação (Status, Data de abertura e, ao concluir/cancelar, a
+     Observação de fechamento, o "limpar o prazo" do V154 e os itens em posse da oficina do V127) e "Salvar alterações".
+   · A GRAVAÇÃO É A DE HOJE, SEM CAMINHO NOVO (regra do M5, #216): o formulário completo da OS é o motor — ele lê a OS (escondido),
+     a gaveta mostra o que ele leu; no Salvar ele lê a OS de novo, recebe SÓ os campos que a pessoa mudou e o saveOSModal grava, com
+     todas as regras dele (V151, V154, V127, V178, V232, V264). Se ele recusa, nada é gravado e o motivo aparece na gaveta.
+   · O que a gaveta não mostra continua no formulário completo: OS de tipo com máquina da Proper (frota) e "Abrir no formulário
+     completo" (reserva até a parte 4). O rascunho da Nova OS não é tocado: o Editar não guarda rascunho.
+   · 📨 CHAMADO DO PORTAL › "Abrir OS com estes dados": a gaveta (porta do V446) com o cliente pelo id do chamado, a máquina, o prazo e o
+     relato; ao abrir a OS, o chamado é VINCULADO a ela pela mesma action do botão Vincular (portalChamadoVincular), com nova tentativa
+     enquanto a OS não chega ao espelho. Falhou: o aviso diz, e o Vincular à mão continua valendo.
+   Chamadas: Editar = as do formulário completo ao abrir (as mesmas de hoje) + as dele de novo ao Salvar; Chamado = +1
+   (portalChamadoVincular) depois de abrir a OS. Celular (body.mob-on) e tela antiga de OS: como antes.
+   Linha pré-existente alterada: nenhuma (embrulha openModalOS, _cpAbrirOSCom, _tadmEncerrarOS, syncToGS, window._v264AjNovaHtml,
+   R2A.abrirNova, R2A.fechar e R2A.rascunhoAtual). Chave de volta: localStorage pcm_vNOVO676 = off.
+   ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO676) return;
+  var X = window.VNOVO676 = { versao: 'PCM VNOVO676', ed: null, motor: 0, reserva: 0, entrando: false, orig: {}, vinc: {},
+                                  n: { editar: 0, salvou: 0, recusou: 0, completo: 0, chamado: 0, vinculou: 0 } };
+  window.X676B = X;                                   // nome que não muda com o número (bancada e sabotagens; lição #466)
+  var CHAVE = 'pcm_vNOVO676';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  X.off = off; X.chave = CHAVE;
+  function S(v) { return String(v == null ? '' : v); }
+  function T(v) { return S(v).trim(); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function aviso(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function nota(e, onde) { try { console.warn('[PCM VNOVO676] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function msgDe(e) { return S((e && e.message) || e || 'erro'); }
+  function sess() { try { return window.PROPER_SESSION || JSON.parse(localStorage.getItem('proper_session') || 'null') || {}; } catch (e) { return {}; } }
+  function euId() { var s = sess(); return T(s.id_tecnico || (s.tecnico && s.tecnico.id)); }
+  function cv() { try { return typeof currentView === 'string' ? currentView : ''; } catch (e) { return ''; } }
+  function R() { return window.R2A || null; }
+  function A() { return window.X676 || null; }        // o bloco da parte 1 (V446): a porta da gaveta
+  function el(id) { return document.getElementById(id); }
+  function val(id) { var e = el(id); return e ? T(e.value) : ''; }
+  function modal() { return el('modalOS'); }
+  function modalAberto() { var m = modal(); return !!(m && m.classList.contains('open')); }
+  function rascKey() { var u = euId(); return u ? 'r2a_nova_os:' + u : 'r2a_nova_os'; }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function encerra(st) { try { return typeof _v127StatusEncerra === 'function' ? _v127StatusEncerra(st) : /^(CONCLUIDA|CANCELADA)$/i.test(T(st)); } catch (e) { return false; } }
+  function tipoObj(id) { try { return (Array.isArray(_tiposOS) ? _tiposOS : []).filter(function (t) { return T(t.Tipo_ID) === T(id); })[0] || null; } catch (e) { return null; } }
+  function usaFrota(id) { var t = tipoObj(id); return !!(t && T(t.usa_frota_proper).toUpperCase() === 'SIM'); }
+  function dmy(iso) { var d = T(iso).slice(0, 10).split('-'); return d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : T(iso); }
+
+  // ═══ 1 · A PORTA: quem edita na gaveta ═════════════════════════════════════════════════════════════════════════════════
+  function podeEditar() {
+    if (off() || X.motor || X.ed && X.ed.salvando) return false;
+    var a = A(); if (!a || typeof a.podeAbrir !== 'function' || (a.off && a.off())) return false;
+    return a.podeAbrir();                              // R2A ativa, com a tela de OS, fora do celular e sem Nova OS no formulário
+  }
+  X.podeEditar = podeEditar;
+
+  // ═══ 2 · O MOTOR: o formulário completo, escondido (lê e grava pelo caminho de hoje) ═════════════════════════════════════
+  async function abrirOculto(id) {
+    var m = modal(); if (!m) throw new Error('este PCM não tem o formulário da OS');
+    if (modalAberto()) throw new Error('o formulário completo da OS está aberto — feche-o e tente de novo');
+    m.classList.add('v676b-oculto');
+    X.motor++;
+    try { await X.orig.openModalOS.call(window, id); } finally { X.motor--; }
+    if (!modalAberto() || val('osId') !== T(id)) { fecharOculto(); throw new Error('não consegui ler a OS no servidor'); }
+  }
+  function fecharOculto() {
+    var m = modal(); if (!m) return;
+    m.classList.remove('open');                        // sem closeModal: nada de pergunta "alterações não salvas" de um formulário invisível
+    try { delete _modalSnapshots.modalOS; } catch (e) {}
+    setTimeout(function () { if (!modalAberto()) m.classList.remove('v676b-oculto'); }, 0);
+  }
+  function lerCampos() {
+    var c = { cli: { id: val('osClienteId'), nome: val('osCliente') }, maqs: [], maqsLidas: true, tipo: val('osTipoOS'), local: val('osLocalAtendimento'),
+              prazo: val('osDataPrevista'), prio: val('osPrioridade').toLowerCase() || 'normal', resp: val('osUsuario'), desc: S((el('osDescricao') || {}).value),
+              hora: val('osHoraPrevista'), dur: val('osDuracaoPrevista'), st: val('osStatus') || 'ABERTA', obs: S((el('osObservacaoFechamento') || {}).value),
+              ab: val('osDataAbertura'), num: val('osNumero'), cust: [], aj: [], ajIleg: false, cob: '' };
+    try { c.maqs = Array.from(_osMachineSelection || []).map(T).filter(Boolean); } catch (e) {}
+    try { c.maqsLidas = !!_v151MaqLidas; } catch (e) {}
+    try { c.cust = (_v127CustodiaDaOS || []).map(function (it) { return { id: T(it.id), rot: T(it.nome) + ' — ' + (T(it.serie) || T(it.tag) || 'sem série'), dias: it.dias_na_oficina }; }); } catch (e) {}
+    try { if (window.V264 && V264.modal) { c.aj = (V264.modal.ids || []).map(T).filter(Boolean); c.ajIleg = !!V264.modal.ilegivel; } } catch (e) {}
+    try { if (window.V232 && V232.modal && !V232.modal.erro && !V232.modal.lendo) c.cob = T(V232.modal.ini); } catch (e) {}
+    return c;
+  }
+  X.lerCampos = lerCampos;
+
+  // ═══ 3 · ENTRAR NO MODO EDITAR ══════════════════════════════════════════════════════════════════════════════════════════
+  // local gravado com outra grafia (interna/externa): o formulário não o reconhece e pedia de novo; a gaveta mostra o que está gravado
+  function localDe(v) { v = T(v).toLowerCase(); return /^intern/.test(v) ? 'interno' : /^extern/.test(v) ? 'externo' : ''; }
+  function osDaLista(id) { try { return (Array.isArray(_osList) ? _osList : []).filter(function (o) { return T(o.id_os) === T(id); })[0] || null; } catch (e) { return null; } }
+  async function editar(id, extra) {
+    var r = R(); id = T(id); extra = extra || {};
+    if (!r || !id) return X.orig.openModalOS.call(window, id);
+    if (r.nova && r.nova.v676ed) restaurar();
+    X.n.editar++;
+    var c;
+    try { await abrirOculto(id); c = lerCampos(); }
+    catch (e) { aviso('Não consegui abrir a OS para editar (' + msgDe(e) + ').', 'error'); return; }
+    finally { fecharOculto(); }
+    // OS com máquina da Proper (frota): a gaveta não tem o "quem paga" do formulário para editar — fica no formulário completo
+    if (usaFrota(c.tipo)) { X.n.completo++; X.reserva++; aviso('OS de máquina da Proper: a edição continua no formulário completo.', ''); return window.openModalOS(id); }
+    var o = osDaLista(id) || window.__v264OsModal || {};
+    var ed = { id: id, num: c.num || T(o.numero_os) || id, ini: c, st: T(extra.st) || c.st, obs: c.obs, ab: c.ab, limpar: false, cust: [], salvando: false,
+               aberta: T(o.data_abertura || c.ab), por: T(o.aberto_por || o.criado_por || ''), stIni: T(o.status) || c.st, localIni: localDe(o.local_atendimento) };
+    var N = { cli: c.cli.id ? { id: c.cli.id, nome: c.cli.nome || c.cli.id } : null, busca: c.cli.id ? '' : c.cli.nome, maqs: c.maqs.slice(), tipo: c.tipo,
+              local: c.local === 'interno' || c.local === 'externo' ? c.local : localDe(o.local_atendimento), prazo: c.prazo, prio: /^(normal|alta|urgente)$/.test(c.prio) ? c.prio : 'normal',
+              resp: c.resp, desc: c.desc, hora: c.hora, dur: c.dur, aj: c.aj.slice(), v676ed: ed };
+    X.ed = { id: id, origem: cv() && cv() !== 'os' ? cv() : '', bk: { nova: r.nova || null, ls: lsGet(rascKey()) } };
+    lsSet('v676b_bkp:' + (euId() || '-'), JSON.stringify({ ls: X.ed.bk.ls }));
+    try { if (A()) A().origem = null; } catch (e) {}
+    X.entrando = true;
+    try {
+      r.vista = 'lista';
+      if (cv() !== 'os') showView('os');
+      else if (!el('r2aRaiz') && typeof r.irVista === 'function') r.irVista('lista');
+      r.abrirNova({ preencher: N, semHash: true });
+    } finally { X.entrando = false; }
+    if (!r.nova || !r.nova.v676ed) { restaurar(); X.reserva++; return window.openModalOS(id); }
+    X.ed.N = r.nova;
+    try { if (window.V232 && c.cob) V232.nova[r.nova.uid] = { dec: c.cob, tocado: true }; } catch (e) {}
+    pintar();
+    setTimeout(function () { var p = el('r2aPainel'); if (p) p.scrollTop = 0; var f = ed.st !== c.st ? el('v676bObs') : null; if (f) try { f.focus(); } catch (e) {} }, 0);
+  }
+  X.editar = editar;
+  function pintar() { var r = R(); if (r && r.painel && r.painel.tipo === 'nova' && typeof r.pintarPainel === 'function') r.pintarPainel(); }
+  function emEdicao() { var r = R(); return !!(r && r.painel && r.painel.tipo === 'nova' && r.nova && r.nova.v676ed); }
+  X.emEdicao = emEdicao;
+  // sair: o rascunho da Nova OS volta a ser o que era (o Editar não guarda rascunho)
+  function restaurar() {
+    var r = R(), ed = X.ed; X.ed = null;
+    if (r && r.nova && r.nova.v676ed) r.nova = ed && ed.bk.nova && !ed.bk.nova.v676ed ? ed.bk.nova : null;
+    if (ed) lsSet(rascKey(), ed.bk.ls);
+    else { try { var g = JSON.parse(lsGet(rascKey()) || 'null'); if (g && g.v676ed) lsSet(rascKey(), null); } catch (e) {} }
+    lsSet('v676b_bkp:' + (euId() || '-'), null);
+    return ed;
+  }
+  X.restaurar = restaurar;
+  function sair(salvo) {
+    var r = R(), ed = restaurar(); if (!r) return;
+    try { X.orig.fechar.call(r, { semHash: true }); } catch (e) { nota(e, 'fechar'); }
+    if (ed) lsSet(rascKey(), ed.bk.ls);
+    if (!ed) return;
+    var irOS = function () { try { r.abrirOS(ed.id, { trocar: true, reler: !!salvo }); } catch (e) { nota(e, 'voltar à OS'); } };
+    if (ed.origem) { try { showView(ed.origem); } catch (e) { irOS(); } return; }
+    if (salvo && typeof r.carregar === 'function') { Promise.resolve(r.carregar(true)).catch(function () {}).then(irOS); } else irOS();
+  }
+  X.sair = sair;
+
+  // ═══ 4 · A GAVETA EM MODO EDITAR: cabeçalho, faixa, Situação, Salvar ══════════════════════════════════════════════════
+  var ST = [['ABERTA', 'Aberta'], ['EM_ANDAMENTO', 'Em andamento'], ['CONCLUIDA', 'Concluída'], ['CANCELADA', 'Cancelada']];
+  function stRot(v) { var k = T(v).toUpperCase().replace('-', '_'); var x = ST.filter(function (s) { return s[0] === k; })[0]; return x ? x[1] : T(v) || '—'; }
+  function situacaoHtml(N) {
+    var ed = N.v676ed, enc = encerra(ed.st), canc = T(ed.st).toUpperCase() === 'CANCELADA';
+    var t = tipoObj(N.tipo), prev = /PREVENT/i.test(T(t && t.Nome));
+    var h = '<div class="v676b-sit" id="v676bSit"><label>Situação</label><div class="v676b-2">' +
+      '<div><label for="v676bSt">Status</label><select id="v676bSt" data-v676b-n="st">' + ST.map(function (s) { return '<option value="' + s[0] + '"' + (T(ed.st).toUpperCase().replace('-', '_') === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div><label for="v676bAb">Data de abertura</label><input type="date" id="v676bAb" data-v676b-n="ab" value="' + E(T(ed.ab).slice(0, 10)) + '"></div></div>';
+    if (enc) {
+      h += '<div><label for="v676bObs">' + (canc ? 'Motivo do cancelamento' : 'Observação de fechamento' + (prev ? '' : ' *')) + '</label>' +
+        '<textarea id="v676bObs" data-v676b-n="obs" rows="3">' + E(ed.obs) + '</textarea><div class="v676b-dica">' +
+        (canc ? 'Opcional para o sistema, mas é o único registro de por que a OS não foi executada.' : (prev ? 'Obrigatória se a preventiva não tiver visita vinculada.' : 'Obrigatória para concluir OS deste tipo — o servidor recusa o fechamento sem ela.')) + '</div></div>';
+      var fut = false; try { fut = typeof _v154PrazoFuturo === 'function' && _v154PrazoFuturo(N.prazo); } catch (e) {}
+      if (fut) h += '<label class="v676b-limpar"><input type="checkbox" data-v676b-n="limpar"' + (ed.limpar ? ' checked' : '') + '><span>Limpar o prazo ' + E(dmy(N.prazo)) + '? A OS está sendo encerrada antes dele.</span></label>';
+      var cu = ed.ini.cust || [];
+      if (cu.length) h += '<div class="v676b-cust"><div class="v676b-dica">📦 Itens em posse da oficina nesta OS — marque o que JÁ SAIU com o cliente:</div>' + cu.map(function (it) {
+        return '<label><input type="checkbox" data-v676b-cust="' + E(it.id) + '"' + (ed.cust.indexOf(it.id) >= 0 ? ' checked' : '') + '><span>' + E(it.rot) + (it.dias != null ? ' <small>· na oficina há ' + E(it.dias) + 'd</small>' : '') + '</span></label>';
+      }).join('') + '</div>';
+      else h += '<div class="v676b-dica">📦 Itens em posse da oficina nesta OS: nenhum.</div>';
+    }
+    return h + '</div>';
+  }
+  function chamadoHtml(N) {
+    var ch = N.v676ch;
+    return '<div class="v676-topo" id="v676bChTopo"><div class="v676b-faixa ch" id="v676bCh">📨 <span><b>Do chamado do portal</b>' + (ch.cliente ? ' de ' + E(ch.cliente) : '') +
+      '. Ao abrir a OS, o chamado fica <b>vinculado</b> a ela.</span></div></div>';
+  }
+  function instalarHtml() {
+    var o = window._v264AjNovaHtml;
+    if (o && o.__v676b) return;
+    // ⚠ SOBRESCREVE _v264AjNovaHtml
+    var n = function (N) {
+      var b = ''; try { b = typeof o === 'function' ? o.apply(this, arguments) : ''; } catch (e) { nota(e, 'ajudantes'); }
+      var m = ''; try { if (!off() && N && N.v676ed) m = situacaoHtml(N); else if (!off() && N && N.v676ch) m = chamadoHtml(N); } catch (e) { nota(e, 'seção'); }
+      return S(b) + m;
+    };
+    n.__v676b = true; window._v264AjNovaHtml = n;
+  }
+  instalarHtml();
+  // o cabeçalho e o pé são do R2A: depois de cada pintura do painel, o modo Editar troca os rótulos (a pintura inteira refaz tudo)
+  function marcar() {
+    var p = el('r2aPainel'); if (!p) return;
+    var ed = emEdicao() && !off(), N = ed ? R().nova : null;
+    p.classList.toggle('v676b-ed', !!ed);
+    if (!ed) { if (X.ed && !(X.ed.N && X.ed.N.v676ed && X.ed.N.v676ed.salvando)) { var r = R(); if (!(r && r.painel && r.painel.tipo === 'nova' && r.nova === X.ed.N)) restaurar(); } return; }
+    var E2 = N.v676ed, num = p.querySelector('.r2a-p-num'), cli = p.querySelector('.r2a-p-cli');
+    if (num && !num.getAttribute('data-v676b')) {
+      num.setAttribute('data-v676b', '1');
+      num.innerHTML = E(E2.num) + ' · <span class="r2a-st">' + E(stRot(E2.stIni)) + '</span>' + (E2.aberta ? ' · aberta em ' + E(dmy(E2.aberta)) : '') + (E2.por ? ' por ' + E(E2.por) : '');
+    }
+    if (cli && !cli.getAttribute('data-v676b')) {
+      cli.setAttribute('data-v676b', '1'); cli.textContent = 'Editar ordem de serviço';
+      if (!el('v676bFaixa')) cli.insertAdjacentHTML('afterend', '<div class="v676b-faixa" id="v676bFaixa"><span>✏️ Editando a OS — nada muda até <b>Salvar alterações</b>.</span>' +
+        '<button type="button" class="r2a-lnk" data-v676b="voltar">↩ Voltar à OS</button></div>');
+    }
+    var b = p.querySelector('[data-r2a="abrirOS"]'); if (b && !b.getAttribute('data-v676b')) { b.setAttribute('data-v676b', '1'); b.textContent = E2.salvando ? 'Salvando…' : 'Salvar alterações'; if (E2.salvando) { b.disabled = true; b.setAttribute('data-pcm-enviando', '1'); } }
+    var c = p.querySelector('[data-r2a="completo"]'); if (c && !c.getAttribute('data-v676b')) { c.setAttribute('data-v676b', '1'); c.textContent = 'Abrir no formulário completo'; c.title = 'A mesma OS no formulário de antes (sem o que foi mudado aqui)'; }
+    var x = p.querySelector('.r2a-fechar'); if (x) x.setAttribute('aria-label', 'Fechar sem salvar');
+    var d = p.querySelector('label[for="r2aNDesc"]'); if (d) d.textContent = 'Descrição';
+  }
+  X.marcar = marcar;
+  function vigiar() {
+    var p = el('r2aPainel'); if (!p || p.__v676b || typeof MutationObserver !== 'function') return !!(p && p.__v676b);
+    p.__v676b = true; new MutationObserver(marcar).observe(p, { childList: true }); marcar(); return true;
+  }
+  if (!vigiar()) document.addEventListener('click', function () { setTimeout(vigiar, 0); }, true);
+
+  // ═══ 5 · SALVAR ALTERAÇÕES: o formulário lê a OS de novo, recebe só o que mudou e grava ══════════════════════════════════
+  function difere(a, b) { return T(a) !== T(b); }
+  function lista(v) { return (v || []).map(T).filter(Boolean).sort().join('|'); }
+  function mudancas(N) {
+    var ed = N.v676ed, c = ed.ini, m = {};
+    if (N.cli && difere(N.cli.id, c.cli.id)) m.cli = 1;
+    if (lista(N.maqs) !== lista(c.maqs)) m.maqs = 1;
+    if (difere(N.tipo, c.tipo)) m.tipo = 1;
+    if (difere(N.local, c.local === 'interno' || c.local === 'externo' ? c.local : ed.localIni)) m.local = 1;
+    if (difere(N.prazo, c.prazo)) m.prazo = 1;
+    if (difere(N.prio, c.prio)) m.prio = 1;
+    if (difere(N.resp, c.resp)) m.resp = 1;
+    if (S(N.desc).trim() !== S(c.desc).trim()) m.desc = 1;
+    var h = typeof _v151Hora === 'function' ? _v151Hora(N.hora) : T(N.hora), h0 = typeof _v151Hora === 'function' ? _v151Hora(c.hora) : T(c.hora);
+    if (difere(h, h0)) m.hora = 1;
+    if (difere(N.dur, c.dur)) m.dur = 1;
+    if (difere(T(ed.st).toUpperCase(), T(c.st).toUpperCase())) m.st = 1;
+    if (S(ed.obs).trim() !== S(c.obs).trim()) m.obs = 1;
+    if (difere(T(ed.ab).slice(0, 10), T(c.ab).slice(0, 10))) m.ab = 1;
+    if (ed.limpar && encerra(ed.st)) m.limpar = 1;
+    if (ed.cust.length && encerra(ed.st)) m.cust = 1;
+    var aj = (N.aj || []).filter(function (x) { return T(x) && T(x) !== T(N.resp); });
+    if (lista(aj) !== lista((c.aj || []).filter(function (x) { return T(x) !== T(N.resp); }))) m.aj = 1;
+    try { var st = window.V232 && V232.nova[N.uid]; if (st && st.tocado && T(st.dec) && difere(st.dec, c.cob)) m.cob = T(st.dec); } catch (e) {}
+    return m;
+  }
+  X.mudancas = mudancas;
+  function porCampo(id, v, evento) {
+    var e = el(id); if (!e) return false;
+    e.value = v == null ? '' : v;
+    if (evento) { try { e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } catch (x) {} }
+    return true;
+  }
+  function aplicar(N, m) {
+    var ed = N.v676ed;
+    if (m.cli) { porCampo('osCliente', N.cli.nome); try { _osClienteInputHandler(N.cli.nome); } catch (e) {} porCampo('osClienteId', N.cli.id); }
+    if (m.cli || m.maqs) {
+      var lidas = true; try { lidas = !!_v151MaqLidas; } catch (e) {}
+      if (!lidas) throw new Error('não consegui ler as máquinas desta OS agora — elas não podem ser trocadas por aqui');
+      _osMachineSelection = new Set(N.maqs.map(T)); _renderOSMachineSelector(N.maqs.slice());
+    }
+    if (m.tipo) porCampo('osTipoOS', N.tipo, true);
+    if (m.local || m.tipo || !/^(interno|externo)$/.test(val('osLocalAtendimento'))) porCampo('osLocalAtendimento', N.local, true);   // grafia antiga: o formulário pede o local
+    if (m.prazo) porCampo('osDataPrevista', N.prazo, true);
+    if (m.prio) porCampo('osPrioridade', N.prio, true);
+    if (m.resp) porCampo('osUsuario', N.resp, true);
+    if (m.desc) porCampo('osDescricao', N.desc);
+    if (m.hora) porCampo('osHoraPrevista', N.hora, true);
+    if (m.dur) porCampo('osDuracaoPrevista', N.dur, true);
+    if (m.ab) porCampo('osDataAbertura', T(ed.ab).slice(0, 10));
+    if (m.st) { porCampo('osStatus', T(ed.st).toUpperCase()); try { _v127ToggleFechamento(); } catch (e) {} }
+    if (encerra(ed.st)) { porCampo('osObservacaoFechamento', S(ed.obs)); try { _v127ToggleFechamento(); } catch (e) {} }
+    if (m.limpar) { var cb = el('osLimparPrazo'); if (cb) cb.checked = true; }
+    if (m.cust) ed.cust.forEach(function (id) { document.querySelectorAll('#modalOS .os-custodia-check').forEach(function (x) { if (T(x.value) === T(id)) x.checked = true; }); });
+    if (m.aj) {
+      var M = window.V264 && V264.modal;
+      if (!M || M.ilegivel) throw new Error('não consegui ler os ajudantes desta OS agora — eles não podem ser trocados por aqui');
+      M.ids = (N.aj || []).map(T).filter(function (x) { return x && x !== T(N.resp); }); M.mexeu = true;
+    }
+    if (m.cob) {
+      var sel = el('v232ModalCob'), MC = window.V232 && V232.modal;
+      if (!sel || !MC) throw new Error('não consegui ler a cobrança desta OS agora — ela não pode ser trocada por aqui');
+      sel.value = m.cob; MC.tocado = true; MC.dec = m.cob;
+    }
+  }
+  async function salvar() {
+    var r = R(), N = r && r.nova, ed = N && N.v676ed; if (!ed || ed.salvando) return;
+    N.erro = '';
+    var falta = !N.cli ? (N.nc ? 'Termine o cadastro do cliente (Cadastrar e usar) antes de salvar.' : 'Escolha o cliente.') : !N.tipo ? 'Escolha o tipo de OS.'
+      : (N.local !== 'interno' && N.local !== 'externo') ? 'Escolha o local: Oficina ou No cliente.' : '';
+    if (falta) { N.erro = falta; return pintar(); }
+    var m = mudancas(N);
+    if (!Object.keys(m).length) { aviso('Nada mudou — a OS continua como estava.', ''); return sair(false); }
+    ed.salvando = true; pintar();
+    var erros = [], t0 = window.toast, ok = false;
+    // ⚠ SOBRESCREVE toast — só durante o Salvar: o que o formulário disser em vermelho vai também para a gaveta
+    var tw = function (msg, tipo) { if (/^(error|warn|warning)$/.test(S(tipo))) erros.push(S(msg)); return t0.apply(this, arguments); };
+    try {
+      await abrirOculto(ed.id);
+      aplicar(N, m);
+      window.toast = tw;
+      var b = modal().querySelector('button[onclick^="saveOSModal"]');
+      await saveOSModal(b);
+      ok = !modalAberto();
+    } catch (e) { erros.push(msgDe(e)); }
+    finally { if (window.toast === tw) window.toast = t0; if (modalAberto()) fecharOculto(); else { var mm = modal(); if (mm) mm.classList.remove('v676b-oculto'); } ed.salvando = false; }
+    if (ok) { X.n.salvou++; return sair(true); }
+    X.n.recusou++;
+    N.erro = 'Nada foi gravado: ' + (erros.filter(Boolean).pop() || 'o formulário recusou').replace(/\.+$/, '') + '.';
+    pintar();
+  }
+  X.salvar = salvar;
+
+  // ═══ 6 · CLIQUES E CAMPOS DO MODO EDITAR (captura: antes do R2A; o V446 já conferiu horário e duração) ═══════════════════
+  window.addEventListener('click', function (ev) {
+    if (off() || !emEdicao() || ev.defaultPrevented) return;
+    var t = ev.target && ev.target.closest && ev.target.closest('#r2aPainel [data-r2a],#r2aPainel [data-v676b]'); if (!t) return;
+    var a = t.getAttribute('data-r2a'), b = t.getAttribute('data-v676b'), N = R().nova;
+    if (a === 'abrirOS') { ev.preventDefault(); ev.stopPropagation(); salvar(); return; }
+    if (b === 'voltar' || a === 'fechar') { ev.preventDefault(); ev.stopPropagation(); if (!N.v676ed.salvando) sair(false); return; }
+    if (a === 'completo') {                            // a mesma OS no formulário de antes (o que foi mudado aqui não vai)
+      ev.preventDefault(); ev.stopPropagation(); if (N.v676ed.salvando) return;
+      var id = N.v676ed.id; X.n.completo++; sair(false); X.reserva++; window.openModalOS(id); return;
+    }
+    if (a === 'descartar') { ev.preventDefault(); ev.stopPropagation(); }
+  }, true);
+  function campo(ev) {
+    var t = ev.target; if (!t || !t.getAttribute || off() || !emEdicao()) return;
+    var N = R().nova, ed = N.v676ed, k = t.getAttribute('data-v676b-n'), cu = t.getAttribute('data-v676b-cust');
+    if (k === 'st') { ed.st = t.value; if (ev.type === 'change') { setTimeout(function () { pintar(); var f = el('v676bObs'); if (f && encerra(ed.st)) try { f.focus(); } catch (e) {} }, 0); } return; }
+    if (k === 'obs') { ed.obs = t.value; return; }
+    if (k === 'ab') { ed.ab = t.value; return; }
+    if (k === 'limpar') { ed.limpar = !!t.checked; return; }
+    if (cu) { var i = ed.cust.indexOf(cu); if (t.checked && i < 0) ed.cust.push(cu); if (!t.checked && i >= 0) ed.cust.splice(i, 1); return; }
+    if (t.id === 'r2aNPrazo' && encerra(ed.st) && ev.type === 'change') setTimeout(pintar, 0);   // o "limpar o prazo" depende do prazo
+  }
+  document.addEventListener('input', campo, true);
+  document.addEventListener('change', campo, true);
+
+  // ═══ 7 · AS PORTAS DO EDITAR ═══════════════════════════════════════════════════════════════════════════════════════════
+  try {
+    if (typeof openModalOS === 'function' && !X.orig.openModalOS) {
+      X.orig.openModalOS = openModalOS;
+      // ⚠ SOBRESCREVE openModalOS
+      openModalOS = function (id, preset) {
+        if (id && !X.motor) {
+          if (X.reserva > 0) X.reserva--;
+          else if (podeEditar()) { return editar(id); }
+        }
+        return X.orig.openModalOS.apply(this, arguments);
+      };
+    }
+  } catch (e) { nota(e, 'embrulho do openModalOS'); }
+  // Mesa do ADM › 🏁 Encerrar: a gaveta já em "Concluída", no campo da observação
+  try {
+    if (typeof _tadmEncerrarOS === 'function' && !X.orig.encerrar) {
+      X.orig.encerrar = _tadmEncerrarOS;
+      // ⚠ SOBRESCREVE _tadmEncerrarOS
+      window._tadmEncerrarOS = async function (osId) {
+        if (!podeEditar()) return X.orig.encerrar.apply(this, arguments);
+        await editar(osId, { st: 'CONCLUIDA' });
+        if (emEdicao()) aviso('Confira os dados, preencha a observação de fechamento e Salvar alterações encerra a OS.', 'warning');
+      };
+    }
+  } catch (e) { nota(e, 'embrulho do encerrar'); }
+
+  // ═══ 8 · CHAMADO DO PORTAL › ABRIR OS COM ESTES DADOS: a gaveta (porta do V446) e o vínculo ao abrir ═══════════════════════
+  try {
+    if (typeof _cpAbrirOSCom === 'function' && !X.orig.chamado) {
+      X.orig.chamado = _cpAbrirOSCom;
+      // ⚠ SOBRESCREVE _cpAbrirOSCom
+      window._cpAbrirOSCom = async function (id) {
+        var a = A(), r = R(), c = null;
+        try { c = (Array.isArray(_cpLista) ? _cpLista : []).filter(function (x) { return S(x.id) === S(id); })[0] || null; } catch (e) {}
+        if (off() || !c || !a || !r || !a.podeAbrir()) return X.orig.chamado.apply(this, arguments);
+        var vista = cv();
+        var ok = a.abrir({ cliente_id: T(c.id_cliente), cliente: T(c.cliente_nome), machine_id: c.maquina_id && !c.maquina_orfa ? T(c.maquina_id) : '',
+                           descricao: 'Chamado do portal: ' + S(c.descricao || ''), data_prevista: T(c.data_prevista) }, null);
+        if (!ok || !r.nova) return X.orig.chamado.apply(this, arguments);
+        X.n.chamado++;
+        r.nova.v676ch = { id: T(c.id), cliente: T(c.cliente_nome) };
+        try { if (a.origem && vista === 'chamadosPortal') a.origem.rot = 'Chamados do portal'; } catch (e) {}
+        try { _cpUltimoAberto = { id: c.id, cliente: c.cliente_nome, quando: Date.now() }; } catch (e) {}   // o Vincular à mão continua valendo
+        try { if (typeof r.salvarRascunhoJa === 'function') r.salvarRascunhoJa(); } catch (e) {}
+        pintar();
+      };
+    }
+  } catch (e) { nota(e, 'embrulho do chamado'); }
+  (function () {
+    var o = window.syncToGS; if (typeof o !== 'function' || o.__v676b) return;
+    var n = async function (action, payload) {
+      if (action !== 'saveOS' || off() || !payload || T(payload.id_os)) return o.apply(this, arguments);
+      var r = R(), N = r && r.nova, uid = T(payload.client_uid);
+      var ch = N && N.v676ch && uid && T(N.uid) === uid ? N.v676ch : null;
+      var res = await o.apply(this, arguments);
+      try { if (ch && res && res.status !== 'error') { var idOs = T(res.id_os || (res.data && res.data.id_os)); if (idOs) setTimeout(function () { vincular(ch, idOs, 0); }, 0); else aviso('OS aberta, mas o servidor não devolveu o id — vincule o chamado em Chamados do portal.', 'warn'); } } catch (e) { nota(e, 'depois do saveOS'); }
+      return res;
+    };
+    Object.keys(o).forEach(function (k) { try { n[k] = o[k]; } catch (e) {} });
+    // ⚠ SOBRESCREVE syncToGS
+    n.__v676b = true; window.syncToGS = n;
+  })();
+  // o vínculo: a MESMA action do botão Vincular. A OS recém-aberta pode ainda não estar no espelho: tenta de novo (15 s, 45 s)
+  var ESPERAS = [15000, 45000];
+  async function vincular(ch, idOs, i) {
+    var k = ch.id + '|' + idOs; if (X.vinc[k] === 'ok' || (X.vinc[k] === 'voo')) return;
+    X.vinc[k] = 'voo';
+    try {
+      var rv = await _paPost({ action: 'portalChamadoVincular', chamado_id: ch.id, os_id: idOs });
+      X.vinc[k] = 'ok'; X.n.vinculou++;
+      try { if (_cpUltimoAberto && S(_cpUltimoAberto.id) === S(ch.id)) _cpUltimoAberto = null; } catch (e) {}
+      aviso('Chamado do portal vinculado à OS ' + ((rv && rv.numero_os) || idOs) + '.', 'success');
+    } catch (e) {
+      X.vinc[k] = '';
+      var mot = e && e.gsEnvelope && e.gsEnvelope.motivo;
+      if (mot === 'os_fora_do_espelho' && i < ESPERAS.length) { setTimeout(function () { vincular(ch, idOs, i + 1); }, ESPERAS[i]); return; }
+      aviso('A OS foi aberta, mas o chamado do portal NÃO foi vinculado (' + (mot === 'os_fora_do_espelho' ? 'a OS ainda não chegou ao espelho' : msgDe(e)) +
+        ') — vincule em Chamados do portal › Vincular.', 'warn');
+    }
+  }
+  X.vincular = vincular;
+
+  // ═══ 9 · R2A: a Nova OS nunca herda o modo Editar ═══════════════════════════════════════════════════════════════════════
+  function instalarR2A() {
+    var r = R(); if (!r || r.__v676b) return !!r;
+    if (typeof r.abrirNova !== 'function' || typeof r.fechar !== 'function') return false;
+    X.orig.abrirNova = r.abrirNova;
+    // ⚠ SOBRESCREVE R2A.abrirNova
+    r.abrirNova = function () { if (!X.entrando && r.nova && r.nova.v676ed) restaurar(); return X.orig.abrirNova.apply(this, arguments); };
+    X.orig.fechar = r.fechar;
+    // ⚠ SOBRESCREVE R2A.fechar
+    r.fechar = function () { if (!off() && emEdicao()) { if (!r.nova.v676ed.salvando) sair(false); return; } return X.orig.fechar.apply(this, arguments); };
+    if (typeof r.rascunhoAtual === 'function') {
+      X.orig.rascunhoAtual = r.rascunhoAtual;
+      // ⚠ SOBRESCREVE R2A.rascunhoAtual
+      r.rascunhoAtual = function () { if (r.nova && r.nova.v676ed) return X.ed && X.ed.bk.nova || null; var x = X.orig.rascunhoAtual.apply(this, arguments); return x && x.v676ed ? null : x; };
+    }
+    r.__v676b = true;
+    return true;
+  }
+  if (!instalarR2A()) { var tent = 0, iv = setInterval(function () { if (instalarR2A() || ++tent > 40) clearInterval(iv); }, 250); }
+  // recarregou a página no meio de uma edição: o rascunho da Nova OS volta a ser o de antes
+  try {
+    var g = JSON.parse(lsGet(rascKey()) || 'null');
+    if (g && g.v676ed) { var bk = JSON.parse(lsGet('v676b_bkp:' + (euId() || '-')) || 'null'); lsSet(rascKey(), bk ? bk.ls : null); lsSet('v676b_bkp:' + (euId() || '-'), null); }
+  } catch (e) { nota(e, 'rascunho'); }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO676 ████ -->
 
 </body>
 </html>
