@@ -6197,6 +6197,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   O celular segue no modo app. "Abrir versao completa" vira "Ver como no computador": a tela do computador inteira, reduzida a
   largura do celular (amplia com os dedos), sem rolar de lado, com "Voltar ao app" preso no canto. Aparelho estreito que ja abria
   na versao completa abre assim. Tablet e computador: nada muda. Sem SQL e sem GAS. Linhas antigas alteradas: nenhuma.
+  PCM VNOVO689 (continua) — 18/12/2026 — NUMERO, VALOR E DATA NAO QUEBRAM (ProperCare-backlog#689 correcao 2).
+  Em toda tela: numero de documento (PC-, OPO-, PGP-...), valor em R$ e data ficam numa linha so; a tabela da a coluna a largura
+  que eles pedem, tirando de quem sobra. Titulo curto de coluna fica na mesma linha da seta de ordenar. So poe classe, nao muda
+  texto. Sem SQL e sem GAS. Linhas antigas alteradas: nenhuma.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V455)</title>
 <meta name="app-build" content="PCM_V455" data-date="2026-12-18">
@@ -139683,6 +139687,73 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
   }
   try { comoPC(); } catch (e) { try { console.warn('[vn689c]', e); } catch (e2) {} }
   window.VN689C = { comoPC: comoPC, voltar: voltar, estreito: estreito };
+})();
+</script>
+<style id="vn689bCss">
+/* 🔢 Nº, VALOR E DATA NÃO QUEBRAM (ProperCare-backlog#689, correção 2) — o elemento cujo texto próprio é curto e tem nº de documento
+   (PC-2026-0971, OPO-…, PGP-…), valor (R$ 300,00) ou data (16/12/2026) ganha .vn689-nq: o texto dele fica numa linha só e a
+   tabela automática dá à coluna a largura que ele pede (sai de quem sobra). Título curto de coluna (até 16 letras, com ou sem a
+   seta ▾) ganha .vn689-th: o título e a seta ficam na mesma linha. Os filhos do elemento marcado seguem como eram (:where = peso 0). */
+.vn689-nq,.vn689-th{white-space:nowrap}
+:where(.vn689-nq,.vn689-th) > *{white-space:normal}
+@media print{.vn689-nq,.vn689-th{white-space:inherit}}
+</style>
+<script id="vn689bJs">
+/* Correção 2 — sem chamada ao banco, sem mexer no texto (só põe/tira classe). Observa a página e marca o que entra ou muda.
+   Fica de fora: campo de digitar, lista de opções, texto editável, script e estilo. Linha pré-existente alterada: nenhuma.
+   Chave: localStorage pcm_vNOVO689 = off (vale para o bloco todo). */
+(function () {
+  var off = false;
+  try { off = localStorage.getItem('pcm_vNOVO689') === 'off'; } catch (e) {}
+  if (off) { var css = document.getElementById('vn689bCss'); if (css) css.disabled = true; return; }
+  var TOK = /\b(?:PC|OS|PGP|OPO|REQ|NF|PED|RQ|SEP|ORC|PV|ROM|PROP)-\d{2,4}-\d{2,}\b|R\$\s?-?[\d.]+,\d{2}|\b\d{2}\/\d{2}\/\d{2,4}\b/;
+  var MAX = 24, MAXTH = 16, FORA = /^(SCRIPT|STYLE|TEXTAREA|OPTION|SELECT|INPUT|NOSCRIPT|svg)$/;
+  function proprio(el) {
+    var t = '';
+    for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) t += n.nodeValue;
+    return t.replace(/\s+/g, ' ').trim();
+  }
+  function avaliar(el) {
+    if (!el || el.nodeType !== 1 || FORA.test(el.tagName) || el.isContentEditable) return;
+    var t = proprio(el);
+    if (el.tagName === 'TH') {
+      el.classList.toggle('vn689-th', !!t && t.length <= MAXTH);
+      return;
+    }
+    el.classList.toggle('vn689-nq', !!t && t.length <= MAX && TOK.test(t));
+  }
+  function varrer(raiz) {
+    if (!raiz) return;
+    if (raiz.nodeType === 3) { avaliar(raiz.parentNode); return; }
+    if (raiz.nodeType !== 1 || FORA.test(raiz.tagName)) return;
+    avaliar(raiz);
+    var w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), n, vistos = [];
+    while ((n = w.nextNode())) {
+      var p = n.parentNode;
+      if (p && vistos.indexOf(p) < 0 && (p.tagName === 'TH' || TOK.test(n.nodeValue))) { vistos.push(p); avaliar(p); }
+    }
+    Array.prototype.forEach.call(raiz.querySelectorAll ? raiz.querySelectorAll('th') : [], avaliar);
+  }
+  var fila = [], marcado = false;
+  function rodar() {
+    marcado = false;
+    var f = fila; fila = [];
+    for (var i = 0; i < f.length; i++) { try { varrer(f[i]); } catch (e) {} }
+  }
+  function poe(x) { fila.push(x); if (!marcado) { marcado = true; setTimeout(rodar, 40); } }
+  function iniciar() {
+    poe(document.body);
+    new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i];
+        if (m.type === 'characterData') { poe(m.target); continue; }
+        if (m.target && m.target.nodeType === 1) avaliar(m.target);
+        for (var j = 0; j < m.addedNodes.length; j++) poe(m.addedNodes[j]);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
+  window.VN689B = { avaliar: avaliar, varrer: varrer, TOK: TOK };
 })();
 </script>
 <!-- ████ FIM PCM VNOVO689 ████ -->
