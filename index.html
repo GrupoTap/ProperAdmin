@@ -6193,6 +6193,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   do Comercial, o Salvar do trecho que a pessoa mexeu (dono, natureza, cobertura; de onde veio e valor) fica preso acima do "Para
   andar". Fora: Nova OS/editar OS (#676), Nova demanda (#677), Requisitar pecas (#682), editor da proposta (ja tem).
   Sem SQL e sem GAS. Linhas antigas alteradas: nenhuma. Chave de volta: localStorage pcm_vNOVO689 = off.
+  PCM VNOVO689 (continua) — 18/12/2026 — CELULAR: VER COMO NO COMPUTADOR (ProperCare-backlog#689 correcao 3, opcao B do Fernando).
+  O celular segue no modo app. "Abrir versao completa" vira "Ver como no computador": a tela do computador inteira, reduzida a
+  largura do celular (amplia com os dedos), sem rolar de lado, com "Voltar ao app" preso no canto. Aparelho estreito que ja abria
+  na versao completa abre assim. Tablet e computador: nada muda. Sem SQL e sem GAS. Linhas antigas alteradas: nenhuma.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V455)</title>
 <meta name="app-build" content="PCM_V455" data-date="2026-12-18">
@@ -139574,6 +139578,101 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     try { var c = document.getElementById('v200ModalBody'), f = c && c.querySelector(':scope>.v200-falta');
       if (c && c.querySelector('.vn689-preso')) c.style.setProperty('--vn689-falta', (f && f.offsetParent ? f.offsetHeight : 0) + 'px'); } catch (e) {}
   });
+})();
+</script>
+<!-- ── #689 correção 3 (opção B, decisão do Fernando 18/12): 🖥 VER COMO NO COMPUTADOR NO CELULAR ── -->
+<style id="vn689cCss">
+/* PCM VNOVO689 (#689 correção 3) — no celular (tela de até 820 px) a versão completa não se espreme mais em 360 px: ela abre como no
+   computador (largura de 1280 px reduzida à tela, amplia com os dedos) e com o botão "Voltar ao app" preso no canto. O tamanho do
+   botão é multiplicado por --vn689c-k (1280 ÷ largura da tela) para ficar do tamanho do dedo depois da redução. */
+#vn689cVolta{position:fixed;right:calc(14px * var(--vn689c-k,1));bottom:calc(16px * var(--vn689c-k,1));z-index:9850;display:none;
+  align-items:center;gap:calc(8px * var(--vn689c-k,1));height:calc(48px * var(--vn689c-k,1));padding:0 calc(18px * var(--vn689c-k,1));
+  border:0;border-radius:999px;background:#353434;color:#fff;font:600 calc(15px * var(--vn689c-k,1))/1 var(--font-sans,system-ui,sans-serif);
+  box-shadow:0 calc(6px * var(--vn689c-k,1)) calc(18px * var(--vn689c-k,1)) rgba(0,0,0,.28);cursor:pointer}
+html.vn689c-pc #vn689cVolta{display:inline-flex}
+html.vn689c-pc body.mob-on #vn689cVolta{display:none}
+#vn689cVolta:active{transform:translateY(1px)}
+#vn689cVolta:focus-visible{outline:3px solid #EE7625;outline-offset:3px}
+@media print{#vn689cVolta{display:none!important}}
+</style>
+<script id="vn689cJs">
+/* ════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO689 — ProperCare-backlog#689, correção 3 (opção B, decisão do Fernando de 18/12/2026). Prefixo vn689c / --vn689c.
+   · O celular continua abrindo no modo app (a decisão do boot, _pcmModoApp, não muda).
+   · "Abrir versão completa" (Mais e os atalhos do detalhe da OS) passa a se chamar "🖥 Ver como no computador". Tocar nele faz o
+     que já fazia (pcm_mob_off, o app de computador acorda) e, além disso, troca a <meta viewport> para width=1280: a tela do
+     computador inteira, reduzida à largura do celular, sem rolar de lado; amplia com os dedos.
+   · Aparelho de tela estreita (screen.width ≤ 820) que abre na versão completa (pcm_mob_off de antes, ?mobile=0) também abre assim.
+   · "📱 Voltar ao app" fica preso no canto: tira o pcm_mob_off, devolve a viewport e recarrega (o boot volta ao modo app).
+   · Tablet e computador (tela larga): nada muda. Só-agenda: nada muda (o modo app é forçado).
+   Linha pré-existente alterada: nenhuma (embrulha _mobDesktop). Zero chamada nova. Chave: localStorage pcm_vNOVO689 = off (vale para o bloco todo).
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var off = false;
+  try { off = localStorage.getItem('pcm_vNOVO689') === 'off'; } catch (e) {}
+  if (off) { var css = document.getElementById('vn689cCss'); if (css) css.disabled = true; return; }
+  var LARG = 1280, VP0 = null;
+  function estreito() { var w = Math.min(screen.width || 9999, screen.height || 9999); return w > 0 && w <= 820; }
+  function meta() {
+    var m = document.querySelector('meta[name="viewport"]');
+    if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
+    return m;
+  }
+  function botao() {
+    var b = document.getElementById('vn689cVolta');
+    if (b) return b;
+    b = document.createElement('button'); b.type = 'button'; b.id = 'vn689cVolta';
+    b.title = 'Volta ao modo app do celular';
+    b.innerHTML = '<span aria-hidden="true">📱</span> Voltar ao app';
+    b.addEventListener('click', voltar);
+    document.body.appendChild(b);
+    return b;
+  }
+  function comoPC() {   // a versão completa num aparelho estreito: a tela do computador inteira, reduzida
+    if (window._PCM_SO_AGENDA === true || !estreito() || document.body.classList.contains('mob-on')) return false;
+    var m = meta(); if (VP0 === null) VP0 = m.getAttribute('content') || 'width=device-width, initial-scale=1.0';
+    m.setAttribute('content', 'width=' + LARG + ', viewport-fit=cover');
+    var k = LARG / Math.max(280, Math.min(screen.width || LARG, 820));
+    document.documentElement.style.setProperty('--vn689c-k', k.toFixed(3));
+    document.documentElement.classList.add('vn689c-pc');
+    botao();
+    return true;
+  }
+  function voltar() {
+    try { localStorage.removeItem('pcm_mob_off'); } catch (e) {}
+    try { if (VP0 !== null) meta().setAttribute('content', VP0); } catch (e) {}
+    document.documentElement.classList.remove('vn689c-pc');
+    var u = location.href.replace(/([?&])mobile=0(&|$)/, function (a, p, f) { return f ? p : ''; }).replace(/[?&]$/, '');
+    if (u !== location.href) location.href = u; else location.reload();
+  }
+  // os botões "Abrir versão completa" do modo app ganham o nome novo (o clique é o mesmo _mobDesktop, embrulhado abaixo)
+  function renomear() {
+    Array.prototype.forEach.call(document.querySelectorAll('[onclick="_mobDesktop()"]:not([data-vn689c])'), function (b) {
+      b.setAttribute('data-vn689c', '1');
+      var t = b.querySelector('.b-t'), s = b.querySelector('.b-s');
+      if (t) { t.textContent = 'Ver como no computador'; if (s) s.textContent = 'A tela do computador inteira, reduzida — amplie com os dedos'; }
+      else b.textContent = '🖥 Ver como no computador';
+    });
+  }
+  var pend = false;
+  try { new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; renomear(); }); })
+    .observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  renomear();
+  // ⚠ SOBRESCREVE _mobDesktop (faz o mesmo e depois abre como no computador; o aviso "recarregue para voltar" não vale mais)
+  var orig = window._mobDesktop;
+  if (typeof orig === 'function' && !orig.__vn689c) {
+    var f = function () {
+      var t = window.toast, r;   // o _mobToast do modo app chama o toast global
+      window.toast = function (msg) { if (/Recarregue para voltar/i.test(String(msg))) return; return typeof t === 'function' ? t.apply(this, arguments) : undefined; };
+      try { r = orig.apply(this, arguments); } finally { window.toast = t; }
+      try { comoPC(); } catch (e) { try { console.warn('[vn689c]', e); } catch (e2) {} }   // o botão preso diz como voltar
+      return r;
+    };
+    f.__vn689c = true; window._mobDesktop = f;
+  }
+  try { comoPC(); } catch (e) { try { console.warn('[vn689c]', e); } catch (e2) {} }
+  window.VN689C = { comoPC: comoPC, voltar: voltar, estreito: estreito };
 })();
 </script>
 <!-- ████ FIM PCM VNOVO689 ████ -->
