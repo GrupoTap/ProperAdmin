@@ -139853,16 +139853,18 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
 /* LETRA_V1 (ProperCare-backlog#689, correção 5) — o piso único de letra e de toque de todos os fronts. Os números moram aqui e só aqui
    (as variáveis abaixo); o front que precisar de outro piso troca a variável no :root dele, nunca o motor.
    O motor mede a letra de cada texto que aparece e, se está abaixo do piso, põe a classe que sobe até o piso (nunca desce nada).
-   Fica de fora: letra < 8 px (escondida ou ícone de propósito), campo de digitar, svg, impressão, e quem tem [data-letra-off]. */
+   Fica de fora: letra < 8 px (escondida ou ícone de propósito), campo de digitar, svg e o que há dentro, a impressão (só tela),
+   e quem tem [data-letra-off] nele ou acima. A régua de legenda é a da varredura visual (ferramentas/visual/medir.js) sem o "n$": classe de estado ("on") não vira legenda. */
 :root{--letra-corpo:12px;--letra-leg:11px;--letra-th:11.5px;--letra-cel-corpo:14px;--letra-cel-leg:12px;--letra-toque:40px}
+@media screen{
 .letra-v1-c{font-size:var(--letra-corpo)!important}
 .letra-v1-l{font-size:var(--letra-leg)!important}
 .letra-v1-h{font-size:var(--letra-th)!important}
 .letra-v1-cc{font-size:var(--letra-cel-corpo)!important}
 .letra-v1-cl{font-size:var(--letra-cel-leg)!important}
 .letra-v1-t{min-height:var(--letra-toque)!important;min-width:var(--letra-toque)!important}
-.letra-v1-t.letra-v1-in{display:inline-flex!important;align-items:center;justify-content:center}
-@media print{.letra-v1-c,.letra-v1-l,.letra-v1-h,.letra-v1-cc,.letra-v1-cl{font-size:inherit!important}.letra-v1-t{min-height:0!important;min-width:0!important}}
+.letra-v1-t.letra-v1-in{display:inline-block!important}
+}
 </style>
 <script id="letra-v1-js">
 /* LETRA_V1 — uso: o front põe este bloco e, se quiser, LETRA_V1.celular = function () { return <modo celular?>; } (padrão: <body> com
@@ -139873,7 +139875,7 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
     var L = window.LETRA_V1 = window.LETRA_V1 || {};
     L.v = 1;
     if (!L.celular) L.celular = function () { return !!(document.body && document.body.classList.contains('mob-on')); };
-    var LEG = /(chip|badge|tag|sub|nota|dica|hint|leg|mini|meta|aux|selo|pill|status|kbd|conta|n$)/i;
+    var LEG = /(chip|badge|tag|sub|nota|dica|hint|leg|mini|meta|aux|selo|pill|status|kbd|conta)/i;   // a da varredura sem o "n$" (pegava "on", "btn")
     var FORA = /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|NOSCRIPT|svg|BR|HTML|HEAD|BODY)$/;
     var CLS = ['letra-v1-c', 'letra-v1-l', 'letra-v1-h', 'letra-v1-cc', 'letra-v1-cl'];
     function px(v) { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0; }
@@ -139882,7 +139884,8 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
       return false;
     }
     function botao(el) {
-      return el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' || (el.tagName === 'A' && el.hasAttribute('href') && !el.closest('p,li'));
+      return el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' || (el.tagName === 'A' && el.hasAttribute('href') && !el.closest('p,li'))
+        || (/^(SPAN|I|B|SMALL|LABEL)$/.test(el.tagName) && el.hasAttribute('onclick'));
     }
     // 1ª volta só LÊ (o que precisa de classe), 2ª só ESCREVE — ler e escrever alternado faria o navegador recalcular a cada elemento
     function pisos(els) {
@@ -139891,7 +139894,7 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
       var muda = [];
       for (var i = 0; i < els.length; i++) {
         var el = els[i];
-        if (!el || el.nodeType !== 1 || FORA.test(el.tagName) || !el.isConnected || el.closest('[data-letra-off]')) continue;
+        if (!el || el.nodeType !== 1 || FORA.test(el.tagName) || !el.isConnected || el.closest('svg,[data-letra-off]')) continue;
         var ja = null; for (var k = 0; k < CLS.length; k++) if (el.classList.contains(CLS[k])) ja = CLS[k];
         var quer = null;
         if (temTexto(el)) {
@@ -139926,7 +139929,7 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
       if (!raiz || raiz.nodeType !== 1) return [];
       var a = [raiz]; Array.prototype.push.apply(a, raiz.getElementsByTagName('*')); return a;
     }
-    var fila = [], tudo = false, marcado = false;
+    var fila = [], tudo = false, marcado = false, celAntes = null, largAntes = 0;
     function rodar() {
       marcado = false;
       var f = fila, t = tudo; fila = []; tudo = false;
@@ -139939,18 +139942,34 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
     }
     function poe(x) { if (x === true) tudo = true; else fila.push(x); if (!marcado) { marcado = true; setTimeout(rodar, 80); } }
     L.medir = function (raiz) { poe(raiz || true); };
+    function modo() { var c = false; try { c = !!L.celular(); } catch (e) {} if (c !== celAntes) { celAntes = c; poe(true); } }
     function iniciar() {
+      try { celAntes = !!L.celular(); } catch (e) {}
+      largAntes = innerWidth;
       poe(true);
       new MutationObserver(function (ms) {
-        for (var i = 0; i < ms.length; i++) {
-          var m = ms[i];
-          if (m.type === 'attributes') { if (m.target === document.body) poe(true); continue; }   // mob-on liga/desliga: tudo de novo
-          var t = m.type === 'characterData' ? m.target.parentNode : m.target;
-          if (t && t.nodeType === 1) { if (m.type === 'characterData') poe(t); }
-          for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) poe(m.addedNodes[j]); else if (t) poe(t);
-        }
-      }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
-      window.addEventListener('resize', function () { poe(true); });
+        try {
+          for (var i = 0; i < ms.length; i++) {
+            var m = ms[i];
+            if (m.type === 'attributes') {
+              if (m.target === document.body) { modo(); continue; }                       // mob-on liga/desliga: tudo de novo (só se mudou)
+              // classe trocada por outro bloco (abriu a folha, apagou a nossa, mudou o estado): mede de novo o que está embaixo;
+              // a troca que é só nossa (letra-v1-*) não conta, senão o motor se realimentaria
+              var cl = m.target.className, sem = function (v) { return String(v || '').replace(/\s*letra-v1-\w+/g, '').trim(); };
+              if (typeof cl === 'string' && sem(m.oldValue) !== sem(cl)) poe(m.target);
+              else if (typeof cl === 'string' && /letra-v1-/.test(m.oldValue || '') && !/letra-v1-/.test(cl)) poe(m.target);
+              continue;
+            }
+            var t = m.type === 'characterData' ? m.target.parentNode : m.target;
+            if (t && t.nodeType === 1 && m.type === 'characterData') poe(t);
+            for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) poe(m.addedNodes[j]); else if (t) poe(t);
+          }
+        } catch (e) {}
+      }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+      var rz = 0;
+      window.addEventListener('resize', function () {
+        try { clearTimeout(rz); rz = setTimeout(function () { if (Math.abs(innerWidth - largAntes) > 40) { largAntes = innerWidth; poe(true); } modo(); }, 400); } catch (e) {}
+      });
     }
     if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
   } catch (e) { try { console.warn('[LETRA_V1]', e); } catch (e2) {} }
