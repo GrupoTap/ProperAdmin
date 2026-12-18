@@ -139510,6 +139510,8 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
 .vn682p-msg{margin:6px 0 0;padding:6px 8px;border-radius:8px;font-size:12.5px}
 .vn682p-msg.vm{background:#FEF3F2;color:#B42318}.vn682p-msg.am{background:#FFFAEB;color:#B54708}
 .vn682p-falta,.vn682p-falta[disabled]{opacity:1!important;background:#fff!important;color:#B42318!important;border:1px solid #F3B8B8!important;cursor:not-allowed}
+/* no Revisar e emitir (V262) o aviso antigo "a tela pede ao emitir" sai: o requisito agora se resolve antes, na faixa */
+#v262Painel ul.v204-chk:has([data-vn682p="li"]) [data-v262i="cnpj"]{display:none}
 .vn682p-pdf{margin:6px 0 2px;padding:6px 8px;border-radius:8px;background:#fef3c7;border:1px solid #f1d39b;font-size:12.5px}
 @media (max-width:820px){.vn682p-req .btn,.vn682p-pdfa .btn{min-height:40px}}
 </style>
@@ -139613,7 +139615,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
   function emitirFalta(h) {
     var ED = edAtual(); if (!faltaDoc(ED) || ED.painel !== 'emitir') return h;
     h = S(h);
-    h = h.replace('<ul class="v204-chk">', '<ul class="v204-chk"><li data-vn682p="li">✖ <b>Cliente sem CNPJ ou CPF</b> — preencha na faixa do topo</li>');
+    h = h.replace('<ul class="v204-chk">', '<ul class="v204-chk"><li data-vn682p="li">✖ <b>Cliente sem CNPJ ou CPF</b> — preencha na faixa do topo <button type="button" class="btn btn-secondary btn-sm" data-vn682p="ir" data-pw-off="1">Preencher agora</button></li>');
     return h.replace(/(<button type="button" class="btn btn-primary btn-sm" data-v204="emitirOk")([^>]*>[^<]*<\/button>)/,
       '<button type="button" class="btn btn-sm vn682p-falta" data-vn682p="falta" disabled title="Preencha o CNPJ ou o CPF na faixa do topo">Falta: CNPJ ou CPF do cliente</button>$1 hidden disabled$2');
   }
@@ -139638,7 +139640,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
   function semPdf(id) {
     var G = window.V256 && V256.env && V256.env[id], vs = (G && G.d && G.d.versoes) || [];
     return vs.filter(function (v) {
-      return v && !v.enviada && (v.situacao === 'emitida' || v.situacao === 'vencida') && v.pode_enviar === false && /PDF/i.test(S(v.nao_envia));
+      return v && !v.enviada && (v.situacao === 'emitida' || v.situacao === 'vencida' || v.situacao === 'pdf_pendente') && v.pode_enviar === false && /PDF/i.test(S(v.nao_envia));
     });
   }
   X.semPdf = semPdf;
@@ -139691,12 +139693,21 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     };
   }
 
+  // "Preencher agora" (na lista do Emitir, também na tela Revisar e emitir do V262): volta à edição e põe o cursor no campo
+  function irFaixa() {
+    var ed = document.getElementById('v204Ed'), v = document.querySelector('#v262Topo [data-v262="voltar"]');
+    if (ed && ed.classList.contains('v262') && v) v.click();
+    setTimeout(function () { pintarFaixa(); var i = document.getElementById('vn682pDoc'); if (i) { i.removeAttribute('readonly'); try { i.scrollIntoView({ block: 'center' }); i.focus(); } catch (e) {} } }, 250);
+  }
+  X.irFaixa = irFaixa;
+
   // ── cliques e teclas ─────────────────────────────────────────────────────────────────────────────────────────────────
   document.addEventListener('click', function (ev) {
     var b = ev.target && ev.target.closest && ev.target.closest('[data-vn682p]'); if (!b || off()) return;
     var a = b.getAttribute('data-vn682p');
     if (a === 'salvar') salvar(false);
     else if (a === 'mesmo') salvar(true);
+    else if (a === 'ir') irFaixa();
     else if (a === 'gerarEnviar') gerar(b.getAttribute('data-vid'), true);
     else if (a === 'gerar') gerar(b.getAttribute('data-vid'), false);
   });
