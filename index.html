@@ -137974,7 +137974,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
     return _v200Rpc('erp_fornecedores', { p_texto: T(q), p_limite: 8, p_todos: true }, false).then(function (r) {
       L.omie[k] = ((r && r.itens) || []).filter(function (f) { return f && f.codigo; }); L.ver++;
       return L.omie[k];
-    }, function (e) { nota(e, 'erp_fornecedores'); return []; });
+    }, function (e) { nota(e, 'erp_fornecedores'); return null; });   // falhou ≠ "nada no Omie": quem cadastra pede confirmação
   }
   function parecidos(q) {
     var k = chave(q); if (k.length < 4) return [];
@@ -138047,20 +138047,23 @@ tr.x596c-aberta>td{background:#FCFCFD}
     if (nome.length < 3) throw new Error('Escreva a razão social (3 letras ou mais).');
     if (nome.length > 60) throw new Error('A razão social tem ' + nome.length + ' letras; o Omie aceita até 60 — abrevie (Ltda, Com., Ind.).');
     var doc = dig(d.cnpj);
-    if (!doc) throw new Error('Informe o CNPJ ou o CPF.' + (X.livreAqui ? ' Sem ele, Cancelar e “usar só pelo nome”.' : ''));
+    if (!doc) throw new Error('Informe o CNPJ ou o CPF.');
     if (!docOk(doc)) throw new Error('CNPJ/CPF inválido — confira os números.');
     // o MESMO CNPJ/CPF: no que Compras conhece e no Omie inteiro. Não se cadastra outro: usa-se o que existe
-    var mesmos = mesmoDoc({ cnpj: doc });
+    var mesmos = mesmoDoc({ cnpj: doc }), semOmie = false;
     if (!mesmos.length) {
       var om = await buscarOmie(doc);
+      if (!om) { semOmie = true; om = []; }
       mesmos = om.filter(function (f) { return dig(f.cnpj) === doc; }).map(itemOmie).filter(Boolean)
         .map(function (it) { return { id: it.id, nome: it.nome, sub: it.sub, motivo: 'mesmo CNPJ/CPF' }; });
     }
     if (mesmos.length && !confirmar) return { ok: false, parecidos: mesmos };
     if (mesmos.length) throw new Error('Já existe fornecedor com este CNPJ/CPF — use “É este — usar”.');
+    // não deu para conferir o Omie: não segue calado — o 1º clique avisa, o 2º (do mesmo CNPJ) cadastra mesmo assim
+    if (semOmie && X.semOmieOk !== doc) { X.semOmieOk = doc; throw new Error('Não consegui conferir o Omie agora (o mesmo CNPJ pode estar lá). Clique de novo para cadastrar mesmo assim, ou tente mais tarde.'); }
     // nome contido (sem a forma jurídica), também no Omie inteiro: pergunta uma vez
     if (!confirmar) {
-      var k = chave(nome), om2 = await buscarOmie(nome.split(' ').slice(0, 2).join(' '));
+      var k = chave(nome), om2 = (await buscarOmie(nome.split(' ').slice(0, 2).join(' '))) || [];
       var par = parecidos(nome).concat(om2.map(itemOmie).filter(function (it) { var ki = it && chave(it.nome); return ki && ki.length >= 4 && (ki === k || ki.indexOf(k) >= 0 || k.indexOf(ki) >= 0); }));
       var vis = {}; par = par.filter(function (it) { if (vis[it.id]) return false; vis[it.id] = 1; return true; }).slice(0, 3);
       if (par.length) return { ok: false, parecidos: par.map(function (it) { return { id: it.id, nome: it.nome, sub: it.sub, motivo: 'nome parecido' }; }) };
@@ -138069,7 +138072,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
     try { r = await _v200Rpc('cad_forn_salvar', { p: p }, true); }
     catch (e) {
       if (/já existe fornecedor com este CNPJ/i.test(S(e && e.message))) { r = await jaGravado(doc, nome); if (!r) throw new Error('Não cadastrado: já existe fornecedor com este CNPJ/CPF no cadastro do PCM (pode estar inativo).'); }
-      else if (e && e.v200 === 'acesso') throw new Error('Só o administrador cadastra fornecedor — nada foi cadastrado.');
+      else if (e && e.v200 === 'acesso') throw new Error('O banco recusou: cadastrar fornecedor é do administrador, entrando pelo Hub com o PIN — nada foi cadastrado.');
       else throw new Error(limpar(e && e.message) || 'Não consegui cadastrar o fornecedor.');
     }
     if (!r || !T(r.id)) throw new Error('O banco não confirmou o fornecedor novo — nada foi cadastrado.');
@@ -138121,7 +138124,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
       if (!ev.target || ev.target.id !== o.id + '_q') return;
       var q = T(ev.target.value); clearTimeout(L.ot);
       if (q.length < 3 || L.omie[norm(q)]) return;
-      L.ot = setTimeout(function () { var meu = ++L.oVoo; buscarOmie(q).then(function () { if (meu === L.oVoo && c.texto() && document.contains(caixa)) repintar(); }); }, 350);
+      L.ot = setTimeout(function () { var meu = ++L.oVoo; buscarOmie(q).then(function (r) { if (!r) return; if (meu === L.oVoo && c.texto() && document.contains(caixa)) repintar(); }); }, 350);
     });
     livre.addEventListener('click', function (ev) {
       var b = ev.target && ev.target.closest && ev.target.closest('[data-v677b]'); if (!b) return;
@@ -138164,6 +138167,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
   // a escolha vai pelo MESMO caminho do balão antigo (data-v324="fornPick" → com_req_fornecedor) — nada muda no que se grava
   function escolherReq(R, f) {
     var bal = R.caixa.closest('.v324-bal'); if (!bal || !f || T(f.nome).length < 2) return;
+    if (G.V324 && G.V324.gravando) { aviso('Aguarde — ainda gravando a escolha anterior. Escolha de novo em seguida.', 'warning'); try { R.c.definir([], true); R.c.pintarLivre(); } catch (e) {} return; }
     var b = document.createElement('button'); b.type = 'button'; b.hidden = true; b.setAttribute('data-v324', 'fornPick');
     b.setAttribute('data-cod', f.codigo ? String(f.codigo) : ''); b.setAttribute('data-nome', T(f.nome));
     bal.appendChild(b);
@@ -138240,11 +138244,13 @@ tr.x596c-aberta>td{background:#FCFCFD}
   }
   X.decorarPedidos = decorarPedidos;
   // texto digitado e NÃO escolhido: o pedido não sai com o fornecedor antigo calado (Salvar e 📤 Marcar como enviado)
-  function pendente(id) {
+  function pendente(id, acao) {
     var P = X.ped[id];
     if (!ligado() || !P || !P.c || !document.contains(P.caixa)) return false;
-    if (P.c.resolver() !== 'pendente') return false;
-    aviso('Escolha o fornecedor na lista ou ＋ Cadastrar — o pedido NÃO foi salvo.', 'warning');
+    var r = P.c.resolver();
+    if (r !== 'pendente' && P.c.valor().length) return false;          // "trocar" e o campo vazio também segura (nada de gravar o antigo calado)
+    aviso((r === 'pendente' ? 'Escolha o fornecedor na lista' + (admin() ? ' ou ＋ Cadastrar' : ' ou “usar … só pelo nome”') : 'O fornecedor ficou vazio — escolha um') +
+          ' — o pedido NÃO foi ' + (acao === 'enviar' ? 'marcado como enviado.' : 'salvo.'), 'warning');
     try { var q = byId(P.c.el.id + '_q'); if (q && q.getClientRects().length) q.focus(); } catch (e) {}
     return true;
   }
@@ -138260,9 +138266,9 @@ tr.x596c-aberta>td{background:#FCFCFD}
   // ⚠ SOBRESCREVE _v238OvPintar
   embrulhar('_v238OvPintar', function (f) { return function () { var r = f.apply(this, arguments); try { decorarPedidos(); } catch (e) { nota(e, 'janela'); } return r; }; });
   // ⚠ SOBRESCREVE _v238PedSalvar
-  embrulhar('_v238PedSalvar', function (f) { return async function (id) { if (pendente(id)) return; return f.apply(this, arguments); }; });
+  embrulhar('_v238PedSalvar', function (f) { return async function (id) { if (pendente(id, 'salvar')) return; return f.apply(this, arguments); }; });
   // ⚠ SOBRESCREVE _v238PedAcao
-  embrulhar('_v238PedAcao', function (f) { return async function (id, acao) { if (acao === 'enviar' && pendente(id)) return; return f.apply(this, arguments); }; });
+  embrulhar('_v238PedAcao', function (f) { return async function (id, acao) { if (acao === 'enviar' && pendente(id, 'enviar')) return; return f.apply(this, arguments); }; });
 
   // ═══ 6 · Compras › 🏭 FORNECEDORES: ＋ Fornecedor (administrador) — procura antes; o escolhido (ou o cadastrado agora) abre a ficha ═══
   function irPara(v) {
@@ -138286,11 +138292,15 @@ tr.x596c-aberta>td{background:#FCFCFD}
       '<button type="button" data-v677b="fechar" title="Fechar" aria-label="Fechar">✕</button></h3>';
     var caixa = document.createElement('div'); caixa.className = 'v677b-caixa'; caixa.innerHTML = '<label class="v677b-rot" for="v677bFN_q">Procure antes de cadastrar — nome, CNPJ ou cidade</label>';
     pn.appendChild(caixa);
+    var msg = document.createElement('div'); msg.id = 'v677bFNMsg'; msg.className = 'v677b-livre'; msg.setAttribute('role', 'status'); pn.appendChild(msg);
     ref.parentNode.insertBefore(pn, ref);
     pn.querySelector('[data-v677b="fechar"]').addEventListener('click', fecharPainel);
     X.fn = montarCampo(caixa, { id: 'v677bFN', livre: false, aoEscolher: function (f, it) {
       var alvo = it || { id: '', nome: f.nome };
-      var ir = function () { if (irPara(alvo)) fecharPainel(); };
+      var ir = function () {
+        if (irPara(alvo)) { fecharPainel(); return; }
+        var m = byId('v677bFNMsg'); if (m) m.textContent = '“' + T(f.nome) + '” existe, mas não está nesta lista (ela mostra quem tem a etiqueta Fornecedor no Omie, cadastro no PCM ou pedido/nota).';
+      };
       if (/^C:/.test(S(alvo.id)) && G.V337 && typeof G.V337.carregar === 'function') G.V337.carregar().then(ir, ir); else ir();
     } });
     setTimeout(function () { var q = byId('v677bFN_q'); if (q) { try { q.focus(); } catch (e) {} } }, 0);
