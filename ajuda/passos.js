@@ -253,7 +253,7 @@ window.AJUDA_BASE = {
   "ofc-tec-montada": {
    "titulo": "Máquina devolvida: montar",
    "rev": 2,
-   "conferido": "PCM VNOVO682",
+   "conferido": "PCM V449",
    "caminho": [
     "PCM",
     "Ordens de serviço",
@@ -439,7 +439,7 @@ window.AJUDA_BASE = {
   "ofc-adm-saida": {
    "titulo": "Pronta: avisar, faturar e registrar a saída",
    "rev": 2,
-   "conferido": "PCM VNOVO682",
+   "conferido": "PCM V449",
    "caminho": [
     "PCM",
     "Ordens de serviço",
@@ -471,7 +471,7 @@ window.AJUDA_BASE = {
   "ofc-adm-devolucao": {
    "titulo": "Devolução: o cliente recusou",
    "rev": 2,
-   "conferido": "PCM VNOVO682",
+   "conferido": "PCM V449",
    "caminho": [
     "PCM",
     "Ordens de serviço",
