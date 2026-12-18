@@ -138591,6 +138591,19 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
       if (!ve) el.scrollIntoView({ block: 'center', inline: 'nearest' });
     } catch (e) {}
   }
+  // o foco volta ao card e FICA: o painel que se esconde depois (o Voltar do histórico, a repintura) solta o foco no <body>; nos
+  //   instantes seguintes, se ninguém pegou o foco, ele volta ao card (nunca tira o foco de outro campo ou botão)
+  function focarFirme(el) {
+    focar(el);
+    //   (o quadro que se repinta troca o card: o foco vai ao card NOVO, o que o destaque marca)
+    [150, 450, 900, 1500].forEach(function (ms) {
+      setTimeout(function () {
+        var a = document.activeElement; if (a && a !== document.body && a !== document.documentElement) return;
+        var alvo = el.isConnected ? el : (X.destaque ? itemDe(X.destaque) : null);
+        if (alvo) focar(alvo);
+      }, ms);
+    });
+  }
   function focar(el) { try { if (!el.hasAttribute('tabindex') && !/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }); } catch (e) {} }
 
   // ═══ 3 · O HISTÓRICO: a entrada de origem e quantos passos foram empilhados depois ═══════════════════════════════
@@ -138682,7 +138695,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     if (tinhaEspaco) aplicarRolagem(G.de, G.rol0);
     // de volta ao quadro: o card destacado, com o foco (sem rolar); a gaveta do card que estava aberta volta
     var el = G.alvo && G.alvo.sel ? destacar(G.de, G.alvo.sel) : null;
-    if (el) focar(el);
+    if (el) focarFirme(el);
     if (G.alvo && G.alvo.reabrir) setTimeout(function () { reabrir(G.alvo.reabrir, G.de); }, 350);
   }
   X.fecharCasca = fecharCasca;
