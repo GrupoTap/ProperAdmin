@@ -139693,45 +139693,79 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
 /* 🔢 Nº, VALOR E DATA NÃO QUEBRAM (ProperCare-backlog#689, correção 2) — o elemento cujo texto próprio é curto e tem nº de documento
    (PC-2026-0971, OPO-…, PGP-…), valor (R$ 300,00) ou data (16/12/2026) ganha .vn689-nq: o texto dele fica numa linha só e a
    tabela automática dá à coluna a largura que ele pede (sai de quem sobra). Título curto de coluna (até 16 letras, com ou sem a
-   seta ▾) ganha .vn689-th: o título e a seta ficam na mesma linha. Os filhos do elemento marcado seguem como eram (:where = peso 0). */
+   seta ▾) ganha .vn689-th: o título e a seta ficam na mesma linha (não em tabela de colunas fixas). Os filhos do marcado quebram como
+   antes (:where = peso 0); elemento que já era nowrap não é marcado. Frase longa (>200 letras) e fora de tabela: não se embrulha. */
 .vn689-nq,.vn689-th{white-space:nowrap}
 :where(.vn689-nq,.vn689-th) > *{white-space:normal}
-@media print{.vn689-nq,.vn689-th{white-space:inherit}}
+@media print{.vn689-nq,.vn689-th{white-space:normal}}
 </style>
 <script id="vn689bJs">
-/* Correção 2 — sem chamada ao banco, sem mexer no texto (só põe/tira classe). Observa a página e marca o que entra ou muda.
+/* Correção 2 — sem chamada ao banco e sem mudar o texto da página: põe/tira classe; numa frase de célula de tabela com o nº no meio,
+   o nº vai para um <span class="vn689-nq"> (mesmo texto). Observa a página e marca o que entra ou muda.
    Fica de fora: campo de digitar, lista de opções, texto editável, script e estilo. Linha pré-existente alterada: nenhuma.
    Chave: localStorage pcm_vNOVO689 = off (vale para o bloco todo). */
 (function () {
   var off = false;
   try { off = localStorage.getItem('pcm_vNOVO689') === 'off'; } catch (e) {}
   if (off) { var css = document.getElementById('vn689bCss'); if (css) css.disabled = true; return; }
-  var TOK = /\b(?:PC|OS|PGP|OPO|REQ|NF|PED|RQ|SEP|ORC|PV|ROM|PROP)-\d{2,4}-\d{2,}\b|R\$\s?-?[\d.]+,\d{2}|\b\d{2}\/\d{2}\/\d{2,4}\b/;
-  var MAX = 24, MAXTH = 16, FORA = /^(SCRIPT|STYLE|TEXTAREA|OPTION|SELECT|INPUT|NOSCRIPT|svg)$/;
+  var TOK = /\b(?:PC|OS|PGP|OPO|REQ|NF|PED|RQ|SEP|ORC|PV|ROM|PROP)-\d{2,4}-\d{2,}\b|\bSEP-\d{3,}\b|-?R\$\s?-?[\d.]+,\d{2}(?!\d)|\b\d{2}\/\d{2}\/\d{2,4}\b/;
+  var TOKG = new RegExp(TOK.source, 'g');
+  var jan = 0, nJan = 0, parou = false;
+  var MAX = 24, MAXTH = 16, LONGO = 200, FORA = /^(SCRIPT|STYLE|TEXTAREA|OPTION|SELECT|INPUT|NOSCRIPT|svg)$/;
   function proprio(el) {
     var t = '';
     for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) t += n.nodeValue;
     return t.replace(/\s+/g, ' ').trim();
   }
+  // já numa linha por conta própria (nowrap/pre do bloco dele): não marca — senão os filhos dele perderiam o nowrap herdado
+  function jaPreso(el, cls) { return !el.classList.contains(cls) && /^(nowrap|pre)$/.test(getComputedStyle(el).whiteSpace); }
   function avaliar(el) {
     if (!el || el.nodeType !== 1 || FORA.test(el.tagName) || el.isContentEditable) return;
     var t = proprio(el);
     if (el.tagName === 'TH') {
-      el.classList.toggle('vn689-th', !!t && t.length <= MAXTH);
+      var tb = el.closest('table'), q = !!t && t.length <= MAXTH;
+      if (q && (jaPreso(el, 'vn689-th') || (tb && getComputedStyle(tb).tableLayout === 'fixed'))) q = false;   // coluna de largura fixa: não
+      el.classList.toggle('vn689-th', q);
       return;
     }
-    el.classList.toggle('vn689-nq', !!t && t.length <= MAX && TOK.test(t));
+    var nq = !!t && t.length <= MAX && TOK.test(t);
+    if (nq && jaPreso(el, 'vn689-nq')) nq = false;
+    el.classList.toggle('vn689-nq', nq);
+  }
+  // frase com o nº no meio ("… · REQ-2026-0001 de …"), só dentro de célula de tabela: o nº vai para um <span class="vn689-nq">
+  // (o texto da página continua o mesmo; fora de tabela, campo, rótulo de campo e texto editável não se mexe)
+  function embrulhar(n) {
+    var p = n.parentNode;
+    if (!p || p.nodeType !== 1 || FORA.test(p.tagName) || p.isContentEditable || p.classList.contains('vn689-nq')) return;
+    if (!p.closest('td') || p.closest('label')) return;
+    if (proprio(p).length <= MAX) return;
+    // disjuntor: se outro bloco reescreve a célula a cada embrulho (laço), para de embrulhar nesta página
+    var ag = Date.now(); if (ag - jan > 1000) { jan = ag; nJan = 0; } if (++nJan > 8000) { if (!parou) { parou = true; try { console.warn('[vn689b] embrulho parado: célula reescrita em laço'); } catch (e) {} } return; }
+    if (parou) return;
+    var t = n.nodeValue, ini = 0, m, fr = document.createDocumentFragment(), achou = false;
+    TOKG.lastIndex = 0;
+    while ((m = TOKG.exec(t))) {
+      achou = true;
+      if (m.index > ini) fr.appendChild(document.createTextNode(t.slice(ini, m.index)));
+      var s = document.createElement('span'); s.className = 'vn689-nq'; s.textContent = m[0]; fr.appendChild(s);
+      ini = m.index + m[0].length;
+    }
+    if (!achou) return;
+    if (ini < t.length) fr.appendChild(document.createTextNode(t.slice(ini)));
+    p.replaceChild(fr, n);
   }
   function varrer(raiz) {
     if (!raiz) return;
-    if (raiz.nodeType === 3) { avaliar(raiz.parentNode); return; }
+    if (raiz.nodeType === 3) { avaliar(raiz.parentNode); if (raiz.parentNode && TOK.test(raiz.nodeValue) && raiz.nodeValue.length <= LONGO) embrulhar(raiz); return; }
     if (raiz.nodeType !== 1 || FORA.test(raiz.tagName)) return;
     avaliar(raiz);
-    var w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), n, vistos = [];
+    var w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), n, vistos = new Set(), longos = [];
     while ((n = w.nextNode())) {
       var p = n.parentNode;
-      if (p && vistos.indexOf(p) < 0 && (p.tagName === 'TH' || TOK.test(n.nodeValue))) { vistos.push(p); avaliar(p); }
+      if (p && !vistos.has(p) && (p.tagName === 'TH' || TOK.test(n.nodeValue))) { vistos.add(p); avaliar(p); }
+      if (p && !p.classList.contains('vn689-nq') && TOK.test(n.nodeValue) && n.nodeValue.length <= LONGO) longos.push(n);
     }
+    longos.forEach(embrulhar);
     Array.prototype.forEach.call(raiz.querySelectorAll ? raiz.querySelectorAll('th') : [], avaliar);
   }
   var fila = [], marcado = false;
