@@ -137878,7 +137878,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
       📤 Marcar como enviado.
    3. Compras › 🏭 Fornecedores: "＋ Fornecedor" no topo (administrador), o mesmo cadastro curto; procura antes, e o escolhido abre a ficha.
    O pedido grava o que sempre gravou ({codigo, nome} pelo com_req_fornecedor / com_pedido_salvar). Sem SQL, sem GAS.
-   Embrulha: _v238TabPintar · _v238OvPintar · _v238PedSalvar · _v238PedAcao · showView. Chave de volta: localStorage pcm_vNOVO677b = off.
+   Embrulha: _v238TabPintar · _v238OvPintar · _v238PedSalvar · _v238PedAcao. Chave de volta: localStorage pcm_vNOVO677b = off.
    ═════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 (function (G) {
   'use strict';
@@ -138195,7 +138195,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
   // o clique que ABRE o balão começa uma escolha do zero (o V324 pinta o balão antes de nós: o mesmo document em captura, registrado antes)
   document.addEventListener('click', function (ev) {
     var b = ev.target && ev.target.closest && ev.target.closest('[data-v324="fornAbrir"]');
-    if (!b || !ligado() || !b.closest('#viewRequisicoes')) return;
+    if (!b || !ligado()) return;                 // (o V324 já repintou: o botão clicado saiu do DOM — só existe na fila)
     X.reqNova = true; vigiarReq(); montarReq();
   }, true);
 
@@ -138309,15 +138309,11 @@ tr.x596c-aberta>td{background:#FCFCFD}
     } catch (e) { nota(e, 'Fornecedores'); }
   }
   X.garantirBotao = garantirBotao;
-  if (typeof G.showView === 'function') {
-    var sv = G.showView;
-    // ⚠ SOBRESCREVE showView
-    G.showView = function (v) {
-      var r = sv.apply(this, arguments);
-      try { if (v === 'v337Fornecedores') garantirBotao(); if (v === 'requisicoes') vigiarReq(); } catch (e) { nota(e, 'showView'); }
-      return r;
-    };
-  }
+  // o ＋ entra quando a tela existe (o V337 a cria nos primeiros segundos) e a cada ida a ela pelo menu — sem embrulhar o showView
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-view="v337Fornecedores"], [data-m1-aba="v337Fornecedores"]');
+    if (t) setTimeout(garantirBotao, 0);
+  }, true);
 
   // ═══ 7 · A CHAVE (localStorage pcm_vNOVO677b = off): a folha própria desliga e as caixas saem — os campos antigos voltam ═══
   function desmontar() {
@@ -138331,7 +138327,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
   X.desmontar = desmontar;
   G.addEventListener('storage', function (ev) { if (ev.key === CHAVE) { marcarHtml(); if (off()) desmontar(); else { garantirBotao(); montarReq(); decorarPedidos(); } } });
   marcarHtml();
-  [800, 2500].forEach(function (ms) { setTimeout(function () { marcarHtml(); garantirBotao(); }, ms); });
+  [800, 2500, 7000].forEach(function (ms) { setTimeout(function () { marcarHtml(); garantirBotao(); }, ms); });
 })(window);
 </script>
 <!-- ████ FIM PCM VNOVO677 ████ -->
