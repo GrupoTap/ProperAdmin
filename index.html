@@ -6229,6 +6229,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   as N pecas desta NF), Catalogo > Modelos (a busca acha sem espaco, mostra o parecido e + Cadastrar modelo aqui; o + Novo modelo abre o
   mesmo cadastro curto), Nova demanda do celular (o cliente da parte 1) e Pendencias de cadastro (tipo Peca sem modelo: ligar ao modelo).
   Chave de volta: localStorage pcm_v460c = off.
+  PCM VNOVO682 — 19/12/2026 — O REQUISITO NO TOPO, RESOLVIDO ALI: OS AVULSA E OPORTUNIDADE (ProperCare-backlog#682 parte 2c;
+  decisoes #674-D8/D9). Oportunidade da OS: cliente sem CNPJ/CPF mostra no topo o campo que grava no cadastro (a mesma gravacao
+  da faixa do V261). Duplicar: oportunidade sem maquina nem modelo mostra no topo "falta a maquina" com o Maquina ali e o botao
+  diz o que falta; o titulo digitado fica quando a gaveta se rele. Uma OS por maquina: maquina inativa no cadastro aparece no
+  topo com "Reativar a maquina" ali. Sem SQL e sem GAS. Linhas antigas alteradas: 1 condicao no V415 (o aviso antigo fica para
+  a chave off) e 1 linha acrescentada. Chave de volta: localStorage pcm_vNOVO682o = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V460)</title>
 <meta name="app-build" content="PCM_V460" data-date="2026-12-18">
@@ -130925,12 +130931,13 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
         }).join('') + '</ul><div class="vn552-acs"><button type="button" class="btn btn-primary btn-sm" data-vn552="nova">Criar nova</button></div></div>';
     }
     if (semMaq(d)) h += reqHtml(J);   /* PCM V442: o requisito no topo, resolvido ali (#674-D9) */
+    var c682 = d.cnpj_ok === false && V.reqCnpj ? V.reqCnpj(J) : ''; if (c682) h += c682;   /* PCM VNOVO682 (#682 parte 2c): o CNPJ/CPF no topo, gravado ali */
     h += '<div class="vn552-grid"><div>Conta</div><div><b>' + E(d.cliente || d.cliente_id) + '</b></div>' +
       '<div>Máquina</div><div>' + ((d.maquinas || []).map(function (m) { return E(m.rotulo || m.id); }).join('<br>') ||
         (semMaq(d) ? '<span class="vn682-falta-m">falta — ' + (maqsCli(J).length ? 'escolha' : 'cadastre') + ' acima</span>' : '—')) + '</div>' +
       '<div>OS</div><div>' + E(d.numero_os) + (d.externa ? ' · em campo' : ' · na oficina') + '</div>' +
       '<div>Origem</div><div><span class="v200-chip laranja">Urgência (OS antes da proposta)</span></div></div>';
-    if (d.cnpj_ok === false) h += '<div class="vn552-av amar" data-vn552-cnpj="1">O cliente está sem CNPJ/CPF no cadastro — a oportunidade é criada, mas a ficha vai pedir o cadastro do Omie antes de marcar faturada.</div>';
+    if (d.cnpj_ok === false && !c682) h += '<div class="vn552-av amar" data-vn552-cnpj="1">O cliente está sem CNPJ/CPF no cadastro — a oportunidade é criada, mas a ficha vai pedir o cadastro do Omie antes de marcar faturada.</div>';
     var M = montar(J), multi = (d.maquinas || []).length > 1;
     h += '<p class="vn552-tit">O que o técnico lançou na OS</p><div class="vn552-its">' +
       '<div class="vn552-it cab"><span></span><span>Código</span><span>Item</span><span class="q">Qtd</span><span class="q">Preço un.</span><span class="t">Total</span><span></span></div>';
@@ -141100,6 +141107,266 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
 })(window);
 </script>
 <!-- ████ FIM PCM V460c ████ -->
+<!-- ████ INICIO PCM VNOVO682 · 🧩 O REQUISITO NO TOPO, RESOLVIDO ALI: CNPJ NA OPORTUNIDADE DA OS · ⧉ DUPLICAR SEM MÁQUINA · ♻ MÁQUINA INATIVA AO PEDIR A OS (ProperCare-backlog#682, parte 2c) ████ -->
+<style id="vn682oCss">
+/* PCM VNOVO682 (#682 parte 2c) — OS avulsa e Oportunidade. Chave de volta: localStorage pcm_vNOVO682o = off. */
+.vn682o-req{border-radius:10px;padding:10px 12px;margin:0 0 12px;background:#fef3c7;border:1px solid #f1d39b;font-size:13px;color:#3b2a10}
+.vn682o-req b.t{display:block;margin:0 0 6px}
+.vn682o-req .lin{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 0}
+.vn682o-req input{flex:1 1 220px;max-width:280px;box-sizing:border-box;height:36px;padding:4px 10px;border:1px solid #D0D5DD;border-radius:8px;font-size:14px;background:#fff}
+.vn682o-msg{margin:6px 0 0;padding:6px 8px;border-radius:8px;font-size:12.5px}
+.vn682o-msg.vm{background:#FEF3F2;color:#B42318}.vn682o-msg.am{background:#FFFAEB;color:#B54708}
+.vn682o-falta,.vn682o-falta[disabled]{opacity:1!important;background:#fff!important;color:#B42318!important;border:1px solid #F3B8B8!important;cursor:not-allowed}
+@media (max-width:820px){.vn682o-req .btn{min-height:40px}}
+</style>
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO682 — 19/12/2026 — ProperCare-backlog#682 parte 2c (R9 da frente #674: o requisito no começo e resolvido no lugar;
+   decisões #674-D8/D9; desenho aprovado em 18/12, ordem #674 19/12 item 6). Prefixo vn682o- / data-vn682o.
+   C4 · ＋ Oportunidade da OS (V415): cliente sem CNPJ/CPF ⇒ a faixa no TOPO com o campo que grava no cadastro ali (a MESMA
+        pc_cliente_salvar do V261/V456, com parecidos e versão). Não trava o Criar (o banco não recusa; quem cobra é a ficha).
+        No V415 só 1 linha acrescentada e 1 condição (o aviso antigo fica para a chave off).
+   C5 · ⧉ Duplicar (V284): oportunidade sem máquina nem modelo (a régua do crm_oportunidade_duplicar, conferida aqui igual) ⇒ a
+        faixa no topo da linha do Duplicar com "＋ Máquina" (o painel do V246, ali na gaveta); o botão diz "Falta: a máquina na
+        oportunidade". O título digitado e a versão escolhida ficam quando a gaveta se relê depois de incluir a máquina.
+   C6 · 🛠 Uma OS por máquina (V231): máquina INATIVA no cadastro ⇒ a faixa no topo das máquinas com "♻ Reativar a máquina"
+        (pc_maquina_reativar, a função do cadastro M4) e, reativada, a linha ganha o "🛠 Criar a OS" de sempre. Sem o PCM –
+        Completo: a faixa diz a quem pedir.
+   Sem SQL e sem GAS. Chamadas: abrir = as mesmas; gravar o CNPJ = 2 (ficha + salvar); reativar = 1 + a releitura do card.
+   Chave de volta: localStorage pcm_vNOVO682o = off. */
+(function () {
+  'use strict';
+  if (window.VNOVO682) return;
+  var X = window.VNOVO682 = { orig: {}, doc: {}, re: {} };
+  function off() { try { return localStorage.getItem('pcm_vNOVO682o') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function dig(v) { return S(v).replace(/\D/g, ''); }
+  function aviso(t, tipo) { try { if (typeof toast === 'function') toast(t, tipo || ''); } catch (e) {} }
+  function docOk(v) {
+    var d = dig(v);
+    // falha FECHADA, como o V261/V456: sem quem confira o dígito (ou com erro na conferência), o documento não vale
+    if (d.length === 11) { try { return window.V261 && typeof V261.cpfOk === 'function' ? !!V261.cpfOk(d) : false; } catch (e) { return false; } }
+    if (d.length === 14) { try { return typeof _v126CnpjValido === 'function' ? !!_v126CnpjValido(d) : false; } catch (e) { return false; } }
+    return false;
+  }
+  X.docOk = docOk;
+
+  // ── C4 · ＋ Oportunidade da OS: o CNPJ/CPF do cliente no topo, gravado no cadastro ali ─────────────────────────────────────
+  function jAtual() { return (window.V415 && V415.J && V415.J.d) ? V415.J : null; }
+  function cnpjFalta(J) { return !off() && !!(J && J.d && J.d.avulsa && J.d.pode && J.d.cnpj_ok === false && S(J.d.cliente_id)); }
+  function D(cli) { return X.doc[cli] || (X.doc[cli] = { cli: cli, valor: '', msg: null, par: null, enviando: false }); }
+  function cnpjHtml(J) {
+    if (!cnpjFalta(J)) return '';
+    var d = D(S(J.d.cliente_id)), nome = S(J.d.cliente || J.d.cliente_id);
+    var h = '<div class="vn682o-req" data-vn682o="cnpj" role="region" aria-label="CNPJ ou CPF do cliente"><b class="t">📄 Falta o CNPJ ou o CPF de «' + E(nome) + '»</b>' +
+      '<div class="lin"><input type="text" id="vn682oDoc" name="vn682o_doc_nofill" inputmode="numeric" autocomplete="off" data-lpignore="true" data-1p-ignore readonly ' +
+      'onfocus="this.removeAttribute(\'readonly\')" maxlength="20" placeholder="CNPJ ou CPF, só números" value="' + E(d.valor) + '"' + (d.enviando ? ' disabled' : '') + '>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-vn682o="cnpjSalvar" title="Dá para criar a oportunidade antes; a ficha cobra depois"' + (d.enviando ? ' disabled data-pcm-enviando="1"' : '') + '>' + (d.enviando ? '⏳ Gravando…' : 'Salvar no cadastro') + '</button>' +
+      (d.par && d.par.length ? '<button type="button" class="btn btn-secondary btn-sm" data-vn682o="cnpjMesmo"' + (d.enviando ? ' disabled data-pcm-enviando="1"' : '') + '>Salvar mesmo assim</button>' : '') + '</div>';
+    if (d.msg) h += '<div class="vn682o-msg ' + (d.msg.tipo || 'vm') + '" role="status">' + E(d.msg.txt) + '</div>';
+    if (d.par && d.par.length) h += '<div class="vn682o-msg am">Já existe no PCM cliente com este documento: ' + d.par.map(function (p) { return '<b>' + E(p.nome || p.id) + '</b>'; }).join(', ') +
+      '. Se é outro cadastro da mesma empresa (filial, por exemplo), salve mesmo assim.</div>';
+    return h + '</div>';
+  }
+  X.cnpjHtml = cnpjHtml;
+  function repintar415() { try { if (window.V415 && V415.J && typeof V415.pintar === 'function') V415.pintar(); } catch (e) {} }
+  async function salvarCnpj(confirmar) {
+    var J = jAtual(); if (!cnpjFalta(J)) return;
+    var d = D(S(J.d.cliente_id)); if (d.enviando) return;
+    var inp = document.getElementById('vn682oDoc'); if (inp) d.valor = inp.value;
+    var n = dig(d.valor);
+    if (!(n.length === 11 || n.length === 14) || !docOk(n)) {
+      d.msg = { tipo: 'vm', txt: n.length === 11 ? 'CPF inválido (o dígito verificador não confere).' : n.length === 14 ? 'CNPJ inválido (o dígito verificador não confere).' : 'Digite o CNPJ (14 números) ou o CPF (11 números).' };
+      repintar415(); return;
+    }
+    d.enviando = true; d.msg = null; repintar415();
+    var r = null, erro = '';
+    try {
+      var grava = async function () {
+        var f = await _v200Rpc('pc_cliente_ficha', { p_id: d.cli });
+        var ver = f && f.cliente ? (f.cliente.atualizado || null) : null;
+        return _v200Rpc('pc_cliente_salvar', { p_dados: { id: d.cli, cnpj: n }, p_confirmar: !!confirmar,
+          p_client_uid: 'vn682o-' + d.cli + '-' + n + '-' + S(ver).replace(/\D/g, '').slice(-14) + (confirmar ? '-c' : ''), p_versao: ver }, true);
+      };
+      r = await (window.PWAIT && typeof PWAIT.demorado === 'function' ? PWAIT.demorado(grava, 'Gravando o CNPJ/CPF no cadastro…') : grava());
+    } catch (e) { erro = S(e && e.message) || 'Sem resposta do banco — o CNPJ/CPF NÃO foi gravado.'; }
+    d.enviando = false;
+    if (erro) { d.msg = { tipo: 'vm', txt: erro }; repintar415(); return; }            // o digitado fica (nunca limpa no erro)
+    if (r && r.ok === false) {
+      if (r.motivo === 'parecidos') { d.par = r.parecidos || []; d.msg = null; repintar415(); return; }
+      d.msg = { tipo: 'vm', txt: S(r.mensagem || 'O banco não gravou (' + S(r.motivo) + ').') }; repintar415(); return;
+    }
+    if (!(r && r.ok)) { d.msg = { tipo: 'vm', txt: 'O banco não confirmou a gravação — o CNPJ/CPF NÃO foi gravado.' }; repintar415(); return; }
+    try { if (r.cliente && typeof _v222NoComputador === 'function') _v222NoComputador(r.cliente); } catch (e) {}
+    try { if (typeof _pcmMarcarEscritaCadastro === 'function') _pcmMarcarEscritaCadastro(); } catch (e) {}
+    delete X.doc[d.cli];
+    var J2 = jAtual(); if (J2 && S(J2.d.cliente_id) === d.cli) J2.d.cnpj_ok = true;
+    aviso('CNPJ/CPF gravado no cadastro do cliente.', 'success');
+    repintar415();
+  }
+  X.salvarCnpj = salvarCnpj;
+  function ligar415() {
+    if (!window.V415 || V415.reqCnpj) return;
+    V415.reqCnpj = function (J) { return off() ? '' : cnpjHtml(J); };   // o V415 chama no topo da janela (linha acrescentada)
+  }
+
+  // ── C5 · ⧉ Duplicar: a máquina que falta, no topo da linha do Duplicar ─────────────────────────────────────────────────────
+  function semMaqDup(o) {   // a MESMA régua do crm_oportunidade_duplicar (o banco continua sendo quem recusa)
+    if (!o) return false;
+    var nat = Array.isArray(o.naturezas) ? o.naturezas : [];
+    return !(o.maquina_ids || []).length && !o.modelo_id && !(nat.length === 1 && nat[0] === 'peca') &&
+      !S(o.maquina_a_identificar).trim() && !o.servico_geral;
+  }
+  X.semMaqDup = semMaqDup;
+  function cardM() { try { var M = _v200.modal; return M && M.tipo === 'card' && M.d && M.d.card ? M : null; } catch (e) { return null; } }
+  function decorarDup() {
+    var M = cardM(), box = document.getElementById('v284Box'); if (!box) return;
+    var fx = box.querySelector('[data-vn682o="dup"]'), fb = box.querySelector('[data-vn682o="falta"]'), bt = box.querySelector('[data-v284="duplicar"]');
+    if (off() || !M || !semMaqDup(M.d.card)) {
+      if (fx) fx.remove(); if (fb) fb.remove();
+      if (bt && bt.getAttribute('data-vn682o-esc')) { bt.hidden = false; bt.removeAttribute('data-vn682o-esc'); if (!V284.gravando) bt.disabled = false; }
+      return;
+    }
+    if (!fx) {
+      var h5 = box.querySelector('h5'), html = '<div class="vn682o-req" data-vn682o="dup" role="region" aria-label="O que falta para duplicar"><b class="t">🛠 Para duplicar, falta a máquina nesta oportunidade</b>' +
+        '<div class="lin"><button type="button" class="btn btn-primary btn-sm" data-vn682o="maq" data-pw-off="1">＋ Máquina</button></div></div>';
+      if (h5) h5.insertAdjacentHTML('afterend', html); else box.insertAdjacentHTML('afterbegin', html);
+    }
+    if (bt && !bt.getAttribute('data-vn682o-esc')) {
+      bt.hidden = true; bt.disabled = true; bt.setAttribute('data-vn682o-esc', '1');
+      if (!fb) bt.insertAdjacentHTML('beforebegin', '<button type="button" class="btn btn-sm vn682o-falta" data-vn682o="falta" disabled title="Inclua a máquina na faixa do topo">Falta: a máquina na oportunidade</button>');
+    }
+  }
+  X.decorarDup = decorarDup;
+  function abrirMaq() {
+    var M = cardM(); if (!M || !window.V246) return;
+    var id = M.d.card.id, G = V246.g;
+    X.volta = { id: id, em: Date.now() };   // o ＋ Máquina mora no Resumo da gaveta; incluída a máquina, volta à linha do Duplicar (⚙ Ações)
+    try { if (window.V288 && typeof V288.irPara === 'function') V288.irPara('resumo'); } catch (e) {}
+    if (!(G && G.id === id && G.aberto)) {
+      if (!G || G.id !== id) _v246GReset(id);
+      V246.g.aberto = true; V246.g.d = null; V246.g.erro = ''; V246.g.conf = null; V246.g.aviso = '';
+      _v200PintarCard();
+    }
+    setTimeout(function () { var p = document.getElementById('v246Painel'); if (p) { try { p.scrollIntoView({ block: 'center' }); } catch (e) {} } }, 80);
+  }
+  X.abrirMaq = abrirMaq;
+  function ligarDup() {
+    if (X.orig.noCard || typeof _v284NoCard !== 'function' || typeof _v200AbrirCard !== 'function') return;
+    var oN = X.orig.noCard = _v284NoCard;
+    _v284NoCard = function () { var r = oN.apply(this, arguments); try { decorarDup(); } catch (e) { console.warn('[VNOVO682] duplicar:', e); } return r; };
+    if (typeof _v284Duplicar === 'function') {
+      var oD = X.orig.duplicar = _v284Duplicar;
+      _v284Duplicar = async function () {
+        var M = cardM();
+        if (!off() && M && semMaqDup(M.d.card)) { aviso('Falta a máquina nesta oportunidade — inclua pelo ＋ Máquina e depois duplique.', 'error'); try { decorarDup(); } catch (e) {} return; }
+        return oD.apply(this, arguments);
+      };
+    }
+    if (typeof _v200Fechar === 'function') {   // fechou a gaveta: a volta ao Duplicar se esquece
+      var oF = X.orig.fechar = _v200Fechar;
+      _v200Fechar = function () { X.volta = null; return oF.apply(this, arguments); };
+    }
+    // a gaveta se relê (＋ Máquina gravou): a linha do Duplicar aberta, com o título e a versão, continua como estava
+    var oA = X.orig.abrirCard = _v200AbrirCard;
+    _v200AbrirCard = async function (id) {
+      // só a releitura que veio do ＋ Máquina (X.volta): reabrir a gaveta pela lista começa com o Duplicar fechado, como antes
+      var vt = X.volta && X.volta.id === id && Date.now() - X.volta.em < 6e5;
+      var st = (vt && !off() && window.V284 && V284.st && V284.st.id === id && V284.st.aberto && !V284.gravando) ? V284.st : null;
+      if (st) { var t = document.getElementById('v284Tit'); if (t) st.titulo = t.value; }
+      var r = await oA.apply(this, arguments);
+      var M = cardM();
+      if (st && !V284.gravando && M && M.id === id && (!V284.st || V284.st.id !== id)) {
+        st.M = M; V284.st = st;
+        try { _v200PintarCard(); } catch (e) {}
+        X.volta = null; try { V288.irPara('acoes'); } catch (e) {}
+      }
+      return r;
+    };
+  }
+
+  // ── C6 · 🛠 uma OS por máquina: a máquina inativa no topo, com o Reativar ali ──────────────────────────────────────────────
+  function podeMaq() { try { return typeof _v222PodeLocal === 'function' ? !!_v222PodeLocal() : false; } catch (e) { return false; } }
+  function inativas(c) {
+    var card = (c && c.card) || {};
+    if (off() || !c || c.erro || !c.multi || !c.pode_criar_por_maquina || card.cliente_ativo === false) return [];
+    return (c.por_maquina || []).filter(function (p) { return p && p.do_cliente && p.ativa === false && !p.os_id && !p.pendente; });
+  }
+  X.inativas = inativas;
+  function inatHtml(o, l) {
+    var pode = podeMaq();
+    var h = '<div class="vn682o-req" data-vn682o="inat" role="region" aria-label="Máquina inativa"><b class="t">♻ ' +
+      (l.length === 1 ? '1 máquina desta oportunidade está inativa no cadastro' : l.length + ' máquinas desta oportunidade estão inativas no cadastro') + ' — reative para abrir a OS</b>';
+    l.forEach(function (p) {
+      var r = X.re[S(p.maquina_id)] || {};
+      h += '<div class="lin" data-vn682o-maq="' + E(p.maquina_id) + '"><span>' + E(p.rotulo || p.maquina_id) + '</span>' +
+        (pode ? '<button type="button" class="btn btn-primary btn-sm" data-vn682o="reativar" data-maq="' + E(p.maquina_id) + '" data-card="' + E(o.id) + '"' + (r.gravando ? ' disabled data-pcm-enviando="1"' : '') + '>' +
+                (r.gravando ? '⏳ Reativando…' : '♻ Reativar a máquina') + '</button>'
+              : '<span>Peça a quem tem o PCM – Completo para reativar.</span>') + '</div>';
+      if (r.erro) h += '<div class="vn682o-msg vm" role="status">' + E(r.erro) + '</div>';
+    });
+    return h + '</div>';
+  }
+  function decorarOS(h, o, c) {
+    var l = inativas(c); if (!l.length) return h;
+    h = S(h); var i = h.indexOf('<div class="v231-maqs">'); if (i < 0) return h;
+    h = h.slice(0, i) + inatHtml(o, l) + h.slice(i);
+    return h.split('<span class="v231-st">máquina inativa').join('<span class="v231-st">máquina inativa — reative acima');
+  }
+  X.decorarOS = decorarOS;
+  async function reativar(maq, card) {
+    var r0 = X.re[maq]; if (!maq || !card || (r0 && r0.gravando)) return;
+    X.re[maq] = { gravando: true }; try { _crosNoCard(); } catch (e) {}
+    var r = null, erro = '';
+    try {
+      var faz = function () { return _v222RpcEnvio('pc_maquina_reativar', { p_id: maq }); };
+      r = await (window.PWAIT && typeof PWAIT.demorado === 'function' ? PWAIT.demorado(faz, 'Reativando a máquina…') : faz());
+    } catch (e) { erro = S(e && e.message) || 'Sem resposta do banco — a máquina NÃO foi reativada.'; }
+    if (!erro && r && r.motivo === 'nao_graduado') erro = 'O cadastro de máquinas ainda não grava no banco — reative pela tela Máquinas.';
+    else if (!erro && !(r && r.ok)) erro = S((r && (r.mensagem || r.error)) || 'O banco não confirmou — a máquina NÃO foi reativada.');
+    if (erro) { X.re[maq] = { erro: erro }; try { _crosNoCard(); } catch (e) {} return; }
+    delete X.re[maq];
+    try { var loc = (db.machines || []).find(function (x) { return String(x.id) === String(maq); }); if (loc) loc.ativo = 'SIM'; } catch (e) {}
+    try { if (typeof _m4mDepoisDeGravar === 'function') _m4mDepoisDeGravar(); } catch (e) {}
+    aviso('Máquina reativada — já dá para abrir a OS dela.', 'success');
+    try { _crosInvalidar(card); await _crosCarregarCtx(card); } catch (e) {}
+    try { _crosNoCard(); } catch (e) {}
+  }
+  X.reativar = reativar;
+  function ligarOS() {
+    if (X.orig.crosCard || typeof _crosCardHtml !== 'function') return;
+    var oC = X.orig.crosCard = _crosCardHtml;
+    _crosCardHtml = function (o, c) {
+      var h = oC.apply(this, arguments);
+      try { return decorarOS(h, o, c); } catch (e) { console.warn('[VNOVO682] OS por máquina:', e); return h; }
+    };
+  }
+
+  // ── cliques e teclas ─────────────────────────────────────────────────────────────────────────────────────────────────
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-vn682o]'); if (!b || off()) return;
+    var a = b.getAttribute('data-vn682o');
+    if (a === 'cnpjSalvar') salvarCnpj(false);
+    else if (a === 'cnpjMesmo') salvarCnpj(true);
+    else if (a === 'maq') abrirMaq();
+    else if (a === 'reativar') reativar(b.getAttribute('data-maq'), b.getAttribute('data-card'));
+  });
+  document.addEventListener('input', function (ev) {
+    if (!ev.target || ev.target.id !== 'vn682oDoc') return;
+    var J = jAtual(); if (J && S(J.d.cliente_id)) { var d = D(S(J.d.cliente_id)); d.valor = ev.target.value; d.par = null; }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && ev.target && ev.target.id === 'vn682oDoc') { ev.preventDefault(); ev.stopPropagation(); salvarCnpj(false); }
+  }, true);
+  function ligar() { if (off()) return; ligar415(); ligarDup(); ligarOS(); }
+  ligar();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar);
+  setTimeout(ligar, 1500);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO682 ████ -->
 
 </body>
 </html>
