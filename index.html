@@ -6244,6 +6244,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Nova OS no topo), no lugar do passo a passo de 4 telas: cliente que nao existe = Cadastrar aqui mesmo, so o essencial.
   A ficha da OS no celular ganha Editar OS (a gaveta em modo Editar, a gravacao do formulario completo). Ao abrir/salvar,
   a tela cheia sai e o app volta relido. Sem SQL e sem GAS. Chave de volta: localStorage pcm_v463 = off.
+  PCM VNOVO677d — 19/12/2026 — ESCOLHER OU CRIAR, PARTE 4 (ProperCare-backlog#677): Compras (quem nao e administrador) cadastra o
+  fornecedor novo no lugar (o cadastro curto da parte 2: Requisicoes > A comprar, pedido de compra e Compras > Fornecedores > + Fornecedor).
+  So o essencial (razao, CNPJ/CPF, endereco da Receita); banco, PIX, fiscal e alterar seguem do administrador. Quem decide e o banco
+  (SQL COMPRAS_CADASTRA). Chave de volta: localStorage pcm_vNOVO677d = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V463)</title>
 <meta name="app-build" content="PCM_V463" data-date="2026-12-19">
@@ -138076,7 +138080,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
   function nota(e, onde) { try { console.warn('[PCM V451] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
   function aviso(msg, tipo) { try { if (typeof toast === 'function') toast(msg, tipo || ''); } catch (e) {} }
   function ligado() { return !off() && !!G.ESCOLHA && typeof _v200Rpc === 'function'; }
-  function admin() { try { return typeof _v200EhAdmin === 'function' && _v200EhAdmin() === true; } catch (e) { return false; } }
+  function admin() { try { return (typeof _v200EhAdmin === 'function' && _v200EhAdmin() === true) || !!(G.VNOVO677d && G.VNOVO677d.podeCadastrarForn()); } catch (e) { return false; } }   /* VNOVO677d (ProperCare-backlog#677 parte 4): Compras também cadastra */
   function marcarHtml() { try { var st = byId('v677bCssLigado'); if (st) st.disabled = !ligado(); } catch (e) {} }
   function docFmt(c) {
     var s = dig(c);
@@ -138253,7 +138257,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
     try { r = await _v200Rpc('cad_forn_salvar', { p: p }, true); }
     catch (e) {
       if (/já existe fornecedor com este CNPJ/i.test(S(e && e.message))) { r = await jaGravado(doc, nome); if (!r) throw new Error('Não cadastrado: já existe fornecedor com este CNPJ/CPF no cadastro do PCM (pode estar inativo).'); }
-      else if (e && e.v200 === 'acesso') throw new Error('O banco recusou: cadastrar fornecedor é do administrador, entrando pelo Hub com o PIN — nada foi cadastrado.');
+      else if (e && e.v200 === 'acesso') throw new Error('O banco recusou: cadastrar fornecedor é do administrador e de Compras, entrando pelo Hub com o PIN — nada foi cadastrado.');   /* VNOVO677d */
       else throw new Error(limpar(e && e.message) || 'Não consegui cadastrar o fornecedor.');
     }
     if (!r || !T(r.id)) throw new Error('O banco não confirmou o fornecedor novo — nada foi cadastrado.');
@@ -141756,6 +141760,46 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
 })();
 </script>
 <!-- ████ FIM PCM V463 ████ -->
+<!-- ████ INICIO PCM VNOVO677d · ESCOLHER OU CRIAR, PARTE 4: COMPRAS CADASTRA O FORNECEDOR NO LUGAR (ProperCare-backlog#677, parte 4) ████ -->
+<script id="v677dJs">
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO677d · ProperCare-backlog#677 parte 4 — decisão do Fernando (19/12/2026, item 4 da #674): Compras (quem não é administrador)
+   cadastra o fornecedor novo no lugar. O cadastro curto é o da parte 2 (V451: Requisições › A comprar, pedido de compra em rascunho e
+   Compras › 🏭 Fornecedores › ＋ Fornecedor), sem nada novo na tela: muda QUEM vê o "＋ Cadastrar fornecedor … aqui".
+   · Quem: a régua de Compras do banco (_com_comprador): administrador · Financeiro · perfil Suprimentos/Compras · pcm_completo ·
+     pcm_suprimentos · pcm_compras · quem separa (perfil Almoxarifado/Estoque, pcm_estoque — #76, 03/11). Quem decide é o BANCO
+     (SQL COMPRAS_CADASTRA: cad_forn_salvar vira despachante); esta régua só mostra ou esconde o botão.
+   · Compras grava só o essencial (razão, CNPJ/CPF e o endereço da Receita); banco, PIX, fiscal e alterar seguem do administrador.
+   · Linhas antigas alteradas: 2, no bloco da parte 2 (V451): o admin() pergunta também a esta régua; a mensagem de recusa diz
+     "administrador e Compras".
+   Chave de volta: localStorage pcm_vNOVO677d = off (o V451 volta a ser só do administrador).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  if (G.VNOVO677d) return;
+  var X = G.VNOVO677d = {};
+  var CHAVE = 'pcm_vNOVO677d';
+  function off() { try { return G.localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  function sess() { try { return G.PROPER_SESSION || JSON.parse(G.localStorage.getItem('proper_session') || 'null') || {}; } catch (e) { return {}; } }
+  function mods(s) { return (Array.isArray(s.modulos) ? s.modulos.join(',') : String(s.modulos || '')).toLowerCase(); }
+  function perfil(s) { return String(s.nome_perfil || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  X.off = off;
+  // a mesma régua do banco (_com_comprador → _com_comprador_1 + _crm_est_pode_separar)
+  X.podeCadastrarForn = function () {
+    if (off()) return false;
+    var s = sess(); if (!s || G._PCM_SO_AGENDA === true) return false;
+    if (s.is_admin === true) return true;
+    return /(^|[^a-z_])(pcm_completo|pcm_suprimentos|pcm_compras|pcm_financeiro|pcm_estoque)([^a-z_]|$)/.test(mods(s)) ||
+           /(suprim|compra|financ|almox|estoq)/.test(perfil(s));
+  };
+  // a chave muda na hora (outra aba): o ＋ Fornecedor da parte 2 se refaz pela régua nova
+  G.addEventListener('storage', function (ev) {
+    if (ev.key !== CHAVE) return;
+    try { if (G.V451 && typeof G.V451.garantirBotao === 'function') G.V451.garantirBotao(); } catch (e) {}
+  });
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO677d ████ -->
 
 </body>
 </html>
