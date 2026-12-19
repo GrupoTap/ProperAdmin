@@ -141278,7 +141278,7 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
    Chamadas: nenhuma a mais (as da gaveta; ao voltar, a releitura do app que o passo a passo já fazia).
    Sem a tela de OS (só agenda, sem permissão de OS) ou com a tela antiga de OS: o passo a passo de antes.
    Linha pré-existente alterada: 1 (V446 · podeAbrir: a saída "celular" deixa a gaveta abrir quando ESTE bloco a pede).
-   Embrulha: _mobFormOS, _mobAbrirOS e syncToGS (só observa o saveOS). Chave de volta abaixo. Chave de volta: localStorage pcm_vNOVO676 = off.
+   Embrulha: _mobFormOS, _mobAbrirOS e syncToGS (só observa o saveOS). Chave de volta: localStorage pcm_vNOVO676 = off.
    ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -141307,7 +141307,7 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
     if (!(sh && sh.classList.contains('is-open')) || typeof _mobFechaSheet !== 'function') return ir();
     window.addEventListener('popstate', ir);
     try { _mobFechaSheet(); } catch (e) { nota(e, 'fechar a folha'); }
-    setTimeout(ir, 400);
+    setTimeout(ir, 700);
   }
   function naGaveta() { var r = R(); return !!(r && r.painel && r.painel.tipo === 'nova'); }
 
@@ -141340,7 +141340,7 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
   function pintarTopo() { var t = topo(), s = t.querySelector('[data-v676c="titulo"]'), x = tituloAgora(); if (s && s.textContent !== x) s.textContent = x; }
   function entrar(qual, id) {
     var h = host(); if (!h) return false;
-    X.tela = qual; X.id = T(id || ''); X.gravouId = '';
+    X.tela = qual; X.id = T(id || ''); X.gravou = false;
     h.classList.add('mob-keep', 'v676c-host');
     document.body.classList.add('v676c-on');
     var t = topo(); pintarTopo(); t.hidden = false;
@@ -141356,13 +141356,15 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
     X.tela = ''; X.on = false;
   }
   X.sairTela = sairTela;
+  // não deu para mostrar a tela cheia: a gaveta (escondida) fecha e nada fica liberado no V446
+  function desistir() { X.on = false; try { var r = R(); if (r && r.painel) r.fechar({ semHash: true }); } catch (e) { nota(e, 'desistir'); } }
 
   // a gaveta fechou (Abrir OS, Salvar alterações, ‹, Voltar do aparelho): a tela cheia sai e o app volta, relido se gravou
   function vigiar() {
     if (!X.tela) return;
     if (!mob()) { sairTela(); return; }               // "Abrir versão completa": o computador mostra a gaveta como sempre
     if (naGaveta() || modalVisivel()) { pintarTopo(); return; }
-    var r = R(), qual = X.tela, p = r && r.painel, gravou = X.gravouId, idEd = X.id;
+    var r = R(), qual = X.tela, p = r && r.painel, gravou = X.gravou, idEd = X.id;
     if (p) { try { r.fechar({ semHash: true }); } catch (e) { nota(e, 'fechar o painel da OS'); } }    // o painel da OS que a gaveta abre ao gravar
     sairTela(); X.n.saiu++;
     if (!gravou) return;
@@ -141388,7 +141390,7 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
       var f = function (action, payload) {
         var pr = X.orig.sync.apply(this, arguments);
         if (X.tela && action === 'saveOS') {
-          Promise.resolve(pr).then(function (r) { if (r && r.status !== 'error' && !r.error && T(r.id_os || (payload && payload.id_os))) X.gravouId = T(r.id_os || payload.id_os); }, function () {});
+          Promise.resolve(pr).then(function (r) { if (r && r.status !== 'error' && !r.error) X.gravou = true; }, function () {});
         }
         return pr;
       };
@@ -141430,7 +141432,8 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
     // o "↩ Voltar para <tela do computador>" do V446 não tem sentido no app: quem volta é o ‹ do topo
     try { A().origem = null; if (typeof R().pintarPainel === 'function') R().pintarPainel(); } catch (e) { nota(e, 'origem'); }
     X.n.nova++;
-    return entrar('nova');
+    if (entrar('nova')) return true;
+    desistir(); return false;
   }
   X.abrirNova = abrirNova;
   try {
@@ -141439,8 +141442,10 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
       // ⚠ SOBRESCREVE _mobFormOS
       window._mobFormOS = function (pre) {
         var eu = this, args = arguments;
+        if (X.abrindo) return;                        // 2º toque enquanto a folha fecha: uma gaveta só
         if (!pode('nova')) { X.n.antigo++; return X.orig.form.apply(eu, args); }
-        depoisDaFolha(function () { if (!abrirNova(pre)) { X.n.antigo++; X.orig.form.apply(eu, args); } });
+        X.abrindo = true;
+        depoisDaFolha(function () { X.abrindo = false; if (X.tela) return; if (!abrirNova(pre) && !X.tela) { X.n.antigo++; X.orig.form.apply(eu, args); } });
       };
     }
   } catch (e) { nota(e, 'embrulho do _mobFormOS'); }
@@ -141452,8 +141457,8 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
     await new Promise(depoisDaFolha);
     mtoast('Abrindo a OS…', '');
     try { await B().editar(id); } catch (e) { nota(e, 'editar'); }
-    if (naGaveta() || modalVisivel()) { X.n.editar++; return entrar('editar', id); }
-    X.on = false; return false;
+    if ((naGaveta() || modalVisivel()) && entrar('editar', id)) { X.n.editar++; return true; }
+    desistir(); return false;
   }
   X.editar = editar;
   function botaoEditar(osId) {
