@@ -6284,6 +6284,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   na propria caixa (nome + CNPJ/CPF opcional com a Receita, o mesmo da Nova demanda); cadastrou, volta ja escolhido e a previa
   da transferencia e conferida, sem sair da tela (antes abria o formulario completo de cliente). Sem SQL e sem GAS.
   Chave de volta: localStorage pcm_v470e = off.
+  PCM VNOVO752 — 20/12/2026 — CNPJ NA FAIXA DO PROJETO POR HORAS E DA OPORTUNIDADE DA OS: A RECEITA PREENCHE O CADASTRO
+  (ProperCare-backlog#752; #682 C3 e C4). Salvar no cadastro com um CNPJ de digito certo consulta a Receita (a mesma consulta do Novo
+  cliente e da Oportunidade, com a reserva) e completa o que a ficha do cliente tem vazio (endereco, cidade/UF, telefone, e-mail); o
+  aviso mostra a razao social e a situacao. Receita fora do ar ou CNPJ que ela nao acha: grava o numero digitado e avisa, sem travar
+  o Emitir. Digito errado segue recusado ali. CPF nao consulta. Sem SQL e sem GAS. Linhas antigas alteradas: a gravacao e o aviso de
+  sucesso das faixas do V462 e do V466. Chave de volta: localStorage pcm_vNOVO752 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V470)</title>
 <meta name="app-build" content="PCM_V470" data-date="2026-12-20">
@@ -141376,13 +141382,16 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
       repintar415(); return;
     }
     d.enviando = true; d.msg = null; repintar415();
-    var r = null, erro = '';
+    var r = null, erro = '', rc = null;
     try {
       var grava = async function () {
+        if (window.VN752 && !VN752.off()) await VN752.consultar(n);   // PCM VNOVO752: a Receita antes da ficha (a versão e o "vazio" lidos depois da espera)
         var f = await _v200Rpc('pc_cliente_ficha', { p_id: d.cli });
         var ver = f && f.cliente ? (f.cliente.atualizado || null) : null;
-        return _v200Rpc('pc_cliente_salvar', { p_dados: { id: d.cli, cnpj: n }, p_confirmar: !!confirmar,
-          p_client_uid: 'vn682o-' + d.cli + '-' + n + '-' + S(ver).replace(/\D/g, '').slice(-14) + (confirmar ? '-c' : ''), p_versao: ver }, true);
+        var chamar = function (dd, suf) { return _v200Rpc('pc_cliente_salvar', { p_dados: dd, p_confirmar: !!confirmar,
+          p_client_uid: 'vn682o-' + d.cli + '-' + n + '-' + S(ver).replace(/\D/g, '').slice(-14) + (confirmar ? '-c' : '') + suf, p_versao: ver }, true); };
+        if (window.VN752 && !VN752.off()) { rc = await VN752.gravar(n, f && f.cliente, { id: d.cli, cnpj: n }, chamar); return rc.r; }   // PCM VNOVO752 (#752): a Receita completa a ficha
+        return chamar({ id: d.cli, cnpj: n }, '');
       };
       r = await (window.PWAIT && typeof PWAIT.demorado === 'function' ? PWAIT.demorado(grava, 'Gravando o CNPJ/CPF no cadastro…') : grava());
     } catch (e) { erro = S(e && e.message) || 'Sem resposta do banco — o CNPJ/CPF NÃO foi gravado.'; }
@@ -141397,7 +141406,7 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
     try { if (typeof _pcmMarcarEscritaCadastro === 'function') _pcmMarcarEscritaCadastro(); } catch (e) {}
     delete X.doc[d.cli];
     var J2 = jAtual(); if (J2 && S(J2.d.cliente_id) === d.cli) J2.d.cnpj_ok = true;
-    aviso('CNPJ/CPF gravado no cadastro do cliente.', 'success');
+    aviso('CNPJ/CPF gravado no cadastro do cliente.' + (rc && rc.frase ? ' ' + rc.frase : ''), (rc && rc.tipo) || 'success');
     repintar415();
   }
   X.salvarCnpj = salvarCnpj;
@@ -142107,13 +142116,16 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
       decorarProposta(); return;
     }
     d.enviando = true; d.msg = null; decorarProposta();
-    var r = null, erro = '';
+    var r = null, erro = '', rc = null;
     try {
       var grava = async function () {
+        if (window.VN752 && !VN752.off()) await VN752.consultar(n);   // PCM VNOVO752: a Receita antes da ficha (a versão e o "vazio" lidos depois da espera)
         var f = await _v200Rpc('pc_cliente_ficha', { p_id: cli });
         var ver = f && f.cliente ? (f.cliente.atualizado || null) : null;
-        return _v200Rpc('pc_cliente_salvar', { p_dados: { id: cli, cnpj: n }, p_confirmar: !!confirmar,
-          p_client_uid: 'vn682h-' + cli + '-' + n + '-' + S(ver).replace(/\D/g, '').slice(-14) + (confirmar ? '-c' : ''), p_versao: ver }, true);
+        var chamar = function (dd, suf) { return _v200Rpc('pc_cliente_salvar', { p_dados: dd, p_confirmar: !!confirmar,
+          p_client_uid: 'vn682h-' + cli + '-' + n + '-' + S(ver).replace(/\D/g, '').slice(-14) + (confirmar ? '-c' : '') + suf, p_versao: ver }, true); };
+        if (window.VN752 && !VN752.off()) { rc = await VN752.gravar(n, f && f.cliente, { id: cli, cnpj: n }, chamar); return rc.r; }   // PCM VNOVO752 (#752): a Receita completa a ficha
+        return chamar({ id: cli, cnpj: n }, '');
       };
       r = await (window.PWAIT && typeof PWAIT.demorado === 'function' ? PWAIT.demorado(grava, 'Gravando o CNPJ/CPF no cadastro…') : grava());
     } catch (e) { erro = S(e && e.message) || 'Sem resposta do banco — o CNPJ/CPF NÃO foi gravado.'; }
@@ -142128,7 +142140,7 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
     try { if (typeof _pcmMarcarEscritaCadastro === 'function') _pcmMarcarEscritaCadastro(); } catch (e) {}
     delete X.doc[cli];
     var D2 = dados(card); if (D2 && D2.cliente && S(D2.cliente.id) === cli) { D2.cliente.cnpj = n; D2.cliente.cnpj_ok = true; }
-    aviso('CNPJ/CPF gravado no cadastro do cliente — a proposta já pode ser emitida.', 'success');
+    aviso('CNPJ/CPF gravado no cadastro do cliente — a proposta já pode ser emitida.' + (rc && rc.frase ? ' ' + rc.frase : ''), (rc && rc.tipo) || 'success');
     decorarProposta();
     try { V397.ler(card, true); } catch (e) {}   // o banco confirma (cnpj_ok) e a V397 tira o aviso antigo
   }
@@ -142677,6 +142689,105 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
 })(window);
 </script>
 <!-- ████ FIM PCM V470e ████ -->
+<!-- ████ INICIO PCM VNOVO752 · 🔎 CNPJ NA FAIXA DO PROJETO POR HORAS E DA OPORTUNIDADE DA OS: A RECEITA PREENCHE O CADASTRO (ProperCare-backlog#752) ████ -->
+<script>
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO752 — 20/12/2026 — ProperCare-backlog#752 (#682 C3 e C4; decisão do Fernando de 20/12 na issue).
+   As faixas "falta o CNPJ ou o CPF" do ⏱ Projeto por horas e do ➕ Aditivo (V466, C3) e da ＋ Oportunidade da OS avulsa (V462, C4)
+   gravavam só o número digitado. Agora o "Salvar no cadastro" com um CNPJ de dígito certo consulta a Receita pela MESMA função do
+   Novo cliente e do ＋ Oportunidade (_v369ReceitaCnpj: minhareceita.org e a BrasilAPI de reserva, #263) e grava junto o que a ficha
+   do cliente tem VAZIO (a regra de ouro do V128: o que já está no cadastro é soberano; o nome nunca muda por aqui):
+     · endereço, número, complemento, bairro e CEP — só se a ficha não tem endereço nem CEP (endereço de dois lugares não se mistura);
+     · cidade e UF — só se a ficha não tem nenhuma das duas;  · telefone e e-mail — cada um, se vazio.
+   Só vai o valor que a régua do pc_cliente_salvar aceita (CEP 8 números, UF 2 letras, telefone 10/11, e-mail com @, nada que comece
+   como fórmula); se o banco recusar mesmo assim, o CNPJ é gravado sozinho. O aviso de sucesso diz a razão social, a cidade, o que
+   foi completado e a situação na Receita quando não é ATIVA.
+   Receita fora do ar, sem resposta em 10 s ou CNPJ que ela não acha: o dígito verificador já foi conferido na faixa (sem internet),
+   então grava o número digitado e AVISA — o Emitir não trava (decisão 2 da #752). Dígito errado segue recusado ali, antes de tudo.
+   CPF não tem consulta pública: grava como antes. A régua do banco não muda. Sem SQL e sem GAS.
+   Chamadas: + 1 consulta à Receita por CNPJ (guardada na página: o "Salvar mesmo assim" não consulta de novo).
+   Chave de volta: localStorage pcm_vNOVO752 = off (as faixas gravam só o número, como antes). */
+(function () {
+  'use strict';
+  if (window.VN752) return;
+  var X = window.VN752 = { cache: {}, PRAZO_MS: 10000 };
+  function off() { try { return localStorage.getItem('pcm_vNOVO752') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function S(v) { return String(v == null ? '' : v); }
+  function T(v) { return S(v).replace(/\s+/g, ' ').trim(); }
+  function dig(v) { return S(v).replace(/\D/g, ''); }
+  function tc(v) { try { return typeof _v128TitleCase === 'function' ? T(_v128TitleCase(v)) : T(v); } catch (e) { return T(v); } }
+  function rede(e) { return !!(e && (e.v200 === 'rede' || /Sem conexão/.test(S(e.message)))); }
+  var ROTULO = { endereco: 'endereço', cep: 'CEP', cidade: 'cidade', uf: 'UF', telefone: 'telefone', email: 'e-mail' };
+
+  // o que a Receita traz e a ficha não tem — só valor que a régua do pc_cliente_salvar aceita
+  function extras(x, ficha) {
+    var f = ficha || {}, e = {};
+    function vazio(k) { return !T(f[k]); }
+    function por(k, v, ok) { v = T(v); if (v && !/^[=+\-@]/.test(v) && (!ok || ok(v))) e[k] = v; }
+    if (['endereco', 'numero', 'complemento', 'bairro', 'cep'].every(vazio)) {
+      por('endereco', tc([x.descricao_tipo_de_logradouro, x.logradouro].filter(Boolean).join(' ')));
+      por('numero', x.numero); por('complemento', tc(x.complemento)); por('bairro', tc(x.bairro));
+      por('cep', dig(x.cep), function (v) { return v.length === 8; });
+    }
+    if (vazio('cidade') && vazio('uf')) {
+      por('cidade', tc(x.municipio)); por('uf', T(x.uf).toUpperCase(), function (v) { return /^[A-Z]{2}$/.test(v); });
+    }
+    if (vazio('telefone')) por('telefone', dig(x.ddd_telefone_1), function (v) { return v.length === 10 || v.length === 11; });
+    if (vazio('email')) por('email', S(x.email).toLowerCase(), function (v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v); });
+    return e;
+  }
+  X.extras = extras;
+
+  // a consulta: { x } achou · { nao } a Receita não tem este CNPJ · { falhou } sem resposta (o motivo)
+  async function consultar(n) {
+    if (X.cache[n]) return X.cache[n];
+    if (typeof _v369ReceitaCnpj !== 'function') return { falhou: 'a consulta da Receita não está nesta tela' };
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, X.PRAZO_MS) : 0;
+    try {
+      var r = await _v369ReceitaCnpj(n, ctl ? ctl.signal : undefined);
+      if (r.status === 404) return { nao: true };
+      if (!r.ok) return { falhou: 'HTTP ' + r.status };
+      var x = await r.json();
+      if (!x || typeof x !== 'object' || !T(x.razao_social)) return { falhou: 'resposta sem a razão social' };
+      return (X.cache[n] = { x: x });
+    } catch (e) {
+      if (ctl && ctl.signal.aborted) return { falhou: 'sem resposta em ' + Math.round(X.PRAZO_MS / 1000) + ' s' };
+      return { falhou: (e && e.v369rede) ? S(e.message).replace(/\.$/, '') : 'sem acesso à consulta pública' };
+    } finally { clearTimeout(tm); }
+  }
+  X.consultar = function (n) { return S(n).length === 14 ? consultar(S(n)) : Promise.resolve({}); };
+
+  // grava o documento pela gravação de cada faixa: chamar(p_dados, sufixo do client_uid) → o retorno do pc_cliente_salvar.
+  // Devolve { r: o retorno, frase: o que dizer junto do "gravado", tipo: 'success' | 'warning' }.
+  X.gravar = async function (n, ficha, base, chamar) {
+    if (off() || S(n).length !== 14) return { r: await chamar(base, ''), frase: '', tipo: 'success' };
+    var c = await consultar(n);
+    if (c.nao) return { r: await chamar(base, ''), tipo: 'warning',
+      frase: 'A Receita não achou este CNPJ na base pública: gravei o número digitado (o dígito confere) — confira com o cliente.' };
+    if (c.falhou) return { r: await chamar(base, ''), tipo: 'warning',
+      frase: 'A Receita não respondeu agora (' + c.falhou + '): gravei o número digitado, o dígito confere.' };
+    var x = c.x, e = extras(x, ficha), ks = Object.keys(e), recusou = false, r;
+    if (ks.length) {
+      try { r = await chamar(Object.assign({}, base, e), '-r'); }
+      catch (err) {   // o banco recusou um dado da Receita: o CNPJ entra sozinho (sem rede, o erro é de quem chamou)
+        if (rede(err)) throw err;
+        try { console.warn('[VN752] o banco recusou os dados da Receita; gravo só o documento:', err && err.message); } catch (e2) {}
+        ks = []; recusou = true; r = await chamar(base, '');
+      }
+    } else r = await chamar(base, '');
+    var sit = T(x.descricao_situacao_cadastral).toUpperCase(), lugar = [tc(x.municipio), T(x.uf).toUpperCase()].filter(Boolean).join('/');
+    var vistos = ks.map(function (k) { return ROTULO[k]; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+    var frase = 'Receita: «' + tc(x.razao_social) + '»' + (lugar ? ' (' + lugar + ')' : '') +
+      (recusou ? ' — o banco não aceitou os dados da Receita: gravei só o número digitado; complete o cadastro em Clientes.'
+               : vistos.length ? ' — completei no cadastro: ' + vistos.join(', ') + '.' : ' — o cadastro já tinha o resto.') +
+      (sit && sit !== 'ATIVA' ? ' Atenção: situação ' + sit + ' na Receita.' : '');
+    return { r: r, frase: frase, tipo: recusou || (sit && sit !== 'ATIVA') ? 'warning' : 'success', campos: ks };
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO752 ████ -->
 
 </body>
 </html>
