@@ -6244,6 +6244,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Nova OS no topo), no lugar do passo a passo de 4 telas: cliente que nao existe = Cadastrar aqui mesmo, so o essencial.
   A ficha da OS no celular ganha Editar OS (a gaveta em modo Editar, a gravacao do formulario completo). Ao abrir/salvar,
   a tela cheia sai e o app volta relido. Sem SQL e sem GAS. Chave de volta: localStorage pcm_v463 = off.
+  PCM VNOVO676 — 20/12/2026 — EDITAR OS DE MAQUINA DA PROPER NA GAVETA (ProperCare-backlog#676 parte 3; P12c da #98, D3 de 20/11).
+  Editar OS de tipo com maquina da Proper (Entrega em Emprestimo, Entrega Tecnica, Recolhimento) abre a gaveta em modo Editar,
+  como as outras OS, em vez do formulario completo: a maquina da Proper para entregar, Quem paga (com o que esta gravado), horario
+  e duracao. A gravacao e a de hoje (o formulario completo escondido); antes de gravar ele espera a lista da frota e confere que
+  toda maquina marcada na gaveta vai no pedido (senao nada e gravado e a gaveta diz por que). Sem SQL e sem GAS.
+  Chave de volta: localStorage pcm_vNOVO676 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V463)</title>
 <meta name="app-build" content="PCM_V463" data-date="2026-12-19">
@@ -139997,13 +140003,14 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     catch (e) { aviso('Não consegui abrir a OS para editar (' + msgDe(e) + ').', 'error'); return; }
     finally { fecharOculto(); }
     // OS com máquina da Proper (frota): a gaveta não tem o "quem paga" do formulário para editar — fica no formulário completo
-    if (usaFrota(c.tipo)) { X.n.completo++; X.reserva++; aviso('OS de máquina da Proper: a edição continua no formulário completo.', ''); return window.openModalOS(id); }
+    if (usaFrota(c.tipo) && !(window.X676D && X676D.edita(c, id))) { X.n.completo++; X.reserva++; aviso('OS de máquina da Proper: a edição continua no formulário completo.', ''); return window.openModalOS(id); }
     var o = osDaLista(id) || window.__v264OsModal || {};
     var ed = { id: id, num: c.num || T(o.numero_os) || id, ini: c, st: T(extra.st) || c.st, obs: c.obs, ab: c.ab, limpar: false, cust: [], salvando: false,
                aberta: T(o.data_abertura || c.ab), por: T(o.aberto_por || o.criado_por || ''), stIni: T(o.status) || c.st, localIni: localDe(o.local_atendimento) };
     var N = { cli: c.cli.id ? { id: c.cli.id, nome: c.cli.nome || c.cli.id } : null, busca: c.cli.id ? '' : c.cli.nome, maqs: c.maqs.slice(), tipo: c.tipo,
               local: c.local === 'interno' || c.local === 'externo' ? c.local : localDe(o.local_atendimento), prazo: c.prazo, prio: /^(normal|alta|urgente)$/.test(c.prio) ? c.prio : 'normal',
               resp: c.resp, desc: c.desc, hora: c.hora, dur: c.dur, aj: c.aj.slice(), v676ed: ed };
+    try { if (window.X676D) X676D.preencher(N, c, id); } catch (e) { nota(e, 'frota (VNOVO676)'); }   // VNOVO676: quem paga gravado
     X.ed = { id: id, origem: cv() && cv() !== 'os' ? cv() : '', bk: { nova: r.nova || null, ls: lsGet(rascKey()) } };
     lsSet('v676b_bkp:' + (euId() || '-'), JSON.stringify({ ls: X.ed.bk.ls }));
     try { if (A()) A().origem = null; } catch (e) {}
@@ -140143,6 +140150,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     var aj = (N.aj || []).filter(function (x) { return T(x) && T(x) !== T(N.resp); });
     if (lista(aj) !== lista((c.aj || []).filter(function (x) { return T(x) !== T(N.resp); }))) m.aj = 1;
     try { var st = window.V232 && V232.nova[N.uid]; if (st && st.tocado && T(st.dec) && difere(st.dec, c.cob)) m.cob = T(st.dec); } catch (e) {}
+    try { if (window.X676D) X676D.mudancas(N, m); } catch (e) { nota(e, 'frota (VNOVO676)'); }   // VNOVO676: quem paga da máquina da Proper
     return m;
   }
   X.mudancas = mudancas;
@@ -140203,6 +140211,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     try {
       await abrirOculto(ed.id);
       aplicar(N, m);
+      if (window.X676D) await X676D.antes(N, m);       // VNOVO676: a frota lida e conferida antes do saveOSModal
       window.toast = tw;
       var b = modal().querySelector('button[onclick^="saveOSModal"]');
       await saveOSModal(b);
@@ -141756,6 +141765,87 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
 })();
 </script>
 <!-- ████ FIM PCM V463 ████ -->
+<!-- ████ INICIO PCM VNOVO676 · 🚚 EDITAR OS DE MÁQUINA DA PROPER NA GAVETA (ProperCare-backlog#676, parte 3) ████ -->
+<script id="v676dJs">
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO676 · ProperCare-backlog#676 parte 3 (P12c da #98, D3 de 20/11: a gaveta ganha máquina da frota, quem paga, horário e
+   duração) — a parte que faltava: EDITAR a OS de tipo com máquina da Proper (Entrega em Empréstimo, Entrega Técnica, Recolhimento).
+   · Antes: o Editar (V458) mandava essas OS para o formulário completo ("a gaveta não tem o quem paga para editar"). Agora abrem a
+     gaveta em modo Editar como as outras: a máquina da Proper para entregar e o "Quem paga" (V446) com o que está GRAVADO na OS,
+     horário e duração em Mais detalhes, a Situação do V458.
+   · A gravação é a de hoje (regra do M5, #216): o formulário completo escondido do V458. Este bloco só:
+       – põe no "Quem paga" da gaveta o valor gravado (o _v178OsCtx que o formulário leu ao abrir) — vale também para a OS de outro
+         tipo com máquina da Proper que está com o cliente (o "Quem paga" do painel R2A);
+       – conta "Quem paga" mudado como mudança (m.cobF) e, no Salvar, o põe no MESMO campo do formulário (v178Cobranca), que o
+         _v178AntesDeSalvarOS manda como sempre (payload.cobranca);
+       – antes do saveOSModal, ESPERA a lista da frota do formulário (frotaDisponivel/frotaForaDeCasa, até 8 s) e CONFERE que toda
+         máquina marcada na gaveta vai no pedido (e só elas): máquina da Proper que o formulário ainda não desenhou sairia da OS
+         calada (o Salvar lê só as caixas desenhadas). Não confere ⇒ nada é gravado e a gaveta diz por quê.
+   Chamadas: +1 frotaDisponivel (60 s de cache, a do V446) ao abrir o Editar de uma OS da frota; o resto, as do formulário de hoje.
+   Linha pré-existente alterada: 4 linhas do V458 (mesma issue), cada uma só chama este bloco se ele existe: a saída para o
+   formulário completo de OS da frota, o preencher do modo Editar, o fim do mudancas() e a espera antes do saveOSModal.
+   Celular: o mesmo (o V463 usa o Editar do V458). Chave de volta: localStorage pcm_vNOVO676 = off (volta o formulário completo).
+   ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO676) return;
+  var X = window.VNOVO676 = { versao: 'PCM VNOVO676', espera: 8000, n: { editou: 0, conferiu: 0, recusou: 0 } };
+  window.X676D = X;                                   // nome que não muda com o número (bancada e sabotagens; lição #466)
+  var CHAVE = 'pcm_vNOVO676';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  X.off = off; X.chave = CHAVE;
+  function S(v) { return String(v == null ? '' : v); }
+  function T(v) { return S(v).trim(); }
+  function cob(v) { v = T(v).toLowerCase(); return v === 'proper' || v === 'cliente' ? v : ''; }
+  function tipoObj(id) { try { return (Array.isArray(_tiposOS) ? _tiposOS : []).filter(function (t) { return T(t.Tipo_ID) === T(id); })[0] || null; } catch (e) { return null; } }
+  function usaFrota(id) { var t = tipoObj(id); return !!(t && T(t.usa_frota_proper).toUpperCase() === 'SIM'); }
+  function ctx() { try { return _v178OsCtx || null; } catch (e) { return null; } }
+  function frota() { try { return _v178Frota || null; } catch (e) { return null; } }
+
+  // o V458 pergunta: a OS da frota edita na gaveta? (off = como antes, o formulário completo)
+  X.edita = function (c, id) { if (off()) return false; X.n.editou++; return true; };
+  // o modo Editar nasce com o "Quem paga" GRAVADO (o formulário escondido acabou de ler a OS)
+  X.preencher = function (N, c, id) {
+    if (off() || !N || !N.v676ed) return;
+    var x = ctx(), v = x && T(x.id) === T(id) ? cob(x.cobrancaIni) : '';
+    N.cobranca = v; N.v676ed.cobIni = v;
+  };
+  X.mudancas = function (N, m) {
+    if (off() || !N || !N.v676ed || N.v676ed.cobIni === undefined) return;
+    var v = cob(N.cobranca);
+    if (v && v !== N.v676ed.cobIni) m.cobF = v;
+  };
+  function esperarFrota() {
+    var F = frota(); if (!F || !F.voo) return Promise.resolve();
+    return Promise.race([Promise.resolve(F.voo).catch(function () {}), new Promise(function (ok) { setTimeout(ok, X.espera); })]);
+  }
+  // depois do aplicar() do V458, com o formulário escondido aberto: a frota lida, as máquinas conferidas, o "Quem paga" no campo dele
+  X.antes = async function (N, m) {
+    if (off() || !N || !N.v676ed) return;
+    if (!usaFrota(N.tipo) && !m.cobF && !m.maqs) return;
+    X.n.conferiu++;
+    await esperarFrota();
+    try { if (typeof _v178RenderMaqExtra === 'function') _v178RenderMaqExtra(); } catch (e) {}
+    var vai = {}, quer = {};
+    try { (_getSelectedOSMachineIds() || []).forEach(function (id) { if (T(id)) vai[T(id)] = 1; }); } catch (e) {}
+    (N.maqs || []).forEach(function (id) { if (T(id)) quer[T(id)] = 1; });
+    var falta = Object.keys(quer).filter(function (id) { return !vai[id]; });
+    var sobra = m.maqs ? Object.keys(vai).filter(function (id) { return !quer[id]; }) : [];
+    if (falta.length || sobra.length) {
+      X.n.recusou++;
+      throw new Error('a lista das máquinas da Proper não chegou a tempo e ' + (falta.length ? 'a máquina marcada não iria na OS' : 'uma máquina desmarcada continuaria na OS') + ' — tente salvar de novo em instantes');
+    }
+    if (m.cobF) {
+      var s = document.getElementById('v178Cobranca');
+      if (s) s.value = m.cobF;
+      try { if (typeof _v178CobrancaVisivel === 'function') _v178CobrancaVisivel(); } catch (e) {}
+      var w = document.getElementById('v178CobrancaWrap');
+      if (!s || !w || w.style.display === 'none') { X.n.recusou++; throw new Error('"Quem paga" só vale com uma máquina da Proper marcada nesta OS'); }
+    }
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO676 ████ -->
 
 </body>
 </html>
