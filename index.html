@@ -6255,6 +6255,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   e duracao. A gravacao e a de hoje (o formulario completo escondido); antes de gravar ele espera a lista da frota e confere que
   toda maquina marcada na gaveta vai no pedido (senao nada e gravado e a gaveta diz por que). Sem SQL e sem GAS.
   Chave de volta: localStorage pcm_v465 = off.
+  PCM VNOVO676 — 20/12/2026 — EDITAR OS: "QUEM PAGA" VOLTADO PARA "— ESCOLHA —" AGORA GRAVA (ProperCare-backlog#676, ajuste da V465).
+  Na gaveta Editar OS com maquina da Proper, voltar Quem paga para "— escolha —" era ignorado ("Nada mudou", ou gravava o resto com
+  o valor antigo). Agora conta como mudanca e grava o campo vazio, como o formulario completo: so nos tipos da frota (Entrega em
+  Emprestimo, Entrega Tecnica, Recolhimento); nos outros tipos com maquina da Proper a gaveta diz que Quem paga e obrigatorio e nada
+  e gravado. Sem SQL e sem GAS. Chave de volta: localStorage pcm_vNOVO676 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V465)</title>
 <meta name="app-build" content="PCM_V465" data-date="2026-12-20">
@@ -141932,6 +141937,61 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
 })();
 </script>
 <!-- ████ FIM PCM V465 ████ -->
+<!-- ████ INICIO PCM VNOVO676 · 🚚 EDITAR OS: LIMPAR O "QUEM PAGA" NA GAVETA (ProperCare-backlog#676, ajuste da V465) ████ -->
+<script id="v676eJs">
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO676 · ProperCare-backlog#676 (ajuste da V465, achado da revisão da PR da parte 3).
+   · Antes: no Editar OS da gaveta, "Quem paga" gravado (proper/cliente) e voltado para "— escolha —" não contava como mudança
+     (o V465 só anotava valor preenchido): a gaveta dizia "Nada mudou" ou gravava o resto mantendo o valor antigo.
+   · Agora: o vazio escolhido conta como mudança (m.cobF = '') e vai no MESMO campo do formulário (v178Cobranca = ''), que o
+     _v178AntesDeSalvarOS manda como sempre (payload.cobranca = '' ⇒ o saveOS grava vazio, como no formulário completo).
+     Mesma regra do formulário: vazio só nos tipos da frota (usa_frota_proper = SIM); nos outros tipos com máquina da Proper o
+     "Quem paga" é obrigatório ⇒ nada é gravado e a gaveta diz por quê.
+   Encadeia o X676D.mudancas e o X676D.antes do V465 (nenhuma linha antiga alterada). Chamadas: nenhuma a mais.
+   Celular: o mesmo (o V463 usa o Editar do V458). Chave de volta: localStorage pcm_vNOVO676 = off (volta o V465 como era).
+   ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var V = window.X676D;
+  if (!V || V.__x676e) return;
+  var CHAVE = 'pcm_vNOVO676';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  function T(v) { return String(v == null ? '' : v).trim(); }
+  function tem(m) { return !!m && Object.prototype.hasOwnProperty.call(m, 'cobF'); }
+  function usaFrota(id) {
+    try { return (Array.isArray(_tiposOS) ? _tiposOS : []).some(function (t) { return T(t.Tipo_ID) === T(id) && T(t.usa_frota_proper).toUpperCase() === 'SIM'; }); }
+    catch (e) { return false; }
+  }
+  var X = V.x676e = { chave: CHAVE, off: off, n: { limpou: 0, recusou: 0 } };
+  V.__x676e = true;
+  var mud0 = V.mudancas, antes0 = V.antes;
+  // 1 · a mudança: o V465 anota só proper/cliente; aqui, o vazio escolhido sobre um valor gravado
+  V.mudancas = function (N, m) {
+    var r = mud0.apply(this, arguments);
+    if (off() || V.off() || !N || !N.v676ed || !m) return r;
+    var ini = N.v676ed.cobIni;
+    if (ini && !tem(m) && T(N.cobranca) === '') m.cobF = '';
+    return r;
+  };
+  // 2 · o Salvar: o V465 confere a frota (m.cobF '' é falso para ele); aqui, o vazio no campo do formulário
+  V.antes = async function (N, m) {
+    var r = await antes0.apply(this, arguments);
+    if (off() || V.off() || !N || !N.v676ed || !tem(m) || m.cobF !== '') return r;
+    var F = null; try { F = _v178Frota; } catch (e) {}                 // fora dos tipos da frota o V465 não esperou a lista: espera aqui
+    if (F && F.voo) await Promise.race([Promise.resolve(F.voo).catch(function () {}), new Promise(function (ok) { setTimeout(ok, V.espera || 8000); })]);
+    try { if (typeof _v178RenderMaqExtra === 'function') _v178RenderMaqExtra(); } catch (e) {}
+    var s = document.getElementById('v178Cobranca');
+    if (s) s.value = '';
+    try { if (typeof _v178CobrancaVisivel === 'function') _v178CobrancaVisivel(); } catch (e) {}
+    var w = document.getElementById('v178CobrancaWrap');
+    if (!s || !w || w.style.display === 'none') return r;              // sem máquina da Proper na OS: o formulário não manda o campo
+    if (!usaFrota(N.tipo)) { X.n.recusou++; throw new Error('nesta OS a escolha "Proper" ou "Cliente" é obrigatória (a máquina é da Proper e o tipo não é de entrega da frota) — escolha uma delas aqui mesmo'); }   // sem a palavra "paga": o V458 mandaria ao formulário completo
+    X.n.limpou++;
+    return r;
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO676 ████ -->
 
 </body>
 </html>
