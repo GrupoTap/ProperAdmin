@@ -6287,6 +6287,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   na propria caixa (nome + CNPJ/CPF opcional com a Receita, o mesmo da Nova demanda); cadastrou, volta ja escolhido e a previa
   da transferencia e conferida, sem sair da tela (antes abria o formulario completo de cliente). Sem SQL e sem GAS.
   Chave de volta: localStorage pcm_v470e = off.
+  PCM VNOVO682 — 20/12/2026 — O REQUISITO NO TOPO, RESOLVIDO ALI: CADASTROS (ProperCare-backlog#682 parte 2e; decisoes #674-D8/D9).
+  Cadastro de maquina com um cliente inativo: a faixa abaixo do cliente com Reativar o cliente (a mesma gravacao da tela Clientes) e
+  o Salvar diz o que falta, em vez de fechar e o banco recusar no fim. Parque, Transferir dono com a maquina ou o novo dono inativos:
+  a faixa no topo com Reativar a maquina ou o cliente, o botao diz o que falta e a previa volta com o digitado. Sem SQL e sem GAS.
+  No V236 so 2 linhas acrescentadas. Chave de volta: localStorage pcm_vNOVO682f = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V471)</title>
 <meta name="app-build" content="PCM_V471" data-date="2026-12-20">
@@ -74421,6 +74426,7 @@ table.v236-tab{width:100%;border-collapse:collapse;font-size:13px}
     pintarTransferir(); focarPainel('#v236TBusca');
   }
   window._v236AbrirTransferir = abrirTransferir;
+  V236.lerPrevia = function () { return lerPrevia(); };   /* PCM VNOVO682 (#682 C8): o Reativar relê a prévia */
   async function lerPrevia(semPintar) {
     var c = corpo(); if (!c || !T) return;
     try { T.previa = await rpc('pc_parque_transferir_previa', { p_maquina_id: T.id, p_para_cliente_id: T.para || null }); }
@@ -74473,6 +74479,7 @@ table.v236-tab{width:100%;border-collapse:collapse;font-size:13px}
       (pode ? '<button type="button" class="btn btn-primary" data-v236-tok="1"' + (okDest ? '' : ' disabled title="Marque o novo dono na lista"') + '>' +
         (okDest ? (posse ? 'Registrar devolução e transferir para ' : 'Transferir para ') + esc(paraNome) : 'Marque o novo dono na lista') + '</button>' : '');
     if ((T.posseFechada || T.pendente) && !T.feito) avisoMeioCaminho();
+    try { if (typeof V236.aoPintarTransf === 'function') V236.aoPintarTransf(T, c, pe()); } catch (e) { console.warn('[PCM VNOVO682] transferir:', e); }   /* #682 C8 */
   }
   function linhaDono(d) {
     var quando = br(d.data || d.em), mot = { venda: 'venda', cessao: 'cessão', correcao: 'correção de cadastro', outro: 'outro' }[d.motivo] || (d.origem === 'parque' ? '' : 'pelo cadastro');
@@ -142685,6 +142692,260 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
 })(window);
 </script>
 <!-- ████ FIM PCM V470e ████ -->
+<!-- ████ INICIO PCM VNOVO682 · ♻ O REQUISITO NO TOPO, RESOLVIDO ALI: CLIENTE INATIVO NO CADASTRO DE MÁQUINA · MÁQUINA OU CLIENTE INATIVO NO TRANSFERIR DONO (ProperCare-backlog#682, parte 2e) ████ -->
+<style id="vn682fCss">
+/* PCM VNOVO682 (#682 parte 2e) — Cadastros. Chave de volta: localStorage pcm_vNOVO682f = off. */
+.vn682f-req{border-radius:10px;padding:10px 12px;margin:0 0 12px;background:#fef3c7;border:1px solid #f1d39b;font-size:13px;color:#3b2a10}
+.vn682f-req b.t{display:block;margin:0 0 6px}
+.vn682f-req .lin{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 0}
+.vn682f-msg{margin:6px 0 0;padding:6px 8px;border-radius:8px;font-size:12.5px;background:#FEF3F2;color:#B42318}
+.vn682f-falta,.vn682f-falta[disabled]{opacity:1!important;background:#fff!important;color:#B42318!important;border:1px solid #F3B8B8!important;cursor:not-allowed}
+@media (max-width:820px){.vn682f-req .btn{min-height:40px}}
+</style>
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO682 — 20/12/2026 — ProperCare-backlog#682 parte 2e (R9 da frente #674: o requisito no começo e resolvido no lugar;
+   decisões #674-D8/D9; segue o desenho aprovado em 18/12 na parte 2b). Prefixo vn682f- / data-vn682f.
+   C7 · 🏭 Cadastro de máquina (modal Máquina): o cliente digitado é um cliente INATIVO no cadastro (a cópia deste computador
+        tira os inativos, então a lista vem do banco, lida uma vez a cada 5 min e só quando o nome não é de um cliente ativo) ⇒
+        a faixa logo abaixo do cliente com "♻ Reativar o cliente" (a MESMA gravação do Reativar da tela Clientes, _v222GravarAtivo)
+        e o "Salvar máquina" diz "Falta: reativar o cliente". Antes: o modal fechava, a máquina ficava "salva SÓ neste PC" e o banco
+        recusava no fim. Vale para máquina nova e para a troca de cliente (a régua do pc_maquina_salvar); editar sem trocar não muda.
+   C8 · ⇄ Parque › Transferir dono: a prévia (pc_parque_transferir_previa) diz máquina inativa ou novo dono inativo ⇒ a faixa no
+        topo do painel com "♻ Reativar a máquina" (pc_maquina_reativar) e/ou "♻ Reativar o cliente" (a mesma do C7); o botão diz
+        "Falta: reativar …"; reativado, a prévia é relida com o que foi digitado (motivo, data, NF, observação). No V236 só 2 linhas
+        acrescentadas (expõe a releitura da prévia e chama o gancho no fim da pintura).
+   Sem SQL e sem GAS. Chamadas: C7 = 0 com o cliente ativo, 1 (cache de 5 min) quando o nome não é de cliente ativo, + 1 ao reativar;
+   C8 = as mesmas ao abrir, + 1 ao reativar + a releitura da prévia. Chave de volta: localStorage pcm_vNOVO682f = off. */
+(function () {
+  'use strict';
+  if (window.VNOVO682) return;
+  var X = window.VNOVO682 = { inat: null, inatEm: 0, lendo: null, cli: null, tr: {}, T: null };
+  function off() { try { return localStorage.getItem('pcm_vNOVO682f') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function chave(n) { try { return typeof clientKey === 'function' ? clientKey(n) : S(n).toLowerCase().trim(); } catch (e) { return S(n).toLowerCase().trim(); } }
+  function ativo(v) { return ['NÃO', 'NAO', 'N', 'FALSE', '0', 'ARQUIVADO'].indexOf(S(v == null ? 'SIM' : v).trim().toUpperCase()) < 0; }
+  function aviso(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function podeCad() { try { return typeof _v222PodeLocal === 'function' ? !!_v222PodeLocal() : false; } catch (e) { return false; } }
+  function espera(fn, txt) { return (window.PWAIT && typeof PWAIT.demorado === 'function') ? PWAIT.demorado(fn, txt) : fn(); }
+
+  // ── a gravação de sempre do Reativar da tela Clientes (banco graduado ou planilha) ──────────────────────────────────────
+  async function reativarCliente(id, nome) {
+    var r = null, erro = '';
+    try { r = await espera(function () { return _v222GravarAtivo({ id: id, nome: nome }, true, false); }, 'Reativando o cliente…'); }
+    catch (e) { erro = S(e && e.message) || 'Sem resposta do banco — o cliente NÃO foi reativado.'; }
+    if (!erro && !(r && r.ok)) erro = S((r && (r.mensagem || r.error)) || 'O banco não confirmou — o cliente NÃO foi reativado.');
+    if (erro) return erro;
+    (X.inat || []).forEach(function (c) { if (c.id === id) c.ativo = true; });
+    try { if (window.V236) V236.cliEm = 0; } catch (e) {}   // o Transferir relê a lista dos ativos na próxima vez
+    return '';
+  }
+
+  // ════ C7 · 🏭 cadastro de máquina com cliente inativo ════════════════════════════════════════════════════════════════
+  async function lerInativos(forcar) {
+    if (!forcar && X.inat && Date.now() - X.inatEm < 5 * 60000) return X.inat;
+    if (X.lendo) return X.lendo;
+    X.lendo = (async function () {
+      try {
+        if (typeof supaGetAuth_ !== 'function') return X.inat;
+        var rows = await supaGetAuth_('clientes', 'id,nome,ativo');
+        X.inat = (rows || []).filter(function (r) { return r && S(r.id).trim() && S(r.nome).trim() && !ativo(r.ativo); })
+          .map(function (r) { return { id: S(r.id).trim(), nome: S(r.nome).trim(), k: chave(r.nome), ativo: false }; });
+        X.inatEm = Date.now();
+      } catch (e) { console.warn('[VNOVO682] clientes inativos:', e && e.message); }
+      finally { X.lendo = null; }
+      return X.inat;
+    })();
+    return X.lendo;
+  }
+  X.lerInativos = lerInativos;
+  function modal() { return document.getElementById('modalMachine'); }
+  function aberto() { var m = modal(); return !!(m && m.classList.contains('open')); }
+  function nomeDigitado() { var i = document.getElementById('mcClient'); return i ? S(i.value).trim() : ''; }
+  function maqAberta() { try { return (typeof editMachineId !== 'undefined' && editMachineId) ? (db.machines || []).find(function (m) { return S(m.id) === S(editMachineId); }) || null : null; } catch (e) { return null; } }
+  // o requisito, com o que já se sabe (sem ler o banco): { id, nome } | null | 'ler' (precisa da lista dos inativos)
+  function reqCli(lista) {
+    var n = nomeDigitado(), k = chave(n); if (off() || !aberto() || n.length < 2 || !k) return null;
+    var loc = null; try { loc = (db.clients || []).find(function (c) { return c && chave(c.nome) === k; }); } catch (e) {}
+    if (loc && ativo(loc.ativo)) return null;
+    var hit = loc ? { id: S(loc.id), nome: S(loc.nome) } : null;
+    if (!hit) {
+      if (!lista) return 'ler';
+      var x = lista.find(function (c) { return c.k === k && !c.ativo; }); if (!x) return null;
+      hit = { id: x.id, nome: x.nome };
+    }
+    var eq = maqAberta();   // editar sem trocar o cliente: o banco não recusa (a régua do pc_maquina_salvar)
+    if (eq && (chave(eq.client) === k || (hit.id && S(eq.clienteId || eq.clientId) === hit.id))) return null;
+    return hit;
+  }
+  X.reqCli = reqCli;
+  async function reqCliLido(forcar) { var r = reqCli(null); if (r !== 'ler') return r; return reqCli((await lerInativos(forcar)) || []); }
+  function btnSalvar() { var m = modal(); return m ? m.querySelector('button.btn-primary[onclick*="saveMachine"]') : null; }
+  function pintarCli(r) {
+    var m = modal(), i = document.getElementById('mcClient'); if (!m || !i) return;
+    var f = document.getElementById('vn682fCli'), b = btnSalvar();
+    if (!r || r === 'ler') {
+      if (f) f.remove(); X.cli = null;
+      if (b && b.hasAttribute('data-vn682f-orig')) { b.textContent = b.getAttribute('data-vn682f-orig'); b.removeAttribute('data-vn682f-orig'); b.disabled = false; b.classList.remove('vn682f-falta'); }
+      return;
+    }
+    var st = X.cli && X.cli.id === r.id ? X.cli : (X.cli = { id: r.id, nome: r.nome, gravando: false, erro: '' });
+    var pode = podeCad();
+    var h = '<b class="t">♻ «' + E(r.nome) + '» está inativo no cadastro — reative para pôr a máquina nele</b><div class="lin">' +
+      (pode ? '<button type="button" class="btn btn-primary btn-sm" data-vn682f="reativarCli"' + (st.gravando ? ' disabled data-pcm-enviando="1"' : '') + '>' +
+              (st.gravando ? '⏳ Reativando…' : '♻ Reativar o cliente') + '</button><span>ou escolha outro cliente no campo acima</span>'
+            : '<span>Peça a quem tem o PCM – Completo para reativar o cliente, ou escolha outro.</span>') + '</div>' +
+      (st.erro ? '<div class="vn682f-msg" role="status">' + E(st.erro) + '</div>' : '');
+    if (!f) {
+      f = document.createElement('div'); f.id = 'vn682fCli'; f.className = 'vn682f-req'; f.setAttribute('data-vn682f', 'cli'); f.setAttribute('role', 'region'); f.setAttribute('aria-label', 'Cliente inativo');
+      var row = i.closest('.form-row') || i.parentNode; row.insertAdjacentElement('afterend', f);
+    }
+    f.innerHTML = h;
+    if (b) {
+      if (!b.hasAttribute('data-vn682f-orig')) b.setAttribute('data-vn682f-orig', b.textContent);
+      b.textContent = 'Falta: reativar o cliente'; b.disabled = true; b.classList.add('vn682f-falta');
+    }
+  }
+  var tChecar = 0, gChecar = 0;
+  function checar(ms) {
+    clearTimeout(tChecar);
+    tChecar = setTimeout(async function () {
+      var g = ++gChecar, r = reqCli(null);
+      if (r === 'ler') { pintarCli(null); r = reqCli((await lerInativos(false)) || []); if (g !== gChecar) return; }
+      pintarCli(r);
+    }, ms == null ? 250 : ms);
+  }
+  X.checar = checar;
+  async function reativarCli() {
+    var st = X.cli; if (!st || st.gravando) return;
+    st.gravando = true; st.erro = ''; pintarCli(st);
+    var erro = await reativarCliente(st.id, st.nome);
+    st.gravando = false;
+    if (erro) { st.erro = erro; pintarCli(st); return; }
+    X.cli = null;
+    try { _v126PreencherUnidades(nomeDigitado(), (document.getElementById('mcUnidade') || {}).value); } catch (e) {}
+    pintarCli(null);
+    aviso('Cliente reativado — já dá para salvar a máquina.', 'success');
+    checar(0);
+  }
+  X.reativarCli = reativarCli;
+  function ligarSalvar() {
+    if (X.oSave || typeof window.saveMachine !== 'function') return;
+    var oSave = X.oSave = window.saveMachine;
+    // ⚠ SOBRESCREVE saveMachine
+    window.saveMachine = async function () {
+      if (!off()) {
+        var r = null; try { r = await reqCliLido(false); } catch (e) { r = null; }
+        if (r) {
+          pintarCli(r);
+          try { document.getElementById('vn682fCli').scrollIntoView({ block: 'nearest' }); } catch (e) {}
+          aviso('Falta reativar o cliente «' + r.nome + '» — nada foi gravado e o que foi digitado continua na tela.', 'warning');
+          return;
+        }
+      }
+      return oSave.apply(this, arguments);
+    };
+  }
+  function vigiarModal() {
+    var m = modal(); if (!m || X.obModal) return;
+    X.obModal = new MutationObserver(function () { if (aberto()) { X.cli = null; checar(80); } else { clearTimeout(tChecar); var f = document.getElementById('vn682fCli'); if (f) f.remove(); var b = btnSalvar(); if (b && b.hasAttribute('data-vn682f-orig')) pintarCli(null); } });
+    X.obModal.observe(m, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  // ════ C8 · ⇄ Transferir dono com a máquina ou o novo dono inativos ══════════════════════════════════════════════════════
+  function faltaTransf(P) {
+    var l = [];
+    if (P && P.maquina && P.maquina.ativo === false) l.push({ tipo: 'maq', id: S(P.maquina.id) });
+    if (P && P.para && P.para.ativo === false) l.push({ tipo: 'cli', id: S(P.para.id), nome: S(P.para.nome) });
+    return l;
+  }
+  X.faltaTransf = faltaTransf;
+  function transfHtml(P, l) {
+    var pode = !!(P.pode_escrever && P.graduado), g = X.tr.gravando;
+    var h = '<div class="vn682f-req" data-vn682f="transf" role="region" aria-label="O que falta para transferir"><b class="t">♻ Para transferir, falta reativar no cadastro</b>';
+    l.forEach(function (x) {
+      var rot = x.tipo === 'maq' ? 'A máquina está inativa' : 'O novo dono «' + E(x.nome) + '» está inativo';
+      var bt = x.tipo === 'maq' ? '♻ Reativar a máquina' : '♻ Reativar o cliente';
+      h += '<div class="lin" data-vn682f-item="' + x.tipo + '"><span>' + rot + '</span>' +
+        (pode ? '<button type="button" class="btn btn-primary btn-sm" data-vn682f="reativarTr" data-tipo="' + x.tipo + '" data-id="' + E(x.id) + '" data-nome="' + E(x.nome || '') + '"' +
+                (g ? ' disabled' + (g === x.tipo ? ' data-pcm-enviando="1"' : '') : '') + '>' + (g === x.tipo ? '⏳ Reativando…' : bt) + '</button>'
+              : '<span>Peça a quem tem o PCM – Completo para reativar.</span>') + '</div>';
+    });
+    if (X.tr.erro) h += '<div class="vn682f-msg" role="status">' + E(X.tr.erro) + '</div>';
+    return h + '</div>';
+  }
+  function aoPintarTransf(Tt, c, pe) {
+    X.T = Tt;
+    if (off() || !Tt || !Tt.previa || !Tt.previa.ok || Tt.feito || !c) return;
+    if (X.tr.maq !== Tt.id) X.tr = { maq: Tt.id };
+    var P = Tt.previa, l = faltaTransf(P); if (!l.length) { X.tr = { maq: Tt.id }; return; }
+    Array.prototype.forEach.call(c.querySelectorAll('li'), function (li) { if (/está inativo — reative antes de transferir/.test(li.textContent)) li.remove(); });   // a faixa já diz
+    c.insertAdjacentHTML('afterbegin', transfHtml(P, l));
+    var b = pe && pe.querySelector('[data-v236-tok]');
+    if (b) {
+      var maq = l.some(function (x) { return x.tipo === 'maq'; }), cli = l.some(function (x) { return x.tipo === 'cli'; });
+      b.disabled = true; b.classList.add('vn682f-falta'); b.removeAttribute('title');
+      b.textContent = 'Falta: reativar ' + (maq && cli ? 'a máquina e o cliente' : maq ? 'a máquina' : 'o cliente');
+    }
+  }
+  X.aoPintarTransf = aoPintarTransf;
+  function repintarTransf() {   // só a faixa (sem reler a prévia): estado de gravação e erro
+    var c = document.getElementById('v236PCorpo'), Tt = X.T, f = c && c.querySelector('[data-vn682f="transf"]');
+    if (!f || !Tt || !Tt.previa) return;
+    var l = faltaTransf(Tt.previa); if (!l.length) return;
+    f.insertAdjacentHTML('afterend', transfHtml(Tt.previa, l)); f.remove();
+  }
+  async function reativarTr(tipo, id, nome) {
+    var Tt = X.T; if (!Tt || X.tr.gravando || !id) return;
+    var g = function (k) { var e = document.getElementById(k); return e ? e.value : null; };   // o digitado volta na repintura da prévia
+    if (g('v236TMot') != null) Tt.motivo = g('v236TMot') || Tt.motivo;
+    if (g('v236TData') != null) Tt.data = g('v236TData') || Tt.data;
+    if (g('v236TDoc') != null) Tt.doc = g('v236TDoc');
+    if (g('v236TObs') != null) Tt.obs = g('v236TObs');
+    X.tr.gravando = tipo; X.tr.erro = ''; repintarTransf();
+    var erro = '';
+    if (tipo === 'cli') erro = await reativarCliente(id, nome);
+    else {
+      var r = null;
+      try { r = await espera(function () { return _v222RpcEnvio('pc_maquina_reativar', { p_id: id }); }, 'Reativando a máquina…'); }
+      catch (e) { erro = S(e && e.message) || 'Sem resposta do banco — a máquina NÃO foi reativada.'; }
+      if (!erro && r && r.motivo === 'nao_graduado') erro = 'O cadastro de máquinas ainda não grava no banco — reative pela tela Máquinas.';
+      else if (!erro && !(r && r.ok)) erro = S((r && (r.mensagem || r.error)) || 'O banco não confirmou — a máquina NÃO foi reativada.');
+      if (!erro) {
+        try { var loc = (db.machines || []).find(function (x) { return S(x.id) === S(id); }); if (loc) loc.ativo = 'SIM'; } catch (e) {}
+        try { if (typeof _m4mDepoisDeGravar === 'function') _m4mDepoisDeGravar(); } catch (e) {}
+      }
+    }
+    X.tr.gravando = false;
+    if (erro) { X.tr.erro = erro; repintarTransf(); return; }
+    aviso(tipo === 'cli' ? 'Cliente reativado — confira e transfira.' : 'Máquina reativada — confira e transfira.', 'success');
+    try { if (window.V236 && typeof V236.lerPrevia === 'function') await V236.lerPrevia(); } catch (e) { console.warn('[VNOVO682] prévia:', e); }
+  }
+  X.reativarTr = reativarTr;
+
+  // ── cliques, campo e ligação ─────────────────────────────────────────────────────────────────────────────────────────
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-vn682f]'); if (!b || off() || b.disabled) return;
+    var a = b.getAttribute('data-vn682f');
+    if (a === 'reativarCli') reativarCli();
+    else if (a === 'reativarTr') reativarTr(b.getAttribute('data-tipo'), b.getAttribute('data-id'), b.getAttribute('data-nome'));
+  });
+  ['input', 'change'].forEach(function (t) {
+    document.addEventListener(t, function (ev) { if (!off() && ev.target && ev.target.id === 'mcClient') checar(); });
+  });
+  function ligar() {
+    if (off()) return;
+    ligarSalvar(); vigiarModal();
+    try { if (window.V236 && !V236.aoPintarTransf) V236.aoPintarTransf = aoPintarTransf; } catch (e) {}
+  }
+  ligar();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar);
+  setTimeout(ligar, 1500);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO682 ████ -->
 
 </body>
 </html>
