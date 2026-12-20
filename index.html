@@ -12299,11 +12299,7 @@ async function saveClient(){
       const _iguais=(db.clients||[]).filter(c=>_v126Digitos(c.cnpj)===_d);
       if(_iguais.length){
         const _quem=_iguais.map(c=>c.nome).join(', ');
-        if(!confirm('Já existe cliente com este CNPJ: '+_quem+'.\n\n'+
-                    'Se for a MESMA empresa em outro endereço, o certo é cadastrar uma '+
-                    'UNIDADE dela (menu Unidades) em vez de um cliente novo — senão o '+
-                    'parque se divide em dois e o cliente passa a ver metade dele no portal.\n\n'+
-                    'Cadastrar como cliente novo assim mesmo?')) return;
+        if(!(await CONFIRMA_V1.pergunta({ titulo: 'Já existe cliente com este CNPJ: '+_quem+'.', texto: 'Se for a MESMA empresa em outro endereço, o certo é cadastrar uma UNIDADE dela (menu Unidades) — senão o parque se divide em dois e o cliente passa a ver metade dele no portal.', sim: 'Cadastrar cliente novo', nao: 'Voltar', perigo: true }))) return;
         // O usuário assumiu. O GAS v105 também barra este caso (porque o PCF e
         // outras rotas não passam por esta tela) — a flag diz a ele que a
         // decisão já foi tomada aqui, com o nome do cliente existente à vista.
@@ -12371,9 +12367,7 @@ async function saveClient(){
         // V192 — mescla é destrutiva (desativa uma ficha e renomeia máquinas/visitas):
         //        nunca mais sem o usuário ver o nome das duas. A mescla pedida pelo botão
         //        de duplicatas (_pendingClientMergeSourceId) já foi uma escolha explícita.
-        if(!_pendingClientMergeSourceId && !confirm('Já existe OUTRO cliente com este nome: "' + (targetDup.nome||'') + '".\n\n' +
-            'Salvar assim MESCLA as duas fichas: "' + (old.nome||'') + '" deixa de existir e as máquinas dela passam para "' + (targetDup.nome||'') + '".\n\n' +
-            'OK = mesclar · Cancelar = voltar e corrigir o nome')) return;
+        if(!_pendingClientMergeSourceId && !(await CONFIRMA_V1.pergunta({ titulo: 'Já existe OUTRO cliente com este nome: "' + (targetDup.nome||'') + '".', texto: 'Salvar assim MESCLA as duas fichas: "' + (old.nome||'') + '" deixa de existir e as máquinas dela passam para "' + (targetDup.nome||'') + '".', sim: 'Mesclar', nao: 'Voltar e corrigir o nome', perigo: true }))) return;
         const dupIdx = db.clients.findIndex(c=>c.id===targetDup.id);
         if(dupIdx>=0){
           const dupOld = db.clients[dupIdx];
@@ -12740,7 +12734,7 @@ async function _confirmMergeClient(){
 }
 
 async function deleteClient(id){
-  if(!confirm('Inativar este cliente? O registro será mantido no histórico.')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Inativar este cliente?', texto: 'O registro será mantido no histórico.', sim: 'Inativar', perigo: true }))) return;
   db.clients=db.clients.filter(c=>c.id!==id);
   save(); renderClients();
   try{
@@ -12901,7 +12895,7 @@ async function auditCreateBackup() {
 }
 
 async function auditRepairOrphanVisits() {
-  if (!confirm('Isso vai varrer VISITAS em busca de Machine_ID inválido e corrigir automaticamente\nos que tiverem correspondência clara por cliente+série (ou cliente+TAG) em MAQUINAS.\n\nNenhum registro é apagado. Continuar?')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Reparar as visitas órfãs?', texto: 'Varre as VISITAS em busca de Machine_ID inválido e corrige os que tiverem correspondência clara por cliente+série (ou cliente+TAG) em MAQUINAS. Nenhum registro é apagado.', sim: 'Reparar' }))) return;
   const el = document.getElementById('auditResult');
   if (!el) return;
   el.innerHTML = '<span style="color:var(--text2)">⏳ Reparando visitas órfãs...</span>';
@@ -15437,7 +15431,7 @@ function _updateFotosBadge(tipoEntidade, entityId, nSync){
 
 async function _removerFotoSync(attachmentId, tipoEntidade, entityId, boxId){
   if(!attachmentId){ toast('Anexo sem ID — não dá para remover.','error'); return; }
-  if(!confirm('Remover esta foto do catálogo? O arquivo continua no Drive.')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Remover esta foto do catálogo?', texto: 'O arquivo continua no Drive.', sim: 'Remover', perigo: true }))) return;
   try{
     await syncToGS('desativarAnexo',{ attachment_id: attachmentId });
     toast('Foto removida.','success');
@@ -15446,8 +15440,8 @@ async function _removerFotoSync(attachmentId, tipoEntidade, entityId, boxId){
   _renderFotosSync(tipoEntidade, entityId, boxId, true);
 }
 
-function deletePhoto(type,id,idx){
-  if(!confirm('Excluir esta foto?')) return;
+async function deletePhoto(type,id,idx){
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Excluir esta foto?', sim: 'Excluir', perigo: true }))) return;
   if(type==='model'){const m=db.models.find(x=>x.id===id);if(m)m.photos.splice(idx,1)}
   else{const eq=db.machines.find(x=>x.id===id);if(eq)eq.photos.splice(idx,1)}
   save();
@@ -15790,8 +15784,8 @@ function saveModel(){
   save(); closeModal('modalModel'); renderSidebar(); renderCatalog();
 }
 
-function deleteModel(id){
-  if(!confirm('Inativar este modelo? O registro será mantido no histórico.')) return;
+async function deleteModel(id){
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Inativar este modelo?', texto: 'O registro será mantido no histórico.', sim: 'Inativar', perigo: true }))) return;
   db.models=db.models.filter(m=>m.id!==id);
   selModelId=db.models.length?db.models[0].id:null;
   save(); renderSidebar(); renderCatalog();
@@ -15842,7 +15836,7 @@ function saveSub(){
 }
 
 async function deleteSub(modelId,subId){
-  if(!confirm('Excluir subsistema e todas as suas peças?')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Excluir o subsistema e todas as suas peças?', sim: 'Excluir', perigo: true }))) return;
   const m=getModel(modelId);
   const sub=m?.subsystems?.find(s=>s.id===subId);
   if(!m || !sub){ toast('Subsistema não encontrado','error'); return; }
@@ -16083,9 +16077,9 @@ function showCompatModal(ref, partName) {
   openModal('modalCompat');
 }
 
-function deletePart(modelId,type,subId,partId){
+async function deletePart(modelId,type,subId,partId){
   if(type==='lib') return deleteSubLibPartLocal(modelId,partId);
-  if(!confirm('Excluir esta peça?')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Excluir esta peça?', sim: 'Excluir', perigo: true }))) return;
   const m=getModel(modelId);
   if(type==='direct') m.directParts=m.directParts.filter(p=>p.id!==partId);
   else{const s=m.subsystems.find(s=>s.id===subId);s.parts=s.parts.filter(p=>p.id!==partId)}
@@ -16143,12 +16137,12 @@ async function saveSubLibPartFromModal(){ const target=editPartTarget||addPartTa
   //   o erro virava rejeição sem dono e ninguém ficava sabendo que a planilha não recebeu.
   try { await syncToGS('saveSubLibPart',{data}); toast('Peça da biblioteca salva','success'); }
   catch(e){ toast('⚠ Peça salva SÓ neste PC — a planilha não recebeu: '+((e&&e.message)||e)+' · Tente salvar de novo.','error'); } }
-async function deleteSubLibPartLocal(subLibId,partId){ if(!confirm('Excluir esta peça da biblioteca?')) return; const s=(db.subsistemasLib||[]).find(x=>String(x.id)===String(subLibId)); if(!s) return; s.parts=(s.parts||[]).filter(p=>String(p.id)!==String(partId)); save(); openSubLibParts(subLibId); await syncToGS('deleteSubLibPart',{partId,deletedBy:'admin'}); toast('Peça excluída da biblioteca','success'); }
-async function deleteSubLib(id){ const n=(db.modeloSubLinks||[]).filter(l=>String(l.subLibId)===String(id)).length; if(n){toast('Subsistema vinculado a pelo menos um modelo. Desvincule antes de excluir.','error');return;} if(!confirm('Excluir subsistema da biblioteca?')) return; db.subsistemasLib=(db.subsistemasLib||[]).filter(s=>String(s.id)!==String(id)); save(); renderSubLibList(); const r=await syncToGS('deleteSubsistemaLib',{subLibId:id,deletedBy:'admin'}); if(r?.status==='error') toast(r.error,'error'); else toast('Subsistema excluído da biblioteca','success'); }
+async function deleteSubLibPartLocal(subLibId,partId){ if(!(await CONFIRMA_V1.pergunta({ titulo: 'Excluir esta peça da biblioteca?', sim: 'Excluir', perigo: true }))) return; const s=(db.subsistemasLib||[]).find(x=>String(x.id)===String(subLibId)); if(!s) return; s.parts=(s.parts||[]).filter(p=>String(p.id)!==String(partId)); save(); openSubLibParts(subLibId); await syncToGS('deleteSubLibPart',{partId,deletedBy:'admin'}); toast('Peça excluída da biblioteca','success'); }
+async function deleteSubLib(id){ const n=(db.modeloSubLinks||[]).filter(l=>String(l.subLibId)===String(id)).length; if(n){toast('Subsistema vinculado a pelo menos um modelo. Desvincule antes de excluir.','error');return;} if(!(await CONFIRMA_V1.pergunta({ titulo: 'Excluir o subsistema da biblioteca?', sim: 'Excluir', perigo: true }))) return; db.subsistemasLib=(db.subsistemasLib||[]).filter(s=>String(s.id)!==String(id)); save(); renderSubLibList(); const r=await syncToGS('deleteSubsistemaLib',{subLibId:id,deletedBy:'admin'}); if(r?.status==='error') toast(r.error,'error'); else toast('Subsistema excluído da biblioteca','success'); }
 function openLinkSubLib(modelId){ linkSubLibModelId=modelId; document.getElementById('linkSubLibSearch').value=''; renderLinkSubLibOptions(); openModal('modalLinkSubLib'); }
 function renderLinkSubLibOptions(){ const q=normText(document.getElementById('linkSubLibSearch')?.value||''); const linked=new Set((db.modeloSubLinks||[]).filter(l=>String(l.modelId)===String(linkSubLibModelId)).map(l=>String(l.subLibId))); const arr=(db.subsistemasLib||[]).filter(s=>!linked.has(String(s.id))).filter(s=>!q||normText([s.name,s.category,s.codigoReferencia,s.fabricante].join(' ')).includes(q)); document.getElementById('linkSubLibOptions').innerHTML=arr.length?arr.map(s=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px"><div><div style="font-weight:700">${escHtml(s.name)}</div><div style="font-size:11px;color:var(--text3)">${escHtml(s.category||'')} · ${(s.parts||[]).length} peças</div></div><button class="btn btn-primary btn-sm" onclick="_semDuploEnvio_(this, () => linkSubLib('${s.id}'))">Vincular</button></div>`).join(''):`<div class="empty"><div class="empty-title">Nenhum subsistema disponível</div></div>`; }
 async function linkSubLib(subLibId){ const id=uid(); db.modeloSubLinks.push({id,modelId:linkSubLibModelId,subLibId}); save(); closeModal('modalLinkSubLib'); renderCatalog(); switchTab('subs'); const r=await syncToGS('linkSubsistemaToModel',{modelId:linkSubLibModelId,subLibId,createdBy:'admin'}); if(r?.status==='error') toast(r.error,'error'); else toast('Subsistema vinculado','success'); }
-async function unlinkSubLib(modelId,subLibId){ if(!confirm('Desvincular este subsistema do modelo?')) return; db.modeloSubLinks=(db.modeloSubLinks||[]).filter(l=>!(String(l.modelId)===String(modelId)&&String(l.subLibId)===String(subLibId))); save(); renderCatalog(); switchTab('subs'); await syncToGS('unlinkSubsistemaFromModel',{modelId,subLibId,deletedBy:'admin'}); toast('Subsistema desvinculado','success'); }
+async function unlinkSubLib(modelId,subLibId){ if(!(await CONFIRMA_V1.pergunta({ titulo: 'Desvincular este subsistema do modelo?', sim: 'Desvincular', perigo: true }))) return; db.modeloSubLinks=(db.modeloSubLinks||[]).filter(l=>!(String(l.modelId)===String(modelId)&&String(l.subLibId)===String(subLibId))); save(); renderCatalog(); switchTab('subs'); await syncToGS('unlinkSubsistemaFromModel',{modelId,subLibId,deletedBy:'admin'}); toast('Subsistema desvinculado','success'); }
 
 // ══ V183 — MEDIDAS DA PEÇA POR TIPO + EQUIVALÊNCIAS DA BIBLIOTECA ═══════════
 // Pedido do Fernando (11/09/2026), na Biblioteca de Subsistemas: "ao mudar a
@@ -16991,7 +16985,7 @@ function mcRenderRegime(regimeData){
   mcCalcRegime();
 }
 
-function saveMachine(){
+async function saveMachine(){
   let client=document.getElementById('mcClient').value.trim();
   // Normalizar para o nome canônico do cliente cadastrado, se existir
   if(client && db.clients){
@@ -17041,7 +17035,7 @@ function saveMachine(){
   const _client = normText(data.client);
   const _strongBySerial = _ser.length>=3 ? _pool.find(m=>normText(m.serial)===_ser) : null;
   const _strongByTag = (!_strongBySerial && _client && _tag) ? _pool.find(m=>normText(m.client)===_client && normText(m.tag)===_tag) : null;
-  if((_strongBySerial || _strongByTag) && !confirm(_strongBySerial ? `Série já cadastrada: cliente ${_strongBySerial.client||'-'}, máquina ${_strongBySerial.brand||''} ${_strongBySerial.model||''}. Deseja salvar mesmo assim?` : 'TAG já cadastrada para este cliente. Deseja salvar mesmo assim?')){
+  if((_strongBySerial || _strongByTag) && !(await CONFIRMA_V1.pergunta({ titulo: _strongBySerial ? 'Série já cadastrada' : 'TAG já cadastrada para este cliente', texto: _strongBySerial ? `Cliente ${_strongBySerial.client||'-'}, máquina ${_strongBySerial.brand||''} ${_strongBySerial.model||''}. Salvar mesmo assim?` : 'Salvar mesmo assim?', sim: 'Salvar mesmo assim', nao: 'Voltar', perigo: true }))){
     return;
   }
   if(editMachineId){
@@ -17197,7 +17191,7 @@ function saveMachine(){
 let _v126MaquinaPendente = null;
 
 async function deleteMachine(id, confirmado){
-  if(!confirmado && !confirm('Inativar este equipamento? O registro será mantido no histórico.')) return;
+  if(!confirmado && !(await CONFIRMA_V1.pergunta({ titulo: 'Inativar este equipamento?', texto: 'O registro será mantido no histórico.', sim: 'Inativar', perigo: true }))) return;
   let r;
   try{
     r = await syncToGS('deleteMachine', { id, deletedBy:'admin', confirmado: confirmado === true });
@@ -17619,7 +17613,7 @@ async function descartarSugestaoHorim(machineId, btnEl){
   //   PCF). Escrever `AppDialog.confirm` aqui teria lançado TypeError e o botão
   //   nasceria morto — a mesma classe de defeito que este projeto já apanhou
   //   chamando função de uma tela dentro de outra.
-  if(!confirm('Descartar esta sugestão de fator?\n\nO fator que está valendo hoje NÃO muda. A sugestão sai desta tela e da fila de calibração, e fica registrada no histórico como descartada.')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Descartar esta sugestão de fator?', texto: 'O fator que está valendo hoje NÃO muda. A sugestão sai desta tela e da fila de calibração, e fica registrada no histórico como descartada.', sim: 'Descartar', perigo: true }))) return;
   if(msg){ msg.style.color='var(--text3)'; msg.textContent='Descartando…'; }
   await _comLoadingBtn_(btnEl, async () => {
   try{
@@ -17816,7 +17810,7 @@ async function _calibAplicarLote(btn){
   const itens = _calibSelecionadas();
   const msg = document.getElementById('calibLoteMsg');
   if(!itens.length){ if(msg){ msg.style.color='#b45309'; msg.textContent='Nada selecionado.'; } return; }
-  if(!confirm('Aplicar o fator sugerido em ' + itens.length + ' máquina(s)?')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Aplicar o fator sugerido em ' + itens.length + ' máquina(s)?', sim: 'Aplicar' }))) return;
   if(msg){ msg.style.color='var(--text-muted)'; msg.textContent='Aplicando…'; }
   await _comLoadingBtn_(btn, async () => {
     try{
@@ -17836,7 +17830,7 @@ async function _calibDescartarLote(btn){
   const itens = _calibSelecionadas();
   const msg = document.getElementById('calibLoteMsg');
   if(!itens.length){ if(msg){ msg.style.color='#b45309'; msg.textContent='Nada selecionado.'; } return; }
-  if(!confirm('Descartar a sugestão de ' + itens.length + ' máquina(s)? O fator NÃO muda; a sugestão sai da fila e fica registrada no histórico.')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Descartar a sugestão de ' + itens.length + ' máquina(s)?', texto: 'O fator NÃO muda; a sugestão sai da fila e fica registrada no histórico.', sim: 'Descartar', perigo: true }))) return;
   if(msg){ msg.style.color='var(--text-muted)'; msg.textContent='Descartando…'; }
   await _comLoadingBtn_(btn, async () => {
     try{
@@ -18750,7 +18744,7 @@ async function promoverAoCatalogo(machineId){
       (partsCount>0?`Esta máquina tem ${partsCount} referência(s) de peças que podem ser mescladas ao catálogo.
 
 Deseja mesclar as referências?`:'Deseja abrir o modelo existente?');
-    if(confirm(msg)&&partsCount>0){
+    if((await CONFIRMA_V1.pergunta({ titulo: 'Este modelo já existe no catálogo', texto: msg.replace(/\n+/g,' '), sim: partsCount>0?'Mesclar referências':'Abrir modelo', nao: 'Voltar' }))&&partsCount>0){
       const partIdToName={filtro_oleo:'Filtro de Óleo',filtro_ar_prim:'Filtro de Ar Primário',filtro_ar_secu:'Filtro de Ar Secundário',separador:'Separador Ar/Óleo',oleo_lubrif:'Óleo Lubrificante',v_termostatica:'Válvula Termostática',v_admissao:'Válvula de Admissão',v_pressao_min:'Válvula Pressão Mínima',correia:'Correia'};
       let merged=0;
       Object.entries(eq.parts||{}).forEach(([pid,ps])=>{ if(!ps.ref) return; const partName=ps.name||partIdToName[pid]||pid; const catPart=existing.directParts?.find(p=>p.name.toLowerCase()===partName.toLowerCase()); if(catPart&&!catPart.ref){catPart.ref=ps.ref;merged++;} else if(!catPart){ if(!existing.directParts) existing.directParts=[]; existing.directParts.push({id:'dp-'+uid(),name:partName,ref:ps.ref,partBrand:ps.partBrand||'',supplierPrimary:'',interval:ps.interval||2000,qty:1,supplier:'',cost:0,criticality:'normal',similarities:[],obs:'',slot:''}); merged++; }});
@@ -18763,9 +18757,7 @@ Deseja mesclar as referências?`:'Deseja abrir o modelo existente?');
     }
     selectModel(existing.id); showView('catalog'); return;
   }
-  if(!confirm(`Criar modelo "${eq.brand} ${eq.model}" no catálogo a partir desta máquina?
-
-As referências de peças cadastradas serão importadas.`)) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: `Criar modelo "${eq.brand} ${eq.model}" no catálogo?`, texto: 'Parte desta máquina; as referências de peças cadastradas serão importadas.', sim: 'Criar modelo' }))) return;
   const newModel={id:'m-'+uid(),brand:eq.brand||'',model:eq.model||'',type:eq.type||'Compressor Parafuso',power:eq.power||'',pressure:'',flow:'',voltage:'',ampere:'',obs:'',photos:[],subsystems:[],directParts:[]};
   const partIdToName={filtro_oleo:'Filtro de Óleo',filtro_ar_prim:'Filtro de Ar Primário',filtro_ar_secu:'Filtro de Ar Secundário',separador:'Separador Ar/Óleo',oleo_lubrif:'Óleo Lubrificante',v_termostatica:'Válvula Termostática',v_admissao:'Válvula de Admissão',v_pressao_min:'Válvula Pressão Mínima',correia:'Correia'};
   const DEFAULT_INT={filtro_oleo:2000,filtro_ar_prim:2000,filtro_ar_secu:4000,separador:4000,oleo_lubrif:2000,v_termostatica:8000,v_admissao:8000,v_pressao_min:8000,correia:4000};
@@ -19559,11 +19551,16 @@ async function resolverSolicitacaoCadastro(solicId, decisao){
   if(!sol){ toast('Solicitação não encontrada — atualize a lista','error'); return; }
   const nomeCli = sol.entidade_nome || 'este cliente';
   if(decisao==='aprovar'){
-    if(!confirm('Aplicar as correções em "' + nomeCli + '"?\n\nIsto escreve na planilha agora.')) return;
+    if(!(await CONFIRMA_V1.pergunta({ titulo: 'Aplicar as correções em "' + nomeCli + '"?', texto: 'Isto escreve na planilha agora.', sim: 'Aplicar' }))) return;
   } else {
-    if(!confirm('Rejeitar o pedido do técnico sobre "' + nomeCli + '"?')) return;
+    // o campo do motivo já é a confirmação: Cancelar volta sem rejeitar
   }
-  const obs = decisao==='rejeitar' ? (prompt('Motivo (o técnico não vê hoje, fica no registro):','') || '') : '';
+  let obs = '';
+  if(decisao==='rejeitar'){
+    const _mot = await CONFIRMA_V1.campo({ titulo: 'Rejeitar o pedido do técnico sobre "' + nomeCli + '"?', texto: 'Motivo (o técnico não vê hoje, fica no registro):', valor: '', sim: 'Rejeitar' });
+    if(_mot === null) return;
+    obs = _mot || '';
+  }
   try{
     await syncToGS('resolverSolicitacaoCadastro', {
       solic_id: solicId, decisao: decisao, usuario: 'admin', observacao: obs
@@ -19998,10 +19995,7 @@ function renderConfigStats(){
 }
 
 async function resyncCatalogToGS(){
-const ok = confirm(`Isso reenviará o catálogo local deste navegador para o Google Sheets atual.
-Todos os modelos e peças locais serão enviados.
-
-Continuar?`);
+const ok = await CONFIRMA_V1.pergunta({ titulo: 'Reenviar o catálogo local para o Google Sheets?', texto: 'Todos os modelos e peças locais deste navegador serão enviados à planilha atual.', sim: 'Reenviar catálogo', perigo: true });
   if(!ok) return;
   if(!gsUrl){ toast('Configure a URL do Google Sheets', 'error'); return; }
   if(!gsConnected){ await testGS(); if(!gsConnected){ toast('Google Sheets offline', 'error'); return; } }
@@ -25274,13 +25268,12 @@ function _populateOSUsuarioSelect(selectedId) {
 // ⚠ Ela só vale se for COLADA na máquina. Sem a etiqueta física, o próximo
 //   técnico não tem como chegar ao mesmo registro e cadastra outra.
 // ══════════════════════════════════════════════════════════════════════════════
-function _v127GerarSerieInterna() {
+async function _v127GerarSerieInterna() {
   const el = document.getElementById('mcSerial');
   if (!el) return;
   const atual = String(el.value || '').trim();
   if (atual && !/^PRP-SN-/i.test(atual)) {
-    if (!confirm('Já existe um número de série preenchido ("' + atual + '").\n\n' +
-                 'Substituir por uma série interna? Use isto só se o número atual for inventado.')) return;
+    if (!(await CONFIRMA_V1.pergunta({ titulo: 'Já existe série preenchida ("' + atual + '"). Substituir?', texto: 'Use a série interna só se o número atual for inventado.', sim: 'Substituir', perigo: true }))) return;
   }
   const d = new Date();
   const aammdd = String(d.getFullYear()).slice(2) +
@@ -28499,8 +28492,7 @@ async function _v126EnviarCliente(data, sobrescrever){
   const payload = sobrescrever ? Object.assign({}, data, { confirmarSobrescrita:true }) : data;
   const r = await syncToGS('saveClient', { client: payload });
   if (r && r.action === 'blocked') {
-    if (!confirm((r.mensagem || 'Este CNPJ já é de outro cliente.') +
-                 '\n\nSobrescrever o cadastro existente assim mesmo?')) return null;
+    if (!(await CONFIRMA_V1.pergunta({ titulo: 'Sobrescrever o cadastro existente?', texto: r.mensagem || 'Este CNPJ já é de outro cliente.', sim: 'Sobrescrever', perigo: true }))) return null;
     return await syncToGS('saveClient', { client: Object.assign({}, data, { confirmarSobrescrita:true }) });
   }
   return r;
@@ -28706,7 +28698,7 @@ async function saveUnidadePCM(){
 }
 
 async function deleteUnidadePCM(id){
-  if(!confirm('Inativar esta unidade? O registro será mantido no histórico.')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Inativar esta unidade?', texto: 'O registro será mantido no histórico.', sim: 'Inativar', perigo: true }))) return;
   let r;
   try{ r = await syncToGS('deleteUnidade',{ id, deletedBy:'admin' }); }
   catch(e){ toast('Não consegui inativar: '+((e&&e.message)||e),'error'); return; }
@@ -28714,8 +28706,7 @@ async function deleteUnidadePCM(id){
     // Mesma política da máquina: o servidor pode dizer não, e a tela mostra
     // POR QUE, em vez de um erro genérico.
     const lista=(r.maquinas||[]).map(m=>'• '+[m.modelo,m.serie].filter(Boolean).join(' · ')).join('\n');
-    if(!confirm((r.mensagem||'Há máquinas ligadas a esta unidade.')+'\n\n'+lista+
-                '\n\nInativar assim mesmo? As máquinas ficam apontando para uma unidade que saiu do cadastro.')) return;
+    if(!(await CONFIRMA_V1.pergunta({ titulo: 'Inativar a unidade assim mesmo?', texto: (r.mensagem||'Há máquinas ligadas a esta unidade.')+' '+String(lista).replace(/\n+/g,' ')+' As máquinas ficam apontando para uma unidade que saiu do cadastro.', sim: 'Inativar assim mesmo', perigo: true }))) return;
     try{ await syncToGS('deleteUnidade',{ id, deletedBy:'admin', confirmado:true }); }
     catch(e){ toast('Não consegui inativar: '+((e&&e.message)||e),'error'); return; }
   }
@@ -42486,7 +42477,7 @@ window._v178VersaoEnviar = async function (aid) {
     _v178FecharModal();
     try { await renderDocs(true); } catch (e) {}
     if (r.pendencias_canceladas && _v178Bloco('S') && r.attachment_id &&
-        confirm('O pedido de assinatura que estava em aberto foi cancelado (o arquivo mudou).\n\nPedir de novo agora, para a versão nova?')) {
+        (await CONFIRMA_V1.pergunta({ titulo: 'Pedir a assinatura de novo?', texto: 'O pedido que estava em aberto foi cancelado (o arquivo mudou). Pedir agora, para a versão nova?', sim: 'Pedir de novo', nao: 'Agora não' }))) {
       _v178Modal('📄 ' + _docVal((_v178DocItem(r.attachment_id) || {}).File_Name || 'Documento'), '');
       _v178AssinForm(r.attachment_id);
     }
@@ -42613,7 +42604,7 @@ window._v178Copiar = function (texto) {
   catch (e) { toast('Copie manualmente.', 'error'); }
 };
 window._v178LinkCancelar = async function (aid, linkId) {
-  if (!confirm('Cancelar este link? Quem o recebeu não vai mais conseguir abrir o documento.')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Cancelar este link?', texto: 'Quem o recebeu não vai mais conseguir abrir o documento.', sim: 'Cancelar link', perigo: true }))) return;
   try {
     await _v178Post('documentoLinkCancelar', { link_id: linkId });
     toast('Link cancelado.', 'success');
@@ -42661,7 +42652,7 @@ window._v178AssinPedir = async function (aid) {
   }
 };
 window._v178AssinCancelar = async function (aid, pendId) {
-  const motivo = prompt('Cancelar o pedido no portal. Motivo (opcional):', '');
+  const motivo = await CONFIRMA_V1.campo({ titulo: 'Cancelar o pedido no portal?', texto: 'Motivo (opcional):', valor: '', sim: 'Cancelar pedido' });
   if (motivo === null) return;
   try {
     const r = await _v178Post('assinaturaPortalCancelar', { pendencia_id: pendId, motivo: motivo || 'cancelado pelo escritório' });
@@ -42693,7 +42684,7 @@ window._v178PodeAssinarToggle = async function (userId, escopo, alvoId, alvoNome
   const txt = liga
     ? email + ' passará a poder ASSINAR e APROVAR documentos de ' + alvoNome + ' no portal — inclusive ORÇAMENTOS (é quem vê o preço).\n\nConfirmar?'
     : email + ' deixa de assinar/aprovar documentos de ' + alvoNome + ' no portal.\n\nConfirmar?';
-  if (!confirm(txt)) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: liga ? 'Dar o poder de assinar e aprovar?' : 'Tirar o poder de assinar e aprovar?', texto: txt.replace(/\n+\s*Confirmar\?$/, '').replace(/\n+/g, ' '), sim: liga ? 'Dar o poder' : 'Tirar o poder', perigo: !!liga }))) return;
   try {
     await _paPost({ action: 'portalPodeAssinar', user_id: userId, escopo: escopo, alvo_id: alvoId, pode: !!liga });
     (_paLista || []).forEach(function (u) {
@@ -42823,7 +42814,7 @@ window._v178ClienteGeoSalvar = async function (id, lat, lng, fonte) {
   } catch (e) { toast('O ponto não foi gravado: ' + _v178Erro(e), 'error'); }
 };
 window._v178ClienteGeoLimpar = async function (id) {
-  if (!confirm('Remover o ponto do mapa deste cliente? O técnico poderá marcar de novo na próxima visita.')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Remover o ponto do mapa deste cliente?', texto: 'O técnico poderá marcar de novo na próxima visita.', sim: 'Remover ponto', perigo: true }))) return;
   try {
     await _v178Post('localClienteLimpar', { tipo: 'CLIENTE', entidade_id: id });
     toast('Ponto removido.', 'success');
@@ -43474,7 +43465,7 @@ async function _v178RenderFrota() {
   el.innerHTML = h;
 }
 window._v178Devolver = async function (custId, maq, cli) {
-  const data = prompt('Devolução de ' + maq + ' (estava com ' + cli + ').\n\nData da devolução (AAAA-MM-DD):', _v178Dia());
+  const data = await CONFIRMA_V1.campo({ titulo: 'Devolução de ' + maq + ' (estava com ' + cli + ')', texto: 'Data da devolução (AAAA-MM-DD):', valor: _v178Dia(), sim: 'Registrar devolução' });
   if (data === null) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data.trim())) { toast('Data no formato AAAA-MM-DD.', 'error'); return; }
   try {
@@ -43558,7 +43549,7 @@ async function _v178RenderRomaneio() {
   } catch (e) { c.innerHTML = _v178Tarja('erro', 'Não consegui ler: ' + escHtml(_v178Erro(e))); }
 }
 window._v178RomResolver = async function (confId) {
-  const obs = prompt('Marcar como resolvida. O que foi feito? (opcional)', '');
+  const obs = await CONFIRMA_V1.campo({ titulo: 'Marcar como resolvida', texto: 'O que foi feito? (opcional)', valor: '', sim: 'Resolver' });
   if (obs === null) return;
   try { await _v178Post('romaneioPendenciaResolver', { conf_id: confId, obs: obs }); toast('Pendência resolvida.', 'success'); _v178RenderRomaneio(); }
   catch (e) { toast('Não gravou: ' + _v178Erro(e), 'error'); }
@@ -43611,7 +43602,7 @@ window._v178RomSalvar = async function (aba, item) {
   catch (e) { toast('Não gravou: ' + _v178Erro(e), 'error'); }
 };
 window._v178RomExcluir = async function (aba, id, nome) {
-  if (!confirm('Tirar "' + nome + '" da lista?')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Tirar "' + nome + '" da lista?', sim: 'Tirar', perigo: true }))) return;
   try { await _v178Post('romaneioExcluir', { aba: aba, id: id }); toast('Removido.', 'success'); _v178RomCad = await _v178Post('romaneioCadastros', {}); _v178RomPintarCad(); }
   catch (e) { toast('Não removeu: ' + _v178Erro(e), 'error'); }
 };
@@ -44175,7 +44166,7 @@ function _v180InternosRender(list) {
 }
 window._v180RemoverInterno = async function (docId) {
   var d = (_v180Internos || []).filter(function (x) { return x.doc_id === docId; })[0];
-  if (!confirm('Tirar "' + (d ? d.file_name : docId) + '" da lista de documentos internos?\n\nO arquivo continua na pasta interna do Drive.')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Tirar "' + (d ? d.file_name : docId) + '" da lista de documentos internos?', texto: 'O arquivo continua na pasta interna do Drive.', sim: 'Tirar da lista', perigo: true }))) return;
   try { await _v180PostInterno({ action: 'docInternoRemover', doc_id: docId }); toast('Documento interno removido da lista.', 'success'); _v180Internos = null; }
   catch (e) { toast('Nada foi removido: ' + _v178Erro(e), 'error'); }
   if (_docsGroupBy === 'internos') renderDocsList();
@@ -69844,12 +69835,12 @@ async function _m4mSalvarMaquina(payload, noModal) {
     if (r && r.motivo === 'nao_graduado') { M4M.estadoEm = 0; throw _m4mErro('não graduado', 'sem_sql'); }
     if (r && r.motivo === 'parecidas' && !confirmar) {
       var lista = (r.parecidas || []).map(function (x) { return '• ' + [x.marca, x.modelo].filter(Boolean).join(' ') + (x.serie ? ' S/N ' + x.serie : '') + (x.tag ? ' TAG ' + x.tag : '') + ' — ' + (x.cliente || '?') + ' (' + x.motivo + ')'; }).join('\n');
-      if (jaPerguntou || confirm('O cadastro já tem máquina parecida:\n' + lista + '\n\nSe é a MESMA máquina, cancele e abra a existente. Cadastrar mesmo assim?')) { confirmar = true; continue; }
+      if (jaPerguntou || (await CONFIRMA_V1.pergunta({ titulo: 'O cadastro já tem máquina parecida', texto: String(lista).replace(/\n+/g, ' ') + ' Se é a MESMA máquina, cancele e abra a existente.', sim: 'Cadastrar mesmo assim', nao: 'Cancelar', perigo: true }))) { confirmar = true; continue; }
       throw _m4mErro('Cadastro cancelado: já existe máquina parecida (' + (r.parecidas || []).length + ').', 'parecidas');
     }
     if (r && r.motivo === 'transferir' && !dados.transferir) {
       var msgT = String(r.mensagem || 'Transferir esta máquina de cliente?').replace(/\s*\(confirme com[^)]*\)/, '');
-      if (confirm(msgT + '\n\nA máquina (com o histórico) passa a ser do novo cliente.')) { dados.transferir = true; continue; }
+      if (await CONFIRMA_V1.pergunta({ titulo: 'Transferir a máquina para o novo cliente?', texto: String(msgT).replace(/\n+/g, ' ') + ' A máquina (com o histórico) passa a ser do novo cliente.', sim: 'Transferir', perigo: true })) { dados.transferir = true; continue; }
       throw _m4mErro('Nada foi gravado: a transferência de cliente foi cancelada.', 'transferir');
     }
     break;
@@ -69857,8 +69848,7 @@ async function _m4mSalvarMaquina(payload, noModal) {
   // o banco não deixou o horímetro voltar: a pessoa decide se foi TROCA/zeramento do horímetro ou correção de digitação
   if (r && r.ok && dados.hor_total !== undefined && !dados.forcar_horimetro && (r.avisos || []).some(function (a) { return /horímetro/.test(a) && /menor que o gravado/.test(a); })) {
     var hv = (r.maquina && r.maquina.hor_total != null) ? r.maquina.hor_total : '?';
-    if (confirm('O horímetro digitado (' + dados.hor_total + ' h) é MENOR que o gravado (' + hv + ' h), e o sistema não deixa o horímetro voltar sozinho.\n\n' +
-                'Foi CORREÇÃO de digitação ou o horímetro da máquina foi TROCADO/zerado? Gravar ' + dados.hor_total + ' h mesmo assim?')) {
+    if (await CONFIRMA_V1.pergunta({ titulo: 'Gravar ' + dados.hor_total + ' h mesmo sendo menor que o gravado (' + hv + ' h)?', texto: 'O sistema não deixa o horímetro voltar sozinho. Foi CORREÇÃO de digitação ou o horímetro da máquina foi TROCADO/zerado?', sim: 'Gravar ' + dados.hor_total + ' h', nao: 'Voltar', perigo: true })) {
       var r2 = await _m4mEnvio('pc_maquina_salvar', { p_dados: Object.assign({}, dados, { id: r.id, forcar_horimetro: true }), p_confirmar: true });
       if (r2 && r2.ok) { r2.avisos = (r2.avisos || []).filter(function (a) { return !/horímetro/.test(a); }); r = r2; }
     }
