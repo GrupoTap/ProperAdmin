@@ -6182,6 +6182,8 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   serie ou CNPJ repetidos, maquina parecida, transferencia de cliente, horimetro menor, documentos do cliente (cancelar link,
   poder de assinar, ponto do mapa, devolucao, romaneio, documentos internos) viram balao preso ao botao com o botao que diz o
   que faz; o motivo e a data abrem num campo no balao. Chave de volta: a mesma da Administracao (localStorage pcm_v454 = off).
+  Ajuste (ProperCare-backlog#753 B1-B4): o salvar maquina agora espera o balao "Serie ja cadastrada"; os embrulhos dele (Oportunidade
+  V265, volta ao cliente V258, pasta do Drive V296 e a foto do modal M4M) passam a esperar o fim do salvar em vez de ler na hora.
   PCM V455 — 17/12/2026 — REQUISICOES: TIRAR DA COMPRA O QUE NAO VAI MAIS SER COMPRADO (ProperCare-backlog#630 parte 1; D1 de 17/12).
   Compras > Requisicoes > A comprar: em cada linha "Tirar" e no grupo "Tirar da compra (n)" para as marcadas; o motivo numa lista na
   propria linha (ja comprado por fora, nao precisa mais, usou do estoque, outro com o texto) e uma observacao opcional. O item sai da
@@ -69946,9 +69948,12 @@ var M4M_PONTE = { saveMachine: 1, deleteMachine: 1, updateMachineParts: 1 };
     var o = window[nome]; if (typeof o !== 'function') { console.warn('[M4M] sem ' + nome + ' — a foto fica de fora'); return; }
     window[nome] = function () {
       try { if (antes) antes.apply(this, arguments); } catch (e) { console.warn('[M4M] foto', e); }
-      var r;
+      var r, self = this, args = arguments;
+      var fim = function () { try { if (depois) depois.apply(self, args); } catch (e) { console.warn('[M4M] foto', e); } };
       try { r = o.apply(this, arguments); }
-      finally { try { if (depois) depois.apply(this, arguments); } catch (e) { console.warn('[M4M] foto', e); } }
+      catch (e) { fim(); throw e; }
+      // ProperCare-backlog#753 B4: o saveMachine para no balão "Série já cadastrada" (CONFIRMA_V1): a foto vale até ele terminar
+      if (r && typeof r.then === 'function') r.then(fim, fim); else fim();
       return r;
     };
   };
@@ -83433,8 +83438,11 @@ function _v257Pintar() { try { _v257PintarPainel(); } catch (e) {} try { _v257Pi
       if (v && Date.now() - v.em < 30 * 60000) { v.serie = T((document.getElementById('mcSerial') || {}).value); v.clienteNome = T((document.getElementById('mcClient') || {}).value); }
       else V258.clienteVolta = null;
       var r = o.apply(this, arguments);
-      var aberto = document.getElementById('modalMachine');
-      if (V258.clienteVolta && aberto && aberto.classList.contains('open')) V258.clienteVolta.serie = '';   // não gravou (validação): segue esperando
+      var fim = function () {
+        var aberto = document.getElementById('modalMachine');
+        if (V258.clienteVolta && aberto && aberto.classList.contains('open')) V258.clienteVolta.serie = '';   // não gravou (validação): segue esperando
+      };
+      if (r && typeof r.then === 'function') r.then(fim, fim); else fim();   // ProperCare-backlog#753 B2: o salvar pode esperar o balão
       return r;
     };
     f.__v258 = true; window.saveMachine = f;
@@ -85064,7 +85072,8 @@ function _v262Embrulhar() {
     var f = function () {
       var C = V265.cad, ser = C ? T((document.getElementById('mcSerial') || {}).value) : '';
       var r = o.apply(this, arguments);
-      try { var ov = document.getElementById('modalMachine'); if (C && V265.cad === C && ser && !(ov && ov.classList.contains('open'))) C.serieGravada = ser; } catch (e) {}
+      var fim = function () { try { var ov = document.getElementById('modalMachine'); if (C && V265.cad === C && ser && !(ov && ov.classList.contains('open'))) C.serieGravada = ser; } catch (e) {} };
+      if (r && typeof r.then === 'function') r.then(fim, fim); else fim();   // ProperCare-backlog#753 B1: o salvar pode esperar o balão
       return r;
     };
     f.__v265 = true; try { Object.keys(o).forEach(function (k) { f[k] = o[k]; }); } catch (e) {}
@@ -95995,9 +96004,13 @@ var V295 = window.V295 = { versao: 'PCM_V295', of: { rol: {}, escritas: 0, h: 0,
         };
         window.syncToGS = meuS;
       }
+      var solta = function () { if (meuS && window.syncToGS === meuS) window.syncToGS = s0; };
       try { r = oS.apply(this, arguments); }
-      finally { if (meuS && window.syncToGS === meuS) window.syncToGS = s0; }
-      try {
+      catch (e) { solta(); throw e; }
+      // ProperCare-backlog#753 B3: o saveMachine pode parar no balão "Série já cadastrada": o envio sai depois, pelo meuS ainda no lugar
+      if (r && typeof r.then === 'function') r.then(function () { solta(); fimS(); }, function () { solta(); fimS(); }); else { solta(); fimS(); }
+      return r;
+      function fimS() { try {
         var mudou = false;
         antesCli.forEach(function (x) { if (T(x.o.drive_url) !== T(x.d)) { x.o.drive_url = x.d; mudou = true; } });
         (db.clients || []).forEach(function (c) {
@@ -96005,8 +96018,7 @@ var V295 = window.V295 = { versao: 'PCM_V295', of: { rol: {}, escritas: 0, h: 0,
         });
         if (mudou) { gravarDb(); LOG('a pasta do cliente não muda pelo salvar da máquina'); }
         if (capt) { depoisDeSalvar(capt, ab, editId); V.abertura = null; } else LOG('salvar máquina: o envio da máquina não saiu (validação ou nada mudou)');
-      } catch (e) { console.warn('[V296] salvar máquina', e); }
-      return r;
+      } catch (e) { console.warn('[V296] salvar máquina', e); } }
     };
     fS.__v296 = true; try { Object.keys(oS).forEach(function (k) { if (!(k in fS)) fS[k] = oS[k]; }); } catch (e) {}
     window.saveMachine = fS;
