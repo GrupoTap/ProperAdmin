@@ -6255,6 +6255,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   e duracao. A gravacao e a de hoje (o formulario completo escondido); antes de gravar ele espera a lista da frota e confere que
   toda maquina marcada na gaveta vai no pedido (senao nada e gravado e a gaveta diz por que). Sem SQL e sem GAS.
   Chave de volta: localStorage pcm_v465 = off.
+  PCM VNOVO753 — 20/12/2026 — "SALVAR MESMO ASSIM" SO VALE PARA O DOCUMENTO QUE ACHOU OS PARECIDOS (ProperCare-backlog#753 A1-A2).
+  Sem SQL, sem GAS. Na faixa do CNPJ/CPF que falta (Projeto por horas, V466, e Proposta > Emitir, V261): trocar o documento depois de
+  aparecerem clientes parecidos tira o "Salvar mesmo assim"; o Salvar confere os parecidos do documento novo.
   PCM V466 — 20/12/2026 — O REQUISITO NO TOPO, RESOLVIDO ALI: PROJETO POR HORAS (ProperCare-backlog#682 parte 2d; decisoes
   #674-D8/D9). Proposta do projeto e aditivo de horas: cliente sem CNPJ/CPF mostra no topo da aba Proposta o campo que grava no
   cadastro (a mesma gravacao da faixa do V261) e o Emitir diz o que falta. Aba OS e faturamento do projeto sem a proposta aceita:
@@ -83822,7 +83825,9 @@ var V260 = { orig: {}, abertas: {}, ultFiltro: '', escritas: 0 };
         if (ev.key === 'Enter' && ev.target && ev.target.id === 'v261DocIn') { ev.preventDefault(); docSalvar(false); }
         if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); docFechar(); }
       });
-      el.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'v261DocIn' && V261.doc) V261.doc.valor = ev.target.value; });
+      el.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'v261DocIn' && V261.doc) { V261.doc.valor = ev.target.value;
+        // PCM VNOVO753 (ProperCare-backlog#753 A2): os parecidos eram do documento de antes — trocou o documento, o "Salvar mesmo assim" sai
+        if (V261.doc.par) { V261.doc.par = null; Array.prototype.forEach.call(el.querySelectorAll('[data-v261="docMesmo"], .v261-msg.am'), function (x) { x.remove(); }); } } });
     }
     return el;
   }
@@ -83867,6 +83872,7 @@ var V260 = { orig: {}, abertas: {}, ultFiltro: '', escritas: 0 };
   }
   async function docSalvar(confirmar) {
     var D = V261.doc; if (!D || D.enviando) return;
+    if (confirmar && !(D.par && D.par.length)) confirmar = false;   // PCM VNOVO753 (#753 A2): sem parecidos à vista (o documento mudou), confere de novo
     var inp = document.getElementById('v261DocIn'); if (inp) D.valor = inp.value;
     var d = dig(D.valor);
     if (!(d.length === 11 || d.length === 14) || !docOk(d)) { D.msg = { tipo: 'vm', txt: d.length === 11 ? 'CPF inválido (o dígito verificador não confere).' : d.length === 14 ? 'CNPJ inválido (o dígito verificador não confere).' : 'Digite o CNPJ (14 dígitos) ou o CPF (11 dígitos).' }; docPintar(); return; }
@@ -142071,6 +142077,7 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
   async function salvarDoc(confirmar) {
     var M = cardAberto(), o = M && M.d.card, D = o && proj(o) ? dados(o.id) : null; if (!faltaDoc(D)) return;
     var card = o.id, cli = S(D.cliente.id), d = Dd(cli); if (d.enviando) return;
+    if (confirmar && !(d.par && d.par.length)) confirmar = false;   // PCM VNOVO753 (#753 A1): sem parecidos à vista (o documento mudou), confere de novo
     var inp = document.getElementById('vn682hDoc'); if (inp) d.valor = inp.value;
     var n = dig(d.valor);
     if (!(n.length === 11 || n.length === 14) || !docOk(n)) {
@@ -142256,7 +142263,8 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
   });
   document.addEventListener('input', function (ev) {
     var t = ev.target; if (!t || off()) return;
-    if (t.id === 'vn682hDoc') { var M = cardAberto(), o = M && M.d.card, D = o && dados(o.id); if (D && D.cliente) { var d = Dd(S(D.cliente.id)); d.valor = t.value; } return; }
+    if (t.id === 'vn682hDoc') { var M = cardAberto(), o = M && M.d.card, D = o && dados(o.id); if (D && D.cliente) { var d = Dd(S(D.cliente.id)); d.valor = t.value;
+      if (d.par) { d.par = null; decorarProposta(); } } return; }   // PCM VNOVO753 (#753 A1): os parecidos eram do documento de antes; a faixa se repinta sem o botão
     var f = t.getAttribute && t.getAttribute('data-vn682hf'); if (!f) return;
     var cx = t.closest('[data-vn682h="aceite"]'), card = cx && cx.getAttribute('data-card'), F = card && X.ac[card]; if (!F) return;
     F[f] = t.value; if (f === 'quando') F.quandoMexido = true;
