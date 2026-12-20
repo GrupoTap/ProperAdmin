@@ -6255,6 +6255,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   e duracao. A gravacao e a de hoje (o formulario completo escondido); antes de gravar ele espera a lista da frota e confere que
   toda maquina marcada na gaveta vai no pedido (senao nada e gravado e a gaveta diz por que). Sem SQL e sem GAS.
   Chave de volta: localStorage pcm_v465 = off.
+  PCM VNOVO677e — 20/12/2026 — ESCOLHER OU CRIAR, PARTE 5 (ProperCare-backlog#677): Parque > maquina > Transferir dono, o Novo
+  dono acha enquanto digita (nome, cidade, CNPJ), mostra o parecido e, sem achar, + Cadastrar cliente aqui abre o cadastro curto
+  na propria caixa (nome + CNPJ/CPF opcional com a Receita, o mesmo da Nova demanda); cadastrou, volta ja escolhido e a previa
+  da transferencia e conferida, sem sair da tela (antes abria o formulario completo de cliente). Sem SQL e sem GAS.
+  Chave de volta: localStorage pcm_vNOVO677e = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V465)</title>
 <meta name="app-build" content="PCM_V465" data-date="2026-12-20">
@@ -141932,6 +141937,129 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
 })();
 </script>
 <!-- ████ FIM PCM V465 ████ -->
+<!-- ████ INICIO PCM VNOVO677e · ESCOLHER OU CRIAR, PARTE 5: O NOVO DONO DO TRANSFERIR DONO COM CADASTRO CURTO NO LUGAR (ProperCare-backlog#677, parte 5) ████ -->
+<style id="v677eCssLigado">
+/* com o bloco ligado, a busca e a lista antigas do "Novo dono" ficam no DOM (o Transferir lê o <select>) e somem da vista;
+   a chave off desliga ESTA folha (lição da #676) */
+.v677e-on > :not(h5):not(.v677e-box){display:none !important}
+</style>
+<script id="v677eJs">
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO677e · ProperCare-backlog#677 parte 5 — escolher ou criar (o motor ESCOLHA_V1, que já está no PCM) no
+   Parque › máquina › 🔁 Transferir dono, caixa "Novo dono":
+   · Antes: busca + lista + "＋ Cadastrar cliente novo aqui", que ESCONDIA a transferência e abria o formulário completo de cliente.
+   · Agora: o campo acha enquanto digita (nome, cidade, CNPJ), mostra o parecido e, sem achar, "＋ Cadastrar cliente «texto» aqui"
+     abre o cadastro curto NA CAIXA (nome + CNPJ/CPF opcional com a Receita — o mesmo da Nova demanda, V448, rpc crm_cliente_criar
+     com os parecidos do banco). Cadastrou ⇒ volta JÁ escolhido e a prévia da transferência é conferida, sem sair da tela.
+   · A busca e a lista antigas ficam no DOM, escondidas por uma folha própria: o componente marca a opção no <select id="v236TCli">
+     e dispara o change — a prévia (pc_parque_transferir_previa), a trava "o marcado é o destino" e o Transferir são os de sempre.
+     O V236 repinta a caixa a cada prévia: um vigia (MutationObserver) remonta o componente com o que está marcado.
+   Sem SQL, sem GAS. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_vNOVO677e = off (volta a lista antiga).
+   ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  if (G.X677E) return;
+  var CHAVE = 'pcm_vNOVO677e';
+  var X = G.X677E = { versao: 'PCM VNOVO677e', chave: CHAVE, c: null, ult: null, montagens: 0, cadastrados: 0 };
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function S(v) { return String(v === undefined || v === null ? '' : v); }
+  function T(v) { return S(v).trim(); }
+  function norm(s) { return S(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function nota(e, onde) { try { console.warn('[PCM VNOVO677e] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function folha(ligada) { try { var st = document.getElementById('v677eCssLigado'); if (st) st.disabled = !ligada; } catch (e) {} }
+
+  // a caixa "Novo dono" que o V236 pintou (a que tem a lista)
+  function caixa() { var sel = document.getElementById('v236TCli'); return sel ? (sel.closest('.v236-caixa') || sel.parentNode) : null; }
+  function chaveMaq() { var n = document.querySelector('#v236PCorpo .v236-nm'); return n ? T(n.textContent) : ''; }
+  function donoHoje() {
+    var c = document.getElementById('v236PCorpo'); if (!c) return '';
+    var d = Array.prototype.find.call(c.querySelectorAll('.v236-caixa div'), function (x) { return /^Dono hoje:/.test(T(x.textContent)); });
+    var b = d && d.querySelector('b'); return b ? norm(b.textContent) : '';
+  }
+  // os clientes: a lista do banco do V236 (pc_parque_clientes) e, sem ela, o cadastro deste computador; mais o que a lista mostra
+  function itens() {
+    var por = {}, out = [], dono = donoHoje();
+    function por1(id, nome, sub, busca) {
+      id = T(id); nome = T(nome); if (!id || !nome || por[id]) return;
+      if (dono && norm(nome) === dono) return;                       // o dono de hoje não é destino
+      por[id] = 1; out.push({ id: id, nome: nome, sub: sub || '', busca: busca || sub || '' });
+    }
+    try {
+      var base = (G.V236 && Array.isArray(G.V236.cli) && G.V236.cli.length) ? G.V236.cli : ((typeof db === 'object' && db && db.clients) || []);
+      base.forEach(function (c) {
+        if (!c || S(c.ativo == null ? 'SIM' : c.ativo).toUpperCase() === 'NÃO') return;
+        var lugar = T(c.cidade) && T(c.uf) && T(c.cidade).indexOf('/') < 0 ? T(c.cidade) + '/' + T(c.uf) : T(c.cidade || c.uf);
+        por1(c.id, c.nome || c.name, lugar, [lugar, c.cnpj, c.nome_fantasia].filter(Boolean).join(' '));
+      });
+    } catch (e) { nota(e, 'clientes'); }
+    var sel = document.getElementById('v236TCli');
+    if (sel) Array.prototype.forEach.call(sel.options, function (o) {
+      var t = S(o.textContent), com = /— está com a máquina/.test(t);
+      por1(o.value, t.replace(/\s+— está com a máquina\s*$/, '').split(' · ')[0], com ? 'está com a máquina' : (t.split(' · ')[1] || ''));
+    });
+    return out;
+  }
+  // marca o escolhido no <select> do V236 (cria a opção quando a lista cortou em 300) e dispara o change de sempre
+  function marcar(v) {
+    var sel = document.getElementById('v236TCli'); if (!sel) return;
+    if (!v) { sel.value = ''; return; }                               // "trocar": nada marcado ⇒ o Transferir pede o destino (A1 do V236)
+    var id = S(v.id);
+    if (!Array.prototype.some.call(sel.options, function (o) { return o.value === id; })) {
+      var o = document.createElement('option'); o.value = id; o.textContent = S(v.nome); sel.appendChild(o);
+    }
+    sel.value = id;
+    try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { nota(e, 'change'); }
+  }
+  function criarCfg() {
+    var base = G.V448 && G.V448.criarCliente; if (!base) return null;
+    return { titulo: base.titulo, campos: base.campos, antes: base.antes, nota: base.nota,
+      salvar: async function (d, confirmar, uid) {
+        var r = await base.salvar(d, confirmar, uid);
+        if (r && r.ok && r.id) {
+          X.cadastrados++;
+          try { if (G.V236 && Array.isArray(G.V236.cli) && !G.V236.cli.some(function (c) { return S(c.id) === S(r.id); })) G.V236.cli.push({ id: S(r.id), nome: S(r.nome), cidade: '' }); } catch (e) {}
+        }
+        return r;
+      } };
+  }
+  function montar() {
+    var cx = caixa(), sel = document.getElementById('v236TCli');
+    if (!cx || !sel || cx.querySelector('.v677e-box')) return;
+    var k = chaveMaq(); if (!X.ult || X.ult.maq !== k) X.ult = { maq: k, v: null };
+    var marcado = T(sel.value) ? Array.prototype.find.call(sel.options, function (o) { return o.value === sel.value; }) : null;
+    var valor = marcado ? [{ id: marcado.value, nome: S(marcado.textContent).replace(/\s+— está com a máquina\s*$/, '').split(' · ')[0] }]
+              : (X.ult.v ? [X.ult.v] : []);
+    var box = document.createElement('div'); box.className = 'v677e-box';
+    var h5 = cx.querySelector('h5'); if (h5) h5.insertAdjacentElement('afterend', box); else cx.insertBefore(box, cx.firstChild);
+    X.c = ESCOLHA.montar(box, { id: 'v677eDono', nome: 'cliente', placeholder: 'Buscar pelo nome, cidade ou CNPJ',
+      itens: itens, valor: valor, criar: criarCfg(),
+      parecidos: function (q) { try { return (G.V448 && G.V448.parecidosCli) ? G.V448.parecidosCli(q).filter(function (it) { return norm(it.nome) !== donoHoje(); }) : []; } catch (e) { return []; } },
+      aoMudar: function (v) { X.ult.v = v[0] || null; marcar(v[0] || null); } });
+    cx.classList.add('v677e-on');
+    X.montagens++;
+    // a opção marcada sumiu da lista do V236 (corte em 300) mas a pessoa escolheu: devolve a marca sem nova prévia
+    if (!marcado && X.ult.v) {
+      var o = document.createElement('option'); o.value = S(X.ult.v.id); o.textContent = S(X.ult.v.nome); sel.appendChild(o); sel.value = o.value;
+    }
+  }
+  function vigiar() {
+    if (off() || !G.ESCOLHA) { folha(false); return; }
+    folha(true);
+    try { montar(); } catch (e) { nota(e, 'montar'); folha(false); try { var b = document.querySelector('.v677e-box'); if (b) b.remove(); } catch (e2) {} }
+  }
+  X.montar = vigiar;
+  var pend = false;
+  function agendar() { if (pend) return; pend = true; Promise.resolve().then(function () { pend = false; if (document.getElementById('v236TCli') && !document.querySelector('.v677e-box')) vigiar(); }); }
+  function ligar() {
+    try { new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true }); } catch (e) { nota(e, 'vigia'); }
+    folha(!off());
+  }
+  if (document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);
+  G.addEventListener('storage', function (ev) { if (ev.key === CHAVE) folha(!off()); });
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO677e ████ -->
 
 </body>
 </html>
