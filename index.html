@@ -142018,7 +142018,7 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
         var r = await base.salvar(d, confirmar, uid);
         if (r && r.ok && r.id) {
           X.cadastrados++;
-          try { if (G.V236 && Array.isArray(G.V236.cli) && !G.V236.cli.some(function (c) { return S(c.id) === S(r.id); })) G.V236.cli.push({ id: S(r.id), nome: S(r.nome), cidade: '' }); } catch (e) {}
+          try { if (G.V236 && Array.isArray(G.V236.cli) && G.V236.cli.length && !G.V236.cli.some(function (c) { return S(c.id) === S(r.id); })) G.V236.cli.push({ id: S(r.id), nome: S(r.nome), cidade: '' }); } catch (e) {}
         }
         return r;
       } };
@@ -142044,13 +142044,14 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
     }
   }
   function vigiar() {
-    if (off() || !G.ESCOLHA) { folha(false); return; }
+    if (off() || !G.ESCOLHA || !(G.V448 && G.V448.criarCliente) || X.falhou) { folha(false); return; }   // sem o cadastro curto, a tela antiga (auditoria 4)
     folha(true);
-    try { montar(); } catch (e) { nota(e, 'montar'); folha(false); try { var b = document.querySelector('.v677e-box'); if (b) b.remove(); } catch (e2) {} }
+    try { montar(); } catch (e) { nota(e, 'montar'); X.falhou = true; folha(false);   /* não tenta de novo: o vigia veria a caixa sair e remontaria em laço (auditoria 1) */ try { var b = document.querySelector('.v677e-box'); if (b) b.remove(); } catch (e2) {} }
   }
   X.montar = vigiar;
   var pend = false;
-  function agendar() { if (pend) return; pend = true; Promise.resolve().then(function () { pend = false; if (document.getElementById('v236TCli') && !document.querySelector('.v677e-box')) vigiar(); }); }
+  function agendar() { if (pend) return; pend = true; Promise.resolve().then(function () { pend = false; if (!document.getElementById('v236TCli')) { X.ult = null; return; }   /* painel fechado ou transferência feita: a escolha não sobrevive (auditoria 2) */
+    if (!document.querySelector('.v677e-box')) vigiar(); }); }
   function ligar() {
     try { new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true }); } catch (e) { nota(e, 'vigia'); }
     folha(!off());
