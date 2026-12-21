@@ -6336,6 +6336,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   peca ou sem subsistema da "+ Adicionar peca" / "+ Novo subsistema". Comercial: lista e busca das oportunidades sem resultado dao
   "Limpar a busca e os filtros"; Servicos da "Ver os servicos ativos" (ou "+ Cadastrar servico"); Codigos da proposta, "Limpar o
   filtro" / "Mostrar servicos e avulsas"; frota da locacao, "Limpar a busca". So texto e botao do vazio; sem SQL e sem GAS.
+  Lote 4 (Administracao, Clientes e Documentos): Configuracoes > Backup sem snapshot da "+ Criar snapshot agora" (antes o botao
+  so aparecia com a lista cheia); Clientes sem resultado da "Limpar a busca", "Ver os clientes ativos" ou "+ Cadastrar cliente";
+  Clientes > So no Omie, "Limpar a busca" / "Ver todos do Omie" / "Ler do Omie agora"; Documentos (atendimentos, sem OS e
+  comercial) sem resultado, "Limpar a busca" ou "Limpar a busca e o filtro".
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V480)</title>
 <meta name="app-build" content="PCM_V480" data-date="2026-12-21">
@@ -19948,7 +19952,7 @@ function _cliAlphaV94(L){
 function _renderSnapshotsList() {
   const snaps = listSnapshots();
   if (!snaps.length) {
-    return '<div style="font-size:12px;color:var(--text3);padding:8px 0">Nenhum snapshot disponível. Snapshots são criados automaticamente antes de importações e migrações.</div>';
+    return '<div style="font-size:12px;color:var(--text3);padding:8px 0"><b>Nenhum snapshot ainda.</b> Eles nascem sozinhos antes de importações e migrações; crie um agora para ter um ponto de volta. <div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="snapshotPreMigration(\'manual_\'+new Date().toISOString().slice(0,10));if(currentView===\'config\')renderConfigStats();toast(\'Snapshot criado\',\'success\')">+ Criar snapshot agora</button></div></div>';   // ProperCare-backlog#684 (K7): o botão só aparecia com a lista cheia
   }
   return snaps.map(s => {
     const ts = s.timestamp ? new Date(s.timestamp).toLocaleString('pt-BR') : '?';
@@ -65851,8 +65855,12 @@ function _v222TabelaHtml() {
   h += '</tbody></table>';
   if (!rows.length) {
     var b = String(V222.busca || '').trim();
-    h += '<div class="v222-vazio">' + (b ? 'Nenhum cliente com “' + _v222E(b) + '”.' : 'Nenhum cliente neste filtro.') +
-         (b.length >= 3 && _v222Pode() ? '<div style="margin-top:10px"><button class="btn btn-primary" type="button" data-v222="novo" data-nome="' + _v222E(b) + '">＋ Cadastrar “' + _v222E(b) + '” aqui mesmo</button></div>' : '') + '</div>';
+    // ProperCare-backlog#684 (K7): o vazio dá o botão que resolve (cadastrar, limpar a busca ou voltar aos ativos)
+    var cadK7 = b.length >= 3 && _v222Pode() ? '<button class="btn btn-primary" type="button" data-v222="novo" data-nome="' + _v222E(b) + '">＋ Cadastrar “' + _v222E(b) + '” aqui mesmo</button> ' : '';
+    var outroK7 = b ? '<button class="btn btn-secondary" type="button" data-v222="limparbusca">Limpar a busca</button>'
+      : (V222.filtro !== 'ativos' || V222.cidade ? '<button class="btn btn-secondary" type="button" data-v222="verativos">Ver os clientes ativos</button>'
+      : (_v222Pode() ? '<button class="btn btn-primary" type="button" data-v222="novo" data-nome="">＋ Cadastrar cliente</button>' : ''));
+    h += '<div class="v222-vazio">' + (b ? '<b>Nenhum cliente com “' + _v222E(b) + '”.</b> Confira a grafia, o CNPJ ou a cidade.' : '<b>Nenhum cliente neste filtro.</b>') + (cadK7 || outroK7 ? '<div style="margin-top:10px">' + cadK7 + outroK7 + '</div>' : '') + '</div>';
   }
   return h;
 }
@@ -66446,6 +66454,8 @@ async function _v222Acao(ev) {
   switch (a) {
     case 'antiga': try { localStorage.setItem('pcm_r4', 'antigo'); } catch (e) {} _v222Desligar(); V222.orig.renderClients(); return;
     case 'novo': _v222Novo(t.getAttribute('data-nome') || ''); return;
+    case 'limparbusca': V222.busca = ''; _v222Pintar(true); var biK7 = document.getElementById('v222Busca'); if (biK7) { biK7.value = ''; try { biK7.removeAttribute('readonly'); biK7.focus(); } catch (e) {} } return;   // ProperCare-backlog#684 (K7)
+    case 'verativos': V222.filtro = 'ativos'; V222.cidade = ''; _v222Pintar(true); return;   // ProperCare-backlog#684 (K7)
     case 'filtro': V222.filtro = t.getAttribute('data-f'); _v222Pintar(true);
       if (V222.filtro === 'pedidos') { var w = document.getElementById('solicCadastroWrap'); if (w && w.offsetParent) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       return;
@@ -69569,7 +69579,7 @@ function _crosOmieTabela() {
          '<td>' + _crosE(x.cnpj ? _crosCnpj(x.cnpj) : '—') + '</td><td>' + _crosE([x.cidade, x.uf].filter(Boolean).join('/') || '—') + '</td><td>' + (pcm || '—') + '</td></tr>';
   });
   h += '</tbody></table>';
-  if (!it.length) h += '<div class="v222-vazio">' + (qq ? 'Nenhum cliente do Omie com “' + _crosE(qq) + '” neste filtro.' : 'Nenhum cliente do Omie neste filtro.') + '</div>';
+  if (!it.length) h += '<div class="v222-vazio">' + (qq ? '<b>Nenhum cliente do Omie com “' + _crosE(qq) + '” neste filtro.</b> <button type="button" class="cros-mini" data-cros-o="limpar">Limpar a busca</button>' : O.filtro !== 'todos' ? '<b>Nenhum cliente do Omie neste filtro.</b> <button type="button" class="cros-mini" data-cros-o="filtro" data-f="todos">Ver todos do Omie</button>' : '<b>Nenhum cliente do Omie lido.</b> <button type="button" class="cros-mini" data-cros-o="ler">⟳ Ler do Omie agora</button>') + '</div>';   // ProperCare-backlog#684 (K7)
   else if (r.achados > it.length) h += '<div class="v222-rod">Mostrando ' + it.length + ' de ' + r.achados + ' — refine pela busca.</div>';
   return h;
 }
@@ -69674,6 +69684,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'chip') { O.on = !O.on; O.erro = ''; if (!O.on && V222.sel === '__omie__') _v222Fechar(); _v222Pintar(true); return; }
   if (a === 'filtro') { O.filtro = t.getAttribute('data-f'); O.r = null; O.q = null; O.erro = ''; _v222Pintar(true); return; }
   if (a === 'reler') { O.r = null; O.q = null; O.erro = ''; _v222Pintar(true); return; }
+  if (a === 'limpar') { V222.busca = ''; O.r = null; O.q = null; O.erro = ''; _v222Pintar(true); var bo = document.getElementById('v222Busca'); if (bo) bo.value = ''; return; }   // ProperCare-backlog#684 (K7)
   if (a === 'trazer') { _crosTrazer(); return; }
   if (a === 'ler') {
     _semDuploEnvio_(t, async function () {
@@ -124243,7 +124254,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       var ts = termos();
       list.innerHTML = ts.length && S.per
         ? vazio('🔎', 'Nada nos ' + perTxt + '.', 'A busca olha só o período escolhido.', '<button type="button" class="btn btn-secondary" data-v381-per="0">Procurar em todo o período</button>')
-        : (ts.length || S.pend ? vazio('🔎', 'Nada com esse filtro.', 'Mude a busca ou tire o filtro.', '')
+        : (ts.length || S.pend ? vazio('🔎', 'Nada com esse filtro.', 'Mude a busca ou tire o filtro.', '<button type="button" class="btn btn-secondary" data-v381="limpar" data-k="tudo">Limpar a busca e o filtro</button>')   // ProperCare-backlog#684 (K7)
                                : vazio('🛠', 'Nenhum atendimento nos ' + perTxt + '.', 'Os laudos e as fotos do campo e da oficina aparecem aqui.', S.per ? '<button type="button" class="btn btn-secondary" data-v381-per="0">Ver todo o período</button>' : ''));
       if (cont) cont.textContent = ''; if (mais) mais.innerHTML = '';
       return;
@@ -124291,7 +124302,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     if (tot < 0) tot = rs.length;
     var cont = document.getElementById('docsCounter'), mais = document.getElementById('v381Mais');
     if (!rs.length) {
-      list.innerHTML = ts.length ? vazio('🔎', 'Nada com essa busca.', '', '') : vazio('✅', 'Nenhum arquivo sem OS.', 'Todo atendimento do campo está ligado a uma OS.', '');
+      list.innerHTML = ts.length ? vazio('🔎', 'Nada com essa busca.', 'Confira a grafia do cliente, da máquina ou do arquivo.', '<button type="button" class="btn btn-secondary" data-v381="limpar">Limpar a busca</button>') : vazio('✅', 'Nenhum arquivo sem OS.', 'Todo atendimento do campo está ligado a uma OS.', '');
       if (window.V383) V383.faixaSemOS(list, 0, 0);   // PCM V383: o Drive pendente aparece mesmo com a fila vazia
       if (cont) cont.textContent = ''; if (mais) mais.innerHTML = '';
       return;
@@ -124390,7 +124401,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     var rs = linhasComercial(), cont = document.getElementById('docsCounter'), mais = document.getElementById('v381Mais');
     if (mais) mais.innerHTML = '';
     if (!rs.length) {
-      list.innerHTML = (termos().length || S.com !== 'tudo') ? vazio('🔎', 'Nada com esse filtro.', '', '') : vazio('📝', 'Nenhuma proposta ou pedido do cliente.', 'Propostas emitidas e pedidos de compra do cliente aparecem aqui.', '');
+      list.innerHTML = (termos().length || S.com !== 'tudo') ? vazio('🔎', 'Nada com esse filtro.', 'Mude a busca ou volte a Tudo.', '<button type="button" class="btn btn-secondary" data-v381="limpar" data-k="tudo">Limpar a busca e o filtro</button>') : vazio('📝', 'Nenhuma proposta ou pedido do cliente.', 'Propostas emitidas e pedidos de compra do cliente aparecem aqui.', '');
       if (cont) cont.textContent = '';
       return;
     }
@@ -124705,6 +124716,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       var a = b.getAttribute('data-v381'), k = b.getAttribute('data-k') || '';
       if (a === 'atualizar') { try { _docsCache = []; } catch (e) {} if (window.V382) V382.limpar(true); memo.src = null; S.quadro = null; S.quadroTentado = false; renderDocs(true); }
       else if (a === 'mais') { if (S.modo === 'semos') S.semMais += PAG; else S.mais += PAG; V381.lista(); }
+      else if (a === 'limpar') { _docsQuery = ''; if (k === 'tudo') { S.pend = ''; S.com = 'tudo'; } S.mais = PAG; S.semMais = PAG; V381.render(false); var bd = document.getElementById('v381Busca'); if (bd) { try { bd.removeAttribute('readonly'); bd.focus(); } catch (e) {} } }   // ProperCare-backlog#684 (K7)
       else if (a === 'fechar') fecharPainel(false);
       else if (a === 'ver-at') abrirPainel(k, false);
       else if (a === 'abrir-url') { var u = b.getAttribute('data-u') || ''; if (/^https:\/\//i.test(u)) _docOpen(u); }
