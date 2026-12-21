@@ -143137,7 +143137,6 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
 #acv1Menu .acv1-it.perigo { color: #B42318; }
 #acv1Menu .acv1-it.perigo:hover, #acv1Menu .acv1-it.perigo:focus-visible { background: #FEF3F2; }
 #acv1Menu .acv1-sep { height: 1px; margin: 4px 6px; background: var(--border-strong, #EAECF0); }
-#acv1Menu .acv1-vazio { padding: 8px 10px; color: var(--text3, #667085); }
 body.mob-on #acv1Menu .acv1-it { min-height: 44px; font-size: 15px; }
 body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
 </style>
@@ -143167,7 +143166,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     return ok.filter(function (a) { return !a.destrutiva; }).concat(ok.filter(function (a) { return a.destrutiva; }));
   }
   function botao(obj, id, rotulo) {
-    if (off() || !CAT[obj]) return '';
+    if (off() || !CAT[obj] || !lista(obj, id).length) return '';   /* item sem ação: sem ⋯ */
     var r = 'Mais ações' + (rotulo ? ' de ' + rotulo : '');
     return '<button type="button" class="acv1-mais" data-acv1="' + E(obj) + '" data-acv1-id="' + E(id) + '" aria-haspopup="menu" aria-expanded="false"' +
       ' aria-label="' + E(r) + '" title="' + E(r) + '" data-pw-off="1">⋯</button>';
@@ -143192,13 +143191,14 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     if (aberto && aberto.bt === bt) return fechar(true);
     fechar(false);
     if (!d || ocupado) return;
-    var x = item(obj, id), as = lista(obj, id), h = '<div class="acv1-tit">' + E((d.nome ? d.nome(x, id) : id) || id) + '</div>', sep = false;
+    var x = item(obj, id), as = lista(obj, id);
+    if (!as.length) { try { if (typeof toast === 'function') toast('A situação mudou: este item não tem ação agora. Atualize a lista.', 'error'); } catch (z) {} return; }
+    var h = '<div class="acv1-tit">' + E((d.nome ? d.nome(x, id) : id) || id) + '</div>', sep = false;
     as.forEach(function (a, n) {
       if (a.destrutiva && !sep && n > 0) { h += '<div class="acv1-sep" role="separator"></div>'; }
       if (a.destrutiva) sep = true;
       h += '<button type="button" role="menuitem" class="acv1-it' + (a.destrutiva ? ' perigo' : '') + '" data-acv1k="' + E(a.k) + '" data-pw-off="1">' + E(a.rot) + '</button>';
     });
-    if (!as.length) h += '<div class="acv1-vazio">Nenhuma ação vale agora para este item.</div>';
     menu = document.createElement('div');
     menu.id = 'acv1Menu'; menu.className = 'mob-keep'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', bt.getAttribute('aria-label') || 'Mais ações');
     menu.innerHTML = h; document.body.appendChild(menu);
@@ -143231,7 +143231,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     try { await a.fazer(x, {}, bt); return true; }
     catch (e) {
       try { console.warn('[ACOES_V1] ' + obj + '.' + k, e); } catch (z) {}
-      try { if (typeof toast === 'function') toast(typeof _erroTela === 'function' ? _erroTela(e, a.rot) : String((e && e.message) || e), 'error'); } catch (z) {}
+      try { if (typeof toast === 'function') toast(typeof _erroTela === 'function' ? _erroTela(e, a.rot) : 'Não deu certo: ' + a.rot + '. Tente de novo; se repetir, avise o administrador.', 'error'); } catch (z) {}
       return false;
     } finally { ocupado = false; if (bt) try { bt.removeAttribute('data-pcm-enviando'); } catch (z) {} }
   }
