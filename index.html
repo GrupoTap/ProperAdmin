@@ -6340,6 +6340,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   so aparecia com a lista cheia); Clientes sem resultado da "Limpar a busca", "Ver os clientes ativos" ou "+ Cadastrar cliente";
   Clientes > So no Omie, "Limpar a busca" / "Ver todos do Omie" / "Ler do Omie agora"; Documentos (atendimentos, sem OS e
   comercial) sem resultado, "Limpar a busca" ou "Limpar a busca e o filtro".
+  PCM VNOVO682 — 21/12/2026 — O REQUISITO NO TOPO, RESOLVIDO ALI: REENVIAR AO OMIE (ProperCare-backlog#682 C13; decisoes
+  #674-D8/D9). Na ficha de faturamento, o Reenviar do pedido ou da OS que deu erro no Omie abre a conferencia do 📤: o que falta
+  (condicao de pagamento, no do pedido do cliente) aparece no topo com o botao que resolve ali, o botao diz "Falta: ..." e, sem
+  pendencia, "Confirmar e reenviar ao Omie" chama o mesmo reenvio de antes. Em Gravacoes no Omie o Reenviar abre a ficha nessa
+  conferencia. O cliente segue direto. Sem SQL e sem GAS. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_vNOVO682r = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V481)</title>
 <meta name="app-build" content="PCM_V481" data-date="2026-12-21">
@@ -143924,6 +143929,203 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
 })();
 </script>
 <!-- ████ FIM PCM V479 ████ -->
+<!-- ████ INICIO PCM VNOVO682 · ↻ O REQUISITO NO TOPO, RESOLVIDO ALI: REENVIAR AO OMIE COM A CONFERÊNCIA (ProperCare-backlog#682, C13) ████ -->
+<style id="vn682rCss">
+/* PCM VNOVO682 (#682 C13) — Faturamento › ficha › 📤 Reenviar. Chave de volta: localStorage pcm_vNOVO682r = off. */
+.vn682r-cab{border-radius:8px;padding:7px 10px;margin:0 0 8px;background:#FFF4E0;border:1px solid #F3D9A6;color:#7A4A00;font-size:12.5px;line-height:1.45}
+.vn682r-cab b{color:#5A3500}
+.vn682r-falta,.vn682r-falta[disabled]{opacity:1!important;background:#fff!important;color:#B42318!important;border:1px solid #F3B8B8!important;cursor:not-allowed}
+@media (max-width:820px){.vn682r-cab{font-size:14px}}
+</style>
+<script>
+/* ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO682 — ProperCare-backlog#682 C13 (R9 da frente #674: o requisito no começo e resolvido no lugar; decisões #674-D8/D9).
+   Antes: o "Reenviar" de um pedido/OS que deu erro no Omie ia direto ao banco; o omg_reenviar recusava NO FIM ("escolha a condição de
+   pagamento da ficha…", "na NF da ficha…: corrija na ficha (📤)…") e a pessoa tinha de achar sozinha onde corrigir.
+   Agora, na ficha de faturamento › 📤:
+     1) o Reenviar de pedido/OS abre a MESMA conferência do 📤 (omg_conferir, só lê): o que falta aparece no topo, cada ❌ com o botão
+        que resolve ali (a condição de pagamento pelo balão do V317; o nº do pedido do cliente pelo do V352);
+     2) o botão diz o que falta ("Falta: escolher a condição de pagamento") e, sem ❌, vira "↻ Confirmar e reenviar ao Omie", que chama o
+        MESMO omg_reenviar de antes (a gravação que deu erro volta à fila; nada de pedido novo);
+   e em ⚙ › Gravações no Omie o Reenviar de pedido/OS fecha a lista e abre a ficha já nessa conferência.
+   O reenvio do CLIENTE segue direto (o banco não pede condição nem NF para ele). A trava do banco (omg_reenviar) não muda: sem SQL, sem GAS.
+   Fora de contexto (ficha que não aguarda faturamento, sem a conferência) o Reenviar segue o de antes.
+   Linhas pré-existentes alteradas: nenhuma (ouvintes em captura no documento, depois dos do V317/V352). Chave de volta: localStorage pcm_vNOVO682r = off.
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO682r) return;
+  var R = window.VNOVO682r = { modo: null, enviando: false, obsT: null, abrindo: null };
+  function off() { try { return localStorage.getItem('pcm_vNOVO682r') === 'off'; } catch (e) { return false; } }
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function toastx(t, k) { try { toast(t, k || 'success'); } catch (e) { /* sem toast */ } }
+  function ehFin() { try { return _v235Financeiro(); } catch (e) { return false; } }
+  function ficha() { try { var O = V235.ov; return O && O.d && O.d.ficha && !O.carregando && !O.erro ? O.d.ficha : null; } catch (e) { return null; } }
+  function est(fid) { try { return (window.V304 && V304.est && V304.est[fid]) || null; } catch (e) { return null; } }
+  function uiDe(fid) { try { return window.V304 && V304.ui ? (V304.ui[fid] || (V304.ui[fid] = {})) : null; } catch (e) { return null; } }
+  function nomeTipo(t) { return t === 'os' ? 'a OS dos serviços' : 'o pedido de venda'; }
+
+  // a chamada ao banco (o molde do V304: escrita sem resposta = "NÃO sei se gravou")
+  async function rpc(fn, args) {
+    var tok = await _v200Token(false), r;
+    try {
+      r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, { method: 'POST', signal: _pcmSinalTimeout_(true),
+        headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
+    } catch (e) { throw new Error('Sem resposta do banco — NÃO sei se o reenvio chegou. Confira em "Gravações no Omie" antes de tentar de novo.'); }
+    var txt = ''; try { txt = await r.text(); } catch (e) { /* vazio */ }
+    var j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = null; }
+    if (r.ok) return j;
+    var msg = S((j && (j.message || j.hint)) || ('HTTP ' + r.status)).replace(/^(Gravar no Omie|Faturamento):\s*/, '');
+    throw new Error('NÃO foi reenviado: ' + msg);
+  }
+
+  // a gravação que deu erro, lida do estado que o V304 já guardou (pedido/OS reais com erro; o cliente segue direto)
+  function gravacao(fid, gid) {
+    var e = est(fid), l = (e && e.d && e.d.ultimas) || [];
+    for (var i = 0; i < l.length; i++) if (S(l[i].id) === S(gid)) return l[i];
+    return null;
+  }
+  // só entra quando a conferência do V304 vai aparecer: ficha aguardando, Financeiro/admin, nada na fila
+  function podeConferir(f) {
+    var e = est(f.id), d = e && e.d;
+    return !!(d && f.estado === 'aguardando' && d.pode_enviar && ehFin() &&
+      !(d.ultimas || []).some(function (g) { return g.modo === 'real' && (g.estado === 'pendente' || g.estado === 'rodando'); }));
+  }
+  // abre a conferência do V304 pelo MESMO botão do 📤 (o V317 e o V352 reconferem por ele depois de gravar)
+  function abrirConferencia() {
+    var sec = document.getElementById('v304Sec'); if (!sec) return false;
+    var b = document.createElement('button'); b.type = 'button'; b.hidden = true; b.setAttribute('data-v304', 'enviar');
+    sec.appendChild(b); try { b.click(); } finally { b.remove(); }
+    return true;
+  }
+  function comecar(f, g) {
+    R.modo = { ov: V235.ov, fid: S(f.id), gid: Number(g.id), tipo: S(g.tipo), erro: S(g.erro) };
+    if (!abrirConferencia()) { R.modo = null; return false; }
+    agendar(); return true;
+  }
+  function vivo() {
+    var M = R.modo, f = ficha();
+    if (!M) return null;
+    if (!f || S(f.id) !== M.fid || V235.ov !== M.ov) { R.modo = null; return null; }   // a ficha fechou ou é outra
+    var u = uiDe(M.fid); if (!u || !u.conf) { if (!u || !u.enviando) R.modo = null; return null; }   // a conferência fechou (Cancelar)
+    return M;
+  }
+  // o que falta, em palavras, pelo 1º ❌ da conferência
+  function faltaTexto(its) {
+    var e = (its || []).filter(function (x) { return x && x.nivel === 'erro'; });
+    if (!e.length) return '';
+    var c = e[0].corrigir || {}, campo = S(c.campo), onde = S(c.onde);
+    if (campo === 'parcela') return 'Falta: escolher a condição de pagamento';
+    if (campo === 'pedido_cliente') return 'Falta: o nº do pedido do cliente';
+    if (onde === 'cfg') return 'Falta: ler as listas do Omie (⚙)';
+    if (onde === 'cliente') return 'Falta: corrigir o cadastro do cliente';
+    if (onde === 'linha') return 'Falta: corrigir a linha marcada com ❌';
+    return 'Falta: corrigir os itens com ❌';
+  }
+  // pinta por cima da conferência do V304: a faixa do reenvio no topo e o botão que diz o que falta
+  function ajustar() {
+    if (off()) return;
+    var M = vivo(); if (!M) return;
+    var u = uiDe(M.fid), sec = document.getElementById('v304Sec'), box = sec && sec.querySelector('.v304-conf'); if (!box) return;
+    if (!box.querySelector('.vn682r-cab')) {
+      var h5 = box.querySelector('h5');
+      var cab = '<div class="vn682r-cab" data-vn682r="cab"><b>↻ Reenviar ' + E(nomeTipo(M.tipo)) + ' que não foi gravado no Omie.</b> ' +
+        (M.erro ? 'O erro foi: “' + E(M.erro.slice(0, 220)) + '”. ' : '') +
+        'Antes de reenviar, a conferência abaixo diz o que falta; cada ❌ tem o botão que resolve aqui mesmo.' +
+        (u.conf && u.conf.d && u.conf.d.ensaio !== false ? ' <b>Atenção: o reenvio grava de verdade no Omie</b>, mesmo com a ⚙ em ensaio (como o Reenviar de antes).' : '') + '</div>';
+      if (h5) h5.insertAdjacentHTML('afterend', cab); else box.insertAdjacentHTML('afterbegin', cab);
+    }
+    var bt = box.querySelector('[data-v304="confirmar"]'); if (!bt) return;
+    var its = (u.conf && u.conf.d && u.conf.d.itens) || [], falta = faltaTexto(its), quer;
+    if (R.enviando) quer = '⏳ Reenviando…';
+    else quer = falta || '↻ Confirmar e reenviar ao Omie';
+    if (bt.textContent !== quer) bt.textContent = quer;
+    bt.setAttribute('data-vn682r', 'confirmar');
+    bt.classList.toggle('vn682r-falta', !!falta);
+    if (falta) { bt.disabled = true; bt.title = 'Corrija os itens com ❌ acima e o botão libera.'; }
+    else if (R.enviando) bt.disabled = true;
+  }
+  function agendar() { clearTimeout(R.obsT); R.obsT = setTimeout(function () { try { ajustar(); } catch (e) { console.warn('[VNOVO682r] ajustar:', e); } }, 30); }
+
+  async function reenviar(bt) {
+    var M = vivo(); if (!M || R.enviando) return;
+    var u = uiDe(M.fid), its = (u.conf && u.conf.d && u.conf.d.itens) || [];
+    if (faltaTexto(its)) { ajustar(); return; }
+    R.enviando = true; u.enviando = true; if (bt) { bt.disabled = true; bt.setAttribute('data-pcm-enviando', '1'); } ajustar();
+    var ok = false, msg = '';
+    try { await rpc('omg_reenviar', { p_id: M.gid }); ok = true; }
+    catch (e) { msg = (e && e.message) || S(e); }
+    R.enviando = false; u.enviando = false;
+    if (bt) bt.removeAttribute('data-pcm-enviando');
+    if (ok) {
+      R.modo = null; u.conf = null;
+      u.msg = { tipo: 'ok', txt: 'Reenviado: ' + nomeTipo(M.tipo) + ' voltou à fila. A Edge grava no Omie em instantes — esta tela se atualiza sozinha.' };
+      toastx('Reenviado para a fila.');
+    } else {
+      u.msg = { tipo: 'erro', txt: msg };   // a conferência continua aberta: a pessoa corrige ali e tenta de novo
+    }
+    var e2 = est(M.fid); if (e2) { e2.em = 0; e2.indo = false; }
+    try { if (ficha() && S(ficha().id) === M.fid) _v235Pintar(); } catch (e) { /* a ficha repinta */ }
+    agendar();
+  }
+
+  // ⚙ › Gravações no Omie: o Reenviar de pedido/OS abre a ficha já na conferência
+  function irParaFicha(g) {
+    var el = document.getElementById('v304Gr'); if (el) el.hidden = true;
+    try { V304.gr = null; } catch (e) { /* nada */ }
+    var alvo = R.abrindo = { fid: S(g.ficha_id), gid: Number(g.id), ate: Date.now() + 20000, desde: Date.now() };
+    var e0 = est(alvo.fid); if (e0) e0.em = 0;   // o estado guardado pode ser velho: espera a leitura nova
+    toastx('Abrindo a ficha ' + S(g.ficha_id) + ' para conferir antes de reenviar.', 'info');
+    try { _v235Abrir({ id: g.ficha_id, volta: '' }); } catch (e) { R.abrindo = null; toastx('Não consegui abrir a ficha. Abra-a no 💵 A faturar e use o Reenviar de lá.', 'error'); return; }
+    (function espera() {
+      if (R.abrindo !== alvo) return;
+      if (Date.now() > alvo.ate) { R.abrindo = null; toastx('A ficha demorou a abrir. Use o Reenviar dentro dela (📤).', 'error'); return; }
+      var f = ficha(), e = f && S(f.id) === alvo.fid ? est(f.id) : null;
+      if (!e || !e.d || e.indo || (e.em || 0) < alvo.desde || !document.getElementById('v304Sec')) { setTimeout(espera, 250); return; }
+      R.abrindo = null;
+      var gg = gravacao(f.id, alvo.gid);
+      if (gg && gg.modo === 'real' && gg.estado === 'erro' && podeConferir(f)) comecar(f, gg);
+      else toastx('Esta gravação não está mais com erro nesta ficha — veja o 📤 da ficha.', 'info');
+    })();
+  }
+
+  // ── os cliques: captura no documento (depois do V317/V352, que seguram texto digitado; antes do V304, que ouve na bolha) ──
+  document.addEventListener('click', function (ev) {
+    if (off()) return;
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-v304="reenviar"],[data-v304="confirmar"],[data-v304="confNao"]'); if (!t) return;
+    var k = t.getAttribute('data-v304');
+    if (k === 'confNao') { if (R.modo && t.closest('#v304Sec')) R.modo = null; return; }
+    if (k === 'confirmar') {
+      if (!t.closest('#v304Sec') || !vivo()) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      if (!t.disabled) reenviar(t);
+      return;
+    }
+    // Reenviar
+    if (t.closest('#v304Sec')) {
+      var f = ficha(); if (!f) return;
+      var g = gravacao(f.id, t.getAttribute('data-id'));
+      if (!g || (g.tipo !== 'pedido' && g.tipo !== 'os') || g.modo !== 'real' || g.estado !== 'erro' || !podeConferir(f)) return;   // o de antes
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      comecar(f, g);
+      return;
+    }
+    if (t.closest('#v304Gr')) {
+      var G = window.V304 && V304.gr, l = (G && G.d && G.d.gravacoes) || [], gr = null;
+      for (var i = 0; i < l.length; i++) if (S(l[i].id) === S(t.getAttribute('data-id'))) { gr = l[i]; break; }
+      if (!gr || (gr.tipo !== 'pedido' && gr.tipo !== 'os') || !gr.ficha_id || typeof _v235Abrir !== 'function') return;   // o de antes
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      irParaFicha(gr);
+    }
+  }, true);
+  try {
+    var mo = new MutationObserver(function (ms) { if (off() || !R.modo) return; for (var i = 0; i < ms.length; i++) { if (ms[i].addedNodes && ms[i].addedNodes.length) { agendar(); break; } } });
+    mo.observe(document.body, { childList: true, subtree: true });
+  } catch (e) { /* sem observador: o Reenviar ainda passa pelo banco, que recusa o que falta */ }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO682 ████ -->
 
 </body>
 </html>
