@@ -143970,10 +143970,16 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
   function voltouTipo(t) { return t === 'os' ? 'a OS dos serviços voltou' : 'o pedido de venda voltou'; }
   // o banco recusa no fim o envio cancelado pelo administrador ("envie de novo pelo 📤"): esse segue o caminho de antes
   function cancelado(g) { return /^cancelada pelo administrador/.test(S(g && g.erro)); }
+  // o cliente desta ficha deu erro no Omie (a gravação real MAIS NOVA dele): o pedido/OS reenviado voltaria ao erro na fila (omg_proximo)
+  function clienteEmErro(fid) {
+    var e = est(fid), l = (e && e.d && e.d.ultimas) || [];
+    for (var i = 0; i < l.length; i++) if (l[i].modo === 'real' && l[i].tipo === 'cliente') return l[i].estado === 'erro';
+    return false;
+  }
   function ensaio(fid) { var e = est(fid), u = uiDe(fid), c = u && u.conf && u.conf.d; return c && c.ensaio !== undefined ? c.ensaio !== false : !!(e && e.d && e.d.ensaio); }
 
   // a chamada ao banco (o molde do V304: escrita sem resposta = "NÃO sei se gravou")
-  async function rpc(fn, args) {
+  async function rpc(fn, args, ja) {
     var tok = await _v200Token(false), r;
     try {
       r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, { method: 'POST', signal: _pcmSinalTimeout_(true),
@@ -143982,6 +143988,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     var txt = ''; try { txt = await r.text(); } catch (e) { /* vazio */ }
     var j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = null; }
     if (r.ok) return j;
+    if (r.status === 401 && !ja) { try { _v200Tok = null; } catch (e) { /* nada */ } return rpc(fn, args, true); }   // o molde do V304: sessão vencida, uma nova tentativa
     var msg = S((j && (j.message || j.hint)) || ('HTTP ' + r.status)).replace(/^(Gravar no Omie|Faturamento):\s*/, '');
     throw new Error('NÃO foi reenviado: ' + msg);
   }
@@ -144024,7 +144031,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     var c = e[0].corrigir || {}, campo = S(c.campo), onde = S(c.onde);
     if (campo === 'parcela') return 'Falta: escolher a condição de pagamento';
     if (campo === 'pedido_cliente') return 'Falta: o nº do pedido do cliente';
-    if (onde === 'cfg') return 'Falta: ler as listas do Omie (⚙)';
+    if (onde === 'cfg') return S(c.id) === '' && !campo ? 'Falta: ler as listas do Omie (⚙)' : 'Falta: escolher em ⚙ › Gravar no Omie';
     if (onde === 'cliente') return 'Falta: corrigir o cadastro do cliente';
     if (onde === 'linha') return 'Falta: corrigir a linha marcada com ❌';
     return 'Falta: corrigir os itens com ❌';
@@ -144034,11 +144041,11 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     if (off()) return;
     var M = vivo(); if (!M) return;
     var u = uiDe(M.fid), sec = document.getElementById('v304Sec'), box = sec && sec.querySelector('.v304-conf'); if (!box) return;
-    if (!box.querySelector('.vn682r-cab')) {
+    if (!box.querySelector('.vn682r-cab') && u.conf && u.conf.d) {   // sem a conferência (lendo ou com erro) não há "abaixo" a prometer
       // no TOPO da caixa (antes do título): o V310 relê a linha logo depois do título para falar de pedido e de OS
       var cab = '<div class="vn682r-cab" data-vn682r="cab"><b>↻ Reenviar ' + E(nomeTipo(M.tipo)) + ' que não foi ' + gravadoTipo(M.tipo) + ' no Omie.</b> ' +
         (M.erro ? 'O erro foi: “' + E(M.erro.slice(0, 220)) + '”. ' : '') +
-        (/cliente não foi gravado/i.test(M.erro) ? '<b>Reenvie primeiro o cliente</b> (a caixa do cliente, abaixo): sem ele este reenvio volta ao erro. ' : '') +
+        (/cliente não foi gravado/i.test(M.erro) || clienteEmErro(M.fid) ? '<b>Reenvie primeiro o cliente</b> (a caixa do cliente, abaixo): sem ele este reenvio volta ao erro. ' : '') +
         'Antes de reenviar, a conferência abaixo diz o que falta; cada ❌ tem o botão que resolve aqui mesmo.' + '</div>';
       box.insertAdjacentHTML('afterbegin', cab);
     }
@@ -144046,6 +144053,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     var its = (u.conf && u.conf.d && u.conf.d.itens) || [], falta = faltaTexto(its), quer;
     // com a ⚙ em ensaio a fila do Omie não anda (omg_proximo): o reenvio ficaria parado e travaria a ficha
     if (!falta && u.conf && u.conf.d && ensaio(M.fid)) falta = 'Falta: desligar o ensaio (⚙ › Gravar no Omie)';
+    if (!falta && u.conf && u.conf.d && clienteEmErro(M.fid)) falta = 'Falta: reenviar primeiro o cliente (a caixa vermelha do cliente)';
     if (R.enviando) quer = '⏳ Reenviando…';
     else quer = falta || '↻ Confirmar e reenviar ao Omie';
     if (bt.textContent !== quer) bt.textContent = quer;
@@ -144059,7 +144067,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
   async function reenviar(bt) {
     var M = vivo(); if (!M || R.enviando) return;
     var u = uiDe(M.fid), its = (u.conf && u.conf.d && u.conf.d.itens) || [];
-    if (faltaTexto(its) || ensaio(M.fid)) { ajustar(); return; }
+    if (faltaTexto(its) || ensaio(M.fid) || clienteEmErro(M.fid)) { ajustar(); return; }
     R.enviando = true; u.enviando = true; if (bt) { bt.disabled = true; bt.setAttribute('data-pcm-enviando', '1'); } ajustar();
     var ok = false, msg = '';
     try { await rpc('omg_reenviar', { p_id: M.gid }); ok = true; }
@@ -144125,7 +144133,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
       if (!g || (g.tipo !== 'pedido' && g.tipo !== 'os') || g.modo !== 'real' || g.estado !== 'erro' || !podeConferir(f)) return;   // o de antes
       if (cancelado(g)) return;   // o banco manda enviar de novo pelo 📤: o de antes diz isso
       ev.preventDefault(); ev.stopImmediatePropagation();
-      if (R.enviando) return;   // um reenvio está esperando o banco
+      if (R.enviando) { toastx('Aguarde: um reenvio está esperando a resposta do banco.', 'info'); return; }
       comecar(f, g);
       return;
     }
