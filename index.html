@@ -6345,6 +6345,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   (vazia), Diferenca (formula Contado - Saldo Omie) e Acao sugerida (vazia), com a hora da leitura no topo. Nome
   negativos_AAAA-MM-DD_HHMM.xlsx. Nao e a planilha de importacao do Omie (o ajuste fica na contagem). Sem SQL e sem GAS.
   Nenhuma linha antiga muda. Chave de volta: localStorage pcm_v482 = off.
+  PCM VNOVO774 — 21/12/2026 — OS SEM PORTA PARA O FORMULARIO ANTIGO (ProperCare-backlog#774, parte 4 da #676; decisao #98-R1).
+  Saem o "Mais opcoes (formulario completo)" da Nova OS, o "Abrir no formulario completo" do Editar e o link "Tela antiga" de
+  Ordens de servico; quem estava na tela antiga volta a nova ao abrir o PCM. O formulario antigo segue so como o motor escondido
+  do Editar (a gravacao nao muda). Sem SQL e sem GAS. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_vNOVO774 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V482)</title>
 <meta name="app-build" content="PCM_V482" data-date="2026-12-21">
@@ -144066,6 +144070,95 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
 })();
 </script>
 <!-- ████ FIM PCM V482 ████ -->
+<!-- ████ INICIO PCM VNOVO774 · 🚪 OS SEM PORTA PARA O FORMULÁRIO ANTIGO (ProperCare-backlog#774, parte 4 da #676) ████ -->
+<style id="v774Css">
+/* PCM VNOVO774 — com o bloco ligado (html.v774-on), somem o "Mais opções (formulário completo)" da Nova OS, o "Abrir no formulário
+   completo" do Editar e o link "Tela antiga" de Ordens de serviço. Chave de volta: localStorage pcm_vNOVO774 = off. */
+html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{display:none!important}
+</style>
+<script id="v774Js">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO774 · ProperCare-backlog#774 (parte 4 da #676; decisão #98-R1 de 20/11: com a paridade provada saem os links
+   "Tela antiga") — 1ª parte: a OS fica sem porta VISÍVEL para o formulário antigo no computador e no celular.
+   · Nova OS (gaveta): sai o "Mais opções (formulário completo)". Tudo o que ele levava já está na gaveta (V446: horário,
+     duração, máquina da Proper e quem paga; ＋ Subsistema avulso).
+   · Editar OS (gaveta, V458/V465): sai o "Abrir no formulário completo". O formulário antigo segue só como o MOTOR escondido
+     do Editar (lê a OS e o saveOSModal grava, regra do M5, #216): nenhuma gravação muda.
+   · Ordens de serviço: sai o link "Tela antiga"; quem tinha ficado na tela antiga (localStorage pcm_os = antigo) volta à
+     tela nova ao abrir o PCM, com um aviso.
+   · Um clique que chegue a esses botões por outro caminho (atalho, extensão, cache) não abre nada: o aviso diz onde está.
+   Só vale com as partes 1 e 2 ligadas (V446 e V458): com a chave de uma delas off, o formulário completo volta a aparecer.
+   Chamadas: nenhuma. Sem SQL e sem GAS. Linha pré-existente alterada: nenhuma (CSS, um ouvinte de clique em captura na janela e o botão do formulário completo desligado).
+   Chave de volta: localStorage pcm_vNOVO774 = off (tudo como antes, inclusive a Tela antiga).
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X774) return;
+  var X = window.X774 = { versao: 'PCM VNOVO774', n: { barrou: 0, voltou: 0 } };
+  var CHAVE = 'pcm_vNOVO774';
+  function ls(k, v) {
+    try { if (arguments.length < 2) return localStorage.getItem(k); if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; }
+  }
+  function off() { return ls(CHAVE) === 'off'; }
+  // as partes 1 e 2 da #676 (a gaveta da Nova OS e o Editar na gaveta) têm de estar ligadas: sem elas, o formulário é a porta
+  function partes() {
+    var a = window.X676, b = window.X676B;
+    try { return !!(a && b && !(a.off && a.off()) && !(b.off && b.off())); } catch (e) { return false; }
+  }
+  function on() { return !off() && partes(); }
+  X.off = off; X.on = on; X.chave = CHAVE;
+  function aviso(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function nota(e, onde) { try { console.warn('[PCM VNOVO774] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function marcar() { try { document.documentElement.classList.toggle('v774-on', on()); } catch (e) {} }
+  X.marcar = marcar;
+
+  // ═══ 1 · QUEM FICOU NA TELA ANTIGA DE OS VOLTA À NOVA ═════════════════════════════════════════════════════════
+  function tirarTelaAntiga() {
+    if (!on() || ls('pcm_os') !== 'antigo') return;
+    ls('pcm_os', null); X.n.voltou++;
+    try { if (typeof currentView === 'string' && currentView === 'os' && typeof showView === 'function') showView('os'); } catch (e) { nota(e, 'reabrir Ordens de serviço'); }
+    aviso('A tela antiga de Ordens de serviço saiu: você está na tela nova (Nova OS e Editar abrem na gaveta).', '');
+  }
+  X.tirarTelaAntiga = tirarTelaAntiga;
+
+  // ═══ 2 · NENHUM CLIQUE CHEGA AO FORMULÁRIO ANTIGO NEM À TELA ANTIGA ═════════════════════════════════════════════
+  window.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('#r2aPainel [data-r2a="completo"], [data-r2a="antiga"]') : null;
+    if (!t || !on()) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); X.n.barrou++;
+    aviso(t.getAttribute('data-r2a') === 'antiga' ? 'A tela antiga de Ordens de serviço saiu: tudo está nesta tela.'
+                                                     : 'O formulário completo saiu: tudo o que ele tinha está aqui na gaveta (veja "Mais detalhes").', '');
+  }, true);
+
+  // o Editar (V458) ouve o clique em captura na janela ANTES deste bloco: o botão fica desligado (disabled não dispara clique)
+  var ALVO = '#r2aPainel [data-r2a="completo"]';
+  function desligar() {
+    var liga = on();
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll(ALVO), function (b) {
+        if (!liga) { if (b.getAttribute('data-v774')) { b.removeAttribute('data-v774'); b.disabled = false; b.removeAttribute('aria-hidden'); b.removeAttribute('tabindex'); } return; }
+        if (!b.disabled) b.disabled = true;
+        if (!b.getAttribute('data-v774')) { b.setAttribute('data-v774', '1'); b.setAttribute('aria-hidden', 'true'); b.tabIndex = -1; }
+      });
+    } catch (e) { nota(e, 'desligar o formulário completo'); }
+  }
+  X.desligar = desligar;
+  function vigiar() {
+    var p = document.getElementById('r2aPainel'); if (!p || p.__v774 || typeof MutationObserver !== 'function') return !!(p && p.__v774);
+    p.__v774 = true;
+    new MutationObserver(desligar).observe(p, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    desligar(); return true;
+  }
+  if (!vigiar()) document.addEventListener('click', function () { setTimeout(vigiar, 0); }, true);
+
+  // a chave muda em outra aba: a marca acompanha
+  window.addEventListener('storage', function (ev) { if (ev.key === CHAVE || ev.key === 'pcm_os') { marcar(); desligar(); tirarTelaAntiga(); } });
+  function ligar() { marcar(); tirarTelaAntiga(); vigiar(); desligar(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar); else ligar();
+  setTimeout(ligar, 1500);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO774 ████ -->
 
 </body>
 </html>
