@@ -6303,8 +6303,8 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   No V236 so 2 linhas acrescentadas. Chave de volta: localStorage pcm_v474f = off.
   PCM VNOVO679 — 21/12/2026 — ACAO NO OBJETO: O MENU ⋯ NA LINHA, COMECANDO POR COMPRAS > PEDIDOS DE COMPRA (ProperCare-backlog#679;
   R4 da #674). Motor novo ACOES_V1 (o menu ⋯: as acoes do item naquele estado, destrutivas no fim em vermelho, teclado e toque).
-  Pedidos de compra: cada linha ganha o ⋯ com Marcar como enviado/recebido, Baixar o PDF, Copiar o texto, Guardar o PDF nos internos,
-  Abrir as pecas da oportunidade, Voltar a rascunho, Desfazer o recebimento e Cancelar o pedido; cada item aperta o MESMO botao do
+  Pedidos de compra: cada linha ganha o ⋯ com Marcar como enviado, Baixar o PDF, Copiar o texto, Guardar o PDF nos internos, Abrir
+  as pecas da oportunidade, Voltar a rascunho e Cancelar o pedido (receber segue no Recebimento); cada item aperta o MESMO botao do
   pedido aberto (o Cancelar abre o balao do motivo do V455 na linha). O Cancelar solto da linha vai para o ⋯; a caixa de marcar e o
   Cancelar os marcados ficam. Sem SQL e sem GAS. Nenhuma linha antiga muda. Chave de volta: localStorage pcm_vNOVO679 = off.
 -->
@@ -143150,7 +143150,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
    · ACOES_V1.lista(objeto, id) → as ações que valem agora (a mesma lista do menu, para o painel e o Ctrl K); ACOES_V1.fazer(objeto, id, k, botão).
    · A ordem é a do catálogo; destrutivas no fim, em vermelho, depois de um traço. A destrutiva com `pergunta` passa pelo CONFIRMA_V1 junto
      do ⋯ (sem ele, não faz); a com balão próprio (motivo) ou reversível (Desfazer) vai direto ao `fazer`.
-   · Teclado: Enter/Espaço/↓ abrem; ↑ ↓ Home End andam; Esc fecha e volta ao ⋯; Tab fecha. Clique fora, rolagem e a linha que sumiu fecham.
+   · Teclado: Enter/Espaço/↓ abrem; ↑ ↓ Home End andam; Esc, Tab e a escolha fecham e voltam ao ⋯. Clique fora, a rolagem que leva o ⋯ e o item que sumiu fecham.
    · Um `fazer` por vez (o ⋯ fica ocupado até ele acabar). Erro do `fazer` vira toast pelo tratador da tela (_erroTela), nunca alert.
    Desligar no aparelho: localStorage acoes_v1 = off (o ⋯ some; as ações seguem onde já estavam). */
 (function () {
@@ -143218,7 +143218,8 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
   }
   async function fazer(obj, id, k, bt) {
     var d = CAT[obj], a = lista(obj, id).filter(function (z) { return z.k === k; })[0], x = item(obj, id);
-    if (!d || !a || !x || ocupado) return false;
+    if (!d || !x || ocupado) return false;
+    if (!a) { try { if (typeof toast === 'function') toast('Esta ação não vale mais para este item: a situação dele mudou.', 'error'); } catch (z) {} return false; }
     if (a.destrutiva && !a.reversivel && a.pergunta) {
       if (!window.CONFIRMA_V1) return false;
       var p = a.pergunta, sim = await CONFIRMA_V1.pergunta({ titulo: typeof p.titulo === 'function' ? p.titulo(x) : p.titulo, texto: typeof p.texto === 'function' ? p.texto(x) : p.texto,
@@ -143239,7 +143240,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     var bt = t.closest('.acv1-mais[data-acv1]');
     if (bt) { ev.preventDefault(); ev.stopPropagation(); if (!bt.hasAttribute('data-pcm-enviando')) abrir(bt, ev.detail === 0); return; }
     var it = t.closest('#acv1Menu .acv1-it');
-    if (it && aberto) { ev.preventDefault(); ev.stopPropagation(); var A = aberto; fechar(false); fazer(A.obj, A.id, it.getAttribute('data-acv1k'), A.bt.isConnected ? A.bt : novoBt(A)); return; }
+    if (it && aberto) { ev.preventDefault(); ev.stopPropagation(); var A = aberto; fechar(true); fazer(A.obj, A.id, it.getAttribute('data-acv1k'), A.bt.isConnected ? A.bt : novoBt(A)); return; }
     if (menu && !t.closest('#acv1Menu')) fechar(false);
   }, true);
   document.addEventListener('keydown', function (ev) {
@@ -143250,13 +143251,16 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     }
     var its = itens(), n = its.indexOf(document.activeElement);
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); return fechar(true); }
-    if (ev.key === 'Tab') return fechar(false);
+    if (ev.key === 'Tab') return fechar(true);   /* o foco volta ao ⋯ e o Tab segue dali */
     if (ev.key === 'ArrowDown') { ev.preventDefault(); return focar(n < 0 ? 0 : n + 1); }
     if (ev.key === 'ArrowUp') { ev.preventDefault(); return focar(n < 0 ? its.length - 1 : n - 1); }
     if (ev.key === 'Home') { ev.preventDefault(); return focar(0); }
     if (ev.key === 'End') { ev.preventDefault(); return focar(its.length - 1); }
   }, true);
-  window.addEventListener('scroll', function (ev) { if (menu && !(ev.target && ev.target.closest && ev.target.closest('#acv1Menu'))) fechar(false); }, true);
+  window.addEventListener('scroll', function (ev) {   /* só a rolagem que leva o ⋯ embora fecha (a de um campo ou de outra caixa, não) */
+    var t = ev.target; if (!menu || !aberto) return;
+    if (t === document || t === document.documentElement || t === document.body || (t && t.contains && t.contains(aberto.bt))) fechar(false);
+  }, true);
   window.addEventListener('resize', function () { if (menu) fechar(false); });
   window.ACOES_V1 = { off: off, registrar: registrar, botao: botao, lista: lista, fazer: fazer, fechar: function () { fechar(false); }, aberto: function () { return aberto ? { obj: aberto.obj, id: aberto.id } : null; } };
 })();
@@ -143273,9 +143277,9 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
 <script>
 /* PCM VNOVO679 — 21/12/2026 — ProperCare-backlog#679 (Foco 6 · I4; R4 da #674), primeira lista: Compras › 🛒 Pedidos de compra.
    · Cada linha ganha o ⋯ (motor ACOES_V1, logo acima) com as ações do pedido naquele estado — as mesmas dos botões do pedido aberto,
-     na mesma ordem: 📤 Marcar como enviado · ✅ Marcar como recebido · 📄 Baixar o PDF · 📋 Copiar o texto · 🔒 Guardar o PDF nos internos
-     (admin, pedido com OS) · 📦 Abrir as peças da oportunidade · ↩ Voltar a rascunho · ↩ Desfazer o recebimento (admin) · e, no fim, em
-     vermelho, ✕ Cancelar o pedido.
+     na mesma ordem: 📤 Marcar como enviado · 📄 Baixar o PDF · 📋 Copiar o texto · 🔒 Guardar o PDF nos internos (admin, pedido com OS) ·
+     📦 Abrir as peças da oportunidade · ↩ Voltar a rascunho · e, no fim, em vermelho, ✕ Cancelar o pedido. Receber e Desfazer o recebimento
+     ficam no 📬 Recebimento (o V331 esconde esses botões do pedido; com v331-off eles voltam ao pedido e ao ⋯). Só aperta botão À VISTA.
    · Uma porta por ação (R1): o ⋯ não grava nada sozinho. Ele abre o pedido na própria linha (se não estava aberto) e aperta o MESMO botão
      do pedido (com a trava de duplo clique, o "salve antes" e os embrulhos de sempre); o motivo de Voltar/Desfazer abre ali. O Cancelar
      abre o balão do motivo do V455 na linha (sem o V455, o motivo do próprio pedido). O "✕ Cancelar" solto da linha sai (vai para o ⋯);
@@ -143293,6 +143297,8 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
   function naAba() { try { return typeof _v238NaAba === 'function' && _v238NaAba(); } catch (e) { return false; } }
   function lista() { try { return (V238.tab.dados && V238.tab.dados.itens) || []; } catch (e) { return []; } }
   function doId(id) { return lista().filter(function (x) { return x.id === id; })[0] || null; }
+  /* receber e desfazer o recebimento são do 📬 Recebimento desde o V331 (os botões do pedido só aparecem com v331-off): o ⋯ segue o mesmo */
+  function v331off() { return document.documentElement.classList.contains('v331-off'); }
   function adm() { try { return _v200EhAdmin(); } catch (e) { return false; } }
   function ate(f, ms) {
     return new Promise(function (ok) { var t0 = Date.now(); (function v() { var r = false; try { r = f(); } catch (e) {} if (r || Date.now() - t0 > ms) return ok(!!r); setTimeout(v, 80); })(); });
@@ -143306,7 +143312,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     if (T.aberto !== x.id) return;
     if (!(await ate(function () { return T.det && T.det.id === x.id || T.detErro || T.aberto !== x.id; }, 15000)) || !(T.det && T.det.id === x.id)) return;
     var b = document.querySelector('#v238Lista tr.v238-det [data-v238="' + a + '"][data-id="' + CSS.escape(x.id) + '"]' + (acao ? '[data-acao="' + acao + '"]' : ''));
-    if (!b) return aviso('Esta ação não vale mais para o pedido ' + x.id + ' — veja a situação dele, aberto abaixo da linha.');
+    if (!b || b.offsetParent === null) return aviso('Esta ação não vale mais para o pedido ' + x.id + ' — veja a situação dele, aberto abaixo da linha.');
     try { b.scrollIntoView({ block: 'nearest' }); } catch (e) {}
     b.click();
   }
@@ -143326,13 +143332,13 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
       ler: doId,
       acoes: [
         { k: 'enviar', rot: '📤 Marcar como enviado', quando: function (x) { return x.estado === 'rascunho'; }, fazer: function (x) { return painel(x, 'pedEnviar'); } },
-        { k: 'receber', rot: '✅ Marcar como recebido', quando: function (x) { return x.estado === 'enviado'; }, fazer: function (x) { return painel(x, 'pedReceber'); } },
+        { k: 'receber', rot: '✅ Marcar como recebido', quando: function (x) { return x.estado === 'enviado' && v331off(); }, fazer: function (x) { return painel(x, 'pedReceber'); } },
         { k: 'pdf', rot: '📄 Baixar o PDF', quando: function (x) { return x.estado !== 'cancelado'; }, fazer: function (x) { return painel(x, 'pedPdf'); } },
         { k: 'copiar', rot: '📋 Copiar o texto', quando: function (x) { return x.estado !== 'cancelado'; }, fazer: function (x) { return painel(x, 'pedCopiar'); } },
         { k: 'guardar', rot: '🔒 Guardar o PDF nos internos', quando: function (x) { return x.estado !== 'cancelado' && !!x.os_id && adm(); }, fazer: function (x) { return painel(x, 'pedGuardar'); } },
         { k: 'pecas', rot: '📦 Abrir as peças da oportunidade', quando: function (x) { return !!x.oportunidade_id; }, fazer: function (x) { return _v238Abrir(x.oportunidade_id, 'aba'); } },
         { k: 'reabrir', rot: '↩ Voltar a rascunho', quando: function (x) { return x.estado === 'enviado'; }, fazer: function (x) { return painel(x, 'motivoAbrir', 'reabrir'); } },
-        { k: 'desfazer', rot: '↩ Desfazer o recebimento', quando: function (x) { return x.estado === 'recebido' && adm(); }, fazer: function (x) { return painel(x, 'motivoAbrir', 'desfazer_recebido'); } },
+        { k: 'desfazer', rot: '↩ Desfazer o recebimento', quando: function (x) { return x.estado === 'recebido' && adm() && v331off(); }, fazer: function (x) { return painel(x, 'motivoAbrir', 'desfazer_recebido'); } },
         { k: 'cancelar', rot: '✕ Cancelar o pedido', destrutiva: true, quando: aberto, fazer: cancelar }   /* o balão do motivo é a confirmação */
       ]
     });
