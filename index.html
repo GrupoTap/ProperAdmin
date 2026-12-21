@@ -6340,6 +6340,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   so aparecia com a lista cheia); Clientes sem resultado da "Limpar a busca", "Ver os clientes ativos" ou "+ Cadastrar cliente";
   Clientes > So no Omie, "Limpar a busca" / "Ver todos do Omie" / "Ler do Omie agora"; Documentos (atendimentos, sem OS e
   comercial) sem resultado, "Limpar a busca" ou "Limpar a busca e o filtro".
+  PCM VNOVO785 — 21/12/2026 — ⬇ XLSX DA LISTA "PECAS COM SALDO NEGATIVO" (ProperCare-backlog#785). Ao lado do 🖨 Lista para
+  conferir (A4), o botao ⬇ XLSX baixa as mesmas linhas, na mesma ordem: Codigo, Descricao, Saldo Omie, Nota capturada, Contado
+  (vazia), Diferenca (formula Contado - Saldo Omie) e Acao sugerida (vazia), com a hora da leitura no topo. Nome
+  negativos_AAAA-MM-DD_HHMM.xlsx. Nao e a planilha de importacao do Omie (o ajuste fica na contagem). Sem SQL e sem GAS.
+  Nenhuma linha antiga muda. Chave de volta: localStorage pcm_vNOVO785 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V481)</title>
 <meta name="app-build" content="PCM_V481" data-date="2026-12-21">
@@ -143924,6 +143929,143 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
 })();
 </script>
 <!-- ████ FIM PCM V479 ████ -->
+<!-- ████ INICIO PCM VNOVO785 · ⬇ XLSX DA LISTA "PEÇAS COM SALDO NEGATIVO" (ProperCare-backlog#785) ████ -->
+<script>
+/* PCM VNOVO785 — 21/12/2026 — ProperCare-backlog#785 (pedido do Almoxarifado): a lista "Peças com saldo negativo — conferir na prateleira"
+   (faixa do estoque, V322) ganha, ao lado do 🖨 Lista para conferir (A4), o botão ⬇ XLSX: as MESMAS linhas, na MESMA ordem, da leitura
+   que está na tela (V322.neg, a rpc erp_estoque_negativos de sempre; nada é lido de novo nem gravado).
+   · Planilha: título, hora da leitura do estoque e da geração, e as colunas Código · Descrição · Saldo Omie · Nota capturada · Contado
+     (vazia, para digitar) · Diferença (fórmula = Contado − Saldo Omie; vazia enquanto o Contado está vazio) · Ação sugerida (vazia).
+     Nome: negativos_AAAA-MM-DD_HHMM.xlsx (hora de Brasília da leitura do estoque; sem a hora da leitura, a de agora).
+   · NÃO é a planilha de importação do Omie: o ajuste do saldo fica para a contagem da #94 (nota capturada = dar entrada, não ajustar).
+   · Gerador: o zip do V155 (_v155ZipStore), com a folha escrita aqui (fórmula e larguras que o _v155XlsxBytes não tem).
+   Nenhuma linha antiga muda: o botão entra por observador logo depois do 🖨 do painel. Sem SQL e sem GAS.
+   Chave de volta: localStorage pcm_vNOVO785 = off. */
+(function () {
+  'use strict';
+  if (window.N785) return;
+  var X = window.N785 = {};
+  var FUSO = 'America/Sao_Paulo';
+  function off() { try { return localStorage.getItem('pcm_vNOVO785') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function N(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function esc(v) { return String(v == null ? '' : v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, '').replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]; }); }
+  function u8(s) { return new TextEncoder().encode(String(s == null ? '' : s)); }
+  function col(i) { var s = ''; i += 1; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  /* partes da data em Brasília: { a, m, d, h, mi } (texto com 2 dígitos) */
+  function partes(iso) {
+    var d = iso ? new Date(iso) : new Date(); if (isNaN(d.getTime())) d = new Date();
+    var o = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(d).forEach(function (p) { o[p.type] = p.value; });
+    return { a: o.year, m: o.month, d: o.day, h: o.hour, mi: o.minute };
+  }
+  function quando(iso) { var p = partes(iso); return p.d + '/' + p.m + '/' + p.a + ' ' + p.h + ':' + p.mi; }
+  function valida(iso) { return !!iso && !isNaN(new Date(iso).getTime()); }
+  X.nomeArquivo = function (r) { var p = partes(r && r.lido_em); return 'negativos_' + p.a + '-' + p.m + '-' + p.d + '_' + p.h + p.mi + '.xlsx'; };
+  function notas(x) { return (x.notas_capturadas || []).map(function (n) { return 'NF ' + T(n.numero) + ' (' + N(n.qtd).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ')'; }).join(', '); }
+  var CAB = ['Código', 'Descrição', 'Saldo Omie', 'Nota capturada', 'Contado', 'Diferença', 'Ação sugerida'];
+  var LARG = [16, 46, 12, 30, 11, 12, 34];
+  var L0 = 5;   // linha do cabeçalho das colunas (1 título, 2 leitura, 3 instrução, 4 vazia)
+  /* as linhas da planilha, como o PDF: mesma ordem de V322.neg.itens */
+  X.linhas = function (r) {
+    return (r && r.itens || []).map(function (x) { return { codigo: T(x.codigo), descricao: T(x.descricao), saldo: N(x.saldo), nota: notas(x) }; });
+  };
+  function folha(r) {
+    var its = X.linhas(r), ult = L0 + its.length;
+    function cTxt(ref, v, s) { return v === '' ? '<c r="' + ref + '" s="' + s + '"/>' : '<c r="' + ref + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + esc(v) + '</t></is></c>'; }
+    var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="' + L0 + '" topLeftCell="A' + (L0 + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<cols>' + LARG.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>';
+    x += '<row r="1">' + cTxt('A1', 'Peças com saldo negativo — conferir na prateleira', 2) + '</row>';
+    x += '<row r="2">' + cTxt('A2', 'Leitura do estoque: ' + (valida(r.lido_em) ? quando(r.lido_em) : 'não informada') + ' · gerada em ' + quando(null) + ' · ' + its.length + ' peça(s)', 0) + '</row>';
+    x += '<row r="3">' + cTxt('A3', 'Contado: digite a quantidade da prateleira; a Diferença sai sozinha (Contado − Saldo Omie). Nota capturada = dar entrada no Omie, não ajustar o saldo.', 0) + '</row>';
+    x += '<row r="' + L0 + '">' + CAB.map(function (t, i) { return cTxt(col(i) + L0, t, 1); }).join('') + '</row>';
+    its.forEach(function (it, k) {
+      var n = L0 + 1 + k;
+      x += '<row r="' + n + '">' + cTxt('A' + n, it.codigo, 3) + cTxt('B' + n, it.descricao, 3) + '<c r="C' + n + '" s="3"><v>' + it.saldo + '</v></c>' +
+        cTxt('D' + n, it.nota, 3) + '<c r="E' + n + '" s="4"/>' +
+        '<c r="F' + n + '" s="3"><f>IF(E' + n + '="","",E' + n + '-C' + n + ')</f></c>' + '<c r="G' + n + '" s="4"/></row>';
+    });
+    return x + '</sheetData><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' +
+      '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  }
+  X.bytes = function (r) {
+    var X0 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    var arq = [
+      { nome: '[Content_Types].xml', dados: u8(X0 + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>') },
+      { nome: '_rels/.rels', dados: u8(X0 + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
+      { nome: 'xl/workbook.xml', dados: u8(X0 + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<sheets><sheet name="Negativos" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>') },
+      { nome: 'xl/_rels/workbook.xml.rels', dados: u8(X0 + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>') },
+      { nome: 'xl/styles.xml', dados: u8(X0 + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>' +
+        '<font><b/><sz val="14"/><name val="Calibri"/></font></fonts>' +
+        '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FF1A3A6B"/><bgColor indexed="64"/></patternFill></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF7D6"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+        '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
+        '<border><left style="thin"><color rgb="FF999999"/></left><right style="thin"><color rgb="FF999999"/></right><top style="thin"><color rgb="FF999999"/></top><bottom style="thin"><color rgb="FF999999"/></bottom><diagonal/></border></borders>' +
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>' +
+        '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+        '<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1"/></cellXfs>' +
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>') },
+      { nome: 'xl/worksheets/sheet1.xml', dados: u8(folha(r)) }
+    ];
+    return _v155ZipStore(arq);
+  };
+  function aviso(t, tipo) { try { toast(t, tipo || ''); } catch (e) {} }
+  function baixar() {
+    var r = window.V322 && V322.neg;
+    if (!r || !(r.itens || []).length) return aviso('A lista ainda não chegou: espere aparecer e aperte de novo.', 'error');
+    try {
+      var nome = X.nomeArquivo(r), blob = new Blob([X.bytes(r)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = nome; document.body.appendChild(a); a.click();
+      setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+      X.ultimo = { nome: nome, linhas: r.itens.length };
+      aviso('⬇ Planilha baixada: ' + nome, 'success');
+    } catch (e) {
+      aviso('Não deu para gerar a planilha: ' + (typeof _erroTela === 'function' ? _erroTela(e, 'Tente de novo ou use o 🖨 A4.') : 'tente de novo ou use o 🖨 A4.'), 'error');
+    }
+  }
+  var BOTAO = '<button type="button" class="v322-bt" data-n785="xlsx" data-pw-off="1" title="Baixa esta lista em Excel, com Contado e Diferença para preencher">⬇ XLSX</button>';
+  /* o botão logo depois do 🖨 de cada painel de negativos aberto; chave off tira */
+  function decorar() {
+    if (!(window.V322 && V322.aberto && V322.aberto.modo === 'neg') && !document.querySelector('[data-n785="xlsx"]')) return;   // barato: só com a lista aberta
+    var ja = document.querySelectorAll('[data-n785="xlsx"]');
+    if (off()) { for (var i = 0; i < ja.length; i++) ja[i].remove(); return; }
+    var imp = document.querySelectorAll('[data-v322pn="neg"] [data-v322="negImprimir"]');
+    for (var k = 0; k < imp.length; k++) {
+      var nx = imp[k].nextElementSibling;
+      if (!(nx && nx.getAttribute('data-n785') === 'xlsx')) imp[k].insertAdjacentHTML('afterend', BOTAO);
+    }
+  }
+  X.decorar = decorar;
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-n785="xlsx"]'); if (!b || off()) return;
+    ev.preventDefault(); ev.stopPropagation(); baixar();
+  }, true);
+  function ligar() {
+    if (!document.body || typeof MutationObserver !== 'function') return;
+    new MutationObserver(function () { decorar(); }).observe(document.body, { childList: true, subtree: true });
+    decorar();
+  }
+  if (document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO785 ████ -->
 
 </body>
 </html>
