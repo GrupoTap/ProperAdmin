@@ -144089,6 +144089,8 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
    · Ordens de serviço: sai o link "Tela antiga"; quem tinha ficado na tela antiga (localStorage pcm_os = antigo) volta à
      tela nova ao abrir o PCM, com um aviso.
    · Um clique que chegue a esses botões por outro caminho (atalho, extensão, cache) não abre nada: o aviso diz onde está.
+   · Os avisos de erro do Editar que mandavam usar "Abrir no formulário completo" (recusa com "quem paga", lista da frota que não
+     confere) dizem o que fazer na própria gaveta.
    · ⚠ PARTE QUE DEPENDE DA CONFIRMAÇÃO DO FERNANDO NA #774 (seção 3): o menu antigo usa a tela nova de OS; quem não tem a tela
      de OS recebe um aviso em vez do formulário antigo ou do passo a passo do celular; a reserva da gaveta vira aviso.
    Só vale com as partes 1 a 3 ligadas (V446, V458 e V465): com a chave de uma delas off, o formulário completo volta a aparecer.
@@ -144099,7 +144101,7 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
 (function () {
   'use strict';
   if (window.X774) return;
-  var X = window.X774 = { versao: 'PCM VNOVO774', n: { barrou: 0, voltou: 0, negou: 0 }, orig: null, origMob: null };
+  var X = window.X774 = { versao: 'PCM VNOVO774', n: { barrou: 0, voltou: 0, negou: 0, erro: 0 }, orig: null, origMob: null };
   var CHAVE = 'pcm_vNOVO774';
   function ls(k, v) {
     try { if (arguments.length < 2) return localStorage.getItem(k); if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; }
@@ -144148,10 +144150,30 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
     } catch (e) { nota(e, 'desligar o formulário completo'); }
   }
   X.desligar = desligar;
+  // os avisos de erro do Editar (V458 · recusa com "paga"; V465 · lista da frota que não confere) mandavam usar "Abrir no formulário
+  //   completo", que saiu: o aviso passa a dizer o que fazer na própria gaveta (achado do planejamento da #790)
+  var TROCAS = [
+    [' Para escolher quem paga, use "Abrir no formulário completo" (o que foi mudado aqui não vai).', ' Escolha quem paga aqui na gaveta e salve de novo.'],
+    [' — tente salvar de novo em instantes ou use "Abrir no formulário completo"', ' — tente salvar de novo em instantes'],
+    [' ou use "Abrir no formulário completo"', '']
+  ];
+  function textoDoErro(t) { t = String(t || ''); TROCAS.forEach(function (x) { t = t.split(x[0]).join(x[1]); }); return t; }
+  X.textoDoErro = textoDoErro;
+  function corrigirErro() {
+    if (!on()) return;
+    try {
+      var r = window.R2A, N = r && r.nova;
+      if (!N || typeof N.erro !== 'string' || N.erro.indexOf('formulário completo') < 0) return;
+      var t = textoDoErro(N.erro); if (t === N.erro) return;
+      N.erro = t; X.n.erro = (X.n.erro || 0) + 1;
+      if (typeof r.pintarPainel === 'function') r.pintarPainel();
+    } catch (e) { nota(e, 'aviso de erro do Editar'); }
+  }
+  X.corrigirErro = corrigirErro;
   function vigiar() {
     var p = document.getElementById('r2aPainel'); if (!p || p.__v774 || typeof MutationObserver !== 'function') return !!(p && p.__v774);
     p.__v774 = true;
-    new MutationObserver(desligar).observe(p, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    new MutationObserver(function () { desligar(); corrigirErro(); }).observe(p, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
     desligar(); return true;
   }
   if (!vigiar()) document.addEventListener('click', function () { setTimeout(vigiar, 0); }, true);
