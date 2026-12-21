@@ -6301,6 +6301,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   o Salvar diz o que falta, em vez de fechar e o banco recusar no fim. Parque, Transferir dono com a maquina ou o novo dono inativos:
   a faixa no topo com Reativar a maquina ou o cliente, o botao diz o que falta e a previa volta com o digitado. Sem SQL e sem GAS.
   No V236 so 2 linhas acrescentadas. Chave de volta: localStorage pcm_v474f = off.
+  PCM VNOVO680 — 21/12/2026 — COMERCIAL E PROPOSTA SEM JANELA DO NAVEGADOR (ProperCare-backlog#680, parte Comercial).
+  Sem SQL, sem GAS. Usa o CONFIRMA_V1. Quadro comercial: tirar contato da conta faz na hora com Desfazer por 5 s (o contato
+  volta ativo); ligar/desligar o quadro, descartar o rascunho da proposta, fechar o editor com o rascunho nao salvo ou salvo
+  por outra pessoa, desistir do complementar, trocar a Nova OS em rascunho pela OS da maquina (oportunidade), ligar a
+  leitura do Omie, concluir a tarefa com o formulario e o identificador do formulario no roteiro (tarefa e modelo) viram
+  balao preso ao botao, com o botao que diz o que faz. Chave de volta: a mesma da Administracao (localStorage pcm_v454 = off).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V474)</title>
 <meta name="app-build" content="PCM_V474" data-date="2026-12-20">
@@ -54861,10 +54867,19 @@ async function _v200AcaoConta(acao, ct) {
     okMsg = 'Contato salvo.';
   } else if (acao === 'contatoOff') {
     var c = (d.contatos || []).find(function (x) { return String(x.id) === String(ct); }); if (!c) return;
-    if (!confirm('Tirar ' + c.nome + ' da lista de contatos? (fica registrado na trilha)')) return;
-    chamada = ['crm_contato_salvar', { p_cliente: cli, p_nome: c.nome, p_cargo: c.cargo, p_papel: c.papel, p_telefone: c.telefone, p_email: c.email,
-      p_principal: false, p_id: c.id, p_ativo: false }];
-    okMsg = 'Contato removido.';
+    // PCM VNOVO680 (#680, parte Comercial): tira na hora e oferece Desfazer por 5 s (o mesmo contato volta ativo, principal se era)
+    if (!(await CONFIRMA_V1.reversivel({ titulo: 'Tirar ' + c.nome + ' da lista de contatos?', texto: 'Fica registrado na trilha.', sim: 'Tirar contato' }))) return;
+    var _c680 = function (ativo, principal) { return { p_cliente: cli, p_nome: c.nome, p_cargo: c.cargo, p_papel: c.papel, p_telefone: c.telefone,
+      p_email: c.email, p_principal: principal, p_id: c.id, p_ativo: ativo }; };
+    try { await _v200Rpc('crm_contato_salvar', _c680(false, false), true); }
+    catch (e) { toast(e.message || 'Não consegui gravar.', 'error'); return; }
+    CONFIRMA_V1.feito({ texto: c.nome + ' saiu da lista de contatos.', desfazer: async function () {
+      await _v200Rpc('crm_contato_salvar', _c680(true, !!c.principal), true);
+      toast(c.nome + ' voltou à lista de contatos.', 'success');
+      _v200.contas = null; if (_v200.modal === M) await _v200AbrirConta(cli); _v200CarregarContas();
+    } });
+    M.form = ''; _v200.contas = null; if (_v200.modal === M) await _v200AbrirConta(cli); _v200CarregarContas();
+    return;
   }
   if (!chamada) return;
   try { await _v200Rpc(chamada[0], chamada[1], true); toast(okMsg, 'success'); M.form = ''; _v200.contas = null; if (_v200.modal === M) await _v200AbrirConta(cli); _v200CarregarContas(); }
@@ -54937,8 +54952,9 @@ async function _v200SalvarCfg() {
   _v200.cfg = null; if (_v200.modal && _v200.modal.tipo === 'config') await _v200AbrirConfig(); _v200Carregar();
 }
 async function _v200Ligar(ligar) {
-  if (!confirm(ligar ? 'LIGAR o quadro comercial?\n\nA partir de agora, demanda de Visita comercial/Orçamento e chamado aprovado criam oportunidades sozinhas, e a tela passa a gravar.\nO histórico NÃO vira oportunidade.'
-                     : 'DESLIGAR o quadro?\n\nNenhuma oportunidade nova nasce e as ações param de gravar. Nada é apagado.')) return;
+  if (!(await CONFIRMA_V1.pergunta(ligar   // PCM VNOVO680 (#680, parte Comercial)
+      ? { titulo: 'Ligar o quadro comercial?', texto: 'A partir de agora, demanda de Visita comercial/Orçamento e chamado aprovado criam oportunidades sozinhas, e a tela passa a gravar. O histórico não vira oportunidade.', sim: 'Ligar o quadro' }
+      : { titulo: 'Desligar o quadro comercial?', texto: 'Nenhuma oportunidade nova nasce e as ações param de gravar. Nada é apagado.', sim: 'Desligar o quadro', perigo: true }))) return;
   try { await _v200Rpc('crm_config_salvar', { p_chave: 'ligado', p_valor: !!ligar }, true); toast(ligar ? 'Quadro LIGADO.' : 'Quadro desligado.', 'success'); }
   catch (e) { toast(e.message || 'Não consegui.', 'error'); }
   _v200.cfg = null; if (_v200.modal && _v200.modal.tipo === 'config') await _v200AbrirConfig(); _v200Carregar();
@@ -56845,7 +56861,8 @@ async function _v204Clique(ev) {
     return;
   }
   if (a === 'descartar') {
-    if (!(window.V272 && V272.descConfirmado()) && !confirm('Descartar o rascunho da v' + ED.rasc.versao + '? As linhas dele se perdem; a versão emitida anterior continua valendo.')) return;   /* PCM V272: a confirmação na tela já foi dada */
+    if (!(window.V272 && V272.descConfirmado()) && !(await CONFIRMA_V1.pergunta({ titulo: 'Descartar o rascunho da v' + ED.rasc.versao + '?',   /* PCM VNOVO680 (#680) */
+        texto: 'As linhas dele se perdem; a versão emitida anterior continua valendo.', sim: 'Descartar rascunho', perigo: true }))) return;   /* PCM V272: a confirmação na tela já foi dada */
     try { clearTimeout(_v204SalvarT); ED.dirty = false; var _r272 = await _v200Rpc('crm_proposta_descartar', { p_versao: ED.rasc.id }, true); toast((window.V272 && V272.msgDescarte(_r272)) || 'Rascunho descartado.', 'success');   /* PCM V272 */ await _v204AbrirEditor(ED.op, false); _v204AtualizarCard(ED.op); }
     catch (e) { toast(e.message || String(e), 'error'); }
     return;
@@ -56945,8 +56962,11 @@ async function _v204Fechar() {
   var ED = V204.ed;
   if (ED && ED.rasc && (ED.dirty || ED.salvando) && !ED.conflito) {
     var ok = await _v204SalvarAgora();
-    if (!ok && !confirm('O rascunho NÃO foi salvo (' + (ED.erroSalvar || 'sem resposta do banco') + '). Fechar mesmo assim e perder as últimas mudanças?')) return;
-  } else if (ED && ED.conflito && ED.dirty && !confirm('Outra pessoa salvou este rascunho; as suas últimas mudanças não foram gravadas. Fechar mesmo assim?')) return;
+    // PCM VNOVO680 (#680, parte Comercial): o balão no botão de fechar, em vez da janela do navegador
+    if (!ok && !(await CONFIRMA_V1.pergunta({ titulo: 'Fechar sem salvar o rascunho?', texto: 'O rascunho não foi salvo (' + (ED.erroSalvar || 'sem resposta do banco') + '). Fechando agora, as últimas mudanças se perdem.',
+        sim: 'Fechar e perder', nao: 'Continuar editando', perigo: true }))) return;
+  } else if (ED && ED.conflito && ED.dirty && !(await CONFIRMA_V1.pergunta({ titulo: 'Fechar sem as suas últimas mudanças?',
+      texto: 'Outra pessoa salvou este rascunho; as suas últimas mudanças não foram gravadas.', sim: 'Fechar e perder', nao: 'Continuar editando', perigo: true }))) return;
   clearTimeout(_v204SalvarT);
   document.getElementById('v204Ed').classList.remove('open');
   var op = ED && ED.op; V204.ed = null;
@@ -57343,7 +57363,8 @@ _v204Clique = async function (ev) {
   if (a === 'abrirC') { V207.alvo[alvo.getAttribute('data-id')] = alvo.getAttribute('data-p'); _v200Fechar(); return _v204AbrirEditor(alvo.getAttribute('data-id'), false); }
   if (a === 'descartarC') {
     var opD = alvo.getAttribute('data-id'), pD = alvo.getAttribute('data-p');
-    if (!confirm('Desistir do ' + _v207NumC(pD) + ' (' + pD + ')? Ele nunca foi emitido: o rascunho é apagado (se for o último, o número volta a ser usado).')) return;
+    if (!(await CONFIRMA_V1.pergunta({ ancora: alvo, titulo: 'Desistir do ' + _v207NumC(pD) + ' (' + pD + ')?',   // PCM VNOVO680 (#680)
+        texto: 'Ele nunca foi emitido: o rascunho é apagado (se for o último, o número volta a ser usado).', sim: 'Desistir do complementar', perigo: true }))) return;
     try { await _v200Rpc('crm_complementar_descartar', { p_proposta: pD }, true); delete V207.alvo[opD]; toast('Complementar ' + _v207NumC(pD) + ' descartado.', 'success'); _v204AtualizarCard(opD); }
     catch (e) { toast('Não consegui descartar: ' + (e.message || e), 'error'); }
     return;
@@ -58330,8 +58351,9 @@ async function _v213ConferirForms(osId) {
 async function _v213ConcluirComForm(osId, tid, formId, btnEl) {
   await _comLoadingBtn_(btnEl, async () => {
     if (window.PROPER_SESSION?.is_admin !== true) { toast('Concluir pelo formulário é ação do administrativo.', 'error'); return; }
-    if (!confirm('Concluir a tarefa ' + tid + ' com o formulário ' + formId + '?\n\nQuem enviou fica como "concluído por". ' +
-                 'Se esta tarefa encerra a OS (ação terminal), a OS será encerrada agora.')) return;
+    if (!(await CONFIRMA_V1.pergunta({ ancora: btnEl, titulo: 'Concluir a tarefa ' + tid + ' com o formulário ' + formId + '?',   // PCM VNOVO680 (#680)
+        texto: 'Quem enviou fica como "concluído por". Se esta tarefa encerra a OS (ação terminal), a OS será encerrada agora.',
+        sim: 'Concluir com o formulário' }))) return;
     let r;
     try {
       r = await syncToGS('concluirTarefaComFormulario', { os_id: osId, tarefa_id: tid, form_id: formId, is_admin: true,
@@ -58425,7 +58447,7 @@ function _v213SecaoCorrigir() {
 // ── E · editor de modelo: tipo × formulário ──────────────────────────────────
 (function () {
   const oTar = window.saveTarefaModal;
-  if (typeof oTar === 'function') window.saveTarefaModal = function () {
+  if (typeof oTar === 'function') window.saveTarefaModal = async function () {   // PCM VNOVO680 (#680): async pelo balão
     try {
       const sel = document.getElementById('tarefaTipo'), idEl = document.getElementById('tarefaTipoAutoNome'), urlEl = document.getElementById('tarefaFormUrl');
       if (sel && sel.value === 'auto' && idEl && urlEl) {
@@ -58433,9 +58455,9 @@ function _v213SecaoCorrigir() {
         const doLink = _v213TipoDoLink(urlEl.value.trim());
         if (id && doLink && !_v213Casa(id, doLink)) {
           const arq = String(urlEl.value.trim().split('?')[0].split('/').pop() || '');
-          if (!confirm('⚠ O formulário ' + arq + ' se apresenta ao servidor como "' + doLink + '", mas o identificador desta tarefa é "' + id + '".\n\n' +
-                       'Com essa diferença o formulário CHEGA e a tarefa NÃO fecha (foi um caso real).\n\n' +
-                       'OK = trocar o identificador para "' + doLink + '" e salvar\nCancelar = voltar e revisar')) return;
+          if (!(await CONFIRMA_V1.pergunta({ titulo: 'Trocar o identificador para "' + doLink + '"?',   // PCM VNOVO680 (#680)
+              texto: 'O formulário ' + arq + ' se apresenta ao servidor como "' + doLink + '", mas o identificador desta tarefa é "' + id + '". Com essa diferença o formulário chega e a tarefa não fecha (foi um caso real).',
+              sim: 'Trocar e salvar', nao: 'Voltar e revisar' }))) return;
           idEl.value = doLink;
         }
       }
@@ -58454,8 +58476,10 @@ function _v213SecaoCorrigir() {
       }));
       if (ruins.length) {
         const lista = ruins.map(x => '• ' + (x.t.nome || x.t.id) + ': ' + x.t.tipo + ' → auto:' + x.doLink).join('\n');
-        if (!confirm('⚠ Neste modelo, ' + ruins.length + ' tarefa(s) automática(s) têm o identificador diferente do tipo que o formulário declara:\n\n' + lista +
-                     '\n\nSem corrigir, o formulário chega e a tarefa NÃO fecha nas OS NOVAS.\nOK = corrigir e salvar · Cancelar = salvar como está')) {
+        if (!(await CONFIRMA_V1.pergunta({ titulo: 'Corrigir o identificador de ' + ruins.length + ' tarefa(s) automática(s)?',   // PCM VNOVO680 (#680)
+            texto: 'O identificador é diferente do tipo que o formulário declara. Sem corrigir, o formulário chega e a tarefa não fecha nas OS novas.',
+            lista: ruins.map(x => (x.t.nome || x.t.id) + ': ' + x.t.tipo + ' → auto:' + x.doLink),
+            sim: 'Corrigir e salvar', nao: 'Salvar como está' }))) {
           return oTpl.apply(this, arguments);
         }
         ruins.forEach(x => { x.t.tipo = 'auto:' + x.doLink; });
@@ -58869,7 +58893,8 @@ async function _v214OmieAcao(a, alvo) {
       toast(r2 && r2.disparou ? 'Ensaio pedido — a resposta aparece aqui em segundos.' : 'Ensaio na fila — sai na próxima volta do relógio.', r2 && r2.disparou ? 'success' : 'warning');
     } else if (a === 'omieLigar') {
       var lig = alvo.getAttribute('data-k') === 'on';
-      if (lig && !confirm('LIGAR a leitura automática do Omie?\n\nEstoque de 30 em 30 min (seg–sáb, 7h–19h) e às 3h; cadastros às 4h30; completa aos domingos. Só leitura.')) return;
+      if (lig && !(await CONFIRMA_V1.pergunta({ ancora: alvo, titulo: 'Ligar a leitura automática do Omie?',   // PCM VNOVO680 (#680)
+          texto: 'Estoque de 30 em 30 min (seg–sáb, 7h–19h) e às 3h; cadastros às 4h30; completa aos domingos. Só leitura.', sim: 'Ligar a leitura' }))) return;
       var r3 = await _v214Rpc('erp_ligar', { p_ligar: lig }, true, 'OMIE_41_LEITURA');
       toast(lig ? (r3 && r3.relogio_agendado ? 'Leitura automática LIGADA.' : 'Ligada, mas o relógio (pg_cron) não foi agendado — veja o LEIA-ME.') : 'Leitura automática desligada.', lig && !(r3 && r3.relogio_agendado) ? 'warning' : 'success');
     } else if (a === 'omieCopiar') {
@@ -71363,7 +71388,9 @@ async function _v231CriarUma(o, maq) {
   }
   var rr = R2A.rascunhoAtual ? R2A.rascunhoAtual() : null;
   var temRasc = rr && !(rr.card && rr.card.id === o.id) && (rr.cli || String(rr.desc || '').trim() || (rr.maqs || []).length);
-  if (temRasc && !confirm('Há uma Nova OS em rascunho neste aparelho' + (rr.cli && rr.cli.nome ? ' (' + rr.cli.nome + ')' : '') + '. Trocar pela OS desta máquina?')) return;
+  if (temRasc && !(await CONFIRMA_V1.pergunta({ titulo: 'Trocar a Nova OS em rascunho pela OS desta máquina?',   // PCM VNOVO680 (#680)
+      texto: 'Há uma Nova OS em rascunho neste aparelho' + (rr.cli && rr.cli.nome ? ' (' + rr.cli.nome + ')' : '') + '. Trocando, ela dá lugar à OS desta máquina.',
+      sim: 'Trocar pela OS da máquina', nao: 'Manter o rascunho' }))) return;
   var uid = _v231UidMaq(o.id, maq);   // tentou antes por aqui (lote ou esta linha) e não confirmou? o mesmo pedido — o Apps Script não duplica
   try {
     var rp = await _v200Rpc('crm_os_pedir', { p_id: o.id, p_client_uid: uid, p_maquina: maq }, true);
