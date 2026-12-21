@@ -6307,6 +6307,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   diz de onde viria ("vende o equivalente" / "sem preco no Omie"); "esta peca" junto do codigo e "sem fabricante" em linha
   propria; com a busca vazia a ficha ocupa a largura. Nenhuma linha antiga muda; sem SQL e sem GAS.
   Chave de volta: localStorage pcm_v475 = off.
+  PCM VNOVO684 — 21/12/2026 — LISTA VAZIA COM O BOTAO QUE RESOLVE, LOTE 2 (K7 fora de OS, Comercial e Catalogo) (ProperCare-backlog#684).
+  Usuarios e Perfis: busca sem resultado diz o termo e da "Limpar a busca"; lista sem ninguem ativo da "+ Cadastrar usuario" /
+  "+ Criar perfil". Inventario de posse (Tarefas adm): "Limpar a busca" com o total. Ajuda da tela (admin) e Pessoas (RH): "Limpar
+  a busca" (e "Ver todas as pessoas" quando o vazio e do filtro). So texto e botao nas linhas do vazio; sem SQL e sem GAS.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V475)</title>
 <meta name="app-build" content="PCM_V475" data-date="2026-12-20">
@@ -21921,8 +21925,9 @@ function _renderUsuariosTable(filter = '') {
       </label>
     </div>
     ${items.length === 0 ? `<div class="empty"><div class="empty-icon">👷</div>
-      <div class="empty-title">Nenhum usuário encontrado</div>
-      <div class="empty-sub">Cadastre o primeiro usuário com o botão acima.</div></div>`
+      ${String(filter).trim()
+        ? `<div class="empty-title">Nenhum usuário com “${escHtml(String(filter).trim())}”</div><div class="empty-sub">Confira o nome ou o ID.</div><button class="btn btn-secondary" style="margin-top:12px" type="button" onclick="_usuSearch='';_renderUsuariosTable('')">Limpar a busca</button>`
+        : `<div class="empty-title">Nenhum usuário ativo</div><div class="empty-sub">Cadastre quem vai usar o sistema.</div><button class="btn btn-primary" style="margin-top:12px" type="button" onclick="openModalUsuario()">＋ Cadastrar usuário</button>`}</div>`
     : `<div class="table-wrap">
       <table>
         <thead><tr>
@@ -22210,8 +22215,9 @@ function _renderPerfisTable(filter = '') {
       </div>
     </div>
     ${items.length === 0 ? `<div class="empty"><div class="empty-icon">🔑</div>
-      <div class="empty-title">Nenhum perfil cadastrado</div>
-      <div class="empty-sub">Crie o primeiro perfil de acesso.</div></div>`
+      ${String(filter).trim()
+        ? `<div class="empty-title">Nenhum perfil com “${escHtml(String(filter).trim())}”</div><div class="empty-sub">Confira o nome do perfil.</div><button class="btn btn-secondary" style="margin-top:12px" type="button" onclick="_perfSearch='';_renderPerfisTable('')">Limpar a busca</button>`
+        : `<div class="empty-title">Nenhum perfil ativo</div><div class="empty-sub">O perfil diz o que cada pessoa pode abrir.</div><button class="btn btn-primary" style="margin-top:12px" type="button" onclick="openModalPerfil()">＋ Criar perfil</button>`}</div>`
     : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">
         ${items.map(p => {
           const ativo   = String(p.ativo||'').toUpperCase() !== 'NÃO';
@@ -43439,7 +43445,7 @@ async function _v178LocaisTela(forcar) {
           '<td style="text-align:center">' + (x.os_abertas_externas || '') + '</td>' +
           '<td>' + (x.ponto ? '📍 ' + escHtml(x.ponto.fixado_por || '—') + ' · ' + _v178Quando(x.ponto.fixado_em).slice(0, 10) + ' <button class="btn btn-secondary btn-xs" onclick="_docOpen(\'' + escJs(_v178MapsUrl(x.ponto.lat, x.ponto.lng)) + '\')">Maps</button>' : '<span style="color:var(--text-muted)">—</span>') + '</td>' +
           '<td><button class="btn btn-secondary btn-xs" onclick="openModalClient(\'' + escJs(x.id) + '\')">Editar cadastro</button></td></tr>';
-      }).join('') + '</tbody></table></div>' : '<div style="padding:16px;color:var(--text-muted)">Nenhum cliente neste filtro.</div>');
+      }).join('') + '</tbody></table></div>' : '<div style="padding:16px;color:var(--text-muted)"><b>Nenhum cliente neste filtro.</b> ' + (b ? 'Confira o nome buscado. <button class="btn btn-secondary btn-sm" type="button" onclick="_v178LocBusca=\'\';_v178LocaisTela()">Limpar a busca</button>' : (_v178LocFiltro !== 'todos' ? 'Ninguém neste grupo agora. <button class="btn btn-secondary btn-sm" type="button" onclick="_v178LocFiltro=\'todos\';_v178LocaisTela()">Ver todos os clientes</button>' : 'Os clientes aparecem aqui depois de cadastrados.')) + '</div>');
 }
 
 async function _v178OsLocalTela(forcar) {
@@ -46028,10 +46034,9 @@ function _v190InventarioHtml() {
          <thead><tr><th>Item</th><th>Cliente</th><th>OS aberta</th><th>Na oficina há</th><th>Ação</th></tr></thead>
          <tbody>${linhas}</tbody></table></div>`
     : `<div class="empty"><div class="empty-icon">${todos.length ? '🔎' : '📦'}</div>
-        <div class="empty-title">${todos.length ? 'Nenhum item casa com a busca' : 'Nada em posse da Proper'}</div>
-        <div class="empty-sub">${todos.length
-          ? 'Limpe a busca para ver os ' + todos.length + ' itens do inventário.'
-          : 'Um item entra aqui quando o recebimento é registrado no Form 01 (máquina) ou quando um subsistema avulso é cadastrado marcado como “na oficina”.'}</div></div>`;
+        ${todos.length
+          ? '<div class="empty-title">Nenhum item com essa busca</div><div class="empty-sub">Confira o nome, a série, a TAG ou o número da OS.</div><button class="btn btn-secondary" style="margin-top:12px" type="button" onclick="_v190BuscaInv=\'\';_renderTarefasAdmUI()">Limpar a busca (' + todos.length + ' itens)</button>'
+          : '<div class="empty-title">Nada em posse da Proper</div><div class="empty-sub">Um item entra aqui quando o recebimento é registrado no Form 01 (máquina) ou quando um subsistema avulso é cadastrado marcado como “na oficina”.</div>'}</div>`;
 
   return `${_v190TabsHtml()}
     <div class="v190-inv-cab">
@@ -108853,7 +108858,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
         return t.tela === A.aberta || termos.every(function (q) { return txt.indexOf(q) >= 0; });   // a linha aberta não some com a busca
       });
       h += '<div class="v332-lista"><div class="v332-lin v332-cab-l"><span>Tela</span><span>Para que serve</span><span>Como usar</span><span>Regras</span><span>Última mudança</span></div>';
-      if (!ts.length) h += '<div class="v332-vazio"><b>Nenhuma tela encontrada</b>Tente outra palavra.</div>';
+      if (!ts.length) h += '<div class="v332-vazio"><b>Nenhuma tela com essa busca</b>Tente outra palavra.' + (A.busca ? '<br><button type="button" class="v332-b" data-v332a="limparBusca" style="margin-top:8px">Limpar a busca</button>' : '') + '</div>';
       ts.forEach(function (t) { h += linhaTela(t); });
       h += '</div>';
     } else {
@@ -108908,6 +108913,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
     var b = ev.target.closest && ev.target.closest('[data-v332a],[data-v332aa],[data-v332t],[data-v332]'); if (!b || b.disabled) return;
     var aa = b.getAttribute('data-v332aa'), a = b.getAttribute('data-v332a'), t = b.getAttribute('data-v332t'), a2 = b.getAttribute('data-v332');
     if (aa) { if (A.ed && mexeuAdm()) { recusar(); return; } A.ed = null; A.aberta = ''; A.aba = aa; pintarAdm(); return; }
+    if (a === 'limparBusca') { A.busca = ''; pintarAdm(); var cb = document.getElementById('v332Busca'); if (cb) cb.focus(); return; }   // ProperCare-backlog#684 (K7)
     if (t) {
       if (A.ed && mexeuAdm()) { recusar(); return; }
       if (A.aberta === t) { A.aberta = ''; A.ed = null; } else { A.aberta = t; A.ed = novoEd(t); }
@@ -136416,7 +136422,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
       if (!c.ativas && !c.inativas && S.filtro === 'ativas' && !S.busca) {
         h += '<div class="rh1-vazio"><b>Ninguém com ficha ainda</b>Em "Sem ficha", abra uma pessoa e cadastre a ficha dela.<div style="margin-top:10px"><button type="button" class="rh1-b" data-rh1filtro="sem">Ver quem está sem ficha (' + c.sem + ')</button></div></div>';
       } else if (!vis.length) {
-        h += '<div class="rh1-vazio"><b>Nada com esse filtro</b>' + (S.busca ? 'Nenhuma pessoa com "' + esc(S.busca) + '".' : 'Troque o filtro acima.') + '</div>';
+        h += '<div class="rh1-vazio"><b>Ninguém com esse filtro</b>' + (S.busca ? 'Confira o nome ou o cargo buscado.' : 'Ninguém neste grupo agora.') + '<div style="margin-top:10px">' + (S.busca ? '<button type="button" class="rh1-b" data-rh1limpar="1">Limpar a busca</button>' : (S.filtro !== 'todas' ? '<button type="button" class="rh1-b" data-rh1filtro="todas">Ver todas as pessoas</button>' : '')) + '</div></div>';
       } else {
         h += '<table class="rh1-tab"><thead><tr><th>Pessoa</th><th>Cargo</th><th>Vínculo</th><th class="rh1-larga">Admissão</th><th class="rh1-larga">CPF</th><th class="rh1-larga">Jornada</th><th>Ponto</th><th>Papéis</th></tr></thead><tbody>' +
              vis.map(linha).join('') + '</tbody></table>';
@@ -136440,6 +136446,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
   function clique(ev) {
     var t = ev.target; if (!t || !t.closest) return;
     var a = t.closest('[data-rh1aba]'); if (a) { var nova = a.getAttribute('data-rh1aba'); if (nova !== S.aba) { if (mexeu()) { aviso('Mudança não salva: Salve ou Cancele antes de trocar de aba.', 'error'); return; } S.aba = nova; S.emp = null; S.errE = ''; pintar(); } return; }
+    if (t.closest('[data-rh1limpar]')) { S.busca = ''; pintar(); var cb = document.getElementById('rh1Busca'); if (cb) cb.focus(); return; }   // ProperCare-backlog#684 (K7)
     var fl = t.closest('[data-rh1filtro]'); if (fl) { S.filtro = fl.getAttribute('data-rh1filtro'); pintar(); return; }
     var di = t.closest('[data-rh1dia]'); if (di && S.f && !S.salvando && !di.disabled) { var n = +di.getAttribute('data-rh1dia'), i = S.f.dias.indexOf(n); if (i >= 0) S.f.dias.splice(i, 1); else S.f.dias.push(n); S.f.dias.sort(); S.f.mexeu = true; S.f.uid = uid(); pintar(); return; }
     var de = t.closest('[data-rh1edia]'); if (de && S.emp && souAdm() && !S.salvandoE) { var m = +de.getAttribute('data-rh1edia'), k = S.emp.dias.indexOf(m); if (k >= 0) S.emp.dias.splice(k, 1); else S.emp.dias.push(m); S.emp.dias.sort(); S.emp.mexeu = true; S.emp.uid = uid(); pintar(); return; }
