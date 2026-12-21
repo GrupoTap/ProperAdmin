@@ -6331,6 +6331,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Usuarios e Perfis: busca sem resultado diz o termo e da "Limpar a busca"; lista sem ninguem ativo da "+ Cadastrar usuario" /
   "+ Criar perfil". Inventario de posse (Tarefas adm): "Limpar a busca" com o total. Ajuda da tela (admin) e Pessoas (RH): "Limpar
   a busca" (e "Ver todas as pessoas" quando o vazio e do filtro). So texto e botao nas linhas do vazio; sem SQL e sem GAS.
+  PCM VNOVO684 — 21/12/2026 — LISTA VAZIA COM O BOTAO QUE RESOLVE, LOTE 3 (K7 do Comercial e do Catalogo) (ProperCare-backlog#684).
+  Catalogo: a barra de modelos sem resultado diz o termo e da "+ Cadastrar o modelo" e "Limpar a busca"; a ficha do modelo sem
+  peca ou sem subsistema da "+ Adicionar peca" / "+ Novo subsistema". Comercial: lista e busca das oportunidades sem resultado dao
+  "Limpar a busca e os filtros"; Servicos da "Ver todos os servicos" (ou "+ Cadastrar servico"); Codigos da proposta, "Limpar o
+  filtro" / "Mostrar servicos e avulsas"; frota da locacao, "Limpar a busca". So texto e botao do vazio; sem SQL e sem GAS.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V480)</title>
 <meta name="app-build" content="PCM_V480" data-date="2026-12-21">
@@ -14261,7 +14266,10 @@ function renderSidebar(filter=''){
   const _fq=String(filter??'').toLowerCase();
   const items=db.models.filter(m=>(String(m.brand??'')+' '+String(m.model??'')).toLowerCase().includes(_fq));
   if(!items.length){
-    list.innerHTML='<div style="text-align:center;padding:16px;color:var(--text3);font-size:11px">Nenhum modelo cadastrado</div>';
+    const _fqv=String(filter??'').trim();   // ProperCare-backlog#684 (K7): o vazio diz o termo e dá o botão que resolve
+    list.innerHTML=_fqv
+      ?'<div style="text-align:center;padding:16px;color:var(--text3);font-size:11px"><b>Nenhum modelo com “'+escHtml(_fqv)+'”</b><br>Confira a grafia ou cadastre o modelo.<br><button type="button" class="btn btn-primary btn-sm" style="margin-top:8px" onclick="_sidebarCadastrarModelo(this.dataset.q)" data-q="'+escHtml(_fqv)+'">＋ Cadastrar o modelo</button><br><button type="button" class="btn btn-secondary btn-sm" style="margin-top:6px" onclick="_sidebarLimparBusca()">Limpar a busca</button></div>'
+      :'<div style="text-align:center;padding:16px;color:var(--text3);font-size:11px"><b>Nenhum modelo cadastrado</b><br>O modelo guarda as peças de cada máquina.<br><button type="button" class="btn btn-primary btn-sm" style="margin-top:8px" onclick="_sidebarCadastrarModelo(\'\')">＋ Cadastrar o modelo</button></div>';
     return;
   }
   // V118 (A8) — era `db.machines.filter(...)` DENTRO do .map() sobre os modelos:
@@ -14287,6 +14295,16 @@ function renderSidebar(filter=''){
 }
 
 function filterSidebar(v){renderSidebar(v)}
+// ProperCare-backlog#684 (K7): os botões do vazio da barra de modelos (o cadastro curto do V460c quando ligado; senão o formulário)
+function _sidebarCadastrarModelo(q){
+  if(window.V460c&&typeof V460c.cadastroModelo==='function'){try{if(V460c.cadastroModelo(q||''))return;}catch(e){console.warn('[#684]',e);}}
+  openModalModel();
+}
+function _sidebarLimparBusca(){
+  ['sidebarSearch','v677cMod_q'].forEach(id=>{const i=document.getElementById(id);if(i)i.value='';});
+  renderSidebar('');
+  const f=document.getElementById('v677cMod_q')||document.getElementById('sidebarSearch');if(f){try{f.removeAttribute('readonly');f.focus();}catch(e){}}
+}
 function selectModel(id){selModelId=id;showView('catalog');renderCatalog();renderSidebar(document.getElementById('sidebarSearch').value)}
 function getModel(id){return db.models.find(m=>m.id===id)}
 
@@ -15155,7 +15173,7 @@ function renderCatalog(){
       </div>
       ${(m.subsystems||[]).map(s=>renderSubsystem(m.id,s)).join('')}
       ${linkedSubs.length?`<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin:14px 0 8px">Subsistemas vinculados da biblioteca</div>${linkedSubs.map(s=>renderLinkedSubsystem(m.id,s)).join('')}`:''}
-      ${!(nSubs+nLinkedSubs)?`<div class="empty"><div class="empty-icon">⊙</div><div class="empty-title">Nenhum subsistema</div><div class="empty-sub">Subsistemas organizam peças por conjunto funcional. Útil para modelos com muitas peças.</div></div>`:''}
+      ${!(nSubs+nLinkedSubs)?`<div class="empty"><div class="empty-icon">⊙</div><div class="empty-title">Nenhum subsistema</div><div class="empty-sub">Subsistemas organizam peças por conjunto funcional. Útil para modelos com muitas peças.</div><button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openAddSub('${m.id}')">＋ Novo subsistema</button></div>`:''}
     </div>
 
     <div id="panelPhotos" style="display:none">
@@ -15212,7 +15230,7 @@ function switchTab(tab){
 }
 
 function renderPartsTable(parts,modelId,type,subId){
-  if(!parts||!parts.length) return`<div style="padding:20px;text-align:center;color:var(--text3);font-size:12px;border:1px solid var(--border);border-radius:var(--radius)">Nenhuma peça cadastrada. Clique em "+ Adicionar peça" para começar.</div>`;
+  if(!parts||!parts.length) return`<div style="padding:20px;text-align:center;color:var(--text3);font-size:12px;border:1px solid var(--border);border-radius:var(--radius)"><b>Nenhuma peça cadastrada</b><br>Cadastre a primeira peça deste ${type==='sub'?'subsistema':'modelo'}.<br><button type="button" class="btn btn-primary btn-sm" style="margin-top:8px" onclick="openAddPart('${modelId}','${type}',${subId?`'${subId}'`:'null'})">＋ Adicionar peça</button></div>`;
 
   // Índice de referências em todo o catálogo para mostrar aplicações cruzadas
   // PCM-1: usa normalizeRef() para garantir que W-962, W 962 e W962 colapsem na mesma chave
@@ -54596,7 +54614,7 @@ function _v200Pintar() {
   el.innerHTML = h;
 }
 function _v200ListaHtml(cards) {
-  if (!cards.length) return '<div class="empty"><div class="empty-title">Nenhuma oportunidade com estes filtros</div></div>';
+  if (!cards.length) return '<div class="empty"><div class="empty-title">Nenhuma oportunidade com estes filtros</div><div class="empty-sub">Troque o dono, a etiqueta ou a busca.</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px" data-v200="limpar" data-pw-off="1">Limpar a busca e os filtros</button></div>';   // ProperCare-backlog#684 (K7)
   return '<div style="overflow:auto;max-height:70vh"><table class="v200-tab" id="v200Lista"><thead><tr>' +
     '<th>Conta</th><th>Título</th><th>Coluna</th><th>Dono</th><th>Origem</th><th>Dias</th><th>Situação</th><th>OS</th><th>O que falta</th></tr></thead><tbody>' +
     cards.map(function (c) {
@@ -55829,7 +55847,7 @@ _v200CardHtml = function (c) {
 };
 // cópia da Lista do V202 + a coluna "Proposta"
 _v200ListaHtml = function (cards) {
-  if (!cards.length) return '<div class="empty"><div class="empty-title">Nenhuma oportunidade com estes filtros</div></div>';
+  if (!cards.length) return '<div class="empty"><div class="empty-title">Nenhuma oportunidade com estes filtros</div><div class="empty-sub">Troque o dono, a etiqueta ou a busca.</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px" data-v200="limpar" data-pw-off="1">Limpar a busca e os filtros</button></div>';   // ProperCare-backlog#684 (K7)
   return '<div style="overflow:auto;max-height:70vh"><table class="v200-tab" id="v200Lista"><thead><tr>' +
     '<th>Conta</th><th>Título</th><th>Coluna</th><th>Dono</th><th>Origem</th><th>Dias</th><th>Situação</th><th>Sem contato</th><th>Observação</th><th>Proposta</th><th>OS</th><th>O que falta</th></tr></thead><tbody>' +
     cards.map(function (c) {
@@ -56784,7 +56802,7 @@ function _v204PintarServicos() {
       return '<tr data-v204="srvEd" data-id="' + _v204E(s.id) + '"><td>' + _v204E(s.nome) + (s.so_pcm ? ' <span class="v204-chip az">só no PCM</span>' : '') + '</td><td>' + _v204E(gr[s.grupo] || s.grupo) + '</td>' +
         '<td>' + _v204E(V204_UN[s.unidade] || s.unidade) + '</td><td>—</td><td data-cfx-val="' + (s.preco_ref === null ? -1 : s.preco_ref) + '">' + (s.preco_ref === null || s.preco_ref === undefined ? '' : _v204N2(s.preco_ref)) + '</td>' +
         '<td>' + _v204E(s.nbs || 'falta') + '</td><td>' + (s.situacao === 'revisar' ? '<span title="' + _v204E(s.revisar_motivo || '') + '">⚠ revisar</span>' : _v204E(s.situacao)) + '</td><td>' + (s.no_erp ? 'sim' : 'não') + '</td></tr>';
-    }).join('') : '<tr><td colspan="8"><div class="v200-vazio">Nenhum serviço neste filtro.</div></td></tr>') + '</tbody></table></div>' +
+    }).join('') : '<tr><td colspan="8"><div class="v200-vazio">' + (f !== 'todos' ? '<b>Nenhum serviço neste filtro.</b> <button type="button" class="btn btn-secondary btn-sm" data-v204="srvFiltro" data-k="todos" data-pw-off="1">Ver todos os serviços</button>' : '<b>Nenhum serviço cadastrado.</b> <button type="button" class="btn btn-primary btn-sm" data-v204="srvNovo" data-pw-off="1">＋ Cadastrar serviço</button>') + '</div></td></tr>') + '</tbody></table></div>' +
     '<div class="v200-sub" style="margin-top:6px">Editar um serviço nunca muda proposta já emitida — a versão guarda o nome e o preço do dia. Serviço novo nasce "só no PCM" e sobe ao ERP na etapa 5 (com o NBS).</div>';
   el.innerHTML = h;
 }
@@ -70294,7 +70312,7 @@ function _v230BuscaCrmInjetar(foco, s0, s1) {
   if (ct) ct.textContent = on ? (V230.crm.k + ' de ' + V230.crm.n + (V230.crm.n === 1 ? ' oportunidade' : ' oportunidades')) : '';
   if (on && !V230.crm.k) {
     var qd = document.querySelector('#viewComercial .v200-quadro');
-    if (qd && !document.getElementById('v230CrmVazio')) qd.insertAdjacentHTML('beforebegin', '<div class="v200-aviso azul" id="v230CrmVazio">Nenhuma oportunidade com <b>“' + _v230E(V230.crm.q) + '”</b> nestes filtros. Apague a busca ou troque o dono/etiqueta.</div>');
+    if (qd && !document.getElementById('v230CrmVazio')) qd.insertAdjacentHTML('beforebegin', '<div class="v200-aviso azul" id="v230CrmVazio">Nenhuma oportunidade com <b>“' + _v230E(V230.crm.q) + '”</b> nestes filtros. Confira a grafia ou troque o dono/etiqueta. <button type="button" class="btn btn-secondary btn-sm" data-v200="limpar" data-pw-off="1">Limpar a busca e os filtros</button></div>');
   }
   if (foco) { try { inp.removeAttribute('readonly'); inp.focus(); if (s0 !== null) inp.setSelectionRange(s0, s1); } catch (e) {} }
 }
@@ -91128,7 +91146,7 @@ document.addEventListener('keydown', function (ev) {
         '<input type="text" id="v285Filtro" value="' + E(V285.filtro) + '" placeholder="Filtrar (descrição, código, fornecedor…)" autocomplete="off" name="v285_filtro_nofill" data-lpignore="true" data-1p-ignore readonly onfocus="this.removeAttribute(\'readonly\')">' +
         '<small>' + vis.length + ' de ' + st.linhas.length + ' linha(s)' + (ocultas && V285.soPecas && !V285.filtro ? ' · ' + ocultas + ' de serviço ou sem referência ocultas (desmarque "só peças")' : '') + (st.desmarcadas ? ' · ' + st.desmarcadas + ' desmarcada(s) (☐) fora desta versão' : '') + '</small></div>';
       if (!st.linhas.length) h += '<div class="v285-vazio">Esta versão não tem linhas incluídas.</div>';
-      else if (!vis.length) h += '<div class="v285-vazio">' + (V285.filtro ? 'Nenhuma linha com "' + E(V285.filtro) + '".' : 'Nenhuma peça com referência nesta versão — desmarque "só peças" para ver serviços e avulsas.') + '</div>';
+      else if (!vis.length) h += '<div class="v285-vazio">' + (V285.filtro ? '<b>Nenhuma linha com "' + E(V285.filtro) + '".</b> Confira a descrição ou o código. <button type="button" class="btn btn-secondary btn-sm" data-v285="limparFiltro" data-pw-off="1">Limpar o filtro</button>' : '<b>Nenhuma peça com referência nesta versão.</b> <button type="button" class="btn btn-secondary btn-sm" data-v285="verTodas" data-pw-off="1">Mostrar serviços e avulsas</button>') + '</div>';   // ProperCare-backlog#684 (K7)
       else {
         h += '<div class="v285-tw"><table class="v285-tab" id="v285Tab"><thead><tr><th>Item</th><th>Qtd</th><th>Referência</th><th>Part number da marca</th><th>Fabricante</th><th>Código Omie</th><th>Fornecedor</th><th>Código do fornecedor</th></tr></thead><tbody>';
         grupos(st).forEach(function (g) {
@@ -91348,6 +91366,8 @@ document.addEventListener('keydown', function (ev) {
       if (a === 'mais') { var k = t.getAttribute('data-k'); st.abertos[k] = !st.abertos[k]; pintar(); return; }
       if (a === 'codAbrir') { st.edit = { k: Number(t.getAttribute('data-k')), j: Number(t.getAttribute('data-j')), valor: '' }; if (st.edit.j > 0) st.abertos[st.edit.k] = true; V285.focoEdit = true; pintar(); return; }
       if (a === 'codCancelar') { st.edit = null; V285.focoEdit = false; pintar(); return; }
+      if (a === 'limparFiltro') { V285.filtro = ''; pintar(); var fz = document.getElementById('v285Filtro'); if (fz) { try { fz.removeAttribute('readonly'); fz.focus(); } catch (e) {} } return; }   // ProperCare-backlog#684 (K7)
+      if (a === 'verTodas') { V285.soPecas = false; pintar(); return; }   // ProperCare-backlog#684 (K7)
       if (a === 'codGravar') { gravarCodigo(t); return; }
     });
     document.addEventListener('change', function (ev) {
@@ -118940,7 +118960,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
     var maqs = ((fr && fr.maquinas) || []).filter(function (m) {
       return F.sel[m.id] !== undefined || !b || N([m.tag, m.marca, m.modelo, m.serie, m.tipo_equip].join(' ')).indexOf(b) >= 0;
     });
-    if (!maqs.length) return '<div class="v365-vazio">Nenhuma máquina com "' + E(F.busca) + '".</div>';
+    if (!maqs.length) return '<div class="v365-vazio"><b>Nenhuma máquina com "' + E(F.busca) + '".</b> Confira a TAG, a marca ou o modelo. <button type="button" class="btn btn-secondary btn-sm" data-v365="limparBusca" data-ctx="' + E(F.ctx) + '" data-pw-off="1">Limpar a busca</button></div>';   // ProperCare-backlog#684 (K7)
     return maqs.map(function (m) {
       var on = F.sel[m.id] !== undefined, sug = sugerido(F, m), v = on ? F.sel[m.id] : '', pv = parseValor(v);
       var h = '<div class="v365-maq' + (on ? ' on' : '') + (m.conflito ? ' conf' : '') + '" data-id="' + E(m.id) + '">' +
@@ -119313,6 +119333,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
     if (a === 'salvarCfg' && t.closest('#v365Cfg')) { salvarCfg(t); return; }   // a seção também mora na página de Configurações
     if (!t.closest('#v200Modal')) return;
     var M = _v200.modal; if (!M) return;
+    if (a === 'limparBusca') { var Fb = formDoCtx(t.getAttribute('data-ctx')); if (!Fb) return; Fb.busca = ''; var bi = document.getElementById('v365' + Fb.ctx + 'Busca'); if (bi) { bi.value = ''; try { bi.removeAttribute('readonly'); bi.focus(); } catch (e) {} } var lb = document.getElementById('v365' + Fb.ctx + 'Lista'); if (lb) lb.innerHTML = listaHtml(Fb); return; }   // ProperCare-backlog#684 (K7)
     if (a === 'loc' && M.tipo === 'nova') {   // entra no modo locação (a caixinha da natureza)
       ev.preventDefault();
       M.v365 = M.v365 || novoForm('n');
