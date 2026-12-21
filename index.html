@@ -6348,7 +6348,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM VNOVO774 — 21/12/2026 — OS SEM PORTA PARA O FORMULARIO ANTIGO (ProperCare-backlog#774, parte 4 da #676; decisao #98-R1).
   Saem o "Mais opcoes (formulario completo)" da Nova OS, o "Abrir no formulario completo" do Editar e o link "Tela antiga" de
   Ordens de servico; quem estava na tela antiga volta a nova ao abrir o PCM. O formulario antigo segue so como o motor escondido
-  do Editar (a gravacao nao muda). Sem SQL e sem GAS. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_vNOVO774 = off.
+  do Editar (a gravacao nao muda). Dependem da confirmacao na issue: o menu antigo usa a tela nova de OS; quem nao tem a tela de
+  OS recebe um aviso (sem formulario antigo nem passo a passo do celular); a gaveta que nao monta da aviso em vez do formulario.
+  Sem SQL e sem GAS. 1 linha antiga alterada (V218, R2A.ativo). Chave de volta: localStorage pcm_vNOVO774 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V482)</title>
 <meta name="app-build" content="PCM_V482" data-date="2026-12-21">
@@ -61146,7 +61148,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
   R2A.orig.termometro = typeof renderTermometro === 'function' ? renderTermometro : null;
   R2A.falhou = {};                                   // { osOficina: 'motivo' } — a tela nova (R2-B) falhou nesta entrada da aba
   function iniciais(nome) { return T(nome).split(/\s+/).filter(Boolean).slice(0, 2).map(function (p) { return p.charAt(0).toUpperCase(); }).join('') || '?'; }
-  function ativo() { return H.classList.contains('m1-on') && ls('pcm_os') !== 'antigo'; }
+  function ativo() { return (H.classList.contains('m1-on') || ls('pcm_vNOVO774') !== 'off') && ls('pcm_os') !== 'antigo'; }   // VNOVO774: o menu antigo usa a tela nova de OS
   R2A.ativo = ativo;
   function osPorId(id) { var s = S(id); return (Array.isArray(_osList) ? _osList : []).find(function (o) { return S(o.id_os) === s; }) || null; }
   function osPorNum(n) { var s = T(n); return (Array.isArray(_osList) ? _osList : []).find(function (o) { return T(o.numero_os) === s || S(o.id_os) === s; }) || null; }
@@ -144087,23 +144089,26 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
    · Ordens de serviço: sai o link "Tela antiga"; quem tinha ficado na tela antiga (localStorage pcm_os = antigo) volta à
      tela nova ao abrir o PCM, com um aviso.
    · Um clique que chegue a esses botões por outro caminho (atalho, extensão, cache) não abre nada: o aviso diz onde está.
-   Só vale com as partes 1 e 2 ligadas (V446 e V458): com a chave de uma delas off, o formulário completo volta a aparecer.
-   Chamadas: nenhuma. Sem SQL e sem GAS. Linha pré-existente alterada: nenhuma (CSS, um ouvinte de clique em captura na janela e o botão do formulário completo desligado).
+   · ⚠ PARTE QUE DEPENDE DA CONFIRMAÇÃO DO FERNANDO NA #774 (seção 3): o menu antigo usa a tela nova de OS; quem não tem a tela
+     de OS recebe um aviso em vez do formulário antigo ou do passo a passo do celular; a reserva da gaveta vira aviso.
+   Só vale com as partes 1 a 3 ligadas (V446, V458 e V465): com a chave de uma delas off, o formulário completo volta a aparecer.
+   Chamadas: nenhuma. Sem SQL e sem GAS. Linha pré-existente alterada: 1 (V218 · R2A.ativo: com o menu antigo, pergunta a este
+   bloco: lê a chave pcm_vNOVO774). Embrulha openModalOS (por fora de todos) e _mobFormOS.
    Chave de volta: localStorage pcm_vNOVO774 = off (tudo como antes, inclusive a Tela antiga).
    ═════════════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
   if (window.X774) return;
-  var X = window.X774 = { versao: 'PCM VNOVO774', n: { barrou: 0, voltou: 0 } };
+  var X = window.X774 = { versao: 'PCM VNOVO774', n: { barrou: 0, voltou: 0, negou: 0 }, orig: null, origMob: null };
   var CHAVE = 'pcm_vNOVO774';
   function ls(k, v) {
     try { if (arguments.length < 2) return localStorage.getItem(k); if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; }
   }
   function off() { return ls(CHAVE) === 'off'; }
-  // as partes 1 e 2 da #676 (a gaveta da Nova OS e o Editar na gaveta) têm de estar ligadas: sem elas, o formulário é a porta
+  // as partes 1 a 3 da #676 (a gaveta da Nova OS, o Editar na gaveta e o da frota) têm de estar ligadas: sem elas, o formulário é a porta
   function partes() {
-    var a = window.X676, b = window.X676B;
-    try { return !!(a && b && !(a.off && a.off()) && !(b.off && b.off())); } catch (e) { return false; }
+    var a = window.X676, b = window.X676B, d = window.X676D;      // + a parte 3 (V465): sem ela, o Editar da frota é o formulário
+    try { return !!(a && b && !(a.off && a.off()) && !(b.off && b.off()) && !(d && d.off && d.off())); } catch (e) { return false; }
   }
   function on() { return !off() && partes(); }
   X.off = off; X.on = on; X.chave = CHAVE;
@@ -144150,6 +144155,56 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
     desligar(); return true;
   }
   if (!vigiar()) document.addEventListener('click', function () { setTimeout(vigiar, 0); }, true);
+
+  // ═══ 3 · AS PORTAS QUE AINDA CAÍAM NO FORMULÁRIO (⚠ dependem da confirmação do Fernando na #774; ele pode mudá-las) ═════════
+  //   · MENU ANTIGO (pcm_menu = antigo): a tela nova de OS (R2A) passa a valer também com o menu antigo — 1 linha do V218 (R2A.ativo)
+  //     lê a chave deste bloco direto (o R2A liga ao carregar, antes deste bloco existir). Outra saída possível: tirar o menu antigo (Ctrl K › Voltar ao visual antigo).
+  //   · SEM A TELA DE OS (sem a permissão de OS no menu, ou o perfil só-agenda): Nova OS e Editar não abrem o formulário antigo
+  //     nem o passo a passo do celular; o aviso diz que abrir OS é da tela de Ordens de serviço. Assim fica a regra B2 de 30/09
+  //     (quem não vê a tela de OS não abre nem lê OS) e o só-agenda de hoje (sem "Abrir OS" nem "Transformar em OS"). Outra saída
+  //     possível (a recomendada no mapa): a gaveta abrir para essas pessoas — contraria a B2, por isso a pergunta segue com o Fernando.
+  //   · A RESERVA: quando a gaveta não monta (Nova OS ou Editar), o formulário antigo abria no lugar; agora o aviso pede para tentar
+  //     de novo e nada se perde (o rascunho fica guardado).
+  function podeOS() { try { var r = window.R2A; return !(r && typeof r.podeOS === 'function') || r.podeOS(); } catch (e) { return true; } }
+  function negar(motivo) {
+    X.n.negou = (X.n.negou || 0) + 1;
+    aviso(motivo === 'acesso' ? 'Abrir ou editar OS é da tela de Ordens de serviço, e o seu acesso não tem essa tela. Peça a quem tem.'
+                              : 'Não consegui abrir a OS na gaveta. Tente de novo (o formulário antigo saiu; o rascunho fica guardado).', motivo === 'acesso' ? 'warning' : 'error');
+    return Promise.resolve();
+  }
+  // o embrulho de FORA do openModalOS (este bloco é o último): o motor escondido do Editar (V458) chama o original por dentro e não passa aqui
+  try {
+    if (typeof openModalOS === 'function' && !X.orig) {
+      X.orig = openModalOS;
+      // ⚠ SOBRESCREVE openModalOS
+      openModalOS = function (id, preset) {
+        if (!on()) return X.orig.apply(this, arguments);
+        var a = window.X676, b = window.X676B;
+        if (a && a.reserva > 0) { a.reserva--; return negar('reserva'); }
+        if (b && b.reserva > 0) { b.reserva--; return negar('reserva'); }
+        if (!podeOS()) return negar('acesso');
+        try {                                          // a gaveta não pode abrir agora: o formulário antigo abriria no lugar
+          if (!id && a && typeof a.podeAbrir === 'function' && !a.podeAbrir()) return negar('reserva');
+          if (id && b && typeof b.podeEditar === 'function' && !b.podeEditar()) return negar('reserva');
+        } catch (e) { nota(e, 'a porta'); }
+        return X.orig.apply(this, arguments);
+      };
+    }
+  } catch (e) { nota(e, 'embrulho do openModalOS'); }
+  // o celular: sem a tela de OS (ou com a gaveta sem poder abrir), nada de passo a passo de 4 telas
+  try {
+    if (typeof window._mobFormOS === 'function' && !X.origMob) {
+      X.origMob = window._mobFormOS;
+      // ⚠ SOBRESCREVE _mobFormOS
+      window._mobFormOS = function () {
+        var c = window.X676C;
+        if (!on() || !c || (c.off && c.off()) || c.tela) return X.origMob.apply(this, arguments);
+        if (!podeOS()) return negar('acesso');
+        if (typeof c.pode === 'function' && !c.pode('nova')) return negar('reserva');
+        return X.origMob.apply(this, arguments);
+      };
+    }
+  } catch (e) { nota(e, 'embrulho do celular'); }
 
   // a chave muda em outra aba: a marca acompanha
   window.addEventListener('storage', function (ev) { if (ev.key === CHAVE || ev.key === 'pcm_os') { marcar(); desligar(); tirarTelaAntiga(); } });
