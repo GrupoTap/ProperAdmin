@@ -6301,6 +6301,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   o Salvar diz o que falta, em vez de fechar e o banco recusar no fim. Parque, Transferir dono com a maquina ou o novo dono inativos:
   a faixa no topo com Reativar a maquina ou o cliente, o botao diz o que falta e a previa volta com o digitado. Sem SQL e sem GAS.
   No V236 so 2 linhas acrescentadas. Chave de volta: localStorage pcm_v474f = off.
+  PCM VNOVO682 — 21/12/2026 — O REQUISITO NO TOPO, RESOLVIDO ALI: ACEITE DA LOCACAO COM MAQUINA A ADQUIRIR (ProperCare-backlog#682 C9;
+  decisoes #674-D8/D9). Na proposta de locacao emitida com maquina a adquirir, o Registrar aceite diz "Falta: escolher a maquina da
+  frota" e a faixa no topo lista a frota do periodo para cada uma; um botao reabre a versao (ou cria a nova) e troca na caixa Locacao
+  a maquina a adquirir pela da frota, com o mesmo valor. Emitir e registrar o aceite seguem a mao. Sem SQL e sem GAS. Nenhuma linha
+  antiga alterada. Chave de volta: localStorage pcm_vNOVO682g = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V474)</title>
 <meta name="app-build" content="PCM_V474" data-date="2026-12-20">
@@ -143113,6 +143118,218 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
 })();
 </script>
 <!-- ████ FIM PCM V474 ████ -->
+<!-- ████ INICIO PCM VNOVO682 · 🛒 O REQUISITO NO TOPO, RESOLVIDO ALI: ACEITE DA LOCAÇÃO COM MÁQUINA A ADQUIRIR (ProperCare-backlog#682, C9) ████ -->
+<style id="vn682gCss">
+/* PCM VNOVO682 (#682 C9) — Locação › aceite com 🛒 máquina a adquirir. Chave de volta: localStorage pcm_vNOVO682g = off. */
+.vn682g-req{border-radius:10px;padding:10px 12px;margin:0 0 12px;background:#fef3c7;border:1px solid #f1d39b;font-size:13px;color:#3b2a10}
+.vn682g-req.pronto{background:#ECFDF3;border-color:#ABEFC6;color:#05603A}
+.vn682g-req b.t{display:block;margin:0 0 6px}
+.vn682g-req .lin{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 0}
+.vn682g-req select{max-width:100%;min-width:220px;padding:4px 6px;border:1px solid #d0d5dd;border-radius:6px;font-size:13px}
+.vn682g-req .rot{min-width:200px}
+.vn682g-req .sub{font-size:12px;color:#667085}
+.vn682g-msg{margin:6px 0 0;padding:6px 8px;border-radius:8px;font-size:12.5px;background:#FEF3F2;color:#B42318}
+.vn682g-falta,.vn682g-falta[disabled]{opacity:1!important;background:#fff!important;color:#B42318!important;border:1px solid #F3B8B8!important;cursor:not-allowed}
+@media (max-width:820px){.vn682g-req .btn,.vn682g-req select{min-height:40px}}
+</style>
+<script>
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO682 — ProperCare-backlog#682 C9 (R9 da frente #674: o requisito no começo e resolvido no lugar; decisões #674-D8/D9).
+   Prefixo vn682g- / data-vn682g.
+   C9 · 🚚 Locação › 📝 Proposta › ✅ Registrar aceite numa versão emitida com 🛒 máquina a adquirir: hoje o formulário abre, a pessoa
+        preenche e o banco recusa no fim ("defina a máquina da frota antes de registrar o aceite", gatilho do #460). Agora:
+        1 · a faixa no topo da aba diz quantas e quais são as 🛒 e que o aceite só entra com a máquina da frota no lugar delas;
+            o ✅ Registrar aceite dessa versão vira "Falta: escolher a máquina da frota" (desligado);
+        2 · na faixa, para cada 🛒, a lista da frota do período (crm_locacao_frota, a mesma do formulário da locação; as livres
+            primeiro, a ocupada marcada) e o botão que, num clique: reabre a versão (se ela ainda não foi ao cliente) ou cria a
+            nova versão (as mesmas crm_proposta_reabrir / crm_proposta_nova_versao do V366), relê a caixa (crm_locacao_ler) e grava
+            a troca (crm_locacao_salvar: a máquina da frota entra com o MESMO valor da 🛒 que o cliente aprovou; a 🛒 sai);
+        3 · emitir fica à mão (gera o PDF na pasta do cliente): a faixa verde diz "confira, 📤 Emita e registre o aceite nela".
+        A escolha fica guardada enquanto o card estiver aberto neste computador; erro do banco não a limpa. A régua do banco no
+        aceite não muda (aceitar SEM a máquina definida, definida só na entrega, é a #461).
+   Encaixe: lê window.V366 (d, forms) e decora a aba depois da pintura do V366 (observador da #v204Sec + embrulho do
+   _v200PintarCard por fora). Nenhuma linha antiga alterada. Sem SQL e sem GAS.
+   Chamadas: abrir a aba = as mesmas; com 🛒 numa versão aceitável, + 1 leitura da frota (cache do card aberto);
+   trocar = 1 (reabrir/nova versão, se ainda não há rascunho) + 1 leitura da caixa + 1 gravação + a releitura do card de sempre.
+   ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO682) return;
+  var VN = window.VNOVO682 = { versao: 'VNOVO682', esc: {}, frota: {}, feito: {}, msg: {}, ocupado: false };
+  function off() { try { return localStorage.getItem('pcm_vNOVO682g') === 'off'; } catch (e) { return false; } }
+  VN.off = off;
+  function S(v) { return String(v == null ? '' : v); }
+  function T(v) { return S(v).replace(/\s+/g, ' ').trim(); }
+  function E(v) { return S(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function brl(v) { return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  function avisar(m, tipo) { try { toast(m, tipo || ''); } catch (e) {} }
+  function falha(e) {
+    var m = T(e && (e.message || e.msg) || e);
+    return m.replace(/^NÃO foi gravada: /, '').replace(/^CRM: /, '') || 'o banco não respondeu';
+  }
+  function rpc(fn, args, escrita) { return _v200Rpc(fn, args, escrita); }
+  function cardAberto() { var M = typeof _v200 !== 'undefined' && _v200 ? _v200.modal : null; return M && M.tipo === 'card' && M.d && M.d.card ? M : null; }
+  function ehLoc(o) { return !!(o && Array.isArray(o.naturezas) && o.naturezas.length === 1 && o.naturezas[0] === 'locacao'); }
+  function novoUid() { return 'vn682g-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
+  function rotAdq(a) { return T([a.marca, a.modelo].join(' ')) + (a.potencia ? ', ' + T(a.potencia) : ''); }
+  function rotMaq(m) { return T((m.tag || '(sem TAG)') + ' · ' + [m.marca, m.modelo].filter(Boolean).join(' ')) + (m.cv != null ? ' · ' + S(m.cv).replace('.', ',') + ' CV' : ''); }
+  // a versão emitida que o cliente pode aceitar e que o banco recusaria: tem 🛒 (n_adquirir do painel, #460)
+  function aceitaveis(D) {
+    return (D.versoes || []).filter(function (v) {
+      return Number(v.n_adquirir || 0) > 0 && (v.situacao === 'emitida' || v.situacao === 'vencida' || v.situacao === 'pdf_pendente');
+    });
+  }
+  function adqDe(D) { return ((D.caixa && D.caixa.adquirir) || []).slice(); }
+  function chaveFrota(id, L) { return id + '|' + S(L && L.inicio) + '|' + S(L && L.fim); }
+  function lerFrota(id, L) {
+    var k = chaveFrota(id, L);
+    if (VN.frota[k]) return VN.frota[k].ok === undefined ? null : VN.frota[k];
+    VN.frota[k] = {};
+    rpc('crm_locacao_frota', { p_inicio: (L && L.inicio) || null, p_fim: (L && L.fim) || null, p_oportunidade: id }, false).then(function (r) {
+      VN.frota[k] = Object.assign({ ok: true }, r || {});
+    }, function (e) { VN.frota[k] = { ok: false, motivo: falha(e) }; }).then(function () { decorar(true); });
+    return null;
+  }
+  function opcoes(id, L, ordem) {
+    var fr = lerFrota(id, L);
+    if (!fr) return '<span class="sub">⏳ Lendo a frota do período…</span>';
+    if (!fr.ok) return '<span class="vn682g-msg">Não consegui ler a frota: ' + E(fr.motivo) + '</span>';
+    var ja = ((L && L.maquinas) || []).map(function (m) { return S(m.id); });
+    var ms = (fr.maquinas || []).filter(function (m) { return ja.indexOf(S(m.id)) < 0; });
+    if (!ms.length) return '<span class="sub">Nenhuma máquina da frota fora desta locação — cadastre a máquina na frota (Placas da frota).</span>';
+    ms.sort(function (a, b) { return (a.conflito ? 1 : 0) - (b.conflito ? 1 : 0) || S(a.tag).localeCompare(S(b.tag)); });
+    var sel = (VN.esc[id] || {})[ordem] || '';
+    return '<select id="vn682gSel_' + E(ordem) + '" data-vn682g="esc" data-ordem="' + E(ordem) + '" aria-label="Máquina da frota no lugar da 🛒 ' + E(ordem) + '">' +
+      '<option value="">— escolha a máquina da frota —</option>' + ms.map(function (m) {
+        return '<option value="' + E(m.id) + '"' + (S(m.id) === sel ? ' selected' : '') + '>' + E(rotMaq(m)) + (m.conflito ? ' — ocupada no período' : '') + '</option>';
+      }).join('') + '</select>';
+  }
+  function faixaHtml(M) {
+    var o = M.d.card, id = o.id, D = window.V366 && V366.d && V366.d[id];
+    if (!D || !D.proposta || D.erro) return '';
+    var R = D.rascunho, ls = adqDe(D), A = aceitaveis(D), L = D.caixa || {}, msg = VN.msg[id];
+    if (R && !ls.length && VN.feito[id]) {
+      return '<div class="vn682g-req pronto" id="vn682gFaixa"><b class="t">✓ A v' + E(R.versao) + ' já tem ' + E(VN.feito[id].join(', ')) +
+        ' no lugar da 🛒 máquina a adquirir, com o mesmo valor.</b>Confira e 📤 Emita a v' + E(R.versao) + ' logo abaixo; depois ✅ Registre o aceite nela.</div>';
+    }
+    if (!A.length || !ls.length) return '';
+    var v = A[A.length - 1], n = ls.length;
+    var rot = R ? '🔁 Pôr na v' + R.versao + ' no lugar da 🛒' : v.pode_reabrir ? '🔁 Reabrir a v' + v.versao + ' e pôr a máquina da frota' : '🔁 Criar a nova versão com a máquina da frota';
+    var h = '<div class="vn682g-req" id="vn682gFaixa"><b class="t">A v' + E(v.versao) + ' tem ' + n + (n === 1 ? ' 🛒 máquina a adquirir' : ' 🛒 máquinas a adquirir') +
+      '. O aceite só entra com a máquina da frota no lugar ' + (n === 1 ? 'dela' : 'de cada uma') + '.</b>' +
+      '<div class="sub">Escolha a máquina da frota: ela entra com o mesmo valor da 🛒 que o cliente aprovou' +
+      (R ? ', no rascunho da v' + E(R.versao) + '.' : v.pode_reabrir ? '. A v' + E(v.versao) + ' ainda não foi ao cliente: ela é reaberta para a troca.' : ', numa nova versão.') + '</div>';
+    ls.forEach(function (a) {
+      h += '<div class="lin"><span class="rot">🛒 ' + E(rotAdq(a)) + ' · ' + E(brl(a.valor)) + '</span>' + opcoes(id, L, S(a.ordem)) + '</div>';
+    });
+    h += '<div class="lin"><button type="button" class="btn btn-primary btn-sm" id="vn682gTrocar" data-vn682g="trocar">' + E(rot) + '</button></div>';
+    if (msg) h += '<div class="vn682g-msg" id="vn682gMsg">' + E(msg) + '</div>';
+    return h + '</div>';
+  }
+  function decorar(forcar) {
+    if (off() || !window.V366) return;
+    var M = cardAberto(); if (!M || !ehLoc(M.d.card)) return;
+    var sec = document.querySelector('#v200ModalBody #v204Sec.v366-on'); if (!sec) return;
+    var id = M.d.card.id, D = V366.d && V366.d[id]; if (!D) return;
+    // 1 · o ✅ Registrar aceite da versão com 🛒 diz o que falta (o banco recusaria no fim)
+    aceitaveis(D).forEach(function (v) {
+      var b = sec.querySelector('[data-v366="aceite"][data-vid="' + S(v.id).replace(/"/g, '') + '"]');
+      if (b) b.outerHTML = '<button type="button" class="btn btn-sm vn682g-falta" disabled data-vn682g="falta" data-vid="' + E(v.id) + '" title="O banco só registra o aceite com a máquina da frota no lugar da 🛒 — escolha na faixa do topo">Falta: escolher a máquina da frota</button>';
+      var F = V366.forms && V366.forms[id];
+      if (F && F.tipo === 'aceite' && F.vid === v.id) { var f = sec.querySelector('#v366Form'); if (f) f.remove(); delete V366.forms[id]; }
+    });
+    // 2 · a faixa no topo
+    var h = faixaHtml(M), cur = sec.querySelector('#vn682gFaixa');
+    if (!h) { if (cur) cur.remove(); return; }
+    if (cur && cur.__vn682g === h && !forcar) return;
+    var a = document.activeElement, foco = a && cur && cur.contains(a) && a.id ? a.id : '';
+    if (cur && cur.__vn682g === h) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = h; var nova = tmp.firstChild; nova.__vn682g = h;
+    if (cur) cur.replaceWith(nova);
+    else { var cab = sec.querySelector(':scope > .v202-h'); if (cab) cab.insertAdjacentElement('afterend', nova); else sec.insertAdjacentElement('afterbegin', nova); }
+    if (foco) { var n = document.getElementById(foco); if (n) try { n.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  VN.decorar = decorar;
+  async function recarregar(id) {
+    try { delete V366.d[id]; } catch (e) {}
+    try { if (window.V365 && V365.card) delete V365.card[id]; } catch (e) {}
+    try { var M = cardAberto(); if (M && M.d.card.id === id) { await _v200AbrirCard(id); try { V288.irPara('proposta'); } catch (e) {} } } catch (e) {}
+  }
+  async function trocar(bt) {
+    var M = cardAberto(); if (!M || VN.ocupado) return;
+    var id = M.d.card.id, D = V366.d && V366.d[id]; if (!D) return;
+    var ls = adqDe(D), A = aceitaveis(D), esc = VN.esc[id] || {}, R = D.rascunho;
+    if (!ls.length || (!A.length && !R)) return;
+    var falta = ls.filter(function (a) { return !esc[S(a.ordem)]; });
+    if (falta.length) { VN.msg[id] = 'Escolha a máquina da frota para: ' + falta.map(rotAdq).join('; ') + '.'; decorar(true); return; }
+    var ids = ls.map(function (a) { return esc[S(a.ordem)]; });
+    if (ids.some(function (x, i) { return ids.indexOf(x) !== i; })) { VN.msg[id] = 'A mesma máquina da frota foi escolhida para duas 🛒 — escolha uma para cada.'; decorar(true); return; }
+    var fr = VN.frota[chaveFrota(id, D.caixa)] || {}, tags = ids.map(function (x) { var m = (fr.maquinas || []).filter(function (y) { return S(y.id) === x; })[0]; return m ? (m.tag || x) : x; });
+    VN.ocupado = true; delete VN.msg[id];
+    var t0 = bt ? bt.textContent : ''; if (bt) { bt.disabled = true; bt.textContent = 'Trocando…'; }
+    var etapa = '';
+    try {
+      if (!R) {
+        var v = A[A.length - 1], mot = 'Máquina da frota no lugar da 🛒 máquina a adquirir, para registrar o aceite';
+        etapa = v.pode_reabrir ? 'reabrir a v' + v.versao : 'criar a nova versão';
+        if (v.pode_reabrir) await rpc('crm_proposta_reabrir', { p_versao: v.id, p_motivo: mot, p_client_uid: novoUid() }, true);
+        else await rpc('crm_proposta_nova_versao', { p_proposta: D.proposta, p_motivo: mot }, true);
+      }
+      etapa = 'ler a caixa 🚚 Locação';
+      var L = await rpc('crm_locacao_ler', { p_id: id }, false);
+      var adq = (L && L.adquirir) || [];
+      if (!adq.length) throw new Error('a caixa 🚚 Locação já não tem 🛒 máquina a adquirir — confira o rascunho');
+      var maqs = ((L && L.maquinas) || []).map(function (m) { return { id: m.id, valor: Number(m.valor) }; });
+      var resto = [];
+      adq.forEach(function (a) {
+        var x = esc[S(a.ordem)];
+        if (x) maqs.push({ id: x, valor: Number(a.valor) });
+        else { var r = { potencia: a.potencia, valor: Number(a.valor) }; if (a.modelo_id) r.modelo_id = a.modelo_id; else { r.marca = a.marca; r.modelo = a.modelo; } resto.push(r); }
+      });
+      etapa = 'gravar a troca na caixa 🚚 Locação';
+      await rpc('crm_locacao_salvar', { p_id: id, p: { uid: novoUid(), versao: L.versao, modalidade: L.modalidade, inicio: L.inicio, fim: L.fim || null, maquinas: maqs, adquirir: resto } }, true);
+      VN.feito[id] = tags; delete VN.esc[id];
+      avisar(tags.join(', ') + ' no lugar da 🛒 — confira e 📤 emita a nova versão; depois registre o aceite nela.', 'success');
+    } catch (e) {
+      VN.msg[id] = 'Não deu para ' + (etapa || 'trocar') + ': ' + falha(e) + ' A escolha continua aqui.';
+      avisar(VN.msg[id], 'error');
+    } finally {
+      VN.ocupado = false; if (bt) { bt.disabled = false; bt.textContent = t0; }
+    }
+    await recarregar(id);
+    decorar(true);
+  }
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (off() || !t || !t.getAttribute || t.getAttribute('data-vn682g') !== 'esc') return;
+    var M = cardAberto(); if (!M) return;
+    var id = M.d.card.id; VN.esc[id] = VN.esc[id] || {}; VN.esc[id][t.getAttribute('data-ordem')] = t.value; delete VN.msg[id];
+    decorar(true);
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-vn682g="trocar"]'); if (!t || off()) return;
+    ev.preventDefault(); trocar(t);
+  }, true);
+  // depois de cada pintura do V366 (ele pinta pela leitura que volta, fora do _v200PintarCard): observa a seção da proposta
+  var agendado = false;
+  function depois() { if (agendado) return; agendado = true; Promise.resolve().then(function () { agendado = false; try { decorar(false); } catch (e) { console.warn('[VNOVO682] faixa:', e); } }); }
+  function vigiar() {
+    var b = document.getElementById('v200ModalBody'); if (!b || b.__vn682g || typeof MutationObserver !== 'function') return;
+    b.__vn682g = 1;
+    new MutationObserver(function () { if (!off()) depois(); }).observe(b, { childList: true, subtree: true });
+  }
+  if (typeof _v200PintarCard === 'function') {
+    var orig = _v200PintarCard;
+    // ⚠ SOBRESCREVE _v200PintarCard
+    _v200PintarCard = function () {
+      var r = orig.apply(this, arguments);
+      try { if (!off()) { vigiar(); depois(); } } catch (e) {}
+      return r;
+    };
+  }
+  vigiar();
+})();
+</script>
+<!-- ████ FIM PCM VNOVO682 ████ -->
 
 </body>
 </html>
