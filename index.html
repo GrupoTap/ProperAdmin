@@ -6327,6 +6327,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   as pecas da oportunidade, Voltar a rascunho e Cancelar o pedido (receber segue no Recebimento); cada item aperta o MESMO botao do
   pedido aberto (o Cancelar abre o balao do motivo do V455 na linha). O Cancelar solto da linha vai para o ⋯; a caixa de marcar e o
   Cancelar os marcados ficam. Sem SQL e sem GAS. Nenhuma linha antiga muda. Chave de volta: localStorage pcm_v479 = off.
+  PCM VNOVO782 — 21/12/2026 — O MENU ⋯ NAS OUTRAS LISTAS, PARTE 1: COMPRAS > NOTAS DE ENTRADA (ProperCare-backlog#782, filha da
+  #679). Cada nota ganha, ao lado do numero, o ⋯ com Cadastrar as pecas sem cadastro e Reler os itens desta nota; cada item abre a
+  nota no painel ao lado e aperta o MESMO botao dele. Sem SQL e sem GAS. Nenhuma linha antiga muda. Chave de volta:
+  localStorage pcm_vNOVO782 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V479)</title>
 <meta name="app-build" content="PCM_V479" data-date="2026-12-21">
@@ -143884,6 +143888,102 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
 })();
 </script>
 <!-- ████ FIM PCM V479 ████ -->
+<!-- ████ INICIO PCM VNOVO782 · ⋯ AÇÕES NA LINHA: COMPRAS › 🧾 NOTAS DE ENTRADA (ProperCare-backlog#782, filha da #679) ████ -->
+<style id="p782Css">
+/* o ⋯ ao lado do número da NF (a regra aprovada em 21/12 na #679); a chave off desliga ESTA folha (lição da #676) */
+#o43Tab td .acv1-mais { margin-left: 6px; }
+#o43Tab tr[data-o43-id] > td:nth-child(2) { white-space: nowrap; }
+</style>
+<script>
+/* PCM VNOVO782 — 21/12/2026 — ProperCare-backlog#782 (filha da #679; R4 da #674), parte 1: Compras › 🧾 Notas de entrada.
+   · Cada nota ganha, ao lado do número, o ⋯ (motor ACOES_V1) com as ações que a nota aberta já tem, na mesma ordem do painel:
+     ＋ Cadastrar as peças sem cadastro (há item "sem cadastro no PCM" e o V460c ligado) · ↻ Reler os itens desta nota.
+   · Uma porta por ação (R1): o ⋯ não grava nada sozinho. Abre a nota no painel ao lado (se não estava aberta) e aperta o MESMO botão
+     do painel: o "＋ Cadastrar as N peças desta NF" do V460c (com 1 peça só, leva ao campo Peça do PCM do item) e o "Reler os itens"
+     do O43 (só aparece para quem o banco deixa: o painel o mostra com o papel).
+   · Nenhuma ação destrutiva nesta lista. O botão do próximo passo na linha depende da #533 e não entra aqui.
+   Nenhuma linha antiga muda: embrulha _o43Pintar (no fim do body). Sem SQL e sem GAS. Chave de volta: localStorage pcm_vNOVO782 = off. */
+(function () {
+  'use strict';
+  if (window.P782) return;
+  var X = window.P782 = { orig: {} };
+  var OBJ = 'nota_entrada';
+  function off() { try { return localStorage.getItem('pcm_vNOVO782') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function motor() { return !!window.ACOES_V1 && !ACOES_V1.off(); }
+  function css() { var s = document.getElementById('p782Css'); if (s) s.disabled = off() || !motor(); }
+  function notas() { try { return (O43.dados && O43.dados.notas) || []; } catch (e) { return []; } }
+  function doId(id) { return notas().filter(function (x) { return String(x.id) === String(id); })[0] || null; }
+  function pode() { try { return _o43Pode(); } catch (e) { return false; } }
+  function v460c() { return !!window.V460c && !V460c.off() && !!window.ESCOLHA; }
+  function ate(f, ms) {
+    return new Promise(function (ok) { var t0 = Date.now(); (function v() { var r = false; try { r = f(); } catch (e) {} if (r || Date.now() - t0 > ms) return ok(r || null); setTimeout(v, 80); })(); });
+  }
+  function aviso(txt) { try { toast(txt, 'error'); } catch (e) {} }
+  function rot(x) { return 'a NF ' + (x && x.numero ? x.numero : ''); }
+
+  /* a nota aberta no painel ao lado (a porta de sempre) e, nele, o botão pedido */
+  async function painel(x, achar) {
+    if (O43.aberto !== String(x.id)) _o43AbrirNota(x.id);
+    if (O43.aberto !== String(x.id)) return null;
+    var ok = await ate(function () { return (O43.det && O43.det.nota && String(O43.det.nota.id) === String(x.id)) || O43.detErro || O43.aberto !== String(x.id); }, 15000);
+    if (!ok || !(O43.det && O43.det.nota && String(O43.det.nota.id) === String(x.id))) return null;
+    var b = await ate(function () { var p = document.getElementById('o43Painel'); var e = p && achar(p); return e && e.offsetParent !== null ? e : null; }, 4000);
+    if (!b) { aviso('Esta ação não vale mais para ' + rot(x) + ' — veja a situação dela, aberta no painel ao lado.'); return null; }
+    try { b.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    return b;
+  }
+  async function cadastrar(x) {
+    var b = await painel(x, function (p) { return p.querySelector('[data-v677c="lote"]') || p.querySelector('.v677c-tr input'); });
+    if (!b) return;
+    if (b.tagName === 'INPUT') { try { b.focus(); } catch (e) {} } else b.click();
+  }
+  async function reler(x) {
+    var b = await painel(x, function (p) { return p.querySelector('[data-o43="reler"][data-id="' + CSS.escape(String(x.id)) + '"]'); });
+    if (b) b.click();
+  }
+
+  // ═══ 1 · O CATÁLOGO DA NOTA DE ENTRADA (a ordem é a do painel, _o43PintarPainel + V460c) ═══════════════════════════
+  function registrar() {
+    if (!window.ACOES_V1 || X.registrado) return;
+    X.registrado = ACOES_V1.registrar(OBJ, {
+      nome: function (x, id) { return x ? '🧾 NF ' + (x.numero || '—') + (x.fornecedor ? ' · ' + String(x.fornecedor).slice(0, 40) : '') : id; },
+      ler: doId,
+      acoes: [
+        { k: 'cadastrar', rot: '＋ Cadastrar as peças sem cadastro', quando: function (x) { return Number(x.sem_pcm) > 0 && v460c() && pode(); }, fazer: cadastrar },
+        { k: 'reler', rot: '↻ Reler os itens desta nota', quando: function () { return pode(); }, fazer: reler }
+      ]
+    });
+  }
+
+  // ═══ 2 · A LISTA: o ⋯ ao lado do número de cada nota ═════════════════════════════════════════════════════════════
+  function depois() {
+    css();
+    if (off() || !motor()) return;
+    registrar();
+    var tb = document.getElementById('o43Tab'); if (!tb) return;
+    tb.querySelectorAll('tr[data-o43-id]').forEach(function (tr) {
+      var id = tr.getAttribute('data-o43-id'), td = tr.children[1], b = td && td.querySelector('b'), x = doId(id);
+      if (!id || !b || td.querySelector('.acv1-mais') || !x) return;
+      b.insertAdjacentHTML('afterend', ACOES_V1.botao(OBJ, id, rot(x)));
+    });
+  }
+  X.depois = depois;
+
+  // ═══ 3 · EMBRULHO ════════════════════════════════════════════════════════════════════════════════════════════════
+  if (typeof _o43Pintar === 'function') {
+    X.orig.pintar = _o43Pintar;
+    // ⚠ SOBRESCREVE _o43Pintar
+    _o43Pintar = function () {
+      var r = X.orig.pintar.apply(this, arguments);
+      try { depois(); } catch (e) { console.warn('[782] lista:', e); }
+      return r;
+    };
+  }
+  css();
+})();
+</script>
+<!-- ████ FIM PCM VNOVO782 ████ -->
 
 </body>
 </html>
