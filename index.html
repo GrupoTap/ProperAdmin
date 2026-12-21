@@ -6301,6 +6301,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   o Salvar diz o que falta, em vez de fechar e o banco recusar no fim. Parque, Transferir dono com a maquina ou o novo dono inativos:
   a faixa no topo com Reativar a maquina ou o cliente, o botao diz o que falta e a previa volta com o digitado. Sem SQL e sem GAS.
   No V236 so 2 linhas acrescentadas. Chave de volta: localStorage pcm_v474f = off.
+  PCM VNOVO532 — 21/12/2026 — ROTEIROS: DESATIVAR E REATIVAR NA TELA (ProperCare-backlog#532). Administracao, Roteiros por tipo de
+  OS: Desativar em cada roteiro ativo (balao no botao, Desfazer 5 s; em uso = apagado com o porque) e Desativados (N) com Reativar.
+  Par: GAS vNOVO532 (action roteiroAtivo). Sem SQL. Chave de volta: localStorage pcm_vNOVO532 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V474)</title>
 <meta name="app-build" content="PCM_V474" data-date="2026-12-20">
@@ -143113,6 +143116,136 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
 })();
 </script>
 <!-- ████ FIM PCM V474 ████ -->
+<!-- ████ INICIO PCM VNOVO532 · ROTEIROS: DESATIVAR E REATIVAR NA TELA (ProperCare-backlog#532) ████ -->
+<style id="vn532Css">
+/* PCM VNOVO532 (#532) — Administração › Roteiros por tipo de OS. Chave de volta: localStorage pcm_vNOVO532 = off. */
+.vn532-des{color:#B42318!important;border-color:#F3B8B8!important}
+.vn532-uso{font-size:11.5px;color:var(--text3);margin-top:2px}
+.vn532-sec{margin-top:18px}.vn532-sec>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--text2);padding:6px 0}
+.vn532-sec .tpl-list-card{opacity:.6}
+@media (max-width:820px){.vn532-des,.vn532-rea{min-height:40px}}
+</style>
+<script>
+/* ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO532 — 21/12/2026 — ProperCare-backlog#532: desativar e reativar roteiro na tela (pedido do Fernando, 20/12;
+   antes a tela não desativava: o salvar grava sempre Ativo = SIM). Par: GAS vNOVO532 (action roteiroAtivo).
+   · Cada roteiro ativo ganha "Desativar" (balão de confirmação no botão; feito ⇒ Desfazer por 5 s). Em uso (OS andando ou
+     padrão de tipo de OS ativo) o botão fica apagado, a linha diz o porquê e o GAS recusa do mesmo jeito.
+   · Os desativados (o getTemplates não os traz) descem para "Desativados (N)", que se abre, com "Reativar".
+   Chamadas: ao abrir a tela, + 1 (roteiroAtivo listar, em paralelo com o getTemplates de sempre); ao desativar/reativar, + 1 e a
+   lista é relida. Chave de volta: localStorage pcm_vNOVO532 = off. */
+(function () {
+  'use strict';
+  if (window.VNOVO532) return;
+  var X = window.VNOVO532 = { dados: null, em: 0, lendo: null };
+  function off() { try { return localStorage.getItem('pcm_vNOVO532') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function aviso(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  try { if (typeof _V173_ESCRITA_DERRUBA === 'object' && _V173_ESCRITA_DERRUBA) _V173_ESCRITA_DERRUBA.roteiroAtivo = ['getTemplates']; } catch (e0) {}
+  function ler(forcar) {
+    if (!forcar && X.dados && Date.now() - X.em < 60000) return Promise.resolve(X.dados);
+    if (X.lendo) return X.lendo;
+    X.lendo = syncToGS('roteiroAtivo', { op: 'listar' }).then(function (r) {
+      X.lendo = null;
+      if (!r || r.status !== 'ok') throw new Error((r && r.error) || 'sem resposta');
+      X.dados = { inativos: r.inativos || [], uso: r.uso || {} }; X.em = Date.now();
+      return X.dados;
+    }, function (e) { X.lendo = null; throw e; });
+    return X.lendo;
+  }
+  function idDoCartao(card) {
+    var b = card.querySelector('[onclick^="openTemplateEditor(\'"]');
+    var m = b && /openTemplateEditor\('([^']*)'\)/.exec(b.getAttribute('onclick') || '');
+    return m ? m[1] : '';
+  }
+  function cartaoInativo(t) {
+    var tar = []; try { tar = JSON.parse(t.Tarefas_JSON || '[]') || []; } catch (e) {}
+    var fases = []; tar.forEach(function (x) { if (x.fase && fases.indexOf(x.fase) < 0) fases.push(x.fase); });
+    return '<div class="tpl-list-card" data-vn532-id="' + E(t.Template_ID) + '"><div class="tpl-list-card-info"><div class="tpl-list-card-name">' + E(t.Nome || '(sem nome)')
+      + '</div><div class="tpl-list-card-meta">' + tar.length + ' tarefa' + (tar.length !== 1 ? 's' : '') + ' · ' + fases.length + ' fase' + (fases.length !== 1 ? 's' : '')
+      + ' · Inativo</div></div><div style="display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap">'
+      + '<button class="btn btn-secondary btn-sm vn532-rea" data-vn532="reativar" data-id="' + E(t.Template_ID) + '">Reativar</button></div></div>';
+  }
+  // pinta por cima do que o _renderTemplateListUI deixou (sem trocar nada dele)
+  function decorar() {
+    if (off() || !X.dados) return;
+    var el = document.getElementById('viewTemplates');
+    if (!el || el.querySelector('#tplNomeInput')) return;   // editor aberto: não mexe
+    var cont = document.getElementById('tplListContainer');
+    if (cont) cont.querySelectorAll('.tpl-list-card').forEach(function (card) {
+      if (card.querySelector('[data-vn532]')) return;
+      var id = idDoCartao(card); if (!id) return;
+      var u = X.dados.uso[id], acoes = card.lastElementChild, info = card.querySelector('.tpl-list-card-info');
+      var b = document.createElement('button');
+      b.className = 'btn btn-secondary btn-sm' + (u ? '' : ' vn532-des');
+      b.textContent = 'Desativar'; b.setAttribute('data-vn532', 'desativar'); b.setAttribute('data-id', id);
+      if (u) { b.disabled = true; b.title = 'Em uso: ' + u.texto; }
+      if (acoes) acoes.insertBefore(b, acoes.firstChild);
+      if (u && info) { var d = document.createElement('div'); d.className = 'vn532-uso'; d.textContent = 'Em uso: ' + u.texto; info.appendChild(d); }
+    });
+    var velha = el.querySelector('.vn532-sec'); if (velha) velha.remove();
+    var ina = X.dados.inativos || [];
+    if (ina.length) {
+      var sec = document.createElement('details');
+      sec.className = 'vn532-sec';
+      sec.innerHTML = '<summary>Desativados (' + ina.length + ')</summary>' + ina.map(cartaoInativo).join('');
+      el.appendChild(sec);
+    }
+  }
+  X.decorar = decorar;
+  function repintar() {
+    try { if (typeof _templatesList !== 'undefined') _templatesList = []; } catch (e) {}
+    X.dados = null;
+    var p = ler(true).catch(function () { return null; });
+    return Promise.resolve(typeof renderTemplateList === 'function' ? renderTemplateList() : null).then(function () { return p; }).then(decorar);
+  }
+  function gravar(op, id) {
+    return syncToGS('roteiroAtivo', { op: op, template_id: id }).then(function (r) {
+      if (!r || r.status !== 'ok') throw new Error((r && r.error) || 'Não gravou. Tente de novo.');
+      return r;
+    });
+  }
+  async function acao(btn) {
+    var op = btn.getAttribute('data-vn532'), id = btn.getAttribute('data-id');
+    var t = (typeof _templatesList !== 'undefined' ? _templatesList : []).concat((X.dados && X.dados.inativos) || []).filter(function (x) { return S(x.Template_ID) === id; })[0];
+    var nome = t ? S(t.Nome) : id;
+    if (op === 'desativar') {
+      var ok = await CONFIRMA_V1.pergunta({ titulo: 'Desativar o roteiro "' + nome + '"?', texto: 'Ele sai da lista de roteiros da OS nova. As OS já abertas não mudam.',
+        sim: 'Desativar', nao: 'Voltar', perigo: true, ancora: btn });
+      if (!ok) return;
+    }
+    if (btn.getAttribute('data-pcm-enviando')) return;
+    btn.setAttribute('data-pcm-enviando', '1'); btn.disabled = true;
+    try {
+      await gravar(op, id);
+      await repintar();
+      if (op === 'desativar') CONFIRMA_V1.feito({ texto: 'Roteiro desativado.', desfazer: function () { return gravar('reativar', id).then(repintar).catch(function (e) { aviso(e.message, 'error'); }); } });
+      else aviso('Roteiro reativado: volta à lista da OS nova.', 'success');
+    } catch (e) {
+      aviso(e.message || 'Não gravou. Tente de novo.', 'error');
+      btn.removeAttribute('data-pcm-enviando'); btn.disabled = false;
+    }
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('#viewTemplates [data-vn532]');
+    if (!b || off()) return;
+    ev.preventDefault();
+    acao(b);
+  });
+  var orig = window._renderTemplateListUI;
+  if (typeof orig !== 'function') return;
+  window._renderTemplateListUI = function () {
+    var r = orig.apply(this, arguments);
+    if (off()) return r;
+    if (X.dados && Date.now() - X.em < 60000) decorar();
+    else ler(false).then(decorar).catch(function (e) { console.warn('[VNOVO532] roteiroAtivo listar:', e && e.message); });
+    return r;
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO532 ████ -->
 
 </body>
 </html>
