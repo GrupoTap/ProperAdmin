@@ -143130,7 +143130,7 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
 .vn682g-req .sub{font-size:12px;color:#667085}
 .vn682g-msg{margin:6px 0 0;padding:6px 8px;border-radius:8px;font-size:12.5px;background:#FEF3F2;color:#B42318}
 .vn682g-falta,.vn682g-falta[disabled]{opacity:1!important;background:#fff!important;color:#B42318!important;border:1px solid #F3B8B8!important;cursor:not-allowed}
-@media (max-width:820px){.vn682g-req .btn,.vn682g-req select{min-height:40px}}
+@media (max-width:820px){.vn682g-req{font-size:14px}.vn682g-req .btn,.vn682g-req select,.vn682g-falta{min-height:44px;font-size:14px}.vn682g-req .sub{font-size:13px}}
 </style>
 <script>
 /* ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -143155,7 +143155,7 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
 (function () {
   'use strict';
   if (window.VNOVO682) return;
-  var VN = window.VNOVO682 = { versao: 'VNOVO682', esc: {}, frota: {}, feito: {}, msg: {}, ocupado: false };
+  var VN = window.VNOVO682 = { versao: 'VNOVO682', esc: {}, frota: {}, feito: {}, msg: {}, tentou: {}, ocupado: false };
   function off() { try { return localStorage.getItem('pcm_vNOVO682g') === 'off'; } catch (e) { return false; } }
   VN.off = off;
   function S(v) { return String(v == null ? '' : v); }
@@ -143212,8 +143212,9 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
       return '<div class="vn682g-req pronto" id="vn682gFaixa"><b class="t">✓ A v' + E(R.versao) + ' já tem ' + E(VN.feito[id].join(', ')) +
         ' no lugar da 🛒 máquina a adquirir, com o mesmo valor.</b>Confira e 📤 Emita a v' + E(R.versao) + ' logo abaixo; depois ✅ Registre o aceite nela.</div>';
     }
-    if (!A.length || !ls.length) return '';
-    var v = A[A.length - 1], n = ls.length;
+    if (!R) delete VN.feito[id];
+    if (L.modalidade === 'cessao' || !ls.length || !(A.length || (R && (R.reaberta || VN.tentou[id])))) return '';
+    var v = A.length ? A[A.length - 1] : R, n = ls.length;
     var rot = R ? '🔁 Pôr na v' + R.versao + ' no lugar da 🛒' : v.pode_reabrir ? '🔁 Reabrir a v' + v.versao + ' e pôr a máquina da frota' : '🔁 Criar a nova versão com a máquina da frota';
     var h = '<div class="vn682g-req" id="vn682gFaixa"><b class="t">A v' + E(v.versao) + ' tem ' + n + (n === 1 ? ' 🛒 máquina a adquirir' : ' 🛒 máquinas a adquirir') +
       '. O aceite só entra com a máquina da frota no lugar ' + (n === 1 ? 'dela' : 'de cada uma') + '.</b>' +
@@ -143234,7 +143235,7 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
     // 1 · o ✅ Registrar aceite da versão com 🛒 diz o que falta (o banco recusaria no fim)
     aceitaveis(D).forEach(function (v) {
       var b = sec.querySelector('[data-v366="aceite"][data-vid="' + S(v.id).replace(/"/g, '') + '"]');
-      if (b) b.outerHTML = '<button type="button" class="btn btn-sm vn682g-falta" disabled data-vn682g="falta" data-vid="' + E(v.id) + '" title="O banco só registra o aceite com a máquina da frota no lugar da 🛒 — escolha na faixa do topo">Falta: escolher a máquina da frota</button>';
+      if (b) b.outerHTML = '<button type="button" class="btn btn-sm vn682g-falta" disabled data-vn682g="falta" data-vid="' + E(v.id) + '" title="Escolha a máquina da frota na faixa do topo">Falta: escolher a máquina da frota</button>';
       var F = V366.forms && V366.forms[id];
       if (F && F.tipo === 'aceite' && F.vid === v.id) { var f = sec.querySelector('#v366Form'); if (f) f.remove(); delete V366.forms[id]; }
     });
@@ -143265,8 +143266,8 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
     var ids = ls.map(function (a) { return esc[S(a.ordem)]; });
     if (ids.some(function (x, i) { return ids.indexOf(x) !== i; })) { VN.msg[id] = 'A mesma máquina da frota foi escolhida para duas 🛒 — escolha uma para cada.'; decorar(true); return; }
     var fr = VN.frota[chaveFrota(id, D.caixa)] || {}, tags = ids.map(function (x) { var m = (fr.maquinas || []).filter(function (y) { return S(y.id) === x; })[0]; return m ? (m.tag || x) : x; });
-    VN.ocupado = true; delete VN.msg[id];
-    var t0 = bt ? bt.textContent : ''; if (bt) { bt.disabled = true; bt.textContent = 'Trocando…'; }
+    VN.ocupado = true; delete VN.msg[id]; VN.tentou[id] = true;
+    var t0 = bt ? bt.textContent : ''; if (bt) { bt.disabled = true; bt.setAttribute('data-pcm-enviando', '1'); bt.textContent = 'Trocando…'; }
     var etapa = '';
     try {
       if (!R) {
@@ -143279,7 +143280,8 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
       var L = await rpc('crm_locacao_ler', { p_id: id }, false);
       var adq = (L && L.adquirir) || [];
       if (!adq.length) throw new Error('a caixa 🚚 Locação já não tem 🛒 máquina a adquirir — confira o rascunho');
-      var maqs = ((L && L.maquinas) || []).map(function (m) { return { id: m.id, valor: Number(m.valor) }; });
+      if (L.modalidade === 'cessao') throw new Error('na cessão remunerada não há 🛒 máquina a adquirir');
+      var maqs = ((L && L.maquinas) || []).map(function (m) { return m.valor == null || isNaN(Number(m.valor)) ? { id: m.id } : { id: m.id, valor: Number(m.valor) }; });
       var resto = [];
       adq.forEach(function (a) {
         var x = esc[S(a.ordem)];
@@ -143294,7 +143296,8 @@ body.mob-on #m1Busca .m1-k-pe{display:none}
       VN.msg[id] = 'Não deu para ' + (etapa || 'trocar') + ': ' + falha(e) + ' A escolha continua aqui.';
       avisar(VN.msg[id], 'error');
     } finally {
-      VN.ocupado = false; if (bt) { bt.disabled = false; bt.textContent = t0; }
+      VN.ocupado = false; VN.frota = {};
+      var b2 = document.getElementById('vn682gTrocar'); if (b2) { b2.disabled = false; b2.removeAttribute('data-pcm-enviando'); b2.textContent = t0; }
     }
     await recarregar(id);
     decorar(true);
