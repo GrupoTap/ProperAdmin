@@ -6357,6 +6357,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   (condicao de pagamento, no do pedido do cliente) aparece no topo com o botao que resolve ali, o botao diz "Falta: ..." e, sem
   pendencia, "Confirmar e reenviar ao Omie" chama o mesmo reenvio de antes. Em Gravacoes no Omie o Reenviar abre a ficha nessa
   conferencia. Com a ⚙ em ensaio o botao diz "Falta: desligar o ensaio". O cliente segue direto. Sem SQL e sem GAS. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_v484r = off.
+  PCM VNOVO630 — 22/12/2026 — PEDIDO DE COMPRA FECHA PELA NF CONFERIDA (ProperCare-backlog#630 parte 2, D2).
+  Compras > Pedidos de compra: quando a NF do fornecedor cobre o pedido todo, a linha, o pedido aberto e o menu de acoes ganham "Fechar
+  pela NF no ...", que abre o Recebimento com a nota ja aberta para conferir. Conferida, o pedido passa a recebido sozinho e a mensagem
+  diz qual fechou; desfeita a conferencia, ele volta. Precisa do SQL COM_PEDIDO_CONFERIDO (sem ele, a tela fica como era).
+  Chave de volta: localStorage pcm_vNOVO630 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V484)</title>
 <meta name="app-build" content="PCM_V484" data-date="2026-12-21">
@@ -144420,6 +144425,152 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
 })();
 </script>
 <!-- ████ FIM PCM V484 ████ -->
+<!-- ████ INICIO PCM VNOVO630 · 🛒 ✅ FECHAR PELA NF: O PEDIDO COBERTO LEVA AO 📬 RECEBIMENTO COM A NOTA ABERTA (ProperCare-backlog#630 parte 2, D2) ████ -->
+<style id="p630nCss">
+.p630n-bt{margin:3px 0 0 4px}
+.v238-det .p630n-bt,.v274-nf .p630n-bt{margin:6px 0 0}
+body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
+</style>
+<script>
+/* PCM VNOVO630 — 22/12/2026 — ProperCare-backlog#630 parte 2 (D2 do Fernando, 17/12 e 21/12): o pedido fecha pela NF conferida.
+   · 🛒 Pedidos de compra: quando a NF do fornecedor cobre o pedido todo e ele ainda está aberto, a linha, o pedido aberto, as compras do
+     card e o ⋯ ganham "✅ Fechar pela NF nº …". O botão não grava nada: abre o 📬 Recebimento com aquela nota já aberta para conferir
+     (também a nota antiga, que a fila de lá não traz). Mais de uma NF: vai primeiro à que ainda tem item a conferir.
+   · 📬 Recebimento: conferiu e o pedido ficou coberto ⇒ o banco o passa a recebido (COM_PEDIDO_CONFERIDO) e a mensagem da conferência diz
+     qual fechou; desfez a conferência ⇒ diz qual voltou a ficar aberto. +1 leitura (com_nf_pedidos), só depois de uma conferência.
+   · A seção "NF do fornecedor" do pedido deixa de mandar marcar recebido à mão (o botão saiu dali no V331).
+   Nenhuma linha antiga muda: embrulha _v274SelosHtml, _v274SecaoHtml, ACOES_V1.registrar e _v200Rpc. Sem o SQL, a chave "fechar" não vem
+   e a tela fica como era. Chave de volta: localStorage pcm_vNOVO630 = off. */
+(function () {
+  'use strict';
+  if (window.P630N || typeof _v274SelosHtml !== 'function' || !window.V325) return;
+  var X = window.P630N = { orig: {}, nota: '', ver: null, avisado: {}, abrindo: false };
+  function off() { try { return localStorage.getItem('pcm_vNOVO630') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function N(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+  function E(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function alvo(pid) { if (off()) return null; var x = V274.nf[pid], f = x && x.fechar; return Array.isArray(f) && f.length ? f[0] : null; }   /* o banco já manda primeiro a que falta conferir */
+  X.alvo = alvo;
+  function rotulo(a) { return '✅ Fechar pela NF nº ' + (T(a.numero) || '?'); }
+  function botao(pid) {
+    var a = alvo(pid); if (!a) return '';
+    return '<button type="button" class="v274-mini vd p630n-bt" data-p630n="fechar" data-id="' + E(pid) + '" data-pw-off="1" title="Abre o 📬 Recebimento com esta nota para conferir a peça; conferida, o pedido fecha sozinho">' + E(rotulo(a)) + '</button>';
+  }
+
+  // ═══ 1 · O PEDIDO: o botão junto da faixa da NF, os textos da seção e o item do ⋯ ═══════════════════════════════
+  X.orig.selos = _v274SelosHtml;
+  // ⚠ SOBRESCREVE _v274SelosHtml
+  _v274SelosHtml = function (pid) {
+    var h = X.orig.selos.apply(this, arguments);
+    try { return h ? h + botao(pid) : h; } catch (e) { return h; }
+  };
+  var VELHOS = [['ele não é recebido sozinho de novo — marque ✅ quando chegar.', 'ele só fecha de novo com uma conferência nova da NF no 📬 Recebimento.'],
+                ['o recebido automático não vale para ela — confira e marque ✅.', 'o pedido fecha quando a peça for conferida no 📬 Recebimento.']];
+  X.orig.secao = _v274SecaoHtml;
+  // ⚠ SOBRESCREVE _v274SecaoHtml
+  _v274SecaoHtml = function () {
+    var h = X.orig.secao.apply(this, arguments);
+    if (h && !off()) VELHOS.forEach(function (v) { h = h.replace(v[0], v[1]); });
+    return h;
+  };
+  if (typeof V274_EV === 'object' && V274_EV) {
+    V274_EV.recebido_conferido = '✅ recebido: a NF conferida cobre o pedido todo';
+    V274_EV.conferencia_desfeita = '↩ voltou a ficar aberto: a conferência da NF foi desfeita';
+  }
+  if (window.ACOES_V1) {
+    X.orig.registrar = ACOES_V1.registrar;
+    ACOES_V1.registrar = function (obj, def) {
+      if (obj === 'pedido_compra' && def && Array.isArray(def.acoes) && !def.acoes.some(function (a) { return a.k === 'fecharNf'; }))
+        def.acoes.unshift({ k: 'fecharNf', rot: '✅ Fechar pela NF', quando: function (x) { return !!alvo(x.id); }, fazer: function (x) { return abrir(x.id); } });
+      return X.orig.registrar.apply(this, arguments);
+    };
+  }
+
+  // ═══ 2 · A IDA AO 📬 RECEBIMENTO: a nota já aberta (pela porta de sempre, o clique na linha dela) ═════════════════
+  function ate(f, ms) {
+    return new Promise(function (ok) { var t0 = Date.now(); (function v() { var r = null; try { r = f(); } catch (e) {} if (r || Date.now() - t0 > ms) return ok(r || null); setTimeout(v, 80); })(); });
+  }
+  function btNota(id) { return document.querySelector('#viewRecebimento [data-v325="abrir"][data-n="' + CSS.escape(id) + '"]'); }
+  async function abrir(pid) {
+    var a = alvo(pid), S = V325.S; if (!a || X.abrindo) return;
+    try { if (V238.ov) { if (!_v238Sujo()) V238.ov.volta = ''; _v238Fechar(false); } } catch (e) {}
+    try { if (V238.ov) return; } catch (e) {}   /* mudança não salva no pedido: a tela dele já pergunta */
+    X.abrindo = true;
+    var id = T(a.nota_id), filtro = S.filtro, busca = S.busca;
+    try {
+      X.nota = id; S.aberto = null; S.bal = null; S.msg = null; S.filtro = 'todas'; S.busca = '';
+      var g = S.ger, d0 = S.d;
+      showView('recebimento');
+      await ate(function () { return S.ger > g && (S.d && S.d !== d0 || S.erro || S.semSql || S.semAcesso);   /* a lista de antes não serve: espera a nova */ }, 20000);
+      var b = btNota(id);
+      if (b) { b.click(); S.filtro = filtro; S.busca = busca; V325.pintar(); b = btNota(id); if (b) try { b.scrollIntoView({ block: 'start' }); } catch (e) {} }
+      else if (!S.erro && !S.semSql && !S.semAcesso) S.filtro = filtro;
+    } finally { X.abrindo = false; }
+    if (!btNota(id) && !S.erro && !S.semSql && !S.semAcesso) { try { toast('A NF nº ' + (T(a.numero) || '?') + ' não abriu. Procure por ela em 📬 Recebimento, no filtro Todas.', 'error'); } catch (e) {} }
+  }
+  X.abrir = abrir;
+  /* a nota fora da fila (antiga, ou conferida há mais de 15 dias) entra na lista a partir do detalhe dela */
+  function resumo(d) {
+    var its = d.itens || [], conf = its.filter(function (i) { return i.conferido; }), dv = conf.filter(function (i) { return i.conferido.divergencia && !i.conferido.resolvido; });
+    return { nota: T(d.nota), numero: d.numero, serie: d.serie, emissao: d.emissao, fornecedor: d.fornecedor, valor: d.valor, etapa: d.etapa, lancada: d.lancada,
+             itens: its.length, conferidos: conf.length, divergencias: dv.length, pedidos: d.pedidos,
+             situacao: !its.length ? 'sem_itens' : !d.lancada ? 'aguardando_nf' : dv.length ? 'divergencia' : conf.length >= its.length ? 'conferida' : conf.length ? 'parcial' : 'conferir' };
+  }
+
+  // ═══ 3 · DEPOIS DE CONFERIR OU DESFAZER: qual pedido fechou (ou voltou), na mensagem da própria conferência ════════
+  function ligados(nota) {
+    var d = V325.S.nota[T(nota)]; return ((d && d.pedidos) || []).filter(function (p) { return p.forca !== 'provavel'; }).map(function (p) { return p.id; });
+  }
+  function porNf(x) { return !!x && x.estado === 'recebido' && (x.selos || []).some(function (s) { return s.tipo === 'recebido_nf' && /\(conferida\)$/.test(s.texto); }); }
+  function pedidos(ids) { return X.orig.rpc.call(window, 'com_nf_pedidos', { p_ids: ids }).then(function (r) { return (r && r.pedidos) || {}; }, function () { return null; }); }
+  function contar(v, ps) {
+    if (!ps) return;
+    var S = V325.S, fechou = [], voltou = [];
+    v.ids.forEach(function (id) {
+      var x = ps[id]; if (!x) return;
+      V274.nf[id] = x; V274.em[id] = Date.now();
+      if (porNf(x)) { if (v.antes ? !porNf(v.antes[id]) : !X.avisado[id]) fechou.push(id); X.avisado[id] = 1; }
+      else { if (v.antes && porNf(v.antes[id])) voltou.push(id); delete X.avisado[id]; }
+    });
+    if (!fechou.length && !voltou.length) return;
+    try { V238.tab.dados = null; V238.res = {}; } catch (e) {}   /* a lista de pedidos relê ao voltar */
+    var t = [fechou.length ? '🛒 ' + (fechou.length > 1 ? 'Pedidos ' + fechou.join(', ') + ' recebidos' : 'Pedido ' + fechou[0] + ' recebido') + ': a NF conferida cobre todos os itens.' : '',
+             voltou.length ? '🛒 ' + voltou.join(', ') + (voltou.length > 1 ? ' voltaram a ficar abertos.' : ' voltou a ficar aberto.') : ''].filter(Boolean).join(' ');
+    if (S.msg && !S.msg.erro) S.msg.txt = T(S.msg.txt) + ' ' + t;
+    try { toast(t, 'success'); } catch (e) {}   /* a mensagem fica no topo da tela; a nota aberta pode estar lá embaixo */
+  }
+  X.orig.rpc = _v200Rpc;
+  // ⚠ SOBRESCREVE _v200Rpc
+  _v200Rpc = async function (fn, args) {
+    if (off() || !/^alm_receb_(fila|conferir|resolver|desfazer)$/.test(fn)) return X.orig.rpc.apply(this, arguments);
+    var p = (args && args.p) || {};
+    if (fn !== 'alm_receb_fila') {
+      var nota = p.nota != null ? p.nota : V325.S.bal && V325.S.bal.nota, ids = ligados(nota), antes = null;
+      if (ids.length && fn === 'alm_receb_desfazer') antes = await pedidos(ids);
+      var r = await X.orig.rpc.apply(this, arguments);
+      if (ids.length) X.ver = { ids: ids, antes: antes };
+      return r;
+    }
+    if (p.resumo) return X.orig.rpc.apply(this, arguments);
+    var v = X.ver; X.ver = null;
+    var rs = await Promise.all([X.orig.rpc.apply(this, arguments), v ? pedidos(v.ids) : null]), f = rs[0];
+    if (v) try { contar(v, rs[1]); } catch (e) { console.warn('[630n] pedidos:', e); }
+    if (X.nota && f && Array.isArray(f.notas) && !f.notas.some(function (n) { return n.nota === X.nota; })) {
+      try { var d = await X.orig.rpc.call(window, 'alm_receb_nota', { p: { nota: X.nota } }); if (d && d.ok) f.notas.unshift(resumo(d)); } catch (e) {}
+    }
+    return f;
+  };
+
+  // ═══ 4 · O CLIQUE (na janela, em captura: a linha do pedido abre o pedido — o clique aqui não chega a ela) ═════════
+  window.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-p630n="fechar"]'); if (!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    abrir(t.getAttribute('data-id'));
+  }, true);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO630 ████ -->
 
 </body>
 </html>
