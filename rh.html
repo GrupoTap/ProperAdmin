@@ -76,6 +76,7 @@ button,input,select{font-family:inherit}
 .rh1-sec h3{font-size:14px;margin:0 0 10px}
 .rh1-tot{font-size:13px;color:#475467;margin-top:8px}
 .rh1-cel{margin-top:3px}
+.rh1-g input[type="checkbox"],.rh1-g input[type="radio"]{width:16px;height:16px;padding:0;flex:none}
 @media (max-width:700px){
   .rh1-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rh1-g .larga{grid-column:1/-1}
   .rh1-tab .rh1-larga,.rh1-tab .rh1-pc{display:none}
@@ -98,6 +99,7 @@ var RH = (function () {
   var CFG = { url: 'https://mxczeemglrehadjualvi.supabase.co', anon: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14Y3plZW1nbHJlaGFkanVhbHZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ0Mjg4NzUsImV4cCI6MjEwMDAwNDg3NX0.TPToXpuPS6PvNzADaFqc7r7P9TIsS4DtGwm-n-0IXDw', prazo: 25000 };
   var S = { secoes: [], atual: '', mexeu: false };
   var ARQ = location.protocol === 'file:', DENTRO = window.parent !== window;
+  if (DENTRO) document.documentElement.style.background = document.body.style.background = 'transparent';      // o fundo é o do PCM
   function $(id) { return document.getElementById(id); }
   function T(s) { return String(s == null ? '' : s).trim(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -119,9 +121,12 @@ var RH = (function () {
     [window.localStorage, window.sessionStorage].forEach(function (st) { try { if (!s) s = JSON.parse(st.getItem('proper_session') || 'null'); } catch (e) {} });
     return s || {};
   }
+  function quem() { var s = sessao(); return T(s.id_tecnico || (s.tecnico && s.tecnico.id)); }
   function falha(msg, tipo) { var e = new Error(msg); e.rh = tipo || 'erro'; return e; }
   async function rpc(fn, p, escrita, deNovo) {
-    var tok = sessao().supa_token || '';
+    var tok = sessao().supa_token || '', q = quem();
+    if (q && S.quem && q !== S.quem) { location.reload(); throw falha('Outra pessoa entrou neste navegador: o RH vai reabrir com o login dela.', 'login'); }   // nunca os dados lidos por um à vista do outro
+    if (q) S.quem = q;
     if (!tok) throw falha('Sem login: entre pelo Hub com o PIN e abra o RH de novo.', 'login');
     if (navigator.onLine === false) throw falha(escrita ? 'Sem conexão — a alteração NÃO foi gravada. Tente de novo.' : 'Sem conexão com o banco.', 'rede');
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, CFG.prazo), r, txt = '';
