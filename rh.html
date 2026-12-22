@@ -583,7 +583,7 @@ var RH = (function () {
     var v = ++S.vez; mes = mes || S.mes || hoje().slice(0, 7);
     if (mes !== S.mes) { S.mes = mes; S.d = S.d ? Object.assign({}, S.d, { canhotos: null }) : null; S.aberta = ''; S.dev = null; S.errA = ''; }
     return RH.rpc('rh_canhotos', { mes: mes }).then(function (d) { if (v !== S.vez) return; S.d = d; S.erro = ''; if (S.aberta && !achar(S.aberta)) { S.aberta = ''; S.dev = null; }
-      if (S.atalho) { S.atalho = false; S.fil = lista().some(function (c) { return c.estado === 'enviado'; }) ? 'enviado' : 'pedido'; } pintar(); },
+      if (S.atalho) { S.atalho = false; S.fil = ['enviado', 'pedido', 'devolvido', 'todos'].filter(function (x) { return lista().some(function (c) { return noFiltro(c, x); }); })[0] || 'enviado'; } pintar(); },
       function (e) { if (v !== S.vez) return; S.erro = e.message; pintar(); });
   }
   function lista() { return (S.d && S.d.canhotos) || []; }
@@ -616,7 +616,7 @@ var RH = (function () {
   function linha(c) {
     var ab = c.id === S.aberta, e = estreito.matches, oque = esc(c.descricao || c.loja || '—');
     var h = '<tr class="rh1-lin' + (ab ? ' rh1-aberta' : '') + '" data-rhc="' + esc(c.id) + '" tabindex="0" aria-expanded="' + ab + '"><td>' + (c.foto ? '<img class="rhc-mini" alt="" data-rhcimg="' + esc(c.foto) + '">' : '<span class="rh1-dica">sem foto</span>') + '</td>';
-    var rep = c.repetido ? '<span class="rhc-av">⚠ mesmo valor e dia de outro canhoto da pessoa</span>' : c.refeito ? '<span class="rhc-av">⚠ enviado no lugar de outro que ainda vale: confira os dois</span>' : '', tag = '<span class="rhc-t ' + esc(c.estado) + '">' + esc(SIT[c.estado] || c.estado) + '</span>';
+    var rep = c.repetido ? '<span class="rhc-av">⚠ mesmo valor e dia de outro canhoto da pessoa</span>' : c.pedido_valor != null ? '<span class="rhc-av">⚠ o pedido era de ' + esc(brl(c.pedido_valor)) + '</span>' : c.refeito ? '<span class="rhc-av">⚠ enviado no lugar de outro que ainda vale: confira os dois</span>' : '', tag = '<span class="rhc-t ' + esc(c.estado) + '">' + esc(SIT[c.estado] || c.estado) + '</span>';
     if (e) h += '<td class="rh1-nome"><b>' + esc(c.pessoa) + '</b><small>' + dia(c.data) + ' · ' + oque + (c.os_numero ? ' · OS ' + osTxt(c) : '') + '</small>' + rep + '</td><td class="rhc-n"><b>' + esc(brl(c.valor)) + '</b><br>' + tag + '</td>';
     else h += '<td><b>' + esc(c.pessoa) + '</b></td><td>' + dia(c.data) + '</td><td>' + oque + rep + '</td><td>' + osTxt(c) + '</td><td class="rhc-n">' + esc(brl(c.valor)) + '</td><td>' + tag + '</td>';
     return h + '</tr>' + (ab ? '<tr class="rh1-aberta" data-cfx-skip><td colspan="' + (e ? 3 : 7) + '">' + detalhe(c) + '</td></tr>' : '');
@@ -676,7 +676,7 @@ var RH = (function () {
     else if (!L.length) h += '<div class="rh1-vazio"><b>' + (S.fil === 'enviado' && lista().length && !S.busca && !S.pessoa ? 'Tudo conferido em ' + nomeMes(S.mes) : 'Nada aqui') + '</b>' +
       (S.busca || S.pessoa ? '<button type="button" class="rh1-b" data-rhca="limpar">Limpar a busca</button>' : S.fil !== 'todos' && lista().length ? '<button type="button" class="rh1-b" data-rhcf="todos">Ver todos do mês</button>' : 'Os canhotos chegam da Minha área, pelo celular.') + '</div>';
     else h += '<table class="rh1-tab">' + (estreito.matches ? '' : '<thead><tr><th data-cfx-skip>Foto</th><th>Pessoa</th><th>Compra</th><th>O que foi</th><th>OS</th><th class="rhc-n">Valor</th><th>Situação</th></tr></thead>') + '<tbody>' + L.map(linha).join('') + '</tbody></table>';
-    var C = B.filter(function (c) { return c.foto; }), P = B.length - C.length;
+    var C = B.filter(function (c) { return c.foto && c.estado !== 'sem_canhoto'; }), P = B.length - C.length;
     if (S.d.canhotos && B.length) h += '<div class="rh1-tot">' + nomeMes(S.mes) + ': ' + C.length + (C.length === 1 ? ' canhoto' : ' canhotos') + ' · <b>' + esc(brl(C.reduce(function (a, c) { return a + Math.round(Number(c.valor) * 100); }, 0) / 100)) + '</b>' + (P ? ' · ' + P + (P === 1 ? ' pedido sem canhoto' : ' pedidos sem canhoto') : '') + '</div>';
     M.innerHTML = h;
     if (foco && document.getElementById(foco)) { var n = document.getElementById(foco); n.focus({ preventScroll: true }); try { if (pos != null) n.setSelectionRange(pos, pos); } catch (e) {} }
