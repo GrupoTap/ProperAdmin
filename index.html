@@ -6363,6 +6363,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   do Editar (a gravacao nao muda). Dependem da confirmacao na issue: o menu antigo usa a tela nova de OS; quem nao tem a tela de
   OS recebe um aviso (sem formulario antigo nem passo a passo do celular); a gaveta que nao monta da aviso em vez do formulario.
   Sem SQL e sem GAS. 1 linha antiga alterada (V218, R2A.ativo). Chave de volta: localStorage pcm_v485 = off.
+  PCM VNOVO800 — 22/12/2026 — TELAS DE OS SEM JANELA DO NAVEGADOR E COM BOTAO NA LISTA VAZIA (ProperCare-backlog#800, parte 1 da #790).
+  Sem SQL, sem GAS. Usa o CONFIRMA_V1: trocar o tipo da OS ao salvar o Editar pergunta do roteiro; na Agenda antiga, soltar itens num
+  dia e dispensar tarefas presas. Lista vazia com o botao que resolve: Ordens de servico, painel da OS, Nova OS (tipos), Designar,
+  Quadro da Oficina, cartoes de bancada, Por tecnico, Servicos externos, Mesa do ADM, celular (OS, busca e ficha), Chamados do
+  Portal, Documentos (ligar a OS) e ficha do cliente. Quem nao tem a tela de OS nao ve os botoes de abrir OS. Chave de volta das
+  perguntas: a mesma da Administracao (localStorage pcm_v454 = off).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V485)</title>
 <meta name="app-build" content="PCM_V485" data-date="2026-12-22">
@@ -23668,7 +23674,7 @@ function gosRenderRaias(){
     ${tecs.map(t=>`<div class="g8-lane"><div class="w"><div class="n${_g8QuemEhCodigo(t)?' g8-cod':''}"${_g8QuemEhCodigo(t)?' title="Código de usuário — este id não está no cadastro de Usuários (ou a lista ainda não carregou)."':''}>${escHtml(t)}</div>
       <div class="s">${porTec.get(t).length} OS</div></div>
       <div class="b">${porTec.get(t).map(mini).join('')}</div></div>`).join('')}
-    ${tecs.length?'':'<div class="g8-nota">Nenhuma OS com técnico em execução no momento — só o quadro da Oficina mostra lock por tarefa.</div>'}
+    ${tecs.length?'':'<div class="g8-nota">Nenhuma OS com técnico em execução agora. <button type="button" class="btn btn-secondary btn-sm" onclick="showView(\'osOficina\')">Abrir o Quadro da Oficina</button></div>'}
     ${trav.length?`<div class="g8-lane bq"><div class="w"><div class="n">Travadas</div>
       <div class="s">${trav.length} fora da fila</div></div><div class="b">${trav.map(mini).join('')}</div></div>`:''}
   </div>`;
@@ -25044,6 +25050,11 @@ function _gosLegendaOficina(){
 //   detalhe da OS; a regra é a mesma dos dois (`==='interno'`), para as três
 //   telas nunca discordarem sobre a mesma OS.
 // ════════════════════════════════════════════════════════════════════════════
+// PCM VNOVO800 (#800) — os botões das listas vazias de OS. Quem não tem a tela de OS não abre OS (#774-3): o botão nem aparece.
+function _podeAbrirOS(){ try { return !window.R2A || typeof R2A.podeOS !== 'function' || R2A.podeOS(); } catch (e) { return false; } }
+function _btnAbrirOS(cls){ return _podeAbrirOS() ? '<button type="button" class="' + (cls || 'btn btn-primary btn-sm') + '" onclick="openModalOS()">＋ Nova OS</button>' : ''; }
+// os cadastros abrem no computador; no celular eles não existem
+function _adminNoPc(){ return !!(window.PROPER_SESSION && PROPER_SESSION.is_admin === true) && !document.body.classList.contains('mob-on'); }
 function _gosEhInterna(o){ return String(o && o.local_atendimento || '') === 'interno'; }
 
 function gosRenderKanban(){
@@ -25117,7 +25128,11 @@ function gosRenderKanban(){
         <div class="gos-klist">${ c.items.map(_gosKcard).join('') || '<div class="gos-kempty">—</div>' }</div>
       </div>`).join('') + `</div>`;
 
-  cont.innerHTML = bar + recorte + _auditoria + board;
+  // PCM VNOVO800 (#800): sem nenhuma OS no quadro, o vazio diz por quê e resolve ali (o filtro pode ser de um tipo que já saiu dos botões)
+  const vazio = data.length ? '' : _gosKanbanTipoFilter.size
+    ? '<div class="empty"><div class="empty-title">Nenhuma OS externa deste tipo</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px" onclick="_gosKanbanTipoFilter.clear();gosRenderKanban()">Limpar o filtro de tipo</button></div>'
+    : '<div class="empty"><div class="empty-title">Nenhuma OS externa</div><div class="empty-sub">Aqui ficam as OS com atendimento no cliente.</div><div style="margin-top:10px">' + _btnAbrirOS() + '</div></div>';
+  cont.innerHTML = bar + recorte + _auditoria + (vazio || board);
 }
 function _gosKcard(o){
   const tipoColor = _gosTipoColorMap();
@@ -26764,13 +26779,15 @@ async function saveOSModal(btnEl) {
         const _tplNovo = String(_novo?.Template_ID_Padrao || '').trim();
         const _tplVelho = String(_velho?.Template_ID_Padrao || '').trim();
         if (_tplNovo && _tplNovo !== _tplVelho) {
-          setTimeout(() => {
-            if (confirm(
-              'O tipo da OS mudou para "' + (_novo?.Nome || tipo) + '".\n\n' +
-              'O roteiro JÁ instanciado continua sendo o do tipo anterior' +
-              (_velho?.Nome ? ' ("' + _velho.Nome + '")' : '') + ' — trocar o tipo não realinha o fluxo sozinho, ' +
-              'porque isso arquivaria o trabalho já registrado.\n\n' +
-              'Quer abrir "Trocar roteiro" agora para decidir?')) {
+          setTimeout(async () => {   // PCM VNOVO800 (#800): balão em vez da janela do navegador
+            if (document.body.classList.contains('mob-on')) {   // a troca de roteiro só existe no computador: o "sim" abria uma janela escondida
+              CONFIRMA_V1.aviso({ titulo: 'O roteiro continua o de antes', texto: 'O tipo mudou para "' + (_novo?.Nome || tipo) + '". Para trocar o roteiro também, abra a OS no computador e use "Trocar roteiro".' });
+              return;
+            }
+            if (await CONFIRMA_V1.pergunta({ titulo: 'Trocar o roteiro da OS também?',
+              texto: 'O tipo mudou para "' + (_novo?.Nome || tipo) + '", mas o roteiro continua o do tipo anterior' +
+                (_velho?.Nome ? ' ("' + _velho.Nome + '")' : '') + '. Você confere antes de trocar.',
+              sim: 'Ver a troca de roteiro', nao: 'Manter o roteiro' })) {
               openOSDetail(id);
               setTimeout(() => _abrirTrocarPipeline(null, id), 400);
             }
@@ -32146,7 +32163,7 @@ function _tadmDiagnosticoHtml(linhasVisiveis) {
       Enquanto isso for verdade, esta caixa fica vazia para sempre e as tarefas
       de escritório aparecem executáveis para o técnico no celular.
       Corrija em <b>Perfis</b> → editar o perfil → campo <i>onde este perfil
-      executa</i> → <i>Administração</i>.`);
+      executa</i> → <i>Administração</i>.${_adminNoPc() ? ' <button type="button" class="btn btn-secondary btn-sm" onclick="showView(\'perfis\')">Abrir Perfis</button>' : ''}`);
   } else {
     // V122 (4) — `|| []` defensivo: o envelope sempre manda perfis_adm junto de
     // perfis_adm_total, mas um total > 0 com a lista faltando derrubava o
@@ -32338,8 +32355,7 @@ function _renderTarefasAdmUI() {
         aguardando a próxima etapa ou o encerramento.</div></div>` : `<div class="empty">
       <div class="empty-icon">🏢</div>
       <div class="empty-title">Nada esperando a administração</div>
-      <div class="empty-sub">Tarefas só aparecem aqui quando o Perfil Responsável delas
-        é um perfil marcado como <b>🏢 Administração</b> na tela de Perfis.</div></div>`);
+      <div class="empty-sub">Aqui entram as tarefas cujo Perfil Responsável é de <b>🏢 Administração</b>.</div>${_adminNoPc() ? '<button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px" onclick="showView(\'perfis\')">Abrir Perfis</button>' : ''}</div>`);
     return;
   }
 
@@ -34858,14 +34874,14 @@ async function _v171Soltar(ev, usuario, diaKey) {
     return { a: a, hora: _v171HHMM(ini), dur: dur };
   });
 
-  const resumo = plano.slice(0, 4).map(x => '· ' + (x.a.it.titulo || x.a.it.nome || 'item') + ' às ' + x.hora).join('\n');
-  const pergunta = 'Agendar ' + plano.length + (plano.length > 1 ? ' itens' : ' item') +
-    ' para ' + dObj.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }) +
-    ', na agenda de ' + usuario + '?' +
-    (util ? '' : '\n\n⚠ Este dia NÃO é dia útil no regime de turno configurado.') +
-    '\n\n' + resumo + (plano.length > 4 ? '\n· … e mais ' + (plano.length - 4) : '') +
-    (recusados.length ? '\n\n⚠ Fora desta operação (vários responsáveis, troque o dono pelo modal): ' + recusados.join(', ') : '');
-  if (!confirm(pergunta)) return;
+  // PCM VNOVO800 (#800): balão junto do dia em que se soltou
+  const lista = plano.slice(0, 4).map(x => (x.a.it.titulo || x.a.it.nome || 'item') + ' às ' + x.hora);
+  if (plano.length > 4) lista.push('… e mais ' + (plano.length - 4));
+  if (recusados.length) lista.push('⚠ Fica de fora (vários responsáveis, troque o dono na janela dela): ' + recusados.join(', '));
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Agendar ' + plano.length + (plano.length > 1 ? ' itens' : ' item') + ' para ' +
+      dObj.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }) + '?',
+    texto: 'Na agenda de ' + usuario + '.' + (util ? '' : ' ⚠ Este dia não é dia útil.'), lista: lista,
+    sim: 'Agendar', nao: 'Cancelar', ancora: ev && ev.currentTarget && ev.currentTarget.nodeType === 1 ? ev.currentTarget : null }))) return;
 
   const usuarioSessao = (window.PROPER_SESSION && (PROPER_SESSION.tecnico?.nome || PROPER_SESSION.nome_tecnico)) ||
                         (window._usuarioAtual && (_usuarioAtual.nome || _usuarioAtual.id)) || 'admin';
@@ -35679,10 +35695,9 @@ function _v155FaixaPresas(result){
 //   ↻ Atualizar. E o `confirm` traz a CONTAGEM — pergunta sem número é pergunta
 //   que se confirma sem ler.
 window._v155LimparPresas = async function(osId, quantas, btn){
-  const alvo = osId ? ('da OS selecionada') : ('de TODAS as OS encerradas');
-  if (!confirm('Dispensar ' + quantas + ' tarefa(s) aberta(s) ' + alvo + '?\n\n' +
-               'Elas ficam com status "dispensado" (não "concluída" — não foram feitas) e recebem um carimbo na observação. ' +
-               'Nada é apagado e a OS não muda de estado.')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Dispensar ' + quantas + (Number(quantas) === 1 ? ' tarefa aberta ' : ' tarefas abertas ') + (osId ? 'desta OS?' : 'de todas as OS encerradas?'),   // PCM VNOVO800 (#800)
+    texto: 'Ficam como "dispensado", com um carimbo na observação. Nada é apagado e nenhuma OS muda de estado.',
+    sim: 'Dispensar ' + quantas, perigo: true, ancora: btn || null }))) return;
   const usuario = (window._usuarioAtual && (_usuarioAtual.nome || _usuarioAtual.id)) || 'admin';
   try {
     await _comLoadingBtn_(btn, async () => {
@@ -37982,7 +37997,7 @@ body.mob-forced #mobApp{max-width:430px;margin:0 auto;box-shadow:0 0 60px rgba(0
         'name="mob_os_busca_nofill" data-lpignore="true" data-1p-ignore autocomplete="off"></div><div id="mobOsLista">' +
         _mobListaOSHtml(_mobEstado.os) + '</div>';
     } else if (!_mobEstado.os.length) {
-      html += _mobVazio('✅', 'Nenhuma OS aberta', 'Tudo fechado por aqui.');
+      html += _mobVazio('✅', 'Nenhuma OS aberta', 'Tudo fechado por aqui.') + (_podeAbrirOS() ? '<button type="button" class="mob-go" onclick="_mobFormOS()">＋ Abrir OS</button>' : '');
     } else {
       html += '<div class="mob-f"><input class="mob-in" id="mobOsBusca" placeholder="Buscar cliente ou número…" ' +
         'oninput="_mobFiltraOS(this.value)" onfocus="this.removeAttribute(\'readonly\')" readonly ' +
@@ -37993,7 +38008,7 @@ body.mob-forced #mobApp{max-width:430px;margin:0 auto;box-shadow:0 0 60px rgba(0
     return html;
   }
   function _mobListaOSHtml(lista) {
-    if (!lista.length) return _mobVazio('🔍', 'Nada encontrado', 'Tente outro termo.');
+    if (!lista.length) return _mobVazio('🔍', 'Nada encontrado', 'Nenhuma OS aberta com esse termo.') + '<button type="button" class="mob-go" onclick="_mobLimpaBuscaOS()">Limpar a busca</button>';
     return lista.slice(0, 60).map(function (o) {
       var st = String(o.status || '').toLowerCase();
       var cls = st.indexOf('andamento') >= 0 ? 'd-exec' : (st.indexOf('aguard') >= 0 ? 'd-late' : 'd-plan');
@@ -38134,6 +38149,17 @@ body.mob-forced #mobApp{max-width:430px;margin:0 auto;box-shadow:0 0 60px rgba(0
       _mobEstado.osErro = (e && e.message) || 'Falha ao carregar as OS';
       _mobToast('Não consegui carregar as OS: ' + e.message, 'error');
     } finally { _mobEstado.osCarregando = false; _mobPintar(); }
+  };
+  window._mobLimpaBuscaOS = function () {   // PCM VNOVO800 (#800)
+    var i = document.getElementById('mobOsBusca'); if (i) i.value = '';
+    _mobFiltraOS('');
+  };
+  // PCM VNOVO800 (#800): a ficha que não achou a OS relê a lista e abre a OS, se ela veio (só com esta folha ainda à vista)
+  window._mobRelerFichaOS = async function (btn, osId) {
+    await _comLoadingBtn_(btn, function () { return _mobCarregarOS(true); });
+    if (!btn.isConnected || !_mobSheetAberta()) return;
+    if ((_mobEstado.os || []).some(function (x) { return String(x.id_os || '') === String(osId); })) _mobAbrirOS(osId);
+    else if (!_mobEstado.osErro) _mobToast('Lista atualizada: esta OS não está entre as abertas.', '');
   };
   window._mobFiltraOS = function (termo) {
     var t = String(termo || '').toLowerCase().trim();
@@ -38929,9 +38955,10 @@ body.mob-forced #mobApp{max-width:430px;margin:0 auto;box-shadow:0 0 60px rgba(0
     if (!o) {
       _mobSheet('Ordem de serviço',
         '<div class="mob-card" style="display:block"><div class="mob-card-s">' +
-        'Não achei esta OS na lista carregada. Puxe a lista de novo (↻) ou abra a versão completa.' +
+        'Esta OS não está na lista carregada.' +
         '</div></div>' +
-        '<button class="mob-go" onclick="_mobDesktop()">Abrir versão completa</button>');
+        '<button type="button" class="mob-go" onclick="_mobRelerFichaOS(this, \'' + esc(osId) + '\')">↻ Recarregar a lista</button>' +
+        '<button type="button" class="mob-ghost" onclick="_mobDesktop()">Abrir versão completa</button>');
       return;
     }
     var resp = String(o.responsavel_nome || '').trim() || _mobUsuarioNome(o.usuario_atual);
@@ -40739,8 +40766,7 @@ function _cpFormulario(c) {
               '<button class="btn btn-sm btn-primary" data-cpacao="confirmarvinculo" data-cpid="' + _cpEsc(c.id) + '">Vincular</button>' +
               '<button class="btn btn-sm btn-secondary" data-cpacao="cancelar">Cancelar</button>' +
             '</div>'
-          : '<div style="font-size:12px;color:var(--text-muted)">Nenhuma OS deste cliente na lista. ' +
-            'Crie a OS primeiro (botão "Abrir OS com estes dados") e volte aqui. ' +
+          : '<div style="font-size:12px;color:var(--text-muted)">Nenhuma OS deste cliente na lista. ' + (_podeAbrirOS() ? '<button type="button" class="btn btn-sm btn-primary" data-cpacao="abriros" data-cpid="' + _cpEsc(c.id) + '">Abrir OS com estes dados</button> ' : '') +
             '<button class="btn btn-sm btn-secondary" data-cpacao="cancelar">Fechar</button></div>') +
       '</div>';
   }
@@ -61426,7 +61452,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     } else if (!d.linhas.length) {
       rolo.innerHTML = '<div class="r2a-vazio">' + ((_osList || []).length
         ? 'Nenhuma OS com este filtro.<br><button type="button" class="r2a-lnk" data-r2a="limpar">Mostrar todas</button>'
-        : 'Nenhuma OS cadastrada ainda. Use <b>＋ Nova OS</b> para abrir a primeira.') + '</div>';
+        : 'Nenhuma OS cadastrada ainda.' + (_podeAbrirOS() ? '<br><button type="button" class="r2a-btn pri" data-r2a="nova" style="margin-top:10px">＋ Nova OS</button>' : '')) + '</div>';
     } else {
       rolo.innerHTML = '<table class="r2a-tab" id="r2aTab" data-cfx-key="r2aOS"><colgroup><col class="c-os"><col class="c-cli"><col class="c-maq"><col class="c-prz"><col class="c-st"></colgroup>' +
         '<thead><tr><th>OS</th><th>Cliente</th><th>Máquina</th><th>Prazo</th><th>Status</th></tr></thead><tbody>' +
@@ -61699,7 +61725,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     if (!o) {
       p.innerHTML = '<button type="button" class="r2a-fechar" data-r2a="fechar" aria-label="Fechar">×</button>' +
         (R2A.carregando || !R2A.carregadoEm ? '<div class="r2a-vazio">Carregando a OS…</div>'
-          : '<div class="r2a-vazio">A OS <b>' + E(R2A.painel.num || id) + '</b> não está na lista (excluída, ou o endereço está errado).</div>');
+          : '<div class="r2a-vazio">A OS <b>' + E(R2A.painel.num || id) + '</b> não está na lista (excluída, ou o endereço está errado).<br><button type="button" class="r2a-btn" data-r2a="recarregar" style="margin-top:10px">↻ Recarregar a lista</button></div>');
       return;
     }
     var admin = ehAdmin(), k = stKey(o), prz = prazoISO(o), atr = atrasada(o), m = maqDe(o), loc = localRot(o.local_atendimento);
@@ -61725,7 +61751,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
         (admin ? '<button type="button" class="r2a-lnk" data-r2a="trocar">Trocar roteiro</button>' : '') + '</div>' +
         '<div class="r2a-barra" role="progressbar" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + feitas + '"><i style="width:' + (n ? Math.round(feitas / n * 100) : 0) + '%"></i></div>';
       if (tar._copia) h += '<div class="r2a-aviso amar">Sem conexão — mostrando a cópia de ' + E(new Date(tar._copia).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })) + '.</div>';
-      if (!n) h += '<div class="r2a-vazio" style="padding:12px">Esta OS ainda não tem roteiro de tarefas.' + (admin ? ' Use <b>Trocar roteiro</b> para aplicar um.' : '') + '</div>';
+      if (!n) h += '<div class="r2a-vazio" style="padding:12px">Esta OS ainda não tem roteiro de tarefas.' + (admin ? '<br><button type="button" class="r2a-btn" data-r2a="trocar" style="margin-top:10px">Aplicar um roteiro</button>' : ' Peça ao administrador para aplicar um.') + '</div>';
       var ord = tar.slice().sort(function (a, b) { return ((parseInt(a.Camada_Ordem, 10) || 1) - (parseInt(b.Camada_Ordem, 10) || 1)) || ((parseInt(a.Fase_Ordem, 10) || 0) - (parseInt(b.Fase_Ordem, 10) || 0)) || ((parseInt(a.Ordem, 10) || 0) - (parseInt(b.Ordem, 10) || 0)); });
       h += '<div class="r2a-tars">' + ord.map(function (t) { return tarefaHtml(o, t, mapa, admin); }).join('') + '</div>';
     }
@@ -62018,7 +62044,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       h = '<h5>Designar tarefa</h5><div class="r2a-bal-aviso">' + E(B.nomeTarefa || '') + '</div><div class="r2a-pessoas" role="radiogroup" aria-label="Pessoa">';
       var ps = pessoasAtivas(), LE = R2A.le.equipe;
       if (!ps.length) h += LE.erro ? '<div class="r2a-bal-aviso"><span style="color:#B42318">Não consegui ler a equipe (' + E(LE.erro) + ').</span> <button type="button" class="r2a-lnk" data-r2a-b="relerEquipe">Tentar de novo</button></div>'
-        : (LE.ok && !LE.voo ? '<div class="r2a-bal-aviso">Nenhuma pessoa ativa no cadastro de usuários.</div>' : '<div class="r2a-bal-aviso">Carregando a equipe…</div>');
+        : (LE.ok && !LE.voo ? '<div class="r2a-bal-aviso">Nenhuma pessoa ativa no cadastro de usuários. ' + (_adminNoPc() ? '<button type="button" class="r2a-btn sm" data-r2a-b="abrirUsuarios">Abrir Usuários</button>' : '') + '</div>' : '<div class="r2a-bal-aviso">Carregando a equipe…</div>');
       ps.forEach(function (u) {
         var l = livres(u, diaRef), cl = l == null ? '' : (l <= 0 ? ' nada' : (l < 120 ? ' pouco' : ''));
         var txt = l == null ? (R2A.satVoo ? '…' : '') : (l <= 0 ? 'sem folga' : l + ' min livres');
@@ -62070,6 +62096,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     var a = bt.getAttribute('data-r2a-b');
     if (a === 'cancelar') { fecharBalao(); return; }
     if (a === 'relerEquipe') { R2A.le.equipe.erro = ''; pintarBalaoPreservando(); carregarEquipe(true); return; }
+    if (a === 'abrirUsuarios') { fecharBalao(); showView('tecnicos'); return; }   // PCM VNOVO800 (#800)
     if (a === 'item') { var it = B.itens[+bt.getAttribute('data-i')]; fecharBalao(); if (it && it.f) { try { await it.f(); } catch (e) { aviso((e && e.message) || String(e), 'error'); } } return; }
     var dia = T((document.getElementById('r2aBDia') || {}).value), hora = T((document.getElementById('r2aBHora') || {}).value);
     if (a === 'designar' || a === 'tirar') {
@@ -62356,7 +62383,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     var ts = tiposAtivos(), LT = R2A.le.tipos;
     if (!ts.length && !LT.voo && !LT.erro && !LT.ok) carregarTipos();
     var semTipos = LT.erro ? '<div class="r2a-aviso verm" style="margin:0">Não consegui ler os tipos de OS (' + E(LT.erro) + '). <button type="button" class="r2a-lnk" data-r2a="relerTipos">Tentar de novo</button></div>'
-      : (LT.ok && !LT.voo ? '<div class="r2a-l2" style="white-space:normal">Nenhum tipo de OS ativo — cadastre em Tipos de OS.</div>' : '<div class="r2a-l2">Carregando os tipos…</div>');
+      : (LT.ok && !LT.voo ? '<div class="r2a-l2" style="white-space:normal">Nenhum tipo de OS ativo. ' + (_adminNoPc() ? '<button type="button" class="r2a-btn sm" data-r2a="abrirTipos">Abrir Tipos de OS</button>' : 'Peça ao administrador para cadastrar.') + '</div>' : '<div class="r2a-l2">Carregando os tipos…</div>');
     h += '<div><label>Tipo de OS *</label>' + (!ts.length ? semTipos : '<div class="r2a-cartoes" role="radiogroup">' + ts.map(function (t) {
       var n = nTarefasTpl(t.Template_ID_Padrao), l = localSugerido(T(t.Tipo_ID)), frota = S(t.usa_frota_proper).toUpperCase() === 'SIM';
       var sub = [l === 'interno' ? 'Oficina' : l === 'externo' ? 'No cliente' : '', n != null ? n + (n === 1 ? ' tarefa' : ' tarefas') : (T(t.Template_ID_Padrao) ? '' : 'sem roteiro'), frota ? 'máquina da Proper' : ''].filter(Boolean).join(' · ');
@@ -62762,6 +62789,10 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       case 'limpar': R2A.f = { st: 'todas', tipo: '', local: '', q: '' }; var b = document.getElementById('r2aBusca'); if (b) b.value = ''; pintarLista(); break;
       case 'recarregar': await R2A.carregar(true); pintarLista(); pedirPainel(); break;
       case 'nova': R2A.abrirNova({ trocar: !!R2A.painel }); break;
+      case 'abrirTipos':   // PCM VNOVO800 (#800): na Nova OS o rascunho fica; o Editar não guarda rascunho, então pergunta
+        if (R2A.nova && R2A.nova.v676ed && !(await CONFIRMA_V1.pergunta({ titulo: 'Sair do Editar sem salvar?', texto: 'O que você mudou nesta OS se perde.', sim: 'Sair e abrir Tipos de OS', nao: 'Continuar editando', perigo: true, ancora: el }))) break;
+        if (R2A.nova && !R2A.nova.v676ed) salvarRascunho();
+        showView('tiposOS'); break;
       case 'fechar': R2A.fechar(); break;
       case 'antiga': ls('pcm_os', 'antigo'); location.reload(); break;
       case 'exportar': exportar(); break;
@@ -65966,7 +65997,7 @@ function _v222ResumoHtml(c, ativo) {
       return '<div class="v222-os"><span class="num">' + _v222E(o.numero_os || o.id_os) + '</span><span class="tp">' + _v222E(o.tipo_os || '') +
              ' · ' + _v222E(o.status || '') + (o.data_prevista ? ' · prev. ' + _v222E(_v222Dia(o.data_prevista) || o.data_prevista) : '') + '</span>' +
              '<button type="button" class="v222-mini" data-v222="abriros" data-id="' + _v222E(o.id_os) + '">Abrir</button></div>';
-    }).join('') : '<div class="v222-rod">Nenhuma OS deste cliente no banco.</div>') + '</div>';
+    }).join('') : '<div class="v222-rod">Nenhuma OS deste cliente.' + (ativo && _podeAbrirOS() ? ' <button type="button" class="v222-mini" data-v222="novaos">＋ Nova OS deste cliente</button>' : '') + '</div>') + '</div>';
   }
   if (neg.length) {
     h += '<div class="v222-sec"><h4>Oportunidades</h4>' + neg.map(function (o) {
@@ -116090,7 +116121,7 @@ body.v355-on .gos-ribbon-tab[onclick="gosSetTab('fila')"],body.v355-on .gos-ribb
         '<div class="qof-col-sub" title="' + E(rel + metaTxt(e.meta_dias) + (e.dono ? ' · ' + e.dono : '')) + '">' + E(rel + metaTxt(e.meta_dias)) + '</div>' + (v1 ? '</div><div class="quadro-v1-corpo">' : '') +
         (cs.length ? cs.map(cardHtml).join('') : '<div class="qof-vazio">—</div>') + (v1 ? '</div>' : '') + '</section>';
     }).join('') + '</div>';
-    if (!itens.length) h += '<div class="qof-vazio">Nenhuma máquina na oficina agora. O quadro mostra as OS com local de atendimento <b>interno</b>.</div>';
+    if (!itens.length) h += '<div class="qof-vazio">Nenhuma máquina na oficina agora. O quadro mostra as OS com local de atendimento <b>interno</b>.<br>' + _btnAbrirOS() + '</div>';
     else if (!vis.length) h += QOF.filtro ? '<div class="qof-vazio">Nenhuma máquina com esses filtros. <button type="button" class="qof-lnk" data-qof-fos="limpar">Limpar filtros</button></div>'
                                           : '<div class="qof-vazio">Nenhuma máquina com ' + E(QOF.tec) + ' agora.</div>';   // PCM V362
     h += '<div class="qof-rodape"><span>Atualizado às ' + E(hora(QOF.em)) + ' · atualiza sozinho a cada minuto</span>' +
@@ -118493,7 +118524,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
       }
       botao(); return;
     }
-    if (!CBAN.ids.length) { corpo.innerHTML = '<div class="cban-vazio"><b>Nenhuma máquina à vista no quadro.</b><br>Limpe os filtros do quadro para imprimir os cartões.</div>'; botao(); return; }
+    if (!CBAN.ids.length) { corpo.innerHTML = '<div class="cban-vazio"><b>Nenhuma máquina à vista no quadro.</b><br>' + (comFiltro() ? 'Os filtros esconderam todas.<br><button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px" data-cban="limparFiltros">Limpar os filtros</button>' : 'Não há cartão para imprimir agora.') + '</div>'; botao(); return; }
     var lista = CBAN.ids.map(dados);
     var topo = CBAN.origem === 'quadro'
       ? '<div class="cban-topo"><b>' + lista.length + (lista.length === 1 ? ' máquina' : ' máquinas') + ' à vista no quadro</b><span class="sp"></span>' +
@@ -118550,6 +118581,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
     pintar();
     return carregar();
   };
+  function comFiltro() { try { return !!(window.QOF && QOF.filtro && QOF.filtro.ativo()); } catch (e) { return false; } }   // PCM VNOVO800 (#800)
   CBAN.abrirQuadro = function () {
     var q = window.QOF; if (!q || !q.d || !Array.isArray(q.d.estacoes) || !q.d.estacoes.length) { aviso('Tela indisponível — avise o administrador.', 'error'); return; }   // sem estações não há cartão (auditoria 2)
     janela(); CBAN.origem = 'quadro'; CBAN.dd = q.d; CBAN.erro = ''; CBAN.ger++;
@@ -118581,6 +118613,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
     var a = b.getAttribute('data-cban');
     if (a === 'painel') { ev.preventDefault(); CBAN.abrirOS(b.getAttribute('data-cban-os')); return; }
     if (a === 'quadro') { ev.preventDefault(); CBAN.abrirQuadro(); return; }
+    if (a === 'limparFiltros') { if (comFiltro()) QOF.filtro.limpar(); CBAN.abrirQuadro(); return; }   // PCM VNOVO800 (#800)
     if (a === 'fechar') { closeModal('modalCartaoBancada'); return; }
     if (a === 'reler') { CBAN.em = 0; CBAN.d = null; CBAN.erro = ''; pintar(); carregar(); return; }   // o "Lendo…" aparece já (auditoria 3)
     if (a === 'todas' || a === 'nenhuma') {
@@ -125295,7 +125328,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     var h = H(), corpo;
     if (B.carregando) corpo = '<div class="v383-vaz">Procurando as OS deste cliente…</div>';
     else if (B.erro) corpo = '<div class="v383-vaz">' + E(B.erro) + '</div>';
-    else if (!B.ops.length) corpo = '<div class="v383-vaz">Nenhuma OS aberta deste cliente. Abra a OS e volte aqui, ou digite o número abaixo.</div>';
+    else if (!B.ops.length) corpo = '<div class="v383-vaz">Nenhuma OS aberta deste cliente. Digite o número abaixo' + (_podeAbrirOS() ? ' ou abra uma: <button type="button" class="btn btn-secondary btn-xs" data-v383b="novaos">＋ Nova OS deste cliente</button>' : '.') + '</div>';
     else corpo = '<div class="v383-ops" role="listbox">' + B.ops.map(function (o) {
       var on = B.sel === o.os && !T(B.outra);
       return '<button type="button" class="v383-op' + (on ? ' on' : '') + '" role="option" aria-selected="' + on + '" data-v383-os="' + E(o.os) + '"><span class="t"><b>' + E(o.os) + (o.tipo ? ' · ' + E(o.tipo) : '') + '</b>' +
@@ -125323,7 +125356,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     var meu = B;
     _v200Rpc('pc_docs_os_sugestoes', { p: excl({ k: k }) }, false).then(function (r) {
       if (B !== meu) return;
-      B.carregando = false; B.ops = (r && Array.isArray(r.os)) ? r.os : []; B.total = +(r && r.total) || B.ops.length;
+      B.carregando = false; B.ops = (r && Array.isArray(r.os)) ? r.os : []; B.total = +(r && r.total) || B.ops.length; B.cli = T(r && r.cliente); B.maq = T(r && r.maquina);
       if (B.ops.length) B.sel = T(B.ops[0].os);
       if (r && +r.n_arquivos && +r.n_arquivos !== B.n) B.n = +r.n_arquivos;   // a fila mudou desde a lista: vale o que o banco tem agora
       pintarBalao();
@@ -125331,6 +125364,15 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       if (B !== meu) return;
       B.carregando = false; B.erro = msgErro(e); pintarBalao();
     });
+  }
+  // PCM VNOVO800 (#800): a Nova OS já com o cliente (e a máquina) da visita; o cliente vai pelo cadastro só quando o nome é de um só
+  function novaOS() {
+    if (!B || B.enviando) return;
+    var cli = B.cli, maq = B.maq, achou = [];
+    fecharBalao();
+    try { achou = cli ? (db.clients || []).filter(function (c) { return clientKey(c.nome || '') === clientKey(cli); }) : []; } catch (e) {}
+    var um = achou.length === 1 ? achou[0] : null;
+    openModalOS(null, um ? { cliente: um.nome, cliente_id: String(um.id), machine_id: maq } : { cliente: cli });
   }
   async function ligar() {
     if (!B || B.enviando) return;
@@ -125448,7 +125490,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       var op = t.closest && t.closest('[data-v383-os]');
       if (op) { B.sel = op.getAttribute('data-v383-os'); B.outra = ''; pintarBalao(); return; }
       var bt = t.closest && t.closest('[data-v383b]');
-      if (bt) { if (bt.getAttribute('data-v383b') === 'nao') fecharBalao(); else if (!bt.disabled) ligar(); }
+      if (bt) { if (bt.getAttribute('data-v383b') === 'nao') fecharBalao(); else if (bt.getAttribute('data-v383b') === 'novaos') novaOS(); else if (!bt.disabled) ligar(); }
       return;
     }
     if (B.btn && (t === B.btn || B.btn.contains(t))) return;
