@@ -6415,6 +6415,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   e vincular, Agenda > Formulario completo e celular > Virar OS): a 1a pessoa e o responsavel, as outras os ajudantes; dia, horario
   e duracao vao juntos, por uma funcao so (V495.pedido). A OS com dia e sem horario aparece na Agenda (Semana, Dia e Mes)
   como dia inteiro, como a demanda. Chave de volta: localStorage pcm_v495 = off.
+  PCM VNOVO790 — 22/12/2026 — O PAINEL DA OS COM TUDO DO "DETALHE COMPLETO" (ProperCare-backlog#790, parte 4).
+  Sem SQL, sem GAS. No painel: Aberta por e Descricao; secao Maquinas com o estado, Ficha, + OS e Desvincular (pergunta junto
+  do botao); no Andamento, o tempo efetivo da tarefa com Ajustar (administrador). O Mais... deixa de oferecer o Detalhe
+  completo. Chave de volta: localStorage pcm_vNOVO790 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V495)</title>
 <meta name="app-build" content="PCM_V495" data-date="2026-12-22">
@@ -61773,6 +61777,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       if (st === 'bloqueado' || (!vez && !isDec)) sub = sub.filter(function (x) { return x !== ''; });
       if (st === 'condicional') sub.push('aguarda uma decisão');
     }
+    if (window.P790D) { var te790 = P790D.tempo(os, t, admin); if (te790) sub.push(te790); }   // PCM VNOVO790 (#790, parte 4)
     var h = '<div class="r2a-tar ' + cls + '" data-r2a-tar="' + E(tid) + '"><span class="ic" aria-hidden="true">' + ic + '</span><span class="nm">' + E(T(t.Nome) || tid) + '</span>' +
       '<span class="sb">' + sub.filter(Boolean).join(' · ') + '</span>' + (st === 'com_pendencia' ? v282Motivo(t) : '');   // V282
     if (admin && (vez || st === 'com_pendencia')) {   // V282: com pendência sempre tem saída
@@ -61844,7 +61849,8 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       '<div class="r2a-tags"><span class="r2a-tag">' + E(tipoNome(o)) + '</span>' + (loc ? '<span class="r2a-tag">' + E(loc) + '</span>' : '<span class="r2a-tag" style="color:#9A5B00">local não definido</span>') +
       (T(o.prioridade) && T(o.prioridade).toLowerCase() !== 'normal' ? '<span class="r2a-tag" style="color:#B42318">' + E(T(o.prioridade)) + '</span>' : '') + '</div>' +
       '<div class="r2a-dados"><div><small>Prazo</small><b class="' + (atr ? 'ruim' : '') + '">' + (prz ? E(dm(prz)) + ' · ' + E(emAberto(o) ? relTxt(prz) : dmy(prz)) : 'sem prazo') + '</b></div>' +
-      '<div><small>Local</small><b>' + E(loc || '—') + '</b></div><div><small>Responsável</small><b title="' + E(resp) + '">' + E(resp || 'ninguém') + '</b></div>' + (window._v264AjR2APainel ? window._v264AjR2APainel(o) : '') + '</div>';
+      '<div><small>Local</small><b>' + E(loc || '—') + '</b></div><div><small>Responsável</small><b title="' + E(resp) + '">' + E(resp || 'ninguém') + '</b></div>' + (window._v264AjR2APainel ? window._v264AjR2APainel(o) : '') + '</div>' +
+      (window.P790D ? P790D.dados(o) : '');   // PCM VNOVO790 (#790, parte 4)
     // andamento
     var tar = R2A.tar[id];
     if (!tar) {
@@ -61862,6 +61868,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       var ord = tar.slice().sort(function (a, b) { return ((parseInt(a.Camada_Ordem, 10) || 1) - (parseInt(b.Camada_Ordem, 10) || 1)) || ((parseInt(a.Fase_Ordem, 10) || 0) - (parseInt(b.Fase_Ordem, 10) || 0)) || ((parseInt(a.Ordem, 10) || 0) - (parseInt(b.Ordem, 10) || 0)); });
       h += '<div class="r2a-tars">' + ord.map(function (t) { return tarefaHtml(o, t, mapa, admin); }).join('') + '</div>';
     }
+    h += (window.P790D ? P790D.maquinas(o) : '');   // PCM VNOVO790 (#790, parte 4): as máquinas da OS
     // últimos registros
     var L = R2A.log[id], ll = logLinhas(o, id), tudo = !!R2A.logTudo[id];
     h += '<div class="r2a-sec"><h4>Últimos registros</h4><span class="r2a-sp"></span>' + (ll && ll.length > 3 ? '<button type="button" class="r2a-lnk" data-r2a="logTudo">' + (tudo ? 'Ver menos' : 'Ver tudo (' + ll.length + ')') + '</button>' : '') + '</div>';
@@ -61881,6 +61888,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     marcarLinha(); ajustarAltura();
   }
   R2A.pintarPainel = pintarPainel;
+  R2A.p790 = { depois: depoisDeEscrever, pedir: pedirPainel };   // PCM VNOVO790 (#790, parte 4)
   function marcarLinha() {
     var id = R2A.painel && R2A.painel.tipo === 'os' ? S(R2A.painel.id) : '';
     document.querySelectorAll('#r2aTab tr.r2a-lin').forEach(function (tr) {
@@ -62352,7 +62360,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     if (admin && typeof pcmGerarPdfPreventivaOS === 'function') itens.push({ t: '🔧 PDF das preventivas', f: function () { return R2A.acaoOS('pdf', id); } });
     if (admin && typeof _abrirFilaOficina === 'function') itens.push({ t: '🏭 Fila da oficina', f: function () { return R2A.acaoOS('fila', id); } });
     if (typeof _openPCFFromOS === 'function') itens.push({ t: '📱 Abrir no PCF', f: function () { return R2A.acaoOS('pcf', id); } });
-    itens.push({ t: '🗂 Detalhe completo (tela anterior)', f: function () { return R2A.acaoOS('detalhe', id); } });
+    if (!(window.P790D && P790D.on())) itens.push({ t: '🗂 Detalhe completo (tela anterior)', f: function () { return R2A.acaoOS('detalhe', id); } });   // PCM VNOVO790 (#790, parte 4)
     if (admin) itens.push({ t: '🗑 Excluir OS…', f: function () { return R2A.acaoOS('excluir', id); } });
     abrirBalao('menu', btn, { itens: itens });
   }
@@ -145512,7 +145520,7 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
   ];
   var SO_PAINEL = [
     { k: 'fila', rot: '🏭 Fila da oficina', quando: function () { return admin() && fn('_abrirFilaOficina'); } },
-    { k: 'detalhe', rot: '🗂 Detalhe completo (tela anterior)' }
+    { k: 'detalhe', rot: '🗂 Detalhe completo (tela anterior)', quando: function () { return !(window.P790D && P790D.on()); } }   // PCM VNOVO790 (#790, parte 4): sai do Mais…
   ];
   ACOES.concat(SO_PAINEL).forEach(function (a) { a.fazer = faz(a.k); });
   function registrar() {
@@ -145790,6 +145798,181 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
 })();
 </script>
 <!-- ████ FIM PCM V495 ████ -->
+<!-- ████ INICIO PCM VNOVO790 · 🗂 O PAINEL DA OS COM TUDO DO "DETALHE COMPLETO": ABERTA POR, DESCRIÇÃO, MÁQUINAS COM DESVINCULAR E TEMPO EFETIVO (ProperCare-backlog#790, parte 4) ████ -->
+<style id="p790dCss">
+/* a chave off desliga ESTA folha (lição da #676) */
+#r2aPainel .p790-ab { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 8px 0 0; }
+#r2aPainel .p790-ab small { display: block; font-size: 11px; color: var(--text-muted, #6b6b6b); }
+#r2aPainel .p790-ab .v { font-size: 12.5px; color: var(--text, #262626); }
+#r2aPainel .p790-desc .v { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9.5em; overflow: auto; }
+#r2aPainel .p790-maqs { display: grid; gap: 6px; }
+#r2aPainel .p790-maq { border: 1px solid var(--border, #e5e5e5); border-radius: 8px; padding: 8px 10px; background: var(--surface, #fff); }
+#r2aPainel .p790-maq .nm { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+#r2aPainel .p790-maq .st { margin-left: 6px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted, #6b6b6b); }
+#r2aPainel .p790-maq .r2a-acoes { margin-top: 6px; }
+#r2aPainel .p790-trava { font-size: 11.5px; color: var(--text-muted, #6b6b6b); }
+#r2aPainel .p790-te { white-space: nowrap; }
+</style>
+<script>
+/* PCM VNOVO790 — 22/12/2026 — ProperCare-backlog#790, parte 4 (decisão #790-1 (a), 21/12: o painel recebe o que falta e o
+   "Detalhe completo (tela anterior)" sai do Mais…).
+   · Painel da OS: "Aberta por" (quem, quando e por onde) e a Descrição, debaixo de Prazo · Local · Responsável.
+   · Seção "Máquinas" (depois do Andamento): cada máquina da OS com o estado do atendimento, 🔍 Ficha, ＋ OS e 🔗 Desvincular
+     (pergunta junto do botão; a máquina já atendida mostra 🔒 e o motivo, como antes). "＋ Vincular máquina" abre o Editar.
+   · Andamento: a tarefa com tempo efetivo mostra "⏱ N min (estimado M)"; o administrador tem ✏️ Ajustar (campo junto do botão,
+     a mesma action ajustarTempoEfetivoTarefa da tela anterior).
+   · O "Mais…" do painel (e o menu antigo, com o ⋯ desligado) deixa de oferecer o "Detalhe completo". Nada grava por outro caminho:
+     desvincular é o mesmo saveOS da tela anterior; ajustar, a mesma action.
+   Chave de volta: localStorage pcm_vNOVO790 = off (o painel volta a ser o de antes e o "Detalhe completo" volta ao Mais…). */
+(function () {
+  'use strict';
+  if (window.P790D) return;
+  var X = window.P790D = { maq: {}, voo: {} };
+  function off() { try { return localStorage.getItem('pcm_vNOVO790') === 'off'; } catch (e) { return false; } }
+  function on() { return !off() && !!window.R2A; }
+  X.on = on;
+  try { if (off()) { var css = document.getElementById('p790dCss'); if (css) css.disabled = true; } } catch (e) {}
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function cssq(v) { try { return CSS.escape(S(v)); } catch (e) { return S(v).replace(/["\\]/g, ''); } }
+  function admin() { return !!(window.PROPER_SESSION && PROPER_SESSION.is_admin === true); }
+  function eu() { var s = window.PROPER_SESSION || {}; return S((s.tecnico && s.tecnico.nome) || s.nome_tecnico || ''); }
+  function painelId() { return window.R2A && R2A.painel && R2A.painel.tipo === 'os' ? S(R2A.painel.id) : ''; }
+  function repintar() { try { if (R2A.p790) R2A.p790.pedir(); else R2A.pintarPainel(); } catch (e) {} }
+  function msg(e) { return S((e && e.message) || e || 'erro de conexão'); }
+  function avisa(t, tipo) { try { toast(t, tipo); } catch (e) {} }
+
+  // ── Aberta por e Descrição ────────────────────────────────────────────────────────────────────
+  X.dados = function (o) {
+    if (!on() || !o) return '';
+    var ab = ''; try { ab = typeof _v161AberturaHtml === 'function' ? _v161AberturaHtml(o) : ''; } catch (e) { ab = ''; }
+    var d = S(o.descricao).trim();
+    return '<div class="p790-ab" data-p790="dados">' +
+      (ab ? '<div><small>Aberta por</small><div class="v">' + ab + '</div></div>' : '') +
+      '<div class="p790-desc"><small>Descrição</small><div class="v">' + (d ? E(d) : '<span style="color:var(--text-muted)">sem descrição</span>') + '</div></div></div>';
+  };
+
+  // ── Máquinas da OS ────────────────────────────────────────────────────────────────────────────
+  function lerMaq(id, forcar) {
+    if (!id || typeof _v173MaqOS !== 'function') return;
+    if (X.voo[id] && !forcar) return;
+    X.voo[id] = true;
+    Promise.resolve(_v173MaqOS(id, !!forcar)).then(function (r) {
+      X.maq[id] = { m: Array.isArray(r && r.machines) ? r.machines : [], falta: Array.isArray(r && r.missing_machine_ids) ? r.missing_machine_ids.map(S) : [], erro: '' };
+    }, function (e) {
+      if (msg(e).indexOf('AUTH_GOOGLE') >= 0) { try { hubLogout(); } catch (e2) {} return; }
+      X.maq[id] = { m: [], falta: [], erro: msg(e) };
+    }).then(function () { X.voo[id] = false; if (painelId() === id) repintar(); });
+  }
+  X.lerMaq = lerMaq;
+  function mid(m) { try { return S(_osMachineId(m)); } catch (e) { return S(m && (m.id || m.machine_id)); } }
+  function rot(m) { try { return _osMachineLabel(m); } catch (e) { return S(m && (m.nome || m.modelo || mid(m))); } }
+  function curto(m) { try { return _osMachineNomeCurto(m); } catch (e) { return rot(m); } }
+  function solta(m) { try { return _v161MaquinaIntocada(m); } catch (e) { return false; } }
+  function travada(m) { try { return _v161MotivoTravado(m); } catch (e) { return 'já foi atendida nesta OS'; } }
+  X.maquinas = function (o) {
+    if (!on() || !o) return '';
+    var id = S(o.id_os), M = X.maq[id];
+    if (!M) lerMaq(id);
+    var n = M && !M.erro ? M.m.length + M.falta.length : 0;
+    var h = '<div class="r2a-sec" data-p790="secMaq"><h4>Máquinas' + (n ? ' · ' + n : '') + '</h4><span class="r2a-sp"></span>' +
+      (n ? '<button type="button" class="r2a-lnk" data-p790="vincular">＋ Vincular máquina</button>' : '') + '</div>';
+    if (!M) return h + '<div class="r2a-vazio" style="padding:12px">Carregando as máquinas…</div>';
+    if (M.erro) return h + '<div class="r2a-aviso verm">Não consegui ler as máquinas desta OS (' + E(M.erro) + '). <button type="button" class="r2a-lnk" data-p790="relerMaq">Tentar de novo</button></div>';
+    if (!n) return h + '<div class="r2a-vazio" style="padding:12px">Nenhuma máquina nesta OS.<br><button type="button" class="r2a-btn" data-p790="vincular" style="margin-top:10px">＋ Vincular máquina</button></div>';
+    h += '<div class="p790-maqs">' + M.m.map(function (m) {
+      var k = mid(m), st = S(m && m.status_atendimento).trim();
+      return '<div class="p790-maq" data-p790-m="' + E(k) + '"><div class="nm">' + E(rot(m)) + (st ? '<span class="st">' + E(st.replace(/_/g, ' ')) + '</span>' : '') + '</div>' +
+        '<div class="r2a-acoes"><button type="button" class="r2a-btn sm" data-p790="ficha" data-m="' + E(k) + '">🔍 Ficha</button>' +
+        '<button type="button" class="r2a-btn sm" data-p790="novaOS" data-m="' + E(k) + '">＋ OS</button>' +
+        (solta(m) ? '<button type="button" class="r2a-btn sm" data-p790="desv" data-m="' + E(k) + '" data-r="' + E(curto(m)) + '">🔗 Desvincular</button>'
+          : '<span class="p790-trava" title="Desvincular deixaria sem dono o que o atendimento registrou (foto, visita, observação).">🔒 não dá para desvincular: ' + E(travada(m)) + '</span>') +
+        '</div></div>';
+    }).join('') + M.falta.map(function (k) {
+      return '<div class="r2a-aviso amar" style="margin:0">Máquina que não está no cadastro: ' + E(k) + '</div>';
+    }).join('') + '</div>';
+    return h;
+  };
+
+  async function desvincular(btn, id, k, nome) {
+    var ok = await CONFIRMA_V1.pergunta({ ancora: btn, titulo: 'Desvincular ' + (nome || 'esta máquina') + ' desta OS?',
+      texto: 'A máquina sai da OS. O cadastro dela não muda, e dá para vincular de novo.', sim: 'Desvincular', perigo: true });
+    if (!ok) return;
+    var feito = false;
+    await _semDuploEnvio_(btn, async function () {
+      try {
+        try { if (typeof _v173MaqOSInvalidar === 'function') _v173MaqOSInvalidar(id); } catch (e) {}   // a lista do servidor, não a de 1 min atrás
+        var base = await _loadOSLinkedMachines(id);
+        base = (base || []).map(S).filter(Boolean);
+        var resto = base.filter(function (x) { return x !== S(k); });
+        if (resto.length === base.length) throw new Error('a máquina não estava mais nesta OS');
+        var r = await gsPost({ action: 'saveOS', id_os: id, maquinas_vinculadas: resto, responsavel: eu() || 'admin' });
+        if (r && r.status === 'error') throw new Error(r.error || 'erro ao salvar');
+        try { var o = (_osList || []).find(function (x) { return S(x && x.id_os) === id; }); if (o) { o.maquinas_vinculadas = resto; o.total_maquinas = resto.length; } } catch (e) {}
+        try { _v161OSMaqCache = { osId: id, ids: resto }; } catch (e) {}
+        try { if (typeof _v173MaqOSInvalidar === 'function') _v173MaqOSInvalidar(id); } catch (e) {}
+        feito = true; avisa('Máquina desvinculada da OS.', 'success');
+      } catch (e) {
+        if (msg(e).indexOf('AUTH_GOOGLE') >= 0) { try { hubLogout(); } catch (e2) {} return; }
+        avisa('A máquina NÃO foi desvinculada: ' + msg(e) + '. Tente de novo.', 'error');
+      }
+    });
+    // a resposta do saveOS vale: o painel tira a máquina na hora (a leitura do espelho pode chegar depois da escrita)
+    var M = X.maq[id]; if (feito && M) M.m = M.m.filter(function (x) { return mid(x) !== S(k); });
+    try { R2A.pintarLista(); } catch (e) {}
+    repintar();
+  }
+
+  // ── Tempo efetivo da tarefa ───────────────────────────────────────────────────────────────────
+  X.tempo = function (o, t, adm) {
+    if (!on() || !t) return '';
+    var ef = S(t.Tempo_Efetivo_Min).trim(); if (!ef) return '';
+    var es = S(t.Tempo_Estimado_Min).trim();
+    return '<span class="p790-te">⏱ ' + E(ef) + ' min' + (es ? ' (estimado ' + E(es) + ')' : '') + '</span>' +
+      (adm ? ' <button type="button" class="r2a-lnk" data-p790="ajustar" data-t="' + E(S(t.Tarefa_ID)) + '" aria-haspopup="dialog">✏️ Ajustar</button>' : '');
+  };
+  async function ajustar(btn, id, tid) {
+    if (!admin()) return;
+    var t = ((window.R2A && R2A.tar[id]) || []).find(function (x) { return S(x.Tarefa_ID) === S(tid); });
+    if (!t) { avisa('Esta tarefa não está mais nesta OS. Nada foi gravado.', 'error'); return; }
+    var atual = S(t.Tempo_Efetivo_Min).trim();
+    var v = await CONFIRMA_V1.campo({ ancora: btn, titulo: 'Tempo efetivo de “' + S(t.Nome || tid) + '”', texto: 'Em minutos, só o número.', valor: atual, dica: 'ex.: 90', sim: 'Gravar' });
+    if (v == null) return;
+    v = S(v).trim();
+    if (!/^\d{1,5}$/.test(v)) { avisa('Use só minutos inteiros (ex.: 90). Nada foi gravado.', 'error'); return; }
+    var min = parseInt(v, 10);
+    if (String(min) === atual) return;
+    await _semDuploEnvio_(btn, async function () {
+      try {
+        await syncToGS('ajustarTempoEfetivoTarefa', { os_id: id, tarefa_id: tid, tempo_efetivo_min: min, usuario: eu() });
+        t.Tempo_Efetivo_Min = min;
+        avisa('Tempo efetivo ajustado.', 'success');
+      } catch (e) {
+        if (msg(e).indexOf('AUTH_GOOGLE') >= 0) { try { hubLogout(); } catch (e2) {} return; }
+        avisa('O tempo efetivo NÃO foi ajustado: ' + msg(e) + '. Tente de novo.', 'error');
+        return;
+      }
+      repintar();   // a cópia do painel já tem o valor novo; reler agora traria a cópia de antes da escrita
+    });
+  }
+
+  // ── cliques (delegação: o painel repinta sem perder o ouvido) ───────────────────────────────────
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('#r2aPainel [data-p790]');
+    if (!b || b.tagName !== 'BUTTON' || !on()) return;
+    var a = b.getAttribute('data-p790'), id = painelId(); if (!id) return;
+    ev.preventDefault();
+    var k = S(b.getAttribute('data-m'));
+    if (a === 'vincular') R2A.acaoOS('editar', id, null, b);
+    else if (a === 'relerMaq') { delete X.maq[id]; lerMaq(id, true); repintar(); }
+    else if (a === 'ficha') { try { openMachineDetail(k); } catch (e) { avisa('Não consegui abrir a ficha da máquina: ' + msg(e), 'error'); } }
+    else if (a === 'novaOS') { try { _v150AbrirOSDaMaquina(k, false); } catch (e) { avisa('Não consegui abrir a Nova OS: ' + msg(e), 'error'); } }
+    else if (a === 'desv') desvincular(b, id, k, b.getAttribute('data-r'));
+    else if (a === 'ajustar') ajustar(b, id, S(b.getAttribute('data-t')));
+  });
+})();
+</script>
+<!-- ████ FIM PCM VNOVO790 ████ -->
 
 </body>
 </html>
