@@ -6401,6 +6401,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   _osMachineLabel, na Lista e no painel de OS (a busca acha pela TAG), nos itens na oficina e nas duas partes do card do projeto.
   O menu ⋯ (ACOES_V1) com as acoes da OS ao lado do numero na Lista de OS e na ficha do cliente; o "Mais…" do painel abre a mesma
   lista. Chave de volta do menu: localStorage pcm_v492 = off.
+  PCM VNOVO396 — 22/12/2026 — NOVA OS DE REFORMA DE UNIDADE COMPRESSORA: AVISO DE PECA AVULSA (ProperCare-backlog#396).
+  Sem SQL, sem GAS. Na gaveta da Nova OS, com o tipo Reforma de unidade compressora e maquina inteira marcada (nao
+  SUBSISTEMA), aparece a pergunta "Esta OS e para peca avulsa — tem certeza?". Avisa e deixa seguir. Chave de volta:
+  localStorage pcm_vNOVO396 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V492)</title>
 <meta name="app-build" content="PCM_V492" data-date="2026-12-22">
@@ -145516,6 +145520,82 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
 })();
 </script>
 <!-- ████ FIM PCM V492 ████ -->
+<!-- ████ INICIO PCM VNOVO396 · 🧩 NOVA OS DE REFORMA DE UNIDADE COMPRESSORA: MÁQUINA INTEIRA AVISA "ESTA OS É PARA PEÇA AVULSA" E DEIXA SEGUIR (ProperCare-backlog#396) ████ -->
+<script id="v396Js">
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO396 · ProperCare-backlog#396 (trava B, decisão de 10/12: avisar e deixar seguir).
+   · Na gaveta ＋ Nova OS, com o tipo REFORMA_DE_UNIDADE_COMPRESSORA e máquina inteira (não SUBSISTEMA) marcada: balão do
+     CONFIRMA_V1 "Esta OS é para peça avulsa — tem certeza?". Vale nas duas ordens (tipo antes ou depois da máquina) e para
+     a máquina que já chega marcada (Máquina › Abrir OS, card, ＋ Adicionar máquina).
+   · AVISA, NUNCA BLOQUEIA: "Sim, seguir assim", Esc e clique fora mantêm a marca; só "Desmarcar" tira. A OS abre de qualquer jeito.
+   · Pergunta uma vez por máquina marcada; desmarcar e marcar de novo, ou trocar o tipo e voltar, pergunta de novo.
+   · Fora: ✏️ Editar OS (a decisão é da Nova OS) e o formulário completo (sem porta desde a V485).
+   Chamadas: nenhuma. Sem SQL e sem GAS. Linha pré-existente alterada: nenhuma (observa a gaveta).
+   Chave de volta: localStorage pcm_vNOVO396 = off.
+   ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.VNOVO396) return;
+  var TIPO = 'REFORMA_DE_UNIDADE_COMPRESSORA';
+  var X = window.VNOVO396 = { vistos: new WeakMap(), ultima: '' };
+  function T(v) { return String(v == null ? '' : v).trim(); }
+  function off() { try { return localStorage.getItem('pcm_vNOVO396') === 'off'; } catch (e) { return false; } }
+  function painel() { return document.getElementById('r2aPainel'); }
+  function caixa(id) {
+    var p = painel(); if (!p) return null;
+    return Array.prototype.filter.call(p.querySelectorAll('[data-r2a-maq]'), function (c) { return c.getAttribute('data-r2a-maq') === id; })[0] || null;
+  }
+  function cadastro(id) { return ((typeof db !== 'undefined' && db && db.machines) || []).filter(function (m) { return T(m.id) === id; })[0] || null; }
+  // inteira = está no cadastro e não é SUBSISTEMA; a da Proper que este computador não tem no cadastro também (frota é máquina)
+  function inteira(id) {
+    var m = cadastro(id); if (m) return !_v127EhSubsistema(m);
+    var c = caixa(id); return !!(c && c.getAttribute('data-r2a-frota'));
+  }
+  function rotulo(id) {
+    var m = cadastro(id); if (m) return _osMachineLabel(m);
+    var c = caixa(id); return c && c.parentNode ? T((c.parentNode.querySelector('span') || c.parentNode).textContent) : id;
+  }
+  function ancora(id) {   // o balão sai junto do que a pessoa acabou de tocar: a máquina marcada ou o cartão do tipo
+    var p = painel(); if (!p) return null;
+    if (X.ultima !== 'tipo') { var c = caixa(id); if (c) return c.closest('label') || c; }
+    return p.querySelector('[data-r2a="tipo"][aria-pressed="true"]');
+  }
+  function verificar() {
+    var r = window.R2A, N = r && r.nova, p = painel();
+    if (off() || !N || !r.painel || r.painel.tipo !== 'nova' || N.v676ed || N.passou || N.gravando) return;
+    if (!p || !p.getClientRects().length || !window.CONFIRMA_V1) return;
+    var ruins = N.tipo === TIPO ? (N.maqs || []).map(T).filter(inteira) : [];
+    var antes = X.vistos.get(N) || [];
+    X.vistos.set(N, ruins);
+    var novas = ruins.filter(function (id) { return antes.indexOf(id) < 0; });
+    if (!novas.length) return;
+    var texto = (novas.length === 1 ? 'Máquina inteira marcada: ' : 'Máquinas inteiras marcadas: ') + novas.map(rotulo).join('; ') + '.';
+    if (CONFIRMA_V1.off) { toast('Esta OS é para peça avulsa. ' + texto, 'warning'); return; }   // sem o balão: só avisa
+    CONFIRMA_V1.pergunta({ titulo: 'Esta OS é para peça avulsa — tem certeza?', texto: texto, sim: 'Desmarcar', nao: 'Sim, seguir assim',
+      ancora: ancora(novas[0]) }).then(function (tirar) {
+      if (!tirar || r.nova !== N || N.passou || N.gravando) return;
+      N.maqs = N.maqs.filter(function (id) { return novas.indexOf(T(id)) < 0; });
+      N.end = null;
+      r.salvarRascunhoJa();
+      r.pintarPainel();
+    });
+  }
+  X.verificar = verificar;
+  var marcado = false;
+  function depois() { if (marcado) return; marcado = true; setTimeout(function () { marcado = false; try { verificar(); } catch (e) { console.warn('[PCM VNOVO396]', e && e.message ? e.message : e); } }, 0); }
+  // marcar a máquina não repinta a gaveta; escolher o tipo, ＋ Adicionar máquina e abrir a gaveta repintam
+  document.addEventListener('change', function (ev) { var t = ev.target; if (t && t.getAttribute && t.getAttribute('data-r2a-maq')) { X.ultima = 'maq'; depois(); } });
+  document.addEventListener('click', function (ev) { var t = ev.target; if (t && t.closest && t.closest('#r2aPainel [data-r2a="tipo"]')) X.ultima = 'tipo'; }, true);
+  function vigiar() {
+    var p = painel(); if (!p) return false;
+    if (!p.__v396) { p.__v396 = true; new MutationObserver(depois).observe(p, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); depois(); }
+    return true;
+  }
+  // a gaveta nasce com a tela de OS: procura até achar
+  if (!vigiar()) { var n = 0, iv = setInterval(function () { if (vigiar() || ++n > 240) clearInterval(iv); }, 500); document.addEventListener('click', function () { setTimeout(vigiar, 0); }, true); }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO396 ████ -->
 
 </body>
 </html>
