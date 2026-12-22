@@ -144456,12 +144456,17 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     return new Promise(function (ok) { var t0 = Date.now(); (function v() { var r = null; try { r = f(); } catch (e) {} if (r || Date.now() - t0 > ms) return ok(r || null); setTimeout(v, 80); })(); });
   }
 
+  /* a pessoa segue aqui: na tela do Estoque e sem ter ido a outro campo (busca, importação…) */
+  function livre() {
+    var a = document.activeElement, c = document.getElementById('v334Corpo');
+    return !!c && c.offsetParent !== null && (!a || a === document.body || a.tagName === 'IFRAME' || c.contains(a));
+  }
   /* a linha da peça aberta (o clique de sempre) e, nela, o controle pedido */
   async function naLinha(x, sel) {
     var ch = CSS.escape(x.chave), corpo = document.getElementById('v334Corpo');
     if (!aberta(x)) { var tr = corpo && corpo.querySelector('tr[data-v334-ch="' + ch + '"]'); if (tr) tr.click(); }
     var r = await ate(function () {
-      if (!aberta(x)) return { fim: true };   /* fechou a linha ou abriu outra enquanto lia: não rouba o foco */
+      if (!aberta(x) || !livre()) return { fim: true };   /* fechou a linha, saiu da tela ou foi a outro campo enquanto lia: não rouba o foco */
       var e = corpo.querySelector('tr[data-v334-ch="' + ch + '"] + tr.v334-det ' + sel(ch));
       return e && !e.disabled && e.offsetParent !== null ? { e: e } : null;
     }, 15000);
@@ -144475,8 +144480,18 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     if (e) e.focus({ preventScroll: true });
   }
   async function imprimir(x) {
+    var antes = msg343(x);
     var b = await naLinha(x, function (ch) { return '[data-v343="linha"][data-ch="' + ch + '"]'; });
     if (b) b.click();
+    if (b) voltar(x, antes);
+  }
+  /* a linha repinta com o "mandada para a impressora" e o foco cairia no começo da página: volta ao ⋯ da peça */
+  function msg343(x) { try { return V343.S.linhaMsg[x.chave] || null; } catch (e) { return null; } }
+  function voltar(x, antes) {
+    ate(function () { return msg343(x) !== antes; }, 8000).then(function () {
+      var a = document.activeElement, m = document.querySelector('#v334Corpo .acv1-mais[data-acv1-id="' + CSS.escape(x.chave) + '"]');
+      if (m && livre() && (!a || !document.getElementById('v334Corpo').contains(a))) m.focus({ preventScroll: true });
+    });
   }
 
   // ═══ 1 · O CATÁLOGO DA PEÇA NO ESTOQUE (a ordem é a da linha aberta: 📍 Endereço, depois 🏷) ═══════════════════════
