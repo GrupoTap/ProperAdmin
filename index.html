@@ -6357,6 +6357,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   (condicao de pagamento, no do pedido do cliente) aparece no topo com o botao que resolve ali, o botao diz "Falta: ..." e, sem
   pendencia, "Confirmar e reenviar ao Omie" chama o mesmo reenvio de antes. Em Gravacoes no Omie o Reenviar abre a ficha nessa
   conferencia. Com a ⚙ em ensaio o botao diz "Falta: desligar o ensaio". O cliente segue direto. Sem SQL e sem GAS. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_v484r = off.
+  PCM VNOVO802 — 22/12/2026 — PEDIDOS EM ANDAMENTO: RESOLVER NA LINHA (ProperCare-backlog#802, parte 3 da #630). Na coluna Faturamento,
+  a ficha aguardando vira o botao 🧾 Marcar faturada… para quem pode faturar: abre a ficha ja na lista de notas do Omie. O ⋯ ao lado
+  do numero traz 🧾 Encerrar — ja faturada por fora (administrador, oportunidade sem ficha), que abre a oportunidade no painel de
+  sempre. Ao fechar, a lista se atualiza. Sem SQL e sem GAS. Linhas antigas alteradas: 2, na linha() do V326. Chave de volta:
+  localStorage pcm_vNOVO802 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V484)</title>
 <meta name="app-build" content="PCM_V484" data-date="2026-12-21">
@@ -106117,7 +106122,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     }).join('\n');
     var exeTexto = (ex.texto || '') + (os1 && !os1.concluida && os1.pct != null ? ' · ' + os1.pct + '%' : '') + (os1 && !os1.concluida && os1.dia && N(ex.vivas) === 1 ? ' · ' + dataBr(os1.dia) : '');
     return '<tr data-v326="card" data-card="' + E(c.card) + '" tabindex="0" class="' + (b.parado ? 'parado' : '') + '">' +
-      '<td data-cfx-val="' + E(numCard(c.card) + ' ' + (c.cliente || '')) + '"><span class="v326-num">' + E(numCard(c.card)) + '</span>' +
+      '<td data-cfx-val="' + E(numCard(c.card) + ' ' + (c.cliente || '')) + '"><span class="v326-num">' + E(numCard(c.card)) + '</span>' + (window.X802 ? X802.mais(c) : '') +
         '<span class="v326-cli v326-sub"><b>' + E(c.cliente || '—') + '</b></span><span class="v326-sub">' + E(c.titulo || '') + '</span>' +
         (c.aguardando ? '<span class="v326-tag" title="' + E(c.aguardando.texto || '') + '">⏸ aguardando</span>' : '') + '</td>' +
       '<td data-rot="🎯 Com quem" data-cfx-val="' + E(b.rot || '—') + '" class="v326-bola"><b>' + E(b.rot || '—') + '</b><span>' + E(b.motivo || '') + '</span>' +
@@ -106126,7 +106131,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       '<td data-rot="🛒 Compra" data-cfx-val="' + E((c.compra || {}).texto || '') + '">' + etapa('🛒', c.compra, 'compras', '', titCompra || 'Pedidos de compra das peças desta oportunidade') + '</td>' +
       '<td data-rot="🧺 Separação" data-cfx-val="' + E((c.separacao || {}).texto || '') + '">' + etapa('🧺', c.separacao, 'separacao', '', 'Peças separadas para a OS') + '</td>' +
       '<td data-rot="🛠 Execução" data-cfx-val="' + E(exeTexto) + '">' + etapa('🛠', { cor: ex.cor, texto: exeTexto || '—' }, os1 ? 'os' : '', os1 ? ' data-os="' + E(os1.os_id) + '"' : '', titExe) + '</td>' +
-      '<td data-rot="💵 Faturamento" data-cfx-val="' + E((c.faturamento || {}).texto || '') + '">' + etapa('💵', c.faturamento, 'card', ' data-card="' + E(c.card) + '"', 'Ficha de faturamento da oportunidade') + '</td>' +
+      '<td data-rot="💵 Faturamento" data-cfx-val="' + E((c.faturamento || {}).texto || '') + '">' + (window.X802 && X802.fat(c) || etapa('💵', c.faturamento, 'card', ' data-card="' + E(c.card) + '"', 'Ficha de faturamento da oportunidade')) + '</td>' +
       '<td data-rot="Aprovado" data-cfx-val="' + E(dataBrAno(c.aprovado_em)) + '">' + E(dataBr(c.aprovado_em) || '—') +
         (c.valor != null ? '<span class="v326-sub">' + E(R(c.valor)) + '</span>' : '') + '<span class="v326-sub">' + E(c.coluna_rot || '') + '</span>' +
         (c.dono ? '<span class="v326-sub">👤 ' + E(c.dono) + '</span>' : '') + '</td></tr>';
@@ -144420,6 +144425,129 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
 })();
 </script>
 <!-- ████ FIM PCM V484 ████ -->
+<!-- ████ INICIO PCM VNOVO802 · 📋 PEDIDOS EM ANDAMENTO: MARCAR FATURADA E ENCERRAR JÁ FATURADA POR FORA NA LINHA (ProperCare-backlog#802) ████ -->
+<style id="x802Css">
+#v326Tab .x802-fat { min-height: 32px; text-align: left; }
+#v326Tab .x802-sub { display: block; margin-top: 3px; font-size: 12px; color: #475467; }
+@media (min-width: 821px) { #v326Tab tbody td:first-child { min-width: 190px; } }   /* o ⋯ fica na linha do número */
+@media (max-width: 820px) { #v326Tab .x802-fat { min-height: 44px; } }
+</style>
+<script>
+/* PCM VNOVO802 — 22/12/2026 — ProperCare-backlog#802 (parte 3 da #630; R4 da #674): resolver na própria linha dos 📋 Pedidos em andamento.
+   · Coluna 💵: com ficha aguardando, quem pode faturar (_v235Financeiro, a régua da ficha e do banco) vê 🧾 Marcar faturada…, que abre
+     a ficha já no "Marcar faturada à mão" (a lista de notas do Omie do V364). Os outros seguem com "ficha aguardando".
+   · O ⋯ ao lado do número (motor ACOES_V1): 🧾 Encerrar — já faturada por fora, só o administrador e só sem ficha; abre a oportunidade
+     já no painel do V361. Quem decide e quem grava continuam sendo a ficha e o painel: aqui nada é gravado.
+   · Fechou a ficha ou a oportunidade, a lista se lê de novo (1 com_andamento) e o foco volta para a linha.
+   Linhas antigas: 2 na linha() do V326 (o ⋯ e a célula 💵 perguntam ao X802). Sem SQL e sem GAS. Chave de volta: localStorage pcm_vNOVO802 = off. */
+(function () {
+  'use strict';
+  if (window.X802) return;
+  var X = window.X802 = { orig: {}, ger: 0, daqui: null };
+  var CAIXAS = ['mao', 'desfazer', 'dispensar', 'separar', 'editar', 'novo', 'achar'];   // as caixas da ficha (as do _v235Fechar)
+  var OBJ = 'pedido_andamento', VIEW = 'pedidosAndamento';
+  function off() { try { return localStorage.getItem('pcm_vNOVO802') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  try { document.getElementById('x802Css').disabled = off(); } catch (e) {}
+  function E(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function N(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+  function naTela() { try { return currentView === VIEW; } catch (e) { return false; } }
+  function admin() { try { return !!(window.PROPER_SESSION && window.PROPER_SESSION.is_admin === true); } catch (e) { return false; } }
+  function fatura() { try { return typeof _v235Abrir === 'function' && !!_v235Financeiro(); } catch (e) { return false; } }
+  function porFora() { return !!window.V361 && !V361.off() && !V361.semSql && typeof _v200AbrirCard === 'function'; }
+  function rotulo(id) { var m = /(\d{4}-\d{3,})$/.exec(String(id || '')); return m ? 'OPO-' + m[1] : String(id || ''); }
+  function doId(id) { try { return ((V326.S.d && V326.S.d.cards) || []).filter(function (c) { return c.card === id; })[0] || null; } catch (e) { return null; } }
+
+  // ═══ 1 · O QUE A LINHA DO V326 PERGUNTA ═════════════════════════════════════════════════════════════════════════
+  X.mais = function (c) {
+    if (off() || !window.ACOES_V1) return '';
+    registrar();
+    return ACOES_V1.botao(OBJ, c.card, rotulo(c.card));
+  };
+  X.fat = function (c) {
+    var f = c.faturamento || {}, n = N(f.aguardando);
+    if (off() || !n || !f.ficha || !fatura()) return '';
+    return '<button type="button" class="v326-bt x802-fat" data-x802="marcar" data-card="' + E(c.card) + '" data-ficha="' + E(f.ficha) + '" title="Abre a ficha para escolher a nota do Omie">🧾 Marcar faturada…</button>' +
+      '<span class="x802-sub">' + (n > 1 ? n + ' fichas aguardando' : 'ficha aguardando') + '</span>';
+  };
+  function registrar() {
+    if (X.registrado) return;
+    X.registrado = ACOES_V1.registrar(OBJ, {
+      nome: function (c, id) { return '📋 ' + rotulo(id) + (c && c.cliente ? ' · ' + String(c.cliente).slice(0, 40) : ''); },
+      ler: doId,
+      acoes: [{ k: 'porFora', rot: '🧾 Encerrar — já faturada por fora',
+                quando: function (c) { return admin() && porFora() && !N((c.faturamento || {}).fichas); },
+                fazer: function (c) { return encerrar(c.card); } }]
+    });
+  }
+
+  // ═══ 2 · AS DUAS PORTAS (as telas de sempre) ════════════════════════════════════════════════════════════════════
+  async function marcar(card, ficha) {
+    if (window.V235 && V235.ov) return;                     // o 2º clique do duplo clique
+    var g = ++X.ger; X.daqui = { card: card, sel: '[data-x802]' };
+    await _v235Abrir({ id: ficha, volta: '' });
+    var O = window.V235 && V235.ov, d = O && O.d;
+    // já faturada, sem permissão, fechada antes de abrir ou a pessoa já abriu outra caixa: a ficha fica como está
+    if (g !== X.ger || !d || !d.ficha || d.ficha.id !== ficha || !(d.pode && d.pode.marcar) || CAIXAS.some(function (k) { return (O.ui || {})[k]; })) return;
+    O.ui = { mao: true }; _v235Pintar();
+  }
+  async function encerrar(card) {
+    X.daqui = { card: card, sel: '.acv1-mais' }; V361.auto = card;                       // o V361 abre o painel dele assim que a oportunidade pinta
+    try { await _v200AbrirCard(card); } finally { if (V361.auto === card) V361.auto = ''; }
+  }
+  // de que linha a pessoa saiu (clique ou Enter na linha inteira): é para ela que o foco volta
+  ['click', 'keydown'].forEach(function (t) {
+    document.addEventListener(t, function (ev) {
+      var tr = !off() && ev.target && ev.target.closest && ev.target.closest('#v326Tab tr[data-card]');
+      if (tr) X.daqui = { card: tr.getAttribute('data-card'), sel: '' };
+    }, true);
+  });
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('#viewPedidosAndamento [data-x802="marcar"]'); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();              // o clique não chega à linha (ela abriria a oportunidade)
+    marcar(b.getAttribute('data-card'), b.getAttribute('data-ficha'));
+  }, true);
+
+  // ═══ 3 · FECHOU: A LISTA SE LÊ DE NOVO ══════════════════════════════════════════════════════════════════════════
+  function aberto() {
+    var m = document.getElementById('v200Modal');
+    return !!(window.V235 && V235.ov) || !!(m && m.classList.contains('open'));
+  }
+  function voltou(ms) {
+    clearTimeout(X.t);
+    X.t = setTimeout(function () {                          // depois da tarefa: a ficha pode voltar para a oportunidade, e vice-versa
+      if (off() || aberto()) return;
+      if (!naTela()) { X.daqui = null; return; }
+      if (window.V361 && V361.gravando) return voltou(500); // fechou com o encerrar ainda gravando: espera ele acabar
+      var de = X.daqui; X.daqui = null;
+      Promise.resolve(V326.carregar()).then(function () {
+        if (!de || !naTela() || aberto() || (document.activeElement && document.activeElement !== document.body)) return;
+        var tr = document.querySelector('#v326Tab tr[data-card="' + CSS.escape(de.card) + '"]'), alvo = tr && (de.sel && tr.querySelector(de.sel) || tr);
+        if (alvo) alvo.focus({ preventScroll: true });
+      });
+    }, ms || 0);
+  }
+  if (typeof _v235Fechar === 'function') {
+    X.orig.fechar235 = _v235Fechar;
+    // ⚠ SOBRESCREVE _v235Fechar
+    _v235Fechar = function () {
+      var antes = window.V235 && V235.ov, r = X.orig.fechar235.apply(this, arguments);
+      if (antes && !V235.ov) voltou(antes.ocupado ? 2500 : 0);   // fechou com a ficha gravando: dá tempo de o banco responder
+      return r;
+    };
+  }
+  if (typeof _v200Fechar === 'function') {
+    X.orig.fechar200 = _v200Fechar;
+    // ⚠ SOBRESCREVE _v200Fechar
+    _v200Fechar = function () {
+      var antes = aberto(), r = X.orig.fechar200.apply(this, arguments);
+      if (antes) voltou();
+      return r;
+    };
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO802 ████ -->
 
 </body>
 </html>
