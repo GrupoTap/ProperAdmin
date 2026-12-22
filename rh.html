@@ -629,7 +629,7 @@ var RH = (function () {
   function linha(x) {
     var ab = x.id === S.aberta;
     var h = '<tr class="rh1-lin' + (ab ? ' rh1-aberta' : '') + '" data-dip="' + esc(x.id) + '" aria-expanded="' + ab + '">' +
-      '<td class="rh1-nome"><b>' + esc(x.nome) + '</b>' + (x.recebe ? '' : '<small>sem a marca "recebe diária" hoje</small>') + '<small class="di-cel">' + esc(x.cargo || '') + '</small></td>' +
+      '<td class="rh1-nome"><b>' + esc(x.nome) + '</b>' + (x.ativo === false ? '<small>saiu em ' + dataBR(x.saida) + '</small>' : x.recebe ? '' : '<small>sem a marca "recebe diária" hoje</small>') + '<small class="di-cel">' + esc(x.cargo || '') + '</small></td>' +
       '<td class="rh1-pc">' + esc(x.cargo || '—') + '</td><td class="n">' + x.n + '</td><td class="n rh1-pc">' + x.sem_os + '</td><td class="n"><b>' + reais(x.total) + '</b></td></tr>';
     if (ab) h += '<tr class="rh1-aberta" data-cfx-skip><td colspan="5">' + diasHTML(x) + '</td></tr>';
     return h;
@@ -696,7 +696,7 @@ var RH = (function () {
     if (S.painel === 'lancar') {
       var qs = pessoas().filter(function (x) { return x.recebe && !propria(x.id); });
       h = '<h3>Lançar diária em nome de…</h3><div class="di-form"><label>Pessoa<select id="diQuem" data-dif="quem"' + dis + '><option value="">Escolha…</option>' +
-        qs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (F.quem === x.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select></label>' +
+        qs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (F.quem === x.id ? ' selected' : '') + '>' + esc(x.nome) + (x.ativo === false ? ' (saiu em ' + dataBR(x.saida) + ')' : '') + '</option>'; }).join('') + '</select></label>' +
         '<label>Dia<input id="diDia" type="date" data-dif="dia" max="' + esc(S.d.hoje) + '" value="' + esc(F.dia) + '"' + dis + '></label>' +
         '<div>' + (F.os ? '<label>OS do serviço</label><span>' + esc(osTxt(F.os)) + '</span> <button type="button" class="rh1-b pq" data-dia="osLimpa"' + dis + '>Tirar</button>' : buscaOsHTML()) + '</div></div>' +
         '<div class="rh1-dica" style="margin-top:6px">A OS é opcional. Com ela, a diária entra no custo da OS.</div>' + erroHTML() +
@@ -713,6 +713,7 @@ var RH = (function () {
     } else if (S.painel === 'fechar' || S.painel === 'reabrir') {
       var fe = S.painel === 'fechar', so = pessoas().reduce(function (a, x) { return a + x.sem_os; }, 0);
       return '<div class="rh1-conf"><b>' + (fe ? 'Fechar ' : 'Reabrir ') + esc(nomeMes(S.d.mes)) + '?</b> ' +
+        (fe && S.d.mes === T(S.d.hoje).slice(0, 7) ? '<span class="di-semos">Este mês ainda não acabou: os dias que faltam não poderão ser marcados.</span> ' : '') +
         (fe ? plural(S.d.n, 'diária', 'diárias') + ', ' + reais(S.d.total) + (so ? ' (' + so + ' sem OS)' : '') + '. Depois de fechado, ninguém marca, anula nem troca a OS; só o administrador reabre.'
             : 'O mês volta a aceitar diárias e mudanças.') +
         '<button type="button" class="rh1-b pri" data-dia="mesSim"' + dis + '>' + (S.gravando ? 'Gravando…' : (fe ? 'Fechar o mês' : 'Reabrir o mês')) + '</button><button type="button" class="rh1-b" data-dia="voltar"' + dis + '>Voltar</button></div>' + erroHTML() + '<div style="height:10px"></div>';
@@ -763,12 +764,20 @@ var RH = (function () {
       S.gravando = false; S.errP = (e && e.message) || 'Não gravou. Tente de novo.';
       if (S.f && !(e && e.rh === 'rede')) S.f.uid = RH.uid();
       pintar();
-      if (!(e && (e.rh === 'rede' || e.rh === 'login'))) carregar().catch(function () {});     // o banco recusou: mostra como está agora
+      if (e && (e.rh === 'rede' || e.rh === 'login')) return;
+      await carregar().catch(function () {});                                  // o banco recusou: mostra como está agora
+      if (S.alvo && !pessoas().some(function (x) { return x.dias.some(function (d) { return d.id === S.alvo.id && !d.anulada; }); })) { var m = S.errP; fechar(); aviso(m, 'error'); pintar(); }   // a linha saiu da lista: o porquê não pode sair com ela
     }
   }
   function fechar() { S.painel = ''; S.f = null; S.alvo = null; S.os = null; S.errP = ''; }
   function mexeu() { return !!((S.alvo && T(S.alvo.motivo)) || (S.f && S.f.mexeu)); }
   function livre() { if (!mexeu()) return true; aviso('Há um lançamento começado: grave ou cancele antes.', 'error'); return false; }
+  // a página pode ficar aberta de um dia para o outro: o "hoje" que preenche as datas é relido antes de abrir o painel
+  function comHoje(f) {
+    var aqui = ''; try { aqui = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); } catch (e) {}
+    if (!aqui || aqui === T(S.d.hoje)) { f(); return; }
+    carregar().then(function (d) { if (d && RH.atual() === 'diarias') f(); }, function () {});
+  }
   function painel(p, f) { if (S.painel === p) { if (livre()) { fechar(); pintar(); } return; } if (!livre()) return; fechar(); S.painel = p; S.f = f || null; pintar(); }
   function valorDe(t) {                                                    // 75 · 75,5 · 75,50 · 75.50 · 1.200,00 — o resto é recusado
     t = T(t).replace(/^R\$\s*/i, '');
@@ -789,9 +798,9 @@ var RH = (function () {
     else if (a === 'mes') { if (!livre()) return; fechar(); S.aberta = ''; S.mes = somaMes(S.mes, +b.getAttribute('data-din')); pintar(); carregar().catch(function () {}); }
     else if (a === 'pessoas') RH.ir('pessoas');
     else if (a === 'limpar') { S.busca = ''; pintar(); document.getElementById('diBusca').focus(); }
-    else if (a === 'lancar') painel('lancar', { quem: '', dia: d.mes === T(d.hoje).slice(0, 7) ? d.hoje : '', os: null, uid: RH.uid(), mexeu: false });
-    else if (a === 'valor') painel('valor', { valor: '', desde: d.hoje, mexeu: false });
-    else if (a === 'baixar' || a === 'fechar' || a === 'reabrir') painel(a);
+    else if (a === 'lancar') comHoje(function () { var n = S.d; painel('lancar', { quem: '', dia: n.mes === T(n.hoje).slice(0, 7) ? n.hoje : '', os: null, uid: RH.uid(), mexeu: false }); });
+    else if (a === 'valor') comHoje(function () { painel('valor', { valor: '', desde: S.d.hoje, mexeu: false }); });
+    else if (a === 'baixar' || a === 'fechar' || a === 'reabrir') comHoje(function () { painel(a); });
     else if (a === 'voltar') { fechar(); pintar(); }
     else if (a === 'anular' || a === 'os') {
       if (!livre()) return; var de = +b.getAttribute('data-diid');
@@ -849,7 +858,7 @@ var RH = (function () {
     d.pessoas.forEach(function (x) {
       r.push([x.nome, x.cargo || '', x.n, x.sem_os, Number(x.total)]);
       x.dias.slice().reverse().forEach(function (y) {
-        l.push([x.nome, dataBR(y.dia), y.os ? T(y.os.numero || y.os.id) : '', y.os ? y.os.cliente || '' : '', Number(y.valor), y.origem === 'escritorio' ? 'escritório' : 'celular', y.por, y.anulada ? 'anulada (não soma)' : 'vale', y.anulada ? y.anulada.motivo || '' : '']); });
+        l.push([x.nome, dataBR(y.dia), y.os ? T(y.os.numero || y.os.id) : '', y.os ? y.os.cliente || '' : '', y.anulada ? '' : Number(y.valor), y.origem === 'escritorio' ? 'escritório' : 'celular', y.por, y.anulada ? 'anulada (não soma)' : 'vale', y.anulada ? y.anulada.motivo || '' : '']); });
     });
     r.push(['TOTAL ' + nomeMes(d.mes) + (d.fechado ? ' (mês fechado)' : ' (mês aberto)'), '', d.n, d.pessoas.reduce(function (a, x) { return a + x.sem_os; }, 0), Number(d.total)]);
     return [{ nome: 'Resumo', linhas: r }, { nome: 'Dias', linhas: l }];
