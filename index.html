@@ -6357,6 +6357,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   (condicao de pagamento, no do pedido do cliente) aparece no topo com o botao que resolve ali, o botao diz "Falta: ..." e, sem
   pendencia, "Confirmar e reenviar ao Omie" chama o mesmo reenvio de antes. Em Gravacoes no Omie o Reenviar abre a ficha nessa
   conferencia. Com a ⚙ em ensaio o botao diz "Falta: desligar o ensaio". O cliente segue direto. Sem SQL e sem GAS. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_v484r = off.
+  PCM VNOVO782 — 21/12/2026 — O MENU ⋯ NAS OUTRAS LISTAS, PARTE 2: ALMOXARIFADO > ESTOQUE (ProperCare-backlog#782, filha da #679).
+  Cada peca ganha, ao lado do codigo, o ⋯ com Enderecar a peca (ou Trocar o endereco) e Imprimir a etiqueta de peca; cada item
+  abre a linha da peca e usa as MESMAS listas e o MESMO botao dela (nada grava nem imprime por outro caminho). Sem SQL e sem GAS.
+  Linha antiga alterada: UMA, a celula do codigo no V334 (chama o ⋯). Chave de volta: localStorage pcm_vNOVO782 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V484)</title>
 <meta name="app-build" content="PCM_V484" data-date="2026-12-21">
@@ -109804,7 +109808,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
     if (N(it.nao_achei)) sub.push('⚠ "não achei" na Separação');
     var h = '<tr class="v334-l' + (ab ? ' aberta' : '') + '" tabindex="0" data-v334-ch="' + esc(it.chave) + '" aria-expanded="' + ab + '">' +
       '<td>' + (it.endereco ? '<span class="v334-end">' + esc(it.endereco) + '</span>' : '<span class="v334-end sem">sem endereço</span>') + '</td>' +
-      '<td>' + (it.codigo ? '<span class="v334-cod">' + esc(it.codigo) + '</span>' : '<span class="v334-semnum" title="Peça sem código do Omie">—</span>') + '</td>' +
+      '<td>' + (it.codigo ? '<span class="v334-cod">' + esc(it.codigo) + '</span>' : '<span class="v334-semnum" title="Peça sem código do Omie">—</span>') + (window.P782E ? P782E.botao(it) : '') + '</td>' +   // PCM VNOVO782: o ⋯ ao lado do código
       '<td>' + esc(it.descricao || '—') + (sub.length ? '<span class="v334-sub">' + esc(sub.join(' · ')) + '</span>' : '') + '</td>' +
       '<td class="n">' + saldoHtml(it) + '</td><td>' + movimento(it) + '</td></tr>';
     if (ab) h += '<tr class="v334-det"><td colspan="5">' + detalhe(it) + '</td></tr>';
@@ -144420,6 +144424,86 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
 })();
 </script>
 <!-- ████ FIM PCM V484 ████ -->
+<!-- ████ INICIO PCM VNOVO782 · ⋯ AÇÕES NA LINHA: ALMOXARIFADO › 📦 ESTOQUE (ProperCare-backlog#782, filha da #679) ████ -->
+<style id="p782eCss">
+/* o ⋯ ao lado do código da peça (a regra aprovada em 21/12 na #679); a margem negativa mantém a altura da linha */
+#viewV334Estoque tr.v334-l > td:nth-child(2) { white-space: nowrap; }
+#viewV334Estoque tr.v334-l .acv1-mais { margin: -6px 0 -6px 6px; }
+@media print { #viewV334Estoque .acv1-mais { display: none; } }
+</style>
+<script>
+/* PCM VNOVO782 — 21/12/2026 — ProperCare-backlog#782 (filha da #679; R4 da #674), parte 2: Almoxarifado › 📦 Estoque.
+   · Cada peça ganha, ao lado do código, o ⋯ (motor ACOES_V1) com as ações que a linha aberta já tem, na mesma ordem:
+     📍 Endereçar a peça (ou 📍 Trocar o endereço, se ela já tem um) · 🏷 Imprimir a etiqueta de peça.
+   · Uma porta por ação (R1): o ⋯ não grava nem imprime nada sozinho. Abre a linha da peça (se não estava aberta) e: no endereço, põe o
+     cursor na lista Face (quem grava é o "Gravar …" de sempre; sem face no cadastro, vai ao "🗄 Cadastrar faces"); na etiqueta, aperta o
+     "🏷 Etiqueta de peça" do V343, com as cópias da linha.
+   · Nenhuma ação destrutiva nesta lista. O botão do próximo passo na linha depende da #533 e não entra aqui.
+   Linha antiga alterada: uma, a célula do código no V334 (a pintura dele é interna; chama P782E.botao). Nenhuma leitura nova ao abrir a
+   tela. Sem SQL e sem GAS. Chave de volta: localStorage pcm_vNOVO782 = off. */
+(function () {
+  'use strict';
+  if (window.P782E) return;
+  var X = window.P782E = {};
+  var OBJ = 'peca_estoque';
+  function off() { try { return localStorage.getItem('pcm_vNOVO782') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function doId(ch) { try { return V334.S.itens.filter(function (x) { return x.chave === ch; })[0] || null; } catch (e) { return null; } }
+  function rot(x) { return 'peça ' + (x.codigo || x.ref || x.descricao || ''); }
+  function etiqueta(x) { try { return !!(window.V343 && V343.linhaHtml && V343.linhaHtml(x)); } catch (e) { return false; } }   /* V343 desligado: a linha não tem o botão */
+  function aberta(x) { return V334.S.aberto === x.chave; }
+  function ate(f, ms) {
+    return new Promise(function (ok) { var t0 = Date.now(); (function v() { var r = null; try { r = f(); } catch (e) {} if (r || Date.now() - t0 > ms) return ok(r || null); setTimeout(v, 80); })(); });
+  }
+
+  /* a linha da peça aberta (o clique de sempre) e, nela, o controle pedido */
+  async function naLinha(x, sel) {
+    var ch = CSS.escape(x.chave), corpo = document.getElementById('v334Corpo');
+    if (!aberta(x)) { var tr = corpo && corpo.querySelector('tr[data-v334-ch="' + ch + '"]'); if (tr) tr.click(); }
+    var r = await ate(function () {
+      if (!aberta(x)) return { fim: true };   /* fechou a linha ou abriu outra enquanto lia: não rouba o foco */
+      var e = corpo.querySelector('tr[data-v334-ch="' + ch + '"] + tr.v334-det ' + sel(ch));
+      return e && !e.disabled && e.offsetParent !== null ? { e: e } : null;
+    }, 15000);
+    if (!r || !r.e) return null;
+    try { r.e.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    return r.e;
+  }
+  async function enderecar(x) {
+    /* a lista Face; sem face no cadastro, o "🗄 Cadastrar faces"; a leitura das faces falhou, o "Tentar de novo" */
+    var e = await naLinha(x, function (ch) { return ':is([data-v341-s="face"][data-ch="' + ch + '"], [data-v334="faces"], [data-v334="relerEst"])'; });
+    if (e) e.focus({ preventScroll: true });
+  }
+  async function imprimir(x) {
+    var b = await naLinha(x, function (ch) { return '[data-v343="linha"][data-ch="' + ch + '"]'; });
+    if (b) b.click();
+  }
+
+  // ═══ 1 · O CATÁLOGO DA PEÇA NO ESTOQUE (a ordem é a da linha aberta: 📍 Endereço, depois 🏷) ═══════════════════════
+  function registrar() {
+    if (X.registrado) return;
+    X.registrado = ACOES_V1.registrar(OBJ, {
+      nome: function (x) { return '📦 ' + (x.codigo || x.ref || 'sem código') + (x.descricao ? ' · ' + String(x.descricao).slice(0, 40) : ''); },
+      ler: doId,
+      acoes: [
+        { k: 'enderecar', rot: '📍 Endereçar a peça', quando: function (x) { return !x.endereco; }, fazer: enderecar },
+        { k: 'trocar', rot: '📍 Trocar o endereço', quando: function (x) { return !!x.endereco; }, fazer: enderecar },
+        { k: 'etiqueta', rot: '🏷 Imprimir a etiqueta de peça', quando: etiqueta, fazer: imprimir }
+      ]
+    });
+  }
+
+  // ═══ 2 · A LISTA: o ⋯ ao lado do código (chamado pela linha() do V334) ═════════════════════════════════════════════
+  X.botao = function (x) {
+    try {
+      if (off() || !window.ACOES_V1 || !x) return '';
+      registrar();
+      return ACOES_V1.botao(OBJ, x.chave, rot(x));
+    } catch (e) { console.warn('[782] estoque:', e); return ''; }
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO782 ████ -->
 
 </body>
 </html>
