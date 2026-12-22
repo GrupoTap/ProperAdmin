@@ -144578,6 +144578,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     if (noCad ? J.tipo === 'maquina' : lista) return;
     ev.preventDefault(); ev.stopImmediatePropagation(); fechar();
   }, true);
+  function naoAbriu(J, e, onde) { nota(e, 'abrir'); J.fim = true; J.fundo.remove(); X.jan = null; aviso('Não consegui abrir o cadastro. Tente de novo ou use ' + onde + '.', 'error'); }
   function porTexto(id, v) { var i = el(id); if (!i) return; i.value = v; try { i.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {} }
   // o texto na busca, com a lista aberta: o parecido aparece antes do ＋ Cadastrar
   function naBusca(id, v) { var i = el(id + '_q'); if (!i) return; i.removeAttribute('readonly'); try { i.focus(); } catch (e) {} if (v) porTexto(id + '_q', v); }
@@ -144606,7 +144607,6 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     } catch (e) { nota(e, 'abrir a ficha do cliente'); }
   }
   X.cliente = function (texto) {
-    if (!pronto()) return openModalClient();
     texto = T(texto);
     var J = abrirJanela('cliente', 'Novo cliente', '<div class="g" id="v678bCliBox"></div>'); if (!J) return;
     try {
@@ -144617,7 +144617,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
       else if (texto && (ESCOLHA.achar(G.V448.clientes().map(G.V448.itemCli), texto, 1).total || G.V448.parecidosCli(texto).length)) naBusca('v678bCli', texto);
       else J.cli.cadastrar(texto);
       if (texto) mostrarRasc(g, true);
-    } catch (e) { nota(e, 'Novo cliente'); J.fundo.remove(); X.jan = null; openModalClient(); }
+    } catch (e) { naoAbriu(J, e, 'Clientes › ＋ Novo cliente'); }
   };
 
   // ═══ 4 · ＋ NOVA MÁQUINA ═══════════════════════════════════════════════════════════════════════════════════════════════
@@ -144625,7 +144625,6 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
   function abrirMaquina(id) { try { showView('machines'); openMachineDetail(S(id)); } catch (e) { nota(e, 'abrir a máquina'); } }
   X.maquina = function (pre) {
     pre = pre || {};
-    if (!pronto()) return openModalMachine();
     if (!podeMaquina()) return aviso('O seu perfil só consulta máquinas. Peça ao administrador para cadastrar.', 'warning');
     var M = G.V460c.modelo;
     var J = abrirJanela('maquina', 'Nova máquina',
@@ -144652,7 +144651,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
       } else if (pre.texto) naBusca('v678bCli', pre.texto);
       else naBusca(pre.cli ? 'v678bMod' : 'v678bCli', '');
       if (!r) mostrarRasc(g, true);
-    } catch (e) { nota(e, 'Nova máquina'); J.fundo.remove(); X.jan = null; openModalMachine(); }
+    } catch (e) { naoAbriu(J, e, 'Máquinas › ＋ Nova máquina'); }
   };
   // ＋ Cadastrar modelo “Schulz XR 7”: a 1ª palavra é um fabricante da lista ⇒ cada parte no seu campo
   function separarModelo(J) {
@@ -144681,7 +144680,7 @@ body.mob-on .acv1-mais { min-width: 40px; min-height: 40px; }
     if (iguais.length && !(ciente && J.cienteDe === sinal)) {   // só vale o "mesmo assim" sobre as que a pessoa VIU
       J.cienteDe = sinal;
       el('v678bMsg').innerHTML = '<div class="par" role="alert"><b>Já existe máquina com esta série.</b> É esta?' + iguais.slice(0, 3).map(function (x) {
-        return '<div><span><b>' + E(T(S(x.brand) + ' ' + S(x.model))) + '</b> <small>' + E(x.client) + '</small></span><button type="button" class="btn btn-secondary btn-sm" data-v678b="abrir" data-id="' + E(x.id) + '">Abrir esta máquina</button></div>';
+        return '<div><span><b>' + E(T(S(x.brand) + ' ' + S(x.model))) + '</b> · ' + E(x.client) + '</span><button type="button" class="btn btn-secondary btn-sm" data-v678b="abrir" data-id="' + E(x.id) + '">Abrir esta máquina</button></div>';
       }).join('') + '<div><button type="button" class="btn btn-secondary btn-sm" data-v678b="mesmo">Não é — cadastrar mesmo assim</button></div></div>';
       return;
     }
