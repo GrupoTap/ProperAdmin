@@ -6357,6 +6357,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   (condicao de pagamento, no do pedido do cliente) aparece no topo com o botao que resolve ali, o botao diz "Falta: ..." e, sem
   pendencia, "Confirmar e reenviar ao Omie" chama o mesmo reenvio de antes. Em Gravacoes no Omie o Reenviar abre a ficha nessa
   conferencia. Com a ⚙ em ensaio o botao diz "Falta: desligar o ensaio". O cliente segue direto. Sem SQL e sem GAS. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_v484r = off.
+  PCM VNOVO790 — 22/12/2026 — ASSINATURAS, ROTEIROS, TAREFAS PRESAS E FECHAR CADASTRO SEM JANELA DO NAVEGADOR (ProperCare-backlog#790,
+  parte 0). Sem SQL, sem GAS. Usa o CONFIRMA_V1. Assinaturas: cancelar o link, lembrar de novo, lembrar em lote, abrir os Acessos do
+  Portal, cancelar o pedido e tirar de "Falta pedir" perguntam no balao junto do botao (motivo curto demais volta com o que foi
+  digitado). Editor de Roteiros: remover fase ou tarefa faz na hora com Desfazer por 5 s; nome de fase suspeito pergunta no Salvar.
+  Tarefas presas em OS encerrada: as tres dispensas. Fechar cadastro (modelo, subsistema, peca, maquina, cliente) com mudanca nao
+  salva. Roteiro sem fase e busca de Assinaturas sem resultado ganham o botao que resolve. Chave de volta: a mesma da
+  Administracao (localStorage pcm_v454 = off).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V484)</title>
 <meta name="app-build" content="PCM_V484" data-date="2026-12-21">
@@ -10502,13 +10509,19 @@ function _hasDirtyState(modalId) {
 }
 
 // Rotina central de fechamento — usada pelo X, pelo overlay e pelos botões Cancelar
+// PCM VNOVO790 (#790): com mudança não salva a pergunta é um balão, e a rotina devolve uma Promise<boolean> (true = fechou).
+// Sem mudança segue síncrona, como sempre. Quem precisa saber se fechou espera a promessa (ver o atalho da peça no V240).
+let _fechandoModal = '';   // a janela que já está perguntando: Esc de novo = continuar editando
 function closeModalSafe(modalId) {
-  if (EDITABLE_MODALS.has(modalId) && _hasDirtyState(modalId)) {
-    if (!confirm('Existem alterações não salvas. Deseja fechar mesmo assim?')) return;
-  }
   const modal = document.getElementById(modalId);
-  if (modal) modal.classList.remove('open');
-  delete _modalSnapshots[modalId];
+  const fechar = function () { if (modal) modal.classList.remove('open'); delete _modalSnapshots[modalId]; return true; };
+  if (!(EDITABLE_MODALS.has(modalId) && _hasDirtyState(modalId))) { fechar(); return; }
+  if (_fechandoModal === modalId && document.getElementById('cfv1Balao')) { CONFIRMA_V1.fechar(); return Promise.resolve(false); }
+  _fechandoModal = modalId;
+  const tocado = CONFIRMA_V1.ancora();
+  return CONFIRMA_V1.pergunta({ titulo: 'Fechar sem salvar?', texto: 'O que você mudou nesta janela se perde.', sim: 'Fechar sem salvar', nao: 'Continuar editando', perigo: true,
+    ancora: (modal && tocado && tocado !== modal && modal.contains(tocado) && tocado.tagName === 'BUTTON') ? tocado : (modal && modal.querySelector('.modal-close-x')) })
+    .then(function (ok) { if (_fechandoModal === modalId) _fechandoModal = ''; return ok ? fechar() : false; });
 }
 
 // Limpa TODO o estado residual de modais — chamado em restore e importJSON
@@ -13635,7 +13648,8 @@ window._assRemotaCopiar = function (){
 };
 
 window._assRemotaCancelar = async function (token){
-  if (!confirm('Cancelar este link de assinatura?\n\nO cliente que o recebeu não vai mais conseguir abrir. Você pode gerar outro pelo ✍️ quando quiser.')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Cancelar este link de assinatura?',   // PCM VNOVO790 (#790)
+      texto: 'O cliente que o recebeu não vai mais conseguir abrir. Você pode gerar outro pelo ✍️ quando quiser.', sim: 'Cancelar o link', nao: 'Manter o link', perigo: true }))) return;
   let r = null;
   try { r = await syncToGS('assinaturaRemotaCancelar', { token: String(token || '') }); }
   catch (e) { r = { status: 'error', error: e.message }; }
@@ -29769,7 +29783,7 @@ function _renderFases() {
   const container = document.getElementById('tplFasesContainer');
   if (!container || !_editorTemplate) return;
   if (!_editorTemplate.fases.length) {
-    container.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">Nenhuma fase. Clique em "+ Adicionar fase" para começar.</div>';
+    container.innerHTML = '<div class="empty"><div class="empty-title">Nenhuma fase</div><div class="empty-sub">O roteiro começa pela primeira fase.</div><button type="button" class="btn btn-primary" style="margin-top:12px" onclick="adicionarFase()">+ Adicionar fase</button></div>';
     return;
   }
   container.innerHTML = _editorTemplate.fases.map((fase, fi) => `
@@ -29923,11 +29937,29 @@ function _renderCondicaoRows() {
   }).join('');
 }
 
-function _removerFase(fi) {
-  if (!confirm('Remover esta fase e todas as suas tarefas?')) return;
-  _editorTemplate.fases.splice(fi, 1);
+// PCM VNOVO790 (#790) — remover fase ou tarefa do roteiro faz na hora (só vale ao Salvar) e oferece Desfazer por 5 s.
+// O 2º clique de um duplo clique cairia no botão da linha que subiu: espera 600 ms entre uma remoção e outra.
+let _tplRemovidoEm = 0;
+function _tplPodeRemover() { return Date.now() - _tplRemovidoEm > 600; }
+function _tplDevolver(ed, devolver) {   // o Desfazer só vale no mesmo roteiro ainda aberto e fora do meio de um Salvar
+  const b = document.getElementById('btnSalvarTemplate');
+  if (_editorTemplate !== ed || !b || !document.getElementById('tplFasesContainer')) throw new Error('o roteiro já foi fechado.');
+  if (b.dataset.pcmEnviando === '1') throw new Error('o roteiro está sendo salvo.');
+  devolver();
   _marcarTemplateDirty();
   _renderFases();
+}
+async function _removerFase(fi) {
+  const ed = _editorTemplate, fase = ed && ed.fases[fi];
+  if (!fase || !_tplPodeRemover()) return;
+  const n = fase.tarefas.length, nome = fase.nome ? '"' + fase.nome + '"' : 'sem nome';
+  if (!(await CONFIRMA_V1.reversivel({ titulo: 'Remover a fase ' + nome + ' e todas as suas tarefas?', sim: 'Remover fase', perigo: true }))) return;
+  _tplRemovidoEm = Date.now();
+  ed.fases.splice(fi, 1);
+  _marcarTemplateDirty();
+  _renderFases();
+  CONFIRMA_V1.feito({ texto: 'Fase ' + nome + ' removida' + (n ? ' com ' + n + ' tarefa' + (n === 1 ? '' : 's') : '') + '.',
+    desfazer: function () { _tplDevolver(ed, function () { ed.fases.splice(Math.min(fi, ed.fases.length), 0, fase); }); } });
 }
 
 async function _novaTarefa(fi) {
@@ -31713,11 +31745,21 @@ function saveTarefaModal() {
   _renderFases();
 }
 
-function _removerTarefa(fi, ti) {
-  if (!confirm('Remover esta tarefa?')) return;
-  _editorTemplate.fases[fi].tarefas.splice(ti, 1);
+async function _removerTarefa(fi, ti) {   // PCM VNOVO790 (#790): na hora + Desfazer, como a fase
+  const ed = _editorTemplate, fase = ed && ed.fases[fi], tarefa = fase && fase.tarefas[ti];
+  if (!tarefa || !_tplPodeRemover()) return;
+  const nome = tarefa.nome ? '"' + tarefa.nome + '"' : 'sem nome';
+  if (!(await CONFIRMA_V1.reversivel({ titulo: 'Remover a tarefa ' + nome + '?', sim: 'Remover tarefa', perigo: true }))) return;
+  _tplRemovidoEm = Date.now();
+  fase.tarefas.splice(ti, 1);
   _marcarTemplateDirty();
   _renderFases();
+  CONFIRMA_V1.feito({ texto: 'Tarefa ' + nome + ' removida.', desfazer: function () {
+    _tplDevolver(ed, function () {
+      if (ed.fases.indexOf(fase) < 0) throw new Error('a fase dela também foi removida.');
+      fase.tarefas.splice(Math.min(ti, fase.tarefas.length), 0, tarefa);
+    });
+  } });
 }
 
 async function saveTemplateEditor() {
@@ -31737,7 +31779,7 @@ async function saveTemplateEditor() {
     try { _renderFases(); } catch (e) {}
     return;
   }
-  if (!_v186ConfirmarFasesSuspeitas(_editorTemplate.fases)) { try { _renderFases(); } catch (e) {} return; }
+  if (!(await _v186ConfirmarFasesSuspeitas(_editorTemplate.fases))) { try { _renderFases(); } catch (e) {} return; }
 
   const tarefasFlat = [];
   _editorTemplate.fases.forEach((fase, fi) => {
@@ -44690,7 +44732,7 @@ function _v184HtmlPedidos(d, agora) {
   if (!rows.length) {
     const vazio = { acao: 'Nada precisa de ação agora. 👍', aguardando: 'Nenhum pedido aguardando o cliente.', vencendo: 'Nada vence nos próximos 3 dias.',
                     vencidos: 'Nenhum pedido vencido.', assinados: 'Nenhuma assinatura ainda.', cancelados: 'Nenhum pedido cancelado.', todos: 'Nenhum pedido de assinatura ainda.' }[_v184Filtro] || 'Nada aqui.';
-    return h + '<div class="empty"><div class="empty-icon">✍</div><div class="empty-title">' + (String(_docsQuery || '').trim() ? 'Nada com essa busca.' : vazio) + '</div>' +
+    return h + '<div class="empty"><div class="empty-icon">✍</div><div class="empty-title">' + (String(_docsQuery || '').trim() ? 'Nada com essa busca.' : vazio) + '</div>' + (String(_docsQuery || '').trim() ? '<button type="button" class="btn btn-secondary" style="margin-top:12px" data-v184="limpar-busca">Limpar a busca</button>' : '') +
            (_v184Filtro === 'acao' && (d.a_pedir || []).length ? '<div class="empty-sub">Veja também <a href="#" data-v184="filtro" data-k="apedir">📝 Falta pedir</a>.</div>' : '') + '</div>';
   }
   h += '<div style="overflow-x:auto"><table class="v184-tab"><thead><tr><th style="width:24px"></th><th>Situação</th><th>Documento</th><th>OS · Cliente</th><th>Pedido</th><th>Prazo</th><th>Avisos</th><th>Próximo passo</th><th style="text-align:right">Ações</th></tr></thead><tbody>';
@@ -44828,7 +44870,8 @@ async function _v184Lembrar(chave) {
     catch (e) {
       const env = (e && e.gsEnvelope) || {};
       if (env.motivo === 'recente_dia') {
-        if (!confirm(String(env.error || 'O cliente recebeu um aviso há pouco.') + '\n\nOK = mandar mesmo assim · Cancelar = não mandar')) return;
+        if (!(await CONFIRMA_V1.pergunta({ titulo: 'Mandar outro lembrete mesmo assim?',   // PCM VNOVO790 (#790)
+            texto: String(env.error || 'O cliente recebeu um aviso há pouco.'), sim: 'Mandar mesmo assim', nao: 'Não mandar' }))) return;
         r = await _v178Post('assinaturaPortalLembrar', { pendencia_id: p.id, forcar: true });
       } else throw e;
     }
@@ -44838,7 +44881,8 @@ async function _v184Lembrar(chave) {
     const env = (e && e.gsEnvelope) || {};
     if (env.motivo === 'recente') { toast(_v178Erro(e), 'warning'); _v184Invalidar(true); return; }   // o transporte repete o POST: o 1º pode ter saído
     toast('Nada foi enviado: ' + _v178Erro(e), 'error');
-    if (env.motivo === 'sem_signatario' && confirm('Abrir Acessos do Portal agora para ligar o ✍ de alguém deste cliente?')) { try { showView('portalAcessos'); } catch (x) {} }
+    if (env.motivo === 'sem_signatario' && await CONFIRMA_V1.pergunta({ titulo: 'Ninguém deste cliente pode assinar',   // PCM VNOVO790 (#790)
+        texto: 'Ligue o ✍ de alguém dele em Acessos do Portal e mande o lembrete de novo.', sim: 'Abrir Acessos do Portal', nao: 'Agora não' })) { try { showView('portalAcessos'); } catch (x) {} }
     if (env.motivo === 'vencido' || env.motivo === 'substituido') _v184Invalidar(true);
   } finally { _v184Ocupado = false; }
 }
@@ -44846,7 +44890,8 @@ async function _v184Lote() {
   const ids = Array.from(_v184Sel).map(function (k) { const p = _v184Pedido(k); return p && _v184PodeLote(p) ? p.id : null; }).filter(Boolean);
   if (!ids.length || _v184Ocupado) return;
   if (ids.length > 25) { toast('No máximo 25 por vez — desmarque alguns.', 'error'); return; }
-  if (!confirm('Mandar lembrete por e-mail para ' + ids.length + ' pedido' + (ids.length === 1 ? '' : 's') + '?\n\nQuem recebeu aviso há menos de 20 h fica de fora automaticamente.')) return;
+  if (!(await CONFIRMA_V1.pergunta({ titulo: 'Mandar lembrete por e-mail para ' + ids.length + ' pedido' + (ids.length === 1 ? '' : 's') + '?',   // PCM VNOVO790 (#790)
+      texto: 'Quem recebeu aviso há menos de 20 h fica de fora.', sim: 'Mandar ' + ids.length + ' lembrete' + (ids.length === 1 ? '' : 's') }))) return;
   _v184Ocupado = true;
   try {
     const r = await _v178Post('assinaturaPortalLembrarLote', { pendencia_ids: ids });
@@ -44891,7 +44936,8 @@ async function _v184ProrrogarOk(chave) {
 }
 async function _v184Cancelar(chave) {
   const p = _v184Pedido(chave); if (!p) return;
-  const motivo = prompt('Cancelar o pedido de ' + (p.acao === 'aprovar' ? 'aprovação' : 'assinatura') + ' de "' + p.documento_nome + '" no portal.\n\nMotivo (opcional):', '');
+  const motivo = await CONFIRMA_V1.campo({ titulo: 'Cancelar o pedido de ' + (p.acao === 'aprovar' ? 'aprovação' : 'assinatura') + ' no portal?',   // PCM VNOVO790 (#790)
+    texto: '"' + p.documento_nome + '" sai da lista do cliente. Motivo (opcional):', dica: 'Ex.: documento trocado', sim: 'Cancelar o pedido', nao: 'Manter o pedido', perigo: true });
   if (motivo === null) return;
   try {
     const r = await _v178Post('assinaturaPortalCancelar', { pendencia_id: p.id, motivo: motivo || 'cancelado pelo escritório' });
@@ -44940,9 +44986,13 @@ function _v184Pedir(aid) {
 async function _v184Dispensar(aid, desfazer) {
   let motivo = '';
   if (!desfazer) {
-    motivo = prompt('Tirar da lista "Falta pedir". Por quê?\n(ex.: assinado no papel · cliente dispensou · documento de teste)', '');
-    if (motivo === null) return;
-    if (motivo.trim().length < 4) { toast('Escreva o motivo (pelo menos 4 letras).', 'error'); return; }
+    for (;;) {   // PCM VNOVO790 (#790): motivo curto demais pergunta de novo, com o que já foi digitado
+      motivo = await CONFIRMA_V1.campo({ titulo: 'Tirar da lista "Falta pedir"?', texto: 'Escreva o motivo (pelo menos 4 letras).',
+        valor: motivo, dica: 'Ex.: assinado no papel, cliente dispensou', sim: 'Tirar da lista' });
+      if (motivo === null) return;
+      if (motivo.trim().length >= 4) break;
+      toast('Escreva o motivo (pelo menos 4 letras).', 'error');
+    }
   }
   try {
     await _v178Post('assinaturaDispensar', { attachment_id: aid, motivo: motivo, desfazer: !!desfazer });
@@ -44965,6 +45015,9 @@ document.addEventListener('click', function (ev) {
   else if (a === 'lote') _v184Lote();
   else if (a === 'marcar-sugeridos') { _v184FiltrarPedidos(_v184Dados, Date.now()).filter(function (p) { return _v184PodeLote(p) && p._c.lembrar; }).forEach(function (p) { _v184Sel.add(p.chave); }); _v184Repintar(); }
   else if (a === 'desmarcar') { _v184Sel.clear(); _v184Repintar(); }
+  else if (a === 'limpar-busca') {   // PCM VNOVO790 (#790): o vazio da busca se resolve ali
+    _docsQuery = ''; document.querySelectorAll('#v381Busca, .docs-controls input[name="pcm_docs_busca_nofill"]').forEach(function (i) { i.value = ''; }); _v184Repintar();
+  }
   else if (a === 'prorrogar') _v184ProrrogarForm(k);
   else if (a === 'prorrogar-ok') _v184ProrrogarOk(k);
   else if (a === 'cancelar') _v184Cancelar(k);
@@ -45582,13 +45635,12 @@ function _v186FasesSuspeitas(fases) {
     return _v186FaseSuspeita(f && f.nome) ? { i: i + 1, nome: String(f.nome), sugestao: _v186FaseSugestao(f.nome) } : null;
   }).filter(Boolean);
 }
-// true = pode salvar. Pergunta uma vez por fase suspeita; "Cancelar" não salva.
-function _v186ConfirmarFasesSuspeitas(fases) {
+// true = pode salvar. Uma pergunta só, com todas as fases suspeitas; "Voltar e corrigir" não salva.
+async function _v186ConfirmarFasesSuspeitas(fases) {   // PCM VNOVO790 (#790): balão no Salvar
   const l = _v186FasesSuspeitas(fases);
   if (!l.length) return true;
-  return confirm('⚠ Nome de fase com cara de texto enxertado em "Nova fase":\n\n' +
-    l.map(function (f) { return '• Fase ' + f.i + ': "' + f.nome + '"\n     nome pretendido? "' + f.sugestao + '"'; }).join('\n') +
-    '\n\nEste nome é copiado para toda OS nova. OK = salvar assim mesmo · Cancelar = voltar e corrigir.');
+  return CONFIRMA_V1.pergunta({ titulo: 'Salvar com este nome de fase?', texto: 'Parece texto digitado no meio de "Nova fase", e o nome é copiado para toda OS nova.',
+    lista: l.map(function (f) { return 'Fase ' + f.i + ': "' + f.nome + '". Seria "' + f.sugestao + '"?'; }), sim: 'Salvar assim mesmo', nao: 'Voltar e corrigir' });
 }
 function _v186FocarUltimaFase() {
   try {
@@ -53991,24 +54043,23 @@ function _v194PintarPresas(total, recortado){
 async function _v194DispensarTarefas(linhas){
   linhas = linhas || [];
   if(!linhas.length) return;
-  if(!confirm('Dispensar ' + linhas.length + ' tarefa(s) marcada(s)?\n\n' +
-              'Elas ficam com status "dispensado" (não "concluída" — não foram feitas) e recebem um carimbo na observação. ' +
-              'Nada é apagado e a OS não muda de estado.')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Dispensar ' + linhas.length + (linhas.length === 1 ? ' tarefa marcada?' : ' tarefas marcadas?'),   // PCM VNOVO790 (#790)
+      texto: 'Ficam como "dispensado", com um carimbo na observação. Nada é apagado e a OS não muda de estado.',
+      sim: 'Dispensar ' + linhas.length, perigo: true }))) return;
   const tarefas = linhas.map(r => ({ os_id: String(r.t.os_id), tarefa_id: String(r.t.tarefa_id) }));
   await _v194Dispensar({ tarefas: tarefas }, linhas.length);
 }
 async function _v194DispensarOs(osId, rotulo){
   const n = (window._v194Presas || []).filter(t => String(t.os_id) === String(osId)).length;
-  if(!confirm('Dispensar TODAS as tarefas abertas da OS ' + rotulo + '?\n\n' +
-              (n ? 'São ' + n + ' aqui na lista' : 'A contagem exata está no servidor') +
-              ' — e o servidor dispensa todas as abertas dessa OS, inclusive as que não aparecem aqui.\n\n' +
-              'Elas ficam com status "dispensado". Nada é apagado.')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Dispensar todas as tarefas abertas da OS ' + rotulo + '?',   // PCM VNOVO790 (#790)
+      texto: (n ? (n === 1 ? 'Há 1' : 'Há ' + n) + ' aqui na lista; as' : 'As') + ' que não aparecem aqui também são dispensadas. Ficam como "dispensado"; nada é apagado.',
+      sim: 'Dispensar a OS', perigo: true }))) return;
   await _v194Dispensar({ os_id: String(osId) }, n);
 }
 async function _v194DispensarTodas(total){
-  if(!confirm('Dispensar ' + total + ' tarefa(s) aberta(s) de TODAS as OS encerradas?\n\n' +
-              'Elas ficam com status "dispensado" (não "concluída") e recebem um carimbo na observação. ' +
-              'Nada é apagado e nenhuma OS muda de estado.')) return;
+  if(!(await CONFIRMA_V1.pergunta({ titulo: 'Dispensar ' + total + (total === 1 ? ' tarefa aberta' : ' tarefas abertas') + ' de todas as OS encerradas?',   // PCM VNOVO790 (#790)
+      texto: 'Ficam como "dispensado", com um carimbo na observação. Nada é apagado e nenhuma OS muda de estado.',
+      sim: 'Dispensar todas (' + total + ')', perigo: true }))) return;
   await _v194Dispensar({ os_id: '' }, total);
 }
 
@@ -78516,7 +78567,9 @@ document.addEventListener('click', function (ev) {
   var a = ev.target.closest && ev.target.closest('[data-v240peca]'); if (!a) return;
   ev.preventDefault();
   var h = a.getAttribute('href');
-  try { if (typeof closeModalSafe === 'function') closeModalSafe('modalPart'); } catch (e) {}
+  var espera = null;
+  try { if (typeof closeModalSafe === 'function') espera = closeModalSafe('modalPart'); } catch (e) {}
+  if (espera && typeof espera.then === 'function') { espera.then(function (fechou) { if (fechou) location.hash = h; }); return; }   // PCM VNOVO790 (#790): a pergunta é um balão
   var m = document.getElementById('modalPart');
   if (m && m.classList.contains('open')) return;          // a pessoa preferiu não fechar (havia alteração não salva)
   location.hash = h;
