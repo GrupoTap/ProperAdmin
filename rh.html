@@ -212,7 +212,9 @@ var RH = (function () {
   var rpc = RH.rpc;
   function carregar() {
     if (S.carregando) return S.carregando;
-    var p = rpc('rh_pessoas', {}).then(function (d) {
+    // quem tem a marca "recebe diária" (ProperCare-backlog#818) vem junto; sem ela no banco, a ficha só não mostra a marca
+    var p = Promise.all([rpc('rh_pessoas', {}), rpc('rh_diaria_quem', {}).then(function (q) { return (q && q.ids) || []; }, function () { return null; })]).then(function (rs) {
+      var d = rs[0]; S.dia = rs[1];
       S.d = d || null; S.erro = ''; S.carregando = null; if (S.emp && !S.emp.mexeu && !S.salvandoE) S.emp = null;   // sem mudança: a versão nova
       pintar(); return d;
     }, function (e) { S.erro = (e && e.message) || 'Não deu para abrir.'; S.carregando = null; pintar(); throw e; });
@@ -272,6 +274,7 @@ var RH = (function () {
   }
 
   // ── a ficha (o formulário que se abre na linha) ───────────────────────────────────────────────────────────────────────
+  function temDiaria(id) { return !!S.dia && S.dia.indexOf(id) >= 0; }
   function novoForm(x) {
     var f = x.ficha, j = (f && f.jornada) || {}, emp = (S.d && S.d.empresa && S.d.empresa.jornada) || {};
     var tem = function (p) { return (x.papeis || []).filter(function (q) { return q.papel === p; })[0]; };
@@ -281,8 +284,8 @@ var RH = (function () {
              cargo: f ? f.cargo || '' : '', bate: f ? !!f.bate_ponto : true, propria: !!j.propria,
              ent: j.propria ? j.entrada : (emp.entrada || '08:00'), sai: j.propria ? j.saida : (emp.saida || '17:24'),
              alm: j.propria ? j.almoco_min : (emp.almoco_min == null ? 60 : emp.almoco_min), dias: ((j.propria ? j.dias : emp.dias) || [1, 2, 3, 4, 5]).slice(),
-             pRh: !!tem('rh'), pAp: !!ap, pSub: !!(ap && ap.substituto), sitData: '', mexeu: false,
-             orig: { pRh: !!tem('rh'), pAp: !!ap, pSub: !!(ap && ap.substituto) } };
+             pRh: !!tem('rh'), pAp: !!ap, pSub: !!(ap && ap.substituto), pDia: temDiaria(x.id), sitData: '', mexeu: false,
+             orig: { pDia: temDiaria(x.id), pRh: !!tem('rh'), pAp: !!ap, pSub: !!(ap && ap.substituto) } };
   }
   function cargaMin(F) {
     var a = /^(\d{2}):(\d{2})/.exec(F.ent || ''), b = /^(\d{2}):(\d{2})/.exec(F.sai || '');
@@ -322,6 +325,7 @@ var RH = (function () {
          '<label><input type="checkbox" data-rh1f="pRh"' + (F.pRh ? ' checked' : '') + (adm ? dis : ' disabled') + '> RH (cuida das fichas)</label>' +
          '<label><input type="checkbox" data-rh1f="pAp"' + (F.pAp ? ' checked' : '') + (adm ? dis : ' disabled') + '> Aprova ponto</label>' +
          (F.pAp ? '<label><input type="checkbox" data-rh1f="pSub"' + (F.pSub ? ' checked' : '') + (adm ? dis : ' disabled') + '> é o substituto</label>' : '') + '</div></div>';
+    if (S.dia) h += '<div class="toda"><span class="rh1-rot">Diárias</span><div class="rh1-papeis"><label><input type="checkbox" data-rh1f="pDia"' + (F.pDia ? ' checked' : '') + dis + '> Recebe diária (dia trabalhado fora)</label></div></div>';   // #818
     h += '</div>';
     if (S.errF) h += '<div class="rh1-erro" role="alert">' + esc(S.errF) + '</div>';
     if (S.conf && f) {
@@ -447,7 +451,7 @@ var RH = (function () {
       F.uid = uid();                                           // mudou o formulário: é outra gravação
       if (k === 'padrao' || k === 'propria') { F.propria = k === 'propria' && t.checked; F.mexeu = true; pintar(); return; }
       if (k === 'bate') F.bate = t.value === '1';
-      else if (k === 'apagarPis' || k === 'pRh' || k === 'pAp' || k === 'pSub') { F[k] = !!t.checked; if (k === 'pAp' && !F.pAp) F.pSub = false; if (ev.type === 'change') { F.mexeu = true; pintar(); } return; }
+      else if (k === 'apagarPis' || k === 'pRh' || k === 'pAp' || k === 'pSub' || k === 'pDia') { F[k] = !!t.checked; if (k === 'pAp' && !F.pAp) F.pSub = false; if (ev.type === 'change') { F.mexeu = true; pintar(); } return; }
       else F[k] = t.value;
       F.mexeu = true;
       if (ev.type === 'change' && (k === 'ent' || k === 'sai' || k === 'alm')) pintar();
@@ -473,6 +477,7 @@ var RH = (function () {
       if (F.pRh !== F.orig.pRh) papeis.push({ id_usuario: F.id, papel: 'rh', ligado: F.pRh });
       if (F.pAp !== F.orig.pAp || (F.pAp && F.pSub !== F.orig.pSub)) papeis.push({ id_usuario: F.id, papel: 'aprova_ponto', ligado: F.pAp, substituto: F.pSub });
     }
+    var marcaDia = !!S.dia && F.pDia !== F.orig.pDia;                                                                       // #818
     S.salvando = true; S.errF = ''; pintar();
     try {
       var r = await rpc('rh_ficha_salvar', p, true);
@@ -481,6 +486,10 @@ var RH = (function () {
       for (var i = 0; i < papeis.length; i++) {
         try { await rpc('rh_papel_salvar', papeis[i], true); F.orig[papeis[i].papel === 'rh' ? 'pRh' : 'pAp'] = papeis[i].ligado; if (papeis[i].papel !== 'rh') F.orig.pSub = papeis[i].substituto; }
         catch (e) { S.salvando = false; S.errF = 'A ficha foi gravada, mas o papel não: ' + ((e && e.message) || 'tente de novo.'); F.uid = uid(); F.novo = false; await recarregarMantendo(); return; }
+      }
+      if (marcaDia) {
+        try { await rpc('rh_diaria_recebe_salvar', { id_usuario: F.id, recebe: !!F.pDia }, true); F.orig.pDia = F.pDia; }
+        catch (e) { S.salvando = false; S.errF = 'A ficha foi gravada, mas a marca "recebe diária" não: ' + ((e && e.message) || 'tente de novo.'); F.uid = uid(); await recarregarMantendo(); return; }
       }
       S.salvando = false; S.aberta = ''; S.f = null; aviso('Ficha de ' + x.nome + ' gravada.', 'success');
       await recarregarMantendo();
@@ -538,6 +547,347 @@ var RH = (function () {
 })();
 </script>
 <!-- ████ FIM RH PESSOAS E EMPRESA ████ -->
+
+<!-- ████ INICIO RH DIÁRIAS · um valor por dia trabalhado fora, por pessoa e mês (ProperCare-backlog#818) ████ -->
+<style>
+.di-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.di-mes{display:inline-flex;align-items:center;border:1px solid #D0D5DD;border-radius:8px;background:#fff;height:34px;font-weight:700;font-size:13.5px}
+.di-mes button{border:0;background:none;font-size:18px;line-height:1;padding:0 12px;height:100%;color:#475467;cursor:pointer}
+.di-mes button:disabled{opacity:.35;cursor:default}
+.di-mes span{min-width:138px;text-align:center}
+.di-dir{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.di-res{font-size:13px;color:#475467;margin:0 0 10px}.di-res b{color:#1D2939}
+.rh1-tab .n{text-align:right;white-space:nowrap}
+.di-d{width:100%;border-collapse:collapse;font-size:13px}
+.rh1-tab .di-d th{background:transparent;border-bottom:1px solid #F5E6D8;padding:6px 8px}
+.rh1-tab .di-d td{background:transparent;border-top:1px solid #F5E6D8;padding:6px 8px}
+.di-d small{color:#667085}
+.di-d tr.di-an td{color:#667085}
+.di-semos{color:#B54708;font-weight:600}
+.di-form{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:flex-end}
+.di-form label{display:block;font-size:12px;font-weight:700;color:#344054}
+.di-form input,.di-form select{display:block;margin-top:3px;height:34px;border:1px solid #D0D5DD;border-radius:8px;padding:0 10px;font-size:13px;background:#fff;max-width:100%}
+.di-os{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-width:460px}
+.di-os button{text-align:left;font-weight:500;overflow-wrap:anywhere}
+.di-hist{font-size:12.5px;color:#475467;margin:10px 0 0}
+@media (max-width:700px){
+  .di-pc{display:none!important}
+  .di-mes{width:100%;height:46px;justify-content:space-between}.di-mes button{min-width:44px}
+  .di-dir{margin-left:0}
+  .di-form,.di-form label,.di-form input,.di-form select{width:100%}
+  .di-form input,.di-form select{height:44px;font-size:16px}
+  .rh1-tab .di-d td{padding:6px 2px}
+}
+.di-cel{display:none}
+@media (max-width:700px){.di-cel{display:initial}}
+</style>
+<script>
+/* RH › Diárias (ProperCare-backlog#818): o mês de quem recebe diária. O funcionário marca o dia no celular (Hub › Minha área); aqui o
+   escritório confere, lança em nome de alguém, põe a OS, anula com motivo, muda o valor (com data de início) e fecha o mês.
+   Quem decide é o banco (rh_diaria*): esta tela só mostra o que ele responde e relê depois de cada gravação. */
+(function () {
+  'use strict';
+  var esc = RH.esc, norm = RH.norm, T = RH.T, rpc = RH.rpc, aviso = RH.aviso;
+  var MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  var SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  var S = { mes: '', d: null, erro: '', vez: 0, busca: '', aberta: '', painel: '', f: null, alvo: null, os: null, errP: '', gravando: false, baixando: false };
+
+  function reais(v) { return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function quando(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(T(iso)); return m ? SEM[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ', ' + m[3] + '/' + m[2] : ''; }
+  function dataBR(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(T(iso)); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function nomeMes(m) { return MES[+m.slice(5, 7) - 1] + ' de ' + m.slice(0, 4); }
+  function somaMes(m, n) { var d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); }
+  function plural(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
+  function osTxt(o) { var n = o ? T(o.numero || o.id) : ''; return o ? (/^OS/i.test(n) ? '' : 'OS ') + n + (o.cliente ? ' · ' + o.cliente : '') : ''; }
+  function primeiro(n) { return T(n).split(/\s+/)[0] || ''; }
+  function pessoas() { return (S.d && S.d.pessoas) || []; }
+  function achar(id) { return pessoas().filter(function (x) { return x.id === id; })[0] || null; }
+  function eu() { return (S.d && S.d.eu) || {}; }
+  function propria(id) { return id === eu().id && !eu().admin; }      // o RH não mexe na própria diária (o banco também recusa)
+  function mesMin() { var v = (S.d && S.d.valores) || []; return v.length ? T(v[v.length - 1].desde).slice(0, 7) : ''; }
+
+  // ── a leitura: só a última pedida vale (trocar de mês depressa não mistura) ─────────────────────────────────────────────
+  function carregar() {
+    var vez = ++S.vez;
+    return rpc('rh_diarias', S.mes ? { mes: S.mes } : {}).then(function (d) {
+      if (vez !== S.vez) return d;
+      S.d = d; S.mes = d.mes; S.erro = ''; pintar(); return d;
+    }, function (e) {
+      if (vez !== S.vez) return null;
+      S.erro = (e && e.message) || 'Não deu para abrir.';
+      if (S.d && S.d.mes === S.mes) aviso(S.erro, 'error'); else S.d = null;
+      pintar(); throw e;
+    });
+  }
+
+  // ── a lista ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+  function passa(x) {
+    var q = norm(S.busca).split(/\s+/).filter(Boolean); if (!q.length) return true;
+    var txt = norm([x.nome, x.cargo].concat((x.dias || []).map(function (d) { return osTxt(d.os); })).join(' '));
+    return q.every(function (t) { return txt.indexOf(t) >= 0; });
+  }
+  function linha(x) {
+    var ab = x.id === S.aberta;
+    var h = '<tr class="rh1-lin' + (ab ? ' rh1-aberta' : '') + '" data-dip="' + esc(x.id) + '" aria-expanded="' + ab + '">' +
+      '<td class="rh1-nome"><b>' + esc(x.nome) + '</b>' + (x.recebe ? '' : '<small>sem a marca "recebe diária" hoje</small>') + '<small class="di-cel">' + esc(x.cargo || '') + '</small></td>' +
+      '<td class="rh1-pc">' + esc(x.cargo || '—') + '</td><td class="n">' + x.n + '</td><td class="n rh1-pc">' + x.sem_os + '</td><td class="n"><b>' + reais(x.total) + '</b></td></tr>';
+    if (ab) h += '<tr class="rh1-aberta" data-cfx-skip><td colspan="5">' + diasHTML(x) + '</td></tr>';
+    return h;
+  }
+  function quemMarcou(d, x) {
+    if (d.anulada) return 'Anulada por ' + esc(d.anulada.por) + ': ' + esc(d.anulada.motivo || '');
+    return d.origem === 'escritorio' ? '<span class="rh1-tag rh">escritório</span> ' + esc(d.por) : esc(primeiro(x.nome)) + ', pelo celular';
+  }
+  function diasHTML(x) {
+    if (!(x.dias || []).length) return '<div class="rh1-dica" style="padding:6px 8px">Nenhum dia marcado neste mês.</div>';
+    var pode = !S.d.fechado && !propria(x.id), dis = S.gravando ? ' disabled' : '';
+    return (propria(x.id) ? '<div class="rh1-dica" style="padding:2px 8px 6px">A própria diária se marca na Minha área; aqui, só o administrador muda.</div>' : '') +
+      '<table class="di-d" data-cfx-off><thead class="di-pc"><tr><th>Dia</th><th>OS do serviço</th><th>Quem marcou</th><th class="n">Valor</th><th></th></tr></thead><tbody>' +
+      x.dias.map(function (d) {
+        var an = !!d.anulada, r = function (t) { return an ? '<s>' + t + '</s>' : t; };
+        var os = d.os ? r(esc(osTxt(d.os))) : (an ? r('sem OS') : '<span class="di-semos">sem OS</span>');
+        var bOs = !an && pode ? ' <button type="button" class="rh1-b pq" data-dia="os" data-diid="' + d.id + '"' + dis + '>' + (d.os ? 'Trocar' : 'Escolher OS') + '</button>' : '';
+        var h = '<tr' + (an ? ' class="di-an"' : '') + '><td>' + r(quando(d.dia)) + '<div class="di-cel"><small>' + os + (an || d.origem === 'escritorio' ? '<br>' + quemMarcou(d, x) : '') + '</small></div></td>' +
+          '<td class="di-pc">' + os + bOs + '</td><td class="di-pc">' + quemMarcou(d, x) + '</td><td class="n di-pc">' + r(reais(d.valor)) + '</td><td class="n"><span class="di-cel">' + bOs + '</span> ' +
+          (!an && pode ? '<button type="button" class="rh1-b pq" data-dia="anular" data-diid="' + d.id + '"' + dis + '>Anular…</button>' : '') + '</td></tr>';
+        if (S.alvo && S.alvo.id === d.id && !an && pode) h += '<tr><td colspan="5">' + (S.alvo.a === 'anular' ? anularHTML(d) : osHTML(d)) + '</td></tr>';
+        return h;
+      }).join('') + '</tbody></table>';
+  }
+  function erroHTML() { return S.errP ? '<div class="rh1-erro" role="alert">' + esc(S.errP) + '</div>' : ''; }
+  function anularHTML(d) {
+    var dis = S.gravando ? ' disabled' : '';
+    return '<div class="rh1-conf"><b>Anular a diária de ' + quando(d.dia) + '?</b> <label>Motivo (o funcionário vai ler) <input id="diMot" data-dif="motivo" maxlength="200" value="' + esc(S.alvo.motivo) + '"' + dis + '></label>' +
+      '<button type="button" class="rh1-b perigo" data-dia="anularSim"' + dis + '>' + (S.gravando ? 'Anulando…' : 'Anular a diária') + '</button><button type="button" class="rh1-b" data-dia="voltar"' + dis + '>Voltar</button></div>' + erroHTML();
+  }
+
+  // ── escolher a OS (na linha do dia e no lançamento) ─────────────────────────────────────────────────────────────────────
+  function buscaOsHTML() {
+    var o = S.os || {}, dis = S.gravando ? ' disabled' : '';
+    var h = '<label>OS (número ou cliente)<input id="diOsQ" data-dif="osq" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="Digite 2 letras ou números" value="' + esc(o.q || '') + '"' + dis + '></label>';
+    if (o.erro) h += '<div class="rh1-erro">' + esc(o.erro) + '</div>';
+    else if (o.lendo) h += '<div class="rh1-dica">Procurando…</div>';
+    else if (o.lista) {
+      h += o.lista.length ? '<div class="di-os">' + o.lista.map(function (x, i) { return '<button type="button" class="rh1-b pq" data-dia="osPega" data-dii="' + i + '"' + dis + '>' + esc(osTxt(x)) + '</button>'; }).join('') +
+        (o.total > o.lista.length ? '<span class="rh1-dica">Mostrando ' + o.lista.length + ' de ' + o.total + ': digite mais para achar.</span>' : '') + '</div>'
+        : '<div class="rh1-dica">Nenhuma OS com esse número ou cliente (as canceladas não entram).</div>';
+    }
+    return h;
+  }
+  function osHTML(d) {
+    var dis = S.gravando ? ' disabled' : '';
+    return '<div class="di-form"><div>' + buscaOsHTML() + '</div>' + (d.os ? '<button type="button" class="rh1-b" data-dia="osTira"' + dis + '>Deixar sem OS</button>' : '') +
+      '<button type="button" class="rh1-b" data-dia="voltar"' + dis + '>Voltar</button></div>' + erroHTML();
+  }
+  function procurar(q) {
+    var o = S.os = { q: q, lista: null, lendo: false, erro: '' };
+    clearTimeout(S.to);
+    if (T(q).length < 2) { pintar(); return; }
+    o.lendo = true; pintar();
+    S.to = setTimeout(function () {
+      rpc('rh_diaria_os_buscar', { q: T(q) }).then(function (r) { if (S.os !== o) return; o.lendo = false; o.lista = (r && r.os) || []; o.total = (r && r.total) || 0; pintar(); },
+        function (e) { if (S.os !== o) return; o.lendo = false; o.erro = (e && e.message) || 'Não deu para procurar.'; pintar(); });
+    }, 300);
+  }
+
+  // ── os painéis do topo ──────────────────────────────────────────────────────────────────────────────────────────────────
+  function painelHTML() {
+    var F = S.f || {}, dis = S.gravando ? ' disabled' : '', h = '';
+    if (S.painel === 'lancar') {
+      var qs = pessoas().filter(function (x) { return x.recebe && !propria(x.id); });
+      h = '<h3>Lançar diária em nome de…</h3><div class="di-form"><label>Pessoa<select id="diQuem" data-dif="quem"' + dis + '><option value="">Escolha…</option>' +
+        qs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (F.quem === x.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select></label>' +
+        '<label>Dia<input id="diDia" type="date" data-dif="dia" max="' + esc(S.d.hoje) + '" value="' + esc(F.dia) + '"' + dis + '></label>' +
+        '<div>' + (F.os ? '<label>OS do serviço</label><span>' + esc(osTxt(F.os)) + '</span> <button type="button" class="rh1-b pq" data-dia="osLimpa"' + dis + '>Tirar</button>' : buscaOsHTML()) + '</div></div>' +
+        '<div class="rh1-dica" style="margin-top:6px">A OS é opcional. Com ela, a diária entra no custo da OS.</div>' + erroHTML() +
+        '<div class="rh1-acoes"><button type="button" class="rh1-b pri" data-dia="lancarSim"' + dis + '>' + (S.gravando ? 'Lançando…' : 'Lançar diária') + '</button><button type="button" class="rh1-b" data-dia="voltar"' + dis + '>Cancelar</button></div>';
+    } else if (S.painel === 'valor') {
+      h = '<h3>Valor da diária</h3><div class="di-form"><label>Novo valor (R$)<input id="diValor" data-dif="valor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + esc(F.valor) + '"' + dis + '></label>' +
+        '<label>Vale a partir de<input id="diDesde" type="date" data-dif="desde" value="' + esc(F.desde) + '"' + dis + '></label></div>' +
+        '<p class="di-hist">' + (S.d.valores || []).slice(0, 6).map(function (v) { return 'desde ' + dataBR(v.desde) + ': <b>' + reais(v.valor) + '</b>'; }).join(' · ') + '</p>' +
+        '<div class="rh1-dica">As diárias já lançadas ficam com o valor do dia em que foram marcadas.</div>' + erroHTML() +
+        '<div class="rh1-acoes"><button type="button" class="rh1-b pri" data-dia="valorSim"' + dis + '>' + (S.gravando ? 'Salvando…' : 'Salvar o valor') + '</button><button type="button" class="rh1-b" data-dia="voltar"' + dis + '>Cancelar</button></div>';
+    } else if (S.painel === 'baixar') {
+      h = '<h3>Baixar ' + esc(nomeMes(S.d.mes)) + '</h3><div class="rh1-acoes" style="margin-top:0"><button type="button" class="rh1-b" data-dia="planilha"' + (S.baixando ? ' disabled' : '') + '>Planilha (XLSX)</button>' +
+        '<button type="button" class="rh1-b" data-dia="pdf"' + (S.baixando ? ' disabled' : '') + '>PDF</button><button type="button" class="rh1-b" data-dia="voltar">Fechar</button>' + (S.baixando ? '<span class="rh1-dica">Preparando…</span>' : '') + '</div>' + erroHTML();
+    } else if (S.painel === 'fechar' || S.painel === 'reabrir') {
+      var fe = S.painel === 'fechar', so = pessoas().reduce(function (a, x) { return a + x.sem_os; }, 0);
+      return '<div class="rh1-conf"><b>' + (fe ? 'Fechar ' : 'Reabrir ') + esc(nomeMes(S.d.mes)) + '?</b> ' +
+        (fe ? plural(S.d.n, 'diária', 'diárias') + ', ' + reais(S.d.total) + (so ? ' (' + so + ' sem OS)' : '') + '. Depois de fechado, ninguém marca, anula nem troca a OS; só o administrador reabre.'
+            : 'O mês volta a aceitar diárias e mudanças.') +
+        '<button type="button" class="rh1-b pri" data-dia="mesSim"' + dis + '>' + (S.gravando ? 'Gravando…' : (fe ? 'Fechar o mês' : 'Reabrir o mês')) + '</button><button type="button" class="rh1-b" data-dia="voltar"' + dis + '>Voltar</button></div>' + erroHTML() + '<div style="height:10px"></div>';
+    } else return '';
+    return '<div class="rh1-sec">' + h + '</div>';
+  }
+
+  // ── pintar ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  function pintar() {
+    if (RH.atual() !== 'diarias') return;
+    var el = document.getElementById('rhMain'), at = document.activeElement, foco = at && el.contains(at) ? at.id : '', pos = null;
+    try { pos = foco ? [at.selectionStart, at.selectionEnd] : null; } catch (e) {}
+    var h = '', d = S.d, dis = S.gravando ? ' disabled' : '';
+    if (!d) {
+      h = S.erro ? '<div class="rh1-vazio"><b>Não deu para abrir</b>' + esc(S.erro) + '<div style="margin-top:10px"><button type="button" class="rh1-b" data-dia="tentar">Tentar de novo</button></div></div>' : '<div class="rh1-vazio">Carregando…</div>';
+    } else {
+      var hojeMes = T(d.hoje).slice(0, 7), min = mesMin(), troca = S.mes !== d.mes;
+      h = '<div class="di-top"><span class="di-mes"><button type="button" data-dia="mes" data-din="-1" aria-label="Mês anterior"' + (min && S.mes <= min ? ' disabled' : dis) + '>‹</button><span id="diMes">' + esc(nomeMes(S.mes)) + '</span>' +
+        '<button type="button" data-dia="mes" data-din="1" aria-label="Mês seguinte"' + (S.mes >= hojeMes ? ' disabled' : dis) + '>›</button></span>' +
+        '<input id="diBusca" class="rh1-busca" data-dif="busca" placeholder="Buscar pessoa ou OS…" value="' + esc(S.busca) + '" autocomplete="off" name="di_busca_nofill" data-lpignore="true" data-1p-ignore>' +
+        '<span class="di-dir">' + (d.fechado ? '' : '<button type="button" class="rh1-b" data-dia="lancar"' + dis + '>Lançar em nome de…</button>') +
+        '<button type="button" class="rh1-b di-pc" data-dia="valor"' + dis + '>Valor da diária</button><button type="button" class="rh1-b" data-dia="baixar"' + dis + '>Baixar ▾</button>' +
+        (d.fechado ? (eu().admin ? '<button type="button" class="rh1-b" data-dia="reabrir"' + dis + '>Reabrir mês</button>' : '') : '<button type="button" class="rh1-b pri" data-dia="fechar"' + dis + '>Fechar mês</button>') + '</span></div>';
+      if (troca) h += '<div class="rh1-vazio">Carregando…</div>';
+      else {
+        var com = pessoas().filter(function (x) { return x.n > 0; }).length, vis = pessoas().filter(passa), fe = d.fechamento;
+        h += '<p class="di-res"><b>' + plural(d.n, 'diária', 'diárias') + '</b> · ' + plural(com, 'pessoa', 'pessoas') + ' · total <b>' + reais(d.total) + '</b> · ' +
+          (d.fechado && fe ? 'mês fechado por ' + esc(fe.quem) + ' em ' + new Date(fe.em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'mês aberto') + '</p>' + painelHTML();
+        if (!pessoas().length) h += '<div class="rh1-vazio"><b>Ninguém recebe diária ainda</b>Abra a ficha da pessoa e marque "recebe diária".<div style="margin-top:10px"><button type="button" class="rh1-b" data-dia="pessoas">Abrir Pessoas</button></div></div>';
+        else if (!vis.length) h += '<div class="rh1-vazio"><b>Nada com essa busca</b>Confira o nome ou a OS.<div style="margin-top:10px"><button type="button" class="rh1-b" data-dia="limpar">Limpar a busca</button></div></div>';
+        else h += '<table class="rh1-tab"><thead><tr><th>Pessoa</th><th class="rh1-pc">Cargo</th><th class="n">Dias fora</th><th class="n rh1-pc">Sem OS</th><th class="n">Total</th></tr></thead><tbody>' + vis.map(linha).join('') + '</tbody></table>';
+      }
+    }
+    el.innerHTML = h; RH.pintou();
+    var f = foco && document.getElementById(foco);
+    if (f) { try { f.focus(); if (pos && pos[0] != null) f.setSelectionRange(pos[0], pos[1]); } catch (e) {} }
+  }
+
+  // ── gravar: um de cada vez; rede que caiu guarda o mesmo envio (não grava em dobro) ─────────────────────────────────────
+  async function gravar(fn, p, feito) {
+    if (S.gravando) return;
+    S.gravando = true; S.errP = ''; pintar();
+    try {
+      var r = await rpc(fn, p, true);
+      S.gravando = false; fechar(); aviso(typeof feito === 'function' ? feito(r) : feito, 'success');
+      await carregar().catch(function () {});
+    } catch (e) {
+      S.gravando = false; S.errP = (e && e.message) || 'Não gravou. Tente de novo.';
+      if (S.f && !(e && e.rh === 'rede')) S.f.uid = RH.uid();
+      pintar();
+      if (!(e && (e.rh === 'rede' || e.rh === 'login'))) carregar().catch(function () {});     // o banco recusou: mostra como está agora
+    }
+  }
+  function fechar() { S.painel = ''; S.f = null; S.alvo = null; S.os = null; S.errP = ''; }
+  function mexeu() { return !!((S.alvo && T(S.alvo.motivo)) || (S.f && S.f.mexeu)); }
+  function livre() { if (!mexeu()) return true; aviso('Há um lançamento começado: grave ou cancele antes.', 'error'); return false; }
+  function painel(p, f) { if (S.painel === p) { if (livre()) { fechar(); pintar(); } return; } if (!livre()) return; fechar(); S.painel = p; S.f = f || null; pintar(); }
+  function valorDe(t) {                                                    // 75 · 75,5 · 75,50 · 75.50 · 1.200,00 — o resto é recusado
+    t = T(t).replace(/^R\$\s*/i, '');
+    if (/^(\d{1,4}|\d\.\d{3})(,\d{1,2})?$/.test(t)) return t.replace('.', '').replace(',', '.');
+    return /^\d{1,4}\.\d{1,2}$/.test(t) ? t : '';
+  }
+
+  function clique(ev) {
+    var t = ev.target; if (!t || !t.closest) return;
+    var b = t.closest('[data-dia]');
+    if (!b) {
+      var l = t.closest('tr[data-dip]'); if (!l || S.gravando || !livre()) return;
+      var id = l.getAttribute('data-dip'); S.alvo = null; S.os = null; S.errP = ''; S.aberta = S.aberta === id ? '' : id; pintar(); return;
+    }
+    if (b.disabled || S.gravando) return;
+    var a = b.getAttribute('data-dia'), d = S.d, F = S.f;
+    if (a === 'tentar') { S.erro = ''; pintar(); carregar().catch(function () {}); }
+    else if (a === 'mes') { if (!livre()) return; fechar(); S.aberta = ''; S.mes = somaMes(S.mes, +b.getAttribute('data-din')); pintar(); carregar().catch(function () {}); }
+    else if (a === 'pessoas') RH.ir('pessoas');
+    else if (a === 'limpar') { S.busca = ''; pintar(); document.getElementById('diBusca').focus(); }
+    else if (a === 'lancar') painel('lancar', { quem: '', dia: d.mes === T(d.hoje).slice(0, 7) ? d.hoje : '', os: null, uid: RH.uid(), mexeu: false });
+    else if (a === 'valor') painel('valor', { valor: '', desde: d.hoje, mexeu: false });
+    else if (a === 'baixar' || a === 'fechar' || a === 'reabrir') painel(a);
+    else if (a === 'voltar') { fechar(); pintar(); }
+    else if (a === 'anular' || a === 'os') {
+      if (!livre()) return; var de = +b.getAttribute('data-diid');
+      fechar(); S.alvo = { id: de, a: a, motivo: '' }; pintar(); var c = document.getElementById(a === 'anular' ? 'diMot' : 'diOsQ'); if (c) c.focus();
+    }
+    else if (a === 'anularSim') { if (T(S.alvo.motivo).length < 3) { S.errP = 'Escreva o motivo (o funcionário vai ler).'; pintar(); return; } gravar('rh_diaria_anular', { id: S.alvo.id, motivo: T(S.alvo.motivo) }, 'Diária anulada.'); }
+    else if (a === 'osPega') {
+      var o = S.os && S.os.lista && S.os.lista[+b.getAttribute('data-dii')]; if (!o) return;
+      if (S.alvo) gravar('rh_diaria_os', { id: S.alvo.id, id_os: o.id }, 'OS gravada na diária.');
+      else if (F) { F.os = o; F.uid = RH.uid(); F.mexeu = true; S.os = null; pintar(); }
+    }
+    else if (a === 'osTira') gravar('rh_diaria_os', { id: S.alvo.id, id_os: '' }, 'A diária ficou sem OS.');
+    else if (a === 'osLimpa') { F.os = null; F.uid = RH.uid(); pintar(); }
+    else if (a === 'lancarSim') {
+      if (!F.quem || !F.dia) { S.errP = F.quem ? 'Escolha o dia.' : 'Escolha a pessoa.'; pintar(); return; }
+      var x = achar(F.quem), mesDo = F.dia.slice(0, 7);
+      gravar('rh_diaria_lancar', { id_usuario: F.quem, dia: F.dia, id_os: F.os ? F.os.id : '', uid: F.uid }, function () {
+        S.aberta = F.quem; if (mesDo !== S.mes) S.mes = mesDo;
+        return 'Diária de ' + (x ? x.nome : '') + ' em ' + quando(F.dia) + ' lançada.'; });
+    }
+    else if (a === 'valorSim') {
+      var v = valorDe(F.valor); if (!v || !(Number(v) > 0)) { S.errP = 'Escreva o valor em reais, com vírgula nos centavos.'; pintar(); return; }
+      if (!F.desde) { S.errP = 'Escolha a data de início.'; pintar(); return; }
+      gravar('rh_diaria_valor_salvar', { desde: F.desde, valor: v }, function (r) {
+        return 'Diária de ' + reais(v) + ' a partir de ' + dataBR(F.desde) + '.' + (r && r.ja_lancadas ? ' ' + plural(r.ja_lancadas, 'já lançada ficou', 'já lançadas ficaram') + ' com o valor antigo.' : ''); });
+    }
+    else if (a === 'mesSim') { var fe = S.painel === 'fechar'; gravar('rh_diaria_mes', { mes: d.mes, acao: S.painel, n: d.n, total: d.total }, nomeMes(d.mes) + (fe ? ' fechado.' : ' reaberto.')); }
+    else if (a === 'planilha' || a === 'pdf') baixar(a);
+  }
+  function digitou(ev) {
+    var t = ev.target, k = t && t.getAttribute && t.getAttribute('data-dif'); if (!k) return;
+    if (k === 'busca') { S.busca = t.value; clearTimeout(S.tb); S.tb = setTimeout(pintar, 140); return; }
+    if (k === 'motivo') { if (S.alvo) S.alvo.motivo = t.value; return; }
+    if (k === 'osq') { if (ev.type === 'input') procurar(t.value); return; }
+    if (S.f && S.f[k] !== t.value) { S.f[k] = t.value; S.f.mexeu = true; if (S.f.uid) S.f.uid = RH.uid(); }
+  }
+
+  // ── baixar: o mês inteiro como está no banco agora (a busca da tela não corta). O PCM em volta já sabe gerar XLSX e PDF ──────
+  function doPCM(f) { try { var w = window.parent; return w !== window && typeof w[f] === 'function' ? w[f].bind(w) : null; } catch (e) { return null; } }
+  async function baixar(tipo) {
+    if (S.baixando) return;
+    var fn = doPCM(tipo === 'pdf' ? 'pcmEnsureJsPDF' : '_v155BaixarXlsx');
+    if (!fn) { S.errP = 'Para baixar, abra o RH dentro do PCM.'; pintar(); return; }
+    S.baixando = true; S.errP = ''; pintar();
+    try {
+      var d = await carregar(); if (!d) return;
+      var nome = 'diarias_' + d.mes;
+      if (tipo === 'planilha') fn(abas(d), nome + '.xlsx'); else pdf(await fn(), d).save(nome + '.pdf');
+      fechar(); aviso((tipo === 'pdf' ? 'PDF' : 'Planilha') + ' de ' + nomeMes(d.mes) + ' baixado' + (tipo === 'pdf' ? '.' : ' (XLSX).'), 'success');
+    } catch (e) { console.warn('[RH] baixar diárias:', e); S.errP = (e && e.rh && e.message) || 'Não deu para gerar o arquivo. Confira a internet e tente de novo.'; }
+    finally { S.baixando = false; pintar(); }
+  }
+  function abas(d) {
+    var r = [['Pessoa', 'Cargo', 'Dias fora', 'Sem OS', 'Total (R$)']], l = [['Pessoa', 'Dia', 'OS', 'Cliente', 'Valor (R$)', 'Origem', 'Lançada por', 'Situação', 'Motivo']];
+    d.pessoas.forEach(function (x) {
+      r.push([x.nome, x.cargo || '', x.n, x.sem_os, Number(x.total)]);
+      x.dias.slice().reverse().forEach(function (y) {
+        l.push([x.nome, dataBR(y.dia), y.os ? T(y.os.numero || y.os.id) : '', y.os ? y.os.cliente || '' : '', Number(y.valor), y.origem === 'escritorio' ? 'escritório' : 'celular', y.por, y.anulada ? 'anulada (não soma)' : 'vale', y.anulada ? y.anulada.motivo || '' : '']); });
+    });
+    r.push(['TOTAL ' + nomeMes(d.mes) + (d.fechado ? ' (mês fechado)' : ' (mês aberto)'), '', d.n, d.pessoas.reduce(function (a, x) { return a + x.sem_os; }, 0), Number(d.total)]);
+    return [{ nome: 'Resumo', linhas: r }, { nome: 'Dias', linhas: l }];
+  }
+  function pdf(J, d) {
+    var doc = new J.jsPDF({ unit: 'mm', format: 'a4' }), y = 18, E = 14, D = 196;
+    function cabe(h) { if (y + h > 282) { doc.addPage(); y = 18; } }
+    function corta(s, w) { s = T(s); if (doc.getTextWidth(s) <= w) return s; while (s && doc.getTextWidth(s + '…') > w) s = s.slice(0, -1); return s + '…'; }
+    function fonte(t, n, c) { doc.setFont('helvetica', t); doc.setFontSize(n); doc.setTextColor.apply(doc, c || [29, 41, 57]); }
+    fonte('bold', 15); doc.text('Diárias · ' + nomeMes(d.mes), E, y); y += 6;
+    fonte('normal', 9.5, [71, 84, 103]);
+    doc.text(plural(d.n, 'diária', 'diárias') + ' · ' + (d.fechado ? 'mês fechado' : 'mês aberto, posição de ' + dataBR(d.hoje)), E, y);
+    fonte('bold', 12); doc.text('Total ' + reais(d.total), D, y, { align: 'right' }); y += 8;
+    d.pessoas.filter(function (x) { return x.dias.length; }).forEach(function (x) {
+      cabe(18); doc.setFillColor(249, 250, 251); doc.rect(E, y - 4.6, D - E, 7, 'F');
+      fonte('bold', 10.5); doc.text(corta(x.nome + (x.cargo ? ' · ' + x.cargo : ''), 118), E + 2, y);
+      doc.text(plural(x.n, 'dia', 'dias') + ' · ' + reais(x.total), D - 2, y, { align: 'right' }); y += 6.5;
+      x.dias.slice().reverse().forEach(function (z) {
+        cabe(6); var an = !!z.anulada; fonte('normal', 9, an ? [102, 112, 133] : null);
+        doc.text(quando(z.dia), E + 2, y);
+        doc.text(corta(z.os ? osTxt(z.os) : 'sem OS', an ? 62 : 118), E + 26, y);
+        if (an) doc.text(corta('anulada: ' + (z.anulada.motivo || ''), 66), E + 92, y);
+        doc.text(an ? 'não soma' : reais(z.valor), D - 2, y, { align: 'right' }); y += 5.4;
+      });
+      y += 4;
+    });
+    if (!d.pessoas.some(function (x) { return x.dias.length; })) { fonte('normal', 10); doc.text('Nenhuma diária neste mês.', E, y); }
+    var n = doc.getNumberOfPages(); for (var i = 1; i <= n; i++) { doc.setPage(i); fonte('normal', 8, [102, 112, 133]); doc.text('Proper · RH · Diárias · página ' + i + ' de ' + n, E, 291); }
+    return doc;
+  }
+
+  var M = document.getElementById('rhMain');
+  function meu(f) { return function (ev) { if (RH.atual() === 'diarias') f(ev); }; }
+  M.addEventListener('click', meu(clique)); M.addEventListener('input', meu(digitou)); M.addEventListener('change', meu(digitou));
+  RH.secao({ k: 'diarias', rot: 'Diárias', ordem: 40, pintar: pintar, mostrar: function () { carregar().catch(function () {}); }, mexeu: mexeu });
+})();
+</script>
+<!-- ████ FIM RH DIÁRIAS ████ -->
 
 <script>RH.ligar();</script>
 
