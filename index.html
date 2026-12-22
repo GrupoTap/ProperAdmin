@@ -95744,7 +95744,7 @@ var V295 = window.V295 = { versao: 'PCM_V295', of: { rol: {}, escritas: 0, h: 0,
   // Esc: em CAPTURA na janela — o ouvinte da R2A (no #viewOs) fecha o painel sem perguntar quando o foco está nele (auditoria 1, A5)
   window.addEventListener('keydown', function (ev) {
     if (!G.aberta || (ev.key !== 'Escape' && ev.key !== 'Esc') || !ev.isTrusted) return;
-    if (document.querySelector('.overlay.open') || (window.R2A && R2A.balao && !R2A.balao.hidden)) return;   // a janela/balão de cima trata o Esc
+    if (document.querySelector('.overlay.open') || (window.R2A && R2A.balao && !R2A.balao.hidden) || (window.ACOES_V1 && ACOES_V1.aberto())) return;   // a janela/balão/menu (PCM VNOVO780, #780) de cima trata o Esc
     if (!window.R2A || !R2A.painel) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (gosSujo()) { pulsar(); avisoRaro('A OS tem coisa digitada (ou gravando) — termine ou feche pelo ×.'); return; }
@@ -144720,7 +144720,13 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
   function S(v) { return String(v == null ? '' : v); }
   function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function admin() { return !!(window.PROPER_SESSION && PROPER_SESSION.is_admin === true); }
-  function daLista(id) { return (Array.isArray(_osList) ? _osList : []).find(function (o) { return o && S(o.id_os) === S(id); }) || null; }
+  // a lista de OS por id (cada linha pergunta 2 vezes: sem o índice, a busca numa lista grande ficaria lenta)
+  var idx = { src: null, n: -1, m: null };
+  function daLista(id) {
+    var l = Array.isArray(_osList) ? _osList : [];
+    if (idx.src !== l || idx.n !== l.length) { var m = new Map(); l.forEach(function (o) { if (o) m.set(S(o.id_os), o); }); idx = { src: l, n: l.length, m: m }; }
+    return idx.m.get(S(id)) || null;
+  }
   // a OS da ficha do cliente vem do banco e pode chegar antes da lista de OS
   function daFicha(id) { try { return ((V222.ficha && V222.ficha.os) || []).find(function (o) { return S(o.id_os) === S(id); }) || null; } catch (e) { return null; } }
   function ler(id) { return daLista(id) || daFicha(id); }
@@ -144732,7 +144738,22 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
       if (!daLista(id)) await R2A.carregar(true);
       if (!daLista(id)) throw new Error('Esta OS não está na lista de ordens de serviço. Atualize a tela e tente de novo.');
       await R2A.acaoOS(k, id, null, bt);
+      if (JANELA[k] && naFicha()) relerFicha(JANELA[k], V222.sel);
     };
+  }
+  // pela ficha do cliente, estas três abrem uma janela que muda a OS: quando ela fecha, a ficha se relê
+  var JANELA = { reabrir: 'modalReabrirOS', trocar: 'modalTrocarPipeline', empilhar: 'modalEmpilhar' };
+  function naFicha() { try { return currentView === 'clients' && !!V222.sel && !!V222.ficha; } catch (e) { return false; } }
+  function relerFicha(jan, cli) {
+    var v = setInterval(function () {
+      var j = document.getElementById(jan); if (j && j.classList.contains('open')) return;
+      clearInterval(v); if (naFicha() && V222.sel === cli) _v222CarregarFicha(cli);
+    }, 500);
+  }
+  // a ficha aberta antes de a lista de OS chegar: lê a lista uma vez e repinta, para o menu saber tudo da OS (ex.: se é da oficina)
+  function pedirLista() {
+    if (X.lendo) return; X.lendo = true;
+    Promise.resolve(R2A.carregar()).catch(function () {}).then(function () { if ((_osList || []).length) X.lendo = false; if (naFicha()) _v222Pintar(); });
   }
   function fn(f) { return typeof window[f] === 'function'; }
   var ACOES = [
@@ -144762,6 +144783,7 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
   // o ⋯ da linha (Lista de OS e ficha do cliente): só para quem tem a tela de OS (#774-3)
   X.botao = function (id) {
     var o = on() && _podeAbrirOS() && ler(id); if (!o) return '';
+    if (!(_osList || []).length) pedirLista();
     return ACOES_V1.botao('os', S(id), 'a OS ' + num(o));
   };
   // o "Mais…" do painel abre a mesma lista
