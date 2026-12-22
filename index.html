@@ -6405,6 +6405,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Sem SQL, sem GAS. Na gaveta da Nova OS, com o tipo Reforma de unidade compressora e maquina inteira marcada (nao
   SUBSISTEMA), aparece a pergunta "Esta OS e para peca avulsa — tem certeza?". Avisa e deixa seguir. Chave de volta:
   localStorage pcm_v493 = off.
+  PCM VNOVO823 — 22/12/2026 — A EQUIPE E O HORARIO DA DEMANDA CHEGAM A OS; A OS SEM HORARIO NA AGENDA COMO DIA INTEIRO
+  (ProperCare-backlog#823, parte 1 do foco 8 da #632). Sem SQL, sem GAS. Demanda que vira OS pelos tres caminhos (Agenda > Criar OS
+  e vincular, Agenda > Formulario completo e celular > Virar OS): a 1a pessoa e o responsavel, as outras os ajudantes; dia, horario
+  e duracao vao juntos, por uma funcao so (VNOVO823.pedido). A OS com dia e sem horario aparece na Agenda (Semana, Dia e Mes)
+  como dia inteiro, como a demanda. Chave de volta: localStorage pcm_vNOVO823 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V493)</title>
 <meta name="app-build" content="PCM_V493" data-date="2026-12-22">
@@ -26298,7 +26303,8 @@ function _v155DemandaParaOS(dm){
     prioridade: dm.prioridade || 'normal',
     data_prevista: dm.dia || '',
     hora_prevista: (dm.sem_hora || !dm.inicio_previsto) ? '' : _satHHMM(dm.inicio_previsto),
-    duracao_prevista_min: min || ''
+    duracao_prevista_min: min || '',
+    pedidoDem: window.VNOVO823 ? VNOVO823.pedido(dm) : null   // PCM VNOVO823 (#823): a equipe da demanda vai junto
   });
 }
 
@@ -38952,6 +38958,7 @@ body.mob-forced #mobApp{max-width:430px;margin:0 auto;box-shadow:0 0 60px rgba(0
       //   entra o PRIMEIRO, nunca a string inteira (era esse o chip absurdo
       //   que o V149 teve de matar).
       responsavel: (window.PROPER_DEM_RESPS(dm.responsavel || '')[0]) || null,   // V177 (R1)
+      pedidoDem: window.VNOVO823 ? VNOVO823.pedido(dm) : null,   // PCM VNOVO823 (#823): equipe, dia, horário e duração da demanda
       // V141 — SUGESTÃO, não escolha. Vira o tipo só se existir no cadastro
       // (ver _mobPintaOS, passo 2): sugerir tipo que não existe seria criar OS
       // com tipo inventado, e o stepper aceitaria porque só testa se está vazio.
@@ -67942,10 +67949,12 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
       var dia = ''; try { dia = typeof _v151DataISO === 'function' ? _v151DataISO(o.data_prevista) : ''; } catch (e) { dia = ''; }
       if (!dia) return;
       var j = null; try { j = typeof _v151JanelaOS === 'function' ? _v151JanelaOS(o) : null; } catch (e) { j = null; }
-      if (!j) return;
+      var semH = !j && !!(window.VNOVO823 && !VNOVO823.off());   // PCM VNOVO823 (#823): com dia e sem horário entra como "dia inteiro"
+      if (!j && !semH) return;
+      if (semH) j = { ini: '', dur: null, fim: null, viraDia: false };
       var nome = nomeResp(o.usuario_atual, env);
       out.push({ k: 'o', uid: 'O:' + S(o.id_os), os: o, id: S(o.id_os), num: S(o.numero_os), cliente: S(o.cliente), dono: nome || SEM_RESP, donoCru: S(o.usuario_atual),
-        dia: dia, ini: dia + 'T' + j.ini + ':00', fim: (j.fim && !j.viraDia) ? (dia + 'T' + j.fim + ':00') : '', semHora: false,
+        dia: dia, ini: semH ? '' : dia + 'T' + j.ini + ':00', fim: (j.fim && !j.viraDia) ? (dia + 'T' + j.fim + ':00') : '', semHora: semH,
         min: j.dur || 60, semDur: !j.dur, atrasada: dia < hoje, setores: setorDeLocal(o.local_atendimento) ? [setorDeLocal(o.local_atendimento)] : ['oficina', 'campo'],
         titulo: (S(o.numero_os) || 'OS') + (o.cliente ? ' · ' + S(o.cliente) : '') });
       try { if (window._v264AjItensOS) window._v264AjItensOS(out, o, env, nomeResp, SEM_RESP); } catch (e264) {}   // V264 — a OS agendada também para os ajudantes
@@ -68627,7 +68636,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
   function painelOS(o) {
     var it = itensOS([o], hojeKey(), (R3A.dados || {}).env)[0], mq = maqDaOS(o.id_os);
     var h = '<div class="r3a-p-tp">OS agendada</div><div class="r3a-p-tt">' + E(S(o.numero_os) || S(o.id_os)) + (o.cliente ? ' · ' + E(o.cliente) : '') + '</div><div class="r3a-tags"><span class="r3a-tag">' + E(S(o.status) || '—') + '</span>' + (it && it.atrasada ? '<span class="r3a-tag x">atrasada</span>' : '') + '</div>';
-    h += '<div class="r3a-dados"><div><small>Quando</small><b>' + (it ? E(diaLongo(it.dia) + ' · ' + hhmm(it.ini) + (it.fim ? '–' + hhmm(it.fim) : '')) : E(S(o.data_prevista) || '—')) + '</b></div>' +
+    h += '<div class="r3a-dados"><div><small>Quando</small><b>' + (it ? E(diaLongo(it.dia) + (it.semHora ? ' · dia inteiro' : ' · ' + hhmm(it.ini) + (it.fim ? '–' + hhmm(it.fim) : ''))) : E(S(o.data_prevista) || '—')) + '</b></div>' +
       '<div><small>Duração</small><b>' + (it && !it.semDur ? it.min + ' min' : 'não informada (conta 60)') + '</b></div><div><small>Responsável</small><b>' + E(it ? (it.dono === SEM_RESP ? '— não reconhecido' + (it.donoCru ? ' (gravado: ' + it.donoCru + ')' : '') + ' —' : it.dono) : '—') + '</b></div>' +
       '<div><small>Tipo</small><b>' + E(tipoNome(o) || '—') + '</b></div>' + (window._v264AjPainelOS ? window._v264AjPainelOS(o, (R3A.dados || {}).env) : '') + '<div style="grid-column:1/-1"><small>Máquina</small><b title="' + E(mq.title) + '">' + E(mq.txt) + '</b></div></div>' +
       '<div class="r3a-oculto">A data e a hora da OS se mudam na própria OS (é o prazo combinado com o cliente).</div>';
@@ -68925,8 +68934,10 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
           maquinas_vinculadas: maq ? [maq] : [], data_abertura: hojeKey(), data_prevista: S(dm.dia), client_uid: uid };
         var tpl = S(tObj.Template_ID_Padrao);
         if (tpl) payload.instanciar_template_id = tpl;
+        try { if (window.VNOVO823) VNOVO823.noPayload(payload, dm, (R3A.dados || {}).env); } catch (e823) {}   // PCM VNOVO823 (#823): a equipe e o horário da demanda
         var r = await gsPost(payload);
         if (r && r.status === 'error') throw new Error(r.error || 'o servidor recusou');
+        try { if (payload.ajudantes && window._v264DepoisSaveOS) window._v264DepoisSaveOS(r, payload); } catch (e264) {}   // PCM VNOVO823 (#823): ajudante não gravado é dito, como na gaveta
         novoId = S(r && (r.id_os || (r.data && r.data.id_os))); num = S(r && (r.numero_os || (r.data && r.data.numero_os)));
         if (!novoId) throw new Error('o servidor não devolveu o número da OS');
         var pp = r && r.pipeline;
@@ -137128,6 +137139,7 @@ tr.x596c-aberta>td{background:#FCFCFD}
       N.prazo = T(p.data_prevista).slice(0, 10);
       if (T(p.hora_prevista)) { N.hora = T(p.hora_prevista); if (T(p.duracao_prevista_min)) N.dur = T(p.duracao_prevista_min); }   // a regra do V155
     }
+    try { if (window.VNOVO823 && p.pedidoDem) VNOVO823.naGaveta(N, p.pedidoDem); } catch (e823) {}   // PCM VNOVO823 (#823): a equipe da demanda
     return Object.keys(N).length ? N : null;
   }
   function temConteudo(r) { return !!(r && (r.cli || T(r.busca) || T(r.desc) || T(r.tipo) || (r.maqs || []).length || r.v676dem || (r.nc && T(r.nc.nome)))); }
@@ -142042,6 +142054,7 @@ body.v676c-on .v676c-host .overlay.open{visibility:visible;z-index:5}
     if (T(pre.prioridade)) p.prioridade = T(pre.prioridade);
     if (T(pre.dataPrevista)) p.data_prevista = T(pre.dataPrevista);
     if (T(pre.demanda_id)) { p.demanda_id = T(pre.demanda_id); p.demanda_titulo = T(pre.descricao).split(' — ')[0]; }
+    if (pre.pedidoDem && typeof pre.pedidoDem === 'object') p.pedidoDem = pre.pedidoDem;   // PCM VNOVO823 (#823)
     return Object.keys(p).length ? p : null;
   }
   X.presetDe = presetDe;
@@ -145596,6 +145609,88 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
 })();
 </script>
 <!-- ████ FIM PCM V493 ████ -->
+<!-- ████ INICIO PCM VNOVO823 · 👥 A EQUIPE E O HORÁRIO DA DEMANDA CHEGAM À OS · 📅 OS SEM HORÁRIO NA AGENDA COMO "DIA INTEIRO" (ProperCare-backlog#823) ████ -->
+<script>
+/* PCM VNOVO823 (ProperCare-backlog#823, parte 1 do foco 8 da #632).
+   A demanda que vira OS leva a equipe: a 1ª pessoa é o responsável e as outras, os ajudantes (V264); dia, horário e duração vão
+   juntos. UMA função monta esse pedido (pedido) e os três caminhos a chamam: Agenda › Criar OS e vincular (R3A), Agenda ›
+   Formulário completo (a gaveta do V446) e celular › Virar OS (a gaveta do V463). A OS com dia e sem horário entra na Agenda
+   como "dia inteiro" (itensOS do R3A), como a demanda. Chave de volta: localStorage pcm_vNOVO823 = off (tudo como antes). */
+(function () {
+  'use strict';
+  if (window.VNOVO823) return;
+  var CHAVE = 'pcm_vNOVO823';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  function T(v) { return String(v === null || v === undefined ? '' : v).trim(); }
+  function nk(v) { return T(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toUpperCase(); }
+  function ajOn() { return !(window.V264 && typeof V264.off === 'function' && V264.off()); }
+  // as pessoas da demanda, na ordem em que foram marcadas (a 1ª é a responsável)
+  function nomes(dm) {
+    var rs = (dm && Array.isArray(dm.responsaveis) && dm.responsaveis.length) ? dm.responsaveis
+      : (typeof window.PROPER_DEM_RESPS === 'function' ? window.PROPER_DEM_RESPS(T(dm && dm.responsavel)) : T(dm && dm.responsavel).split(';'));
+    var vistos = {}, out = [];
+    (Array.isArray(rs) ? rs : []).forEach(function (x) {
+      var n = T(x && typeof x === 'object' ? (x.nome || x.usuario) : x), k = nk(n);
+      if (k && !vistos[k]) { vistos[k] = 1; out.push(n); }
+    });
+    return out;
+  }
+  // quem o PCM conhece com id: a lista de usuários e a equipe da Agenda (a do computador e a do celular)
+  function pessoas(equipe) {
+    var l = [];
+    try { if (typeof _usuList !== 'undefined' && Array.isArray(_usuList)) _usuList.forEach(function (u) { if (u) l.push({ id: T(u.id || u.id_usuario), nome: T(u.nome) }); }); } catch (e) {}
+    var eqs = [equipe];
+    try { eqs.push(window.R3A && R3A.dados && R3A.dados.env && R3A.dados.env.equipe); } catch (e) {}
+    try { eqs.push(window._mobEstado && _mobEstado.dados && _mobEstado.dados.equipe); } catch (e) {}
+    eqs.forEach(function (q) { (Array.isArray(q) ? q : []).forEach(function (u) { if (u) l.push({ id: T(u.id), nome: T(u.nome) }); }); });
+    return l.filter(function (u) { return u.id && u.nome; });
+  }
+  function idDe(nome, ps) {
+    var k = nk(nome);
+    for (var i = 0; i < ps.length; i++) if (ps[i].id === T(nome)) return ps[i].id;
+    for (var j = 0; j < ps.length; j++) if (nk(ps[j].nome) === k) return ps[j].id;
+    return '';
+  }
+  function hhmm(v) {
+    var s = T(v); if (!s) return '';
+    try { if (typeof _satHHMM === 'function') { var h = T(_satHHMM(s)); if (/^\d{2}:\d{2}$/.test(h)) return h; } } catch (e) {}
+    var m = /(\d{1,2}):(\d{2})/.exec(s.replace(/^\d{4}-\d{2}-\d{2}/, ''));
+    return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
+  }
+  // O PEDIDO da OS que nasce da demanda: { resp, ajudantes, nomes, data_prevista, hora_prevista, duracao_prevista_min }.
+  // Horário só com dia; duração só com horário (as regras do saveOSModal, V151). Nome que o PCM não acha não vira id.
+  function pedido(dm, equipe) {
+    if (off() || !dm) return null;
+    var ps = pessoas(equipe), ns = nomes(dm), resp = ns.length ? idDe(ns[0], ps) : '', ids = [];
+    // a 1ª pessoa é o responsável MESMO sem id (fica vazio: a 2ª nunca sobe para o lugar dela)
+    ns.slice(1).forEach(function (n) { var id = idDe(n, ps); if (id && id !== resp && ids.indexOf(id) < 0) ids.push(id); });
+    var dia = T(dm.dia || dm.data_prevista).slice(0, 10);
+    var hora = (dia && !dm.sem_hora) ? hhmm(dm.inicio_previsto) : '';
+    var min = parseInt(dm.tempo_estimado_min, 10) || 0;
+    return { resp: resp, ajudantes: ajOn() ? ids : [], nomes: ns, data_prevista: dia, hora_prevista: hora,
+             duracao_prevista_min: (hora && min > 0) ? min : '' };
+  }
+  // Agenda › Criar OS e vincular (R3A): o saveOS sai com o responsável, os ajudantes, o horário e a duração
+  function noPayload(payload, dm, env) {
+    var q = pedido(dm, env && env.equipe); if (!q || !payload) return;
+    if (q.resp) { payload.usuario_atual = q.resp; payload.usuarios_vinculados = [q.resp]; }
+    if (q.ajudantes.length) payload.ajudantes = q.ajudantes.slice();
+    payload.data_prevista = q.data_prevista || payload.data_prevista;
+    payload.hora_prevista = q.hora_prevista;
+    payload.duracao_prevista_min = q.duracao_prevista_min;
+  }
+  // a gaveta (novaDe do V446): o pedido da demanda vira o responsável, os ajudantes, o prazo, o horário e a duração da Nova OS
+  function naGaveta(N, q) {
+    if (off() || !N || !q || typeof q !== 'object') return;
+    if (T(q.resp)) N.resp = T(q.resp);
+    if (Array.isArray(q.ajudantes) && q.ajudantes.length && ajOn()) N.aj = q.ajudantes.map(T).filter(function (x) { return x && x !== T(q.resp); });
+    if (!T(N.prazo) && T(q.data_prevista)) N.prazo = T(q.data_prevista);
+    if (T(N.prazo) && T(q.hora_prevista) && !T(N.hora)) { N.hora = T(q.hora_prevista); if (T(q.duracao_prevista_min)) N.dur = T(q.duracao_prevista_min); }
+  }
+  window.VNOVO823 = { versao: 'VNOVO823', off: off, pedido: pedido, noPayload: noPayload, naGaveta: naGaveta };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO823 ████ -->
 
 </body>
 </html>
