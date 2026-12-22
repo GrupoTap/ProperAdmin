@@ -144477,8 +144477,13 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
   function tirarTelaAntiga() {
     if (!on() || ls('pcm_os') !== 'antigo') return;
     ls('pcm_os', null); X.n.voltou++;
-    try { if (typeof currentView === 'string' && currentView === 'os' && typeof showView === 'function') showView(currentView); } catch (e) { nota(e, 'reabrir Ordens de serviço'); }   // repinta a MESMA tela (não é salto)
-    aviso('A tela antiga de Ordens de serviço saiu: você está na tela nova (Nova OS e Editar abrem na gaveta).', '');
+    // a tela nova de OS (R2A) decide se liga AO CARREGAR: sem recarregar, a tela antiga ficaria até o próximo F5 (achado da revisão)
+    try { sessionStorage.setItem('v774_voltou', '1'); } catch (e) {}
+    try { location.reload(); } catch (e) { nota(e, 'recarregar'); }
+  }
+  function avisoDaVolta() {
+    var v = null; try { v = sessionStorage.getItem('v774_voltou'); sessionStorage.removeItem('v774_voltou'); } catch (e) {}
+    if (v) aviso('A tela antiga de Ordens de serviço saiu: você está na tela nova (Nova OS e Editar abrem na gaveta).', '');
   }
   X.tirarTelaAntiga = tirarTelaAntiga;
 
@@ -144584,6 +144589,7 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
 
   // a chave muda em outra aba: a marca acompanha
   window.addEventListener('storage', function (ev) { if (ev.key === CHAVE || ev.key === 'pcm_os') { marcar(); desligar(); tirarTelaAntiga(); } });
+  avisoDaVolta();
   function ligar() { marcar(); tirarTelaAntiga(); vigiar(); desligar(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar); else ligar();
   setTimeout(ligar, 1500);
