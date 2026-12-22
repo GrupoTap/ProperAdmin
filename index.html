@@ -6369,6 +6369,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Quadro da Oficina, cartoes de bancada, Por tecnico, Servicos externos, Mesa do ADM, celular (OS, busca e ficha), Chamados do
   Portal, Documentos (ligar a OS) e ficha do cliente. Quem nao tem a tela de OS nao ve os botoes de abrir OS. Chave de volta das
   perguntas: a mesma da Administracao (localStorage pcm_v454 = off).
+  PCM VNOVO780 — 22/12/2026 — TAG DA MAQUINA NAS LISTAS E MENU DE ACOES DA OS (ProperCare-backlog#780, com a parte 2 da #790).
+  Sem SQL, sem GAS. Rotulo unico da maquina: Marca Modelo — TAG · S/N serie (so o que existir), em toda lista que usa o
+  _osMachineLabel, na Lista e no painel de OS (a busca acha pela TAG), nos itens na oficina e nas duas partes do card do projeto.
+  O menu ⋯ (ACOES_V1) com as acoes da OS ao lado do numero na Lista de OS e na ficha do cliente; o "Mais…" do painel abre a mesma
+  lista. Chave de volta do menu: localStorage pcm_vNOVO780 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V485)</title>
 <meta name="app-build" content="PCM_V485" data-date="2026-12-22">
@@ -25450,13 +25455,23 @@ function _osMachineId(m) {
   return String(m?.id || '').trim();
 }
 
+// PCM VNOVO780 (#780) — a identificação da máquina, uma regra só: TAG primeiro (o nome que o técnico e o cliente usam), depois a série.
+function _osMachineIdent(m) {
+  const serie = String(m?.serial || m?.serie || '').trim(), tag = String(m?.tag || '').trim();
+  return [tag, serie ? 'S/N ' + serie : ''].filter(Boolean).join(' · ') || 'sem série';
+}
+// o rótulo pelo id do cadastro; a máquina que este navegador não tem fica com o texto que veio do banco
+function _osMachineLabelPorId(id, reserva) {
+  let m = null; try { m = _gosMaqIndex().get(String(id || '').trim()) || null; } catch (e) { m = null; }
+  return m ? _osMachineLabel(m) : String(reserva || id || '');
+}
 function _osMachineLabel(m) {
   // V127 — subsistema avulso caía em "Máquina sem modelo" (ele herda marca/modelo
   // do catálogo, mas nem sempre os dois) e ficava indistinguível de máquina.
   const ehSub = String(m?.itemTipo || m?.item_tipo || '').toUpperCase() === 'SUBSISTEMA';
   const marcaModelo = [m?.brand, m?.model].filter(Boolean).join(' ').trim() ||
                       (ehSub ? 'Subsistema sem modelo' : 'Máquina sem modelo');
-  const serieTag = String(m?.serial || m?.tag || '').trim() || 'sem série';
+  const serieTag = _osMachineIdent(m);   // PCM VNOVO780 (#780)
   const selo = ehSub
     ? ' · subsistema' + (String(m?.custodia || '').toUpperCase() === 'OFICINA' ? ' (na oficina)' : '')
     : '';
@@ -25473,7 +25488,8 @@ function _osMachineNomeCurto(m) {
   return [m?.brand, m?.model].filter(Boolean).join(' ').trim() ||
          (ehSub ? 'Subsistema sem modelo' : 'Máquina sem modelo');
 }
-function _osMachineSerieCurta(m) {
+function _osMachineSerieCurta(m) { return _osMachineIdent(m); }   // PCM VNOVO780 (#780): TAG · S/N
+function _osMachineSerieOuTag(m) {   // a de antes: o cartão de bancada impresso tem largura fixa
   const s = String(m?.serial || '').trim();
   if (s) return 'S/N ' + s;
   const t = String(m?.tag || '').trim();
@@ -25488,7 +25504,7 @@ function _osMachineLabelHtml(m) {
   const ehSub = String(m?.itemTipo || m?.item_tipo || '').toUpperCase() === 'SUBSISTEMA';
   const marcaModelo = [m?.brand, m?.model].filter(Boolean).join(' ').trim() ||
                       (ehSub ? 'Subsistema sem modelo' : 'Máquina sem modelo');
-  const serieTag = String(m?.serial || m?.tag || '').trim() || 'sem série';
+  const serieTag = _osMachineIdent(m);   // PCM VNOVO780 (#780)
   const selo = ehSub
     ? ` <span style="font-size:10px;font-weight:700;color:var(--blue-mid)">SUBSISTEMA${
         String(m?.custodia || '').toUpperCase() === 'OFICINA' ? ' · na oficina' : ''}</span>`
@@ -26143,7 +26159,7 @@ function _v127ToggleFechamento() {
     document.getElementById('osCustodiaLista').innerHTML = _v127CustodiaDaOS.map(it => `
       <label style="display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--surface)">
         <input type="checkbox" class="os-custodia-check" value="${escHtml(it.id)}">
-        <span>${escHtml(it.nome)} — ${escHtml(it.serie || it.tag || 'sem série')}
+        <span>${escHtml(it.nome)} — ${escHtml(_osMachineIdent(it))}
           <span style="color:var(--text-muted)">· na oficina há ${it.dias_na_oficina ?? '?'}d</span></span>
       </label>`).join('') +
       `<div style="font-size:11px;color:var(--text-muted)">Marque o que JÁ SAIU com o cliente. O que ficar desmarcado
@@ -32040,7 +32056,7 @@ function _tadmCustodiaHtml() {
       ? '<span style="font-size:10px;font-weight:700;color:var(--blue-mid)">SUBSISTEMA</span> ' : '';
     return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-top:1px solid #fde68a">
       <div style="flex:1;min-width:220px">
-        <div style="font-weight:600;font-size:13px">${selo}${escHtml(it.nome)} — ${escHtml(it.serie || it.tag || 'sem série')}</div>
+        <div style="font-weight:600;font-size:13px">${selo}${escHtml(it.nome)} — ${escHtml(_osMachineIdent(it))}</div>
         <div style="font-size:11.5px;color:${cor}">${escHtml(it.cliente || 'sem cliente')}${
           dias !== null ? ' · na oficina há ' + dias + ' dia' + (dias === 1 ? '' : 's') : ''}</div>
       </div>
@@ -46110,7 +46126,7 @@ function _v190InventarioHtml() {
           : `<span style="color:#9a3412;font-weight:600" title="O item está na oficina e nenhuma OS aberta o referencia. Ou a OS foi encerrada sem dar baixa, ou ninguém abriu OS para ele.">sem OS aberta</span>`);
     return `<tr>
       <td>${selo}<div style="font-weight:600;margin-top:3px">${escHtml(String(it.nome ?? ''))}</div>
-          <div style="color:var(--text-muted);font-size:12px">${escHtml(String(it.serie || it.tag || 'sem série'))}</div></td>
+          <div style="color:var(--text-muted);font-size:12px">${escHtml(_osMachineIdent(it))}</div></td>
       <td>${escHtml(String(it.cliente || 'sem cliente'))}</td>
       <td>${os}</td>
       <td>${tempo}</td>
@@ -61388,15 +61404,19 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     return { linhas: sel.map(function (r) { return r.o; }), recs: sel, c: c };
   }
   R2A.linhasFiltradas = linhasFiltradas;
+  function p780Num(id, num) {   // PCM VNOVO780 (#780): o ⋯ ao lado do número
+    var l1 = '<span class="r2a-l1">' + E(num) + '</span>', b = window.P780 ? P780.botao(id) : '';
+    return b ? '<span class="p780-l">' + l1 + b + '</span>' : l1;
+  }
   function linhaHtml(r) {
     var o = r.o, id = S(o.id_os), num = T(o.numero_os) || id, loc = r.loc;
     var m = r.m, cl = r.cl, p = r.p, atr = r.atr, k = r.k;
     var sel = R2A.painel && R2A.painel.tipo === 'os' && S(R2A.painel.id) === id;
     var prz = p ? '<span class="r2a-l1">' + E(dm(p)) + '</span><span class="r2a-l2">' + E(r.ab ? relTxt(p) : dmy(p)) + '</span>' : '<span class="r2a-l2">sem prazo</span>';
     return '<tr class="r2a-lin' + (sel ? ' sel' : '') + '" data-r2a-os="' + E(id) + '" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '">' +
-      '<td data-cfx-val="' + E(num) + '"><span class="r2a-l1">' + E(num) + '</span><span class="r2a-l2">' + E(r.tn + (loc ? ' · ' + loc : '')) + '</span></td>' +
+      '<td data-cfx-val="' + E(num) + '">' + p780Num(id, num) + '<span class="r2a-l2">' + E(r.tn + (loc ? ' · ' + loc : '')) + '</span></td>' +
       '<td data-cfx-val="' + E(T(o.cliente) || '—') + '"><span class="r2a-l1" title="' + E(o.cliente) + '">' + E(T(o.cliente) || '—') + '</span>' + (cidadeUF(cl) ? '<span class="r2a-l2">' + E(cidadeUF(cl)) + '</span>' : '') + '</td>' +
-      '<td data-cfx-val="' + E(m.nome || '— não informado —') + '"><span class="r2a-l1" title="' + E(m.nome) + '">' + (m.nome ? E(m.nome) + (m.mais ? ' <small>+' + m.mais + '</small>' : '') : '<span class="r2a-l2" style="display:inline">não informada</span>') + '</span>' + (m.sub ? '<span class="r2a-l2">' + E(m.sub) + '</span>' : '') + '</td>' +
+      '<td data-cfx-val="' + E(m.nome || '— não informado —') + '"><span class="r2a-l1" title="' + E(m.nome) + '">' + (m.nome ? E(m.nome) + (m.mais ? ' <small>+' + m.mais + '</small>' : '') : '<span class="r2a-l2" style="display:inline">não informada</span>') + '</span>' + (m.sub ? '<span class="r2a-l2" title="' + E(m.sub) + '">' + E(m.sub) + '</span>' : '') + '</td>' +
       '<td class="' + (atr ? 'r2a-atr' : '') + '" data-cfx-val="' + E(p ? dmy(p) : '') + '">' + prz + '</td>' +
       '<td data-cfx-val="' + E(ST_ROT[k] || T(o.status) || '—') + '"><span class="r2a-st ' + (ST_CLS[k] || '') + '">' + E(ST_ROT[k] || T(o.status) || '—') + '</span></td></tr>';
   }
@@ -61769,7 +61789,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       (window.CBAN ? window.CBAN.botaoPainel(o) : '') +   // PCM V363 (ProperCare-backlog#195): 🃏 Cartão de bancada
       (reab ? '<button type="button" class="r2a-btn" data-r2a="reabrir">Reabrir</button>' : '') +
       (admin ? '<button type="button" class="r2a-btn" data-r2a="relatorio">Relatório</button>' : '') +
-      '<button type="button" class="r2a-btn" data-r2a="mais" aria-haspopup="true">Mais…</button></div>';
+      ((window.P780 && P780.mais(id)) || '<button type="button" class="r2a-btn" data-r2a="mais" aria-haspopup="true">Mais…</button>') + '</div>';   // PCM VNOVO780 (#780)
     p.innerHTML = h; p.scrollTop = rolagem;
     marcarLinha(); ajustarAltura();
   }
@@ -62173,7 +62193,9 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
             var s = window.PROPER_SESSION || {};
             await syncToGS('deleteOS', { id_os: alvo, updated_by: (s.tecnico && s.tecnico.nome) || s.nome || 'admin' });
             fecharBalao(true); aviso('OS excluída.', 'success');
-            R2A.fechar(); await R2A.carregar(true); pedirLista();
+            if (R2A.painel && S(R2A.painel.id) === S(alvo)) R2A.fechar();   // PCM VNOVO780 (#780): só o painel desta OS
+            await R2A.carregar(true); pedirLista();
+            try { if (currentView === 'clients' && V222.sel && V222.ficha) _v222CarregarFicha(V222.sel); } catch (e222) {}
           } catch (e) { if (R2A.balao) { R2A.balao.erro = 'NÃO foi excluída: ' + ((e && e.message) || e); pintarBalao(); } }
         });
       });
@@ -62215,14 +62237,36 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     var t = tarefaDe(id, tid) || {};
     abrirBalao('data', btn, { os: id, tarefa: tid, nomeTarefa: T(t.Nome), dia: isoDe(t.Data_Prevista), hora: horaDe(t.Data_Prevista), statusVisto: T(t.Status || 'pendente'), designadoVisto: T(t.Usuario_Designado) });
   }
+  // PCM VNOVO780 (#780): a ação da OS, uma função só para os botões do painel e para o ⋯. `el` = o botão que mostra "Processando…"
+  // (o ⋯ não manda: ele tem a trava dele); `ancora` = onde o balão de excluir se prende.
+  R2A.acaoOS = async function (k, id, el, ancora) {
+    var o = osPorId(id); if (!o) return;
+    switch (k) {
+      case 'trocar': if (typeof _abrirTrocarPipeline === 'function') await _abrirTrocarPipeline(el, id); break;
+      case 'editar': if (typeof openModalOS === 'function') await openModalOS(id); break;
+      case 'etiqueta': if (typeof _etqAbrir === 'function') await _etqAbrir(id, el); break;
+      case 'cartao': if (window.CBAN) CBAN.abrirOS(id); break;
+      case 'reabrir': if (typeof abrirReabrirOS === 'function') await abrirReabrirOS(id, el); break;
+      case 'relatorio': if (typeof gerarRelatorioReforma === 'function') await _semDuploEnvio_(el, function () { return gerarRelatorioReforma(id); }); break;
+      case 'empilhar': await _abrirEmpilharPipeline(null, id); break;
+      case 'pdf': await pcmGerarPdfPreventivaOS(id); break;
+      case 'pcf': await _openPCFFromOS(id); break;
+      case 'fila': await _abrirFilaOficina(null); break;
+      case 'detalhe': await R2A.detalheAntigo(id); break;
+      case 'excluir':
+        abrirBalao('excluir', ancora || document.querySelector('#r2aPainel [data-r2a="mais"]'), { os: id, num: T(o.numero_os) || id });
+        if (ancora && ancora.getAttribute('data-acv1')) R2A.balao.seletor = '.acv1-mais[data-acv1="' + ancora.getAttribute('data-acv1') + '"][data-acv1-id="' + cssq(id) + '"]';   // a linha repintou: o balão segue no ⋯ novo
+        break;
+    }
+  };
   function menuMais(btn, o) {
     var id = S(o.id_os), admin = ehAdmin(), itens = [];
-    if (admin && typeof _abrirEmpilharPipeline === 'function') itens.push({ t: '➕ Empilhar execução', f: function () { return _abrirEmpilharPipeline(null, id); } });
-    if (admin && typeof pcmGerarPdfPreventivaOS === 'function') itens.push({ t: '🔧 PDF das preventivas', f: function () { return pcmGerarPdfPreventivaOS(id); } });
-    if (admin && typeof _abrirFilaOficina === 'function') itens.push({ t: '🏭 Fila da oficina', f: function () { return _abrirFilaOficina(null); } });
-    if (typeof _openPCFFromOS === 'function') itens.push({ t: '📱 Abrir no PCF', f: function () { return _openPCFFromOS(id); } });
-    itens.push({ t: '🗂 Detalhe completo (tela anterior)', f: function () { return R2A.detalheAntigo(id); } });
-    if (admin) itens.push({ t: '🗑 Excluir OS…', f: function () { var pe = document.querySelector('#r2aPainel [data-r2a="mais"]'); abrirBalao('excluir', pe, { os: id, num: T(o.numero_os) || id }); } });
+    if (admin && typeof _abrirEmpilharPipeline === 'function') itens.push({ t: '➕ Empilhar execução', f: function () { return R2A.acaoOS('empilhar', id); } });
+    if (admin && typeof pcmGerarPdfPreventivaOS === 'function') itens.push({ t: '🔧 PDF das preventivas', f: function () { return R2A.acaoOS('pdf', id); } });
+    if (admin && typeof _abrirFilaOficina === 'function') itens.push({ t: '🏭 Fila da oficina', f: function () { return R2A.acaoOS('fila', id); } });
+    if (typeof _openPCFFromOS === 'function') itens.push({ t: '📱 Abrir no PCF', f: function () { return R2A.acaoOS('pcf', id); } });
+    itens.push({ t: '🗂 Detalhe completo (tela anterior)', f: function () { return R2A.acaoOS('detalhe', id); } });
+    if (admin) itens.push({ t: '🗑 Excluir OS…', f: function () { return R2A.acaoOS('excluir', id); } });
     abrirBalao('menu', btn, { itens: itens });
   }
   function menuVistas(btn) {
@@ -62814,11 +62858,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       case 'relerTar': if (id) { delete R2A.tarErro[id]; pintarPainel(); lerTarefas(id); } break;
       case 'relerLog': if (id) { delete R2A.log[id]; pintarPainel(); lerLog(id); } break;
       case 'logTudo': if (id) { R2A.logTudo[id] = !R2A.logTudo[id]; pintarPainel(); } break;
-      case 'trocar': if (id && typeof _abrirTrocarPipeline === 'function') await _abrirTrocarPipeline(el, id); break;
-      case 'editar': if (id && typeof openModalOS === 'function') await openModalOS(id); break;
-      case 'etiqueta': if (id && typeof _etqAbrir === 'function') await _etqAbrir(id, el); break;
-      case 'reabrir': if (id && typeof abrirReabrirOS === 'function') await abrirReabrirOS(id, el); break;
-      case 'relatorio': if (id && typeof gerarRelatorioReforma === 'function') await _semDuploEnvio_(el, function () { return gerarRelatorioReforma(id); }); break;
+      case 'trocar': case 'editar': case 'etiqueta': case 'reabrir': case 'relatorio': if (id) await R2A.acaoOS(a, id, el); break;   // PCM VNOVO780 (#780)
       case 'mais': if (o) menuMais(el, o); break;
       // Nova OS
       case 'escolherCli': escolherCliente(el.getAttribute('data-id')); break;
@@ -62874,7 +62914,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     aoDigitar(ev);
   }
   function aoTeclar(ev) {
-    var tr = ev.target && ev.target.closest && ev.target.closest('tr[data-r2a-os]');
+    var tr = ev.target && ev.target.closest && !ev.target.closest('.acv1-mais') && ev.target.closest('tr[data-r2a-os]');   // PCM VNOVO780 (#780): no ⋯, a tecla é do menu
     if (tr && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); R2A.abrirOS(tr.getAttribute('data-r2a-os'), { trocar: !!R2A.painel }); return; }
     if (tr && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
       ev.preventDefault(); var x = ev.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling;
@@ -65994,7 +66034,7 @@ function _v222ResumoHtml(c, ativo) {
   if (V222.cardOs) {
     var oss = f.os || [];
     h += '<div class="v222-sec"><h4>Ordens de serviço</h4>' + (oss.length ? oss.map(function (o) {
-      return '<div class="v222-os"><span class="num">' + _v222E(o.numero_os || o.id_os) + '</span><span class="tp">' + _v222E(o.tipo_os || '') +
+      return '<div class="v222-os"><span class="num">' + _v222E(o.numero_os || o.id_os) + '</span>' + (window.P780 ? P780.botao(o.id_os) : '') + '<span class="tp">' + _v222E(o.tipo_os || '') +
              ' · ' + _v222E(o.status || '') + (o.data_prevista ? ' · prev. ' + _v222E(_v222Dia(o.data_prevista) || o.data_prevista) : '') + '</span>' +
              '<button type="button" class="v222-mini" data-v222="abriros" data-id="' + _v222E(o.id_os) + '">Abrir</button></div>';
     }).join('') : '<div class="v222-rod">Nenhuma OS deste cliente.' + (ativo && _podeAbrirOS() ? ' <button type="button" class="v222-mini" data-v222="novaos">＋ Nova OS deste cliente</button>' : '') + '</div>') + '</div>';
@@ -71331,7 +71371,7 @@ function _v231CardHtml(o, c, col) {
     } else if (_v231PodeCriar(c, p) && !(V231.lote && V231.lote.card === o.id)) {   // com o lote aberto, quem cria é o lote
       bts += '<button type="button" class="btn btn-' + (ac.length ? 'primary' : 'secondary') + ' btn-sm" data-v231="criar1" data-maq="' + _crosE(p.maquina_id) + '">🛠 Criar a OS</button>';
     }
-    h += '<div class="v231-maq" data-v231maq="' + _crosE(p.maquina_id) + '"><span><b>' + _crosE(p.rotulo || p.maquina_id) + '</b> — <span class="v231-st">' + st + '</span></span><span class="v231-acoes">' + bts + '</span></div>';
+    h += '<div class="v231-maq" data-v231maq="' + _crosE(p.maquina_id) + '"><span><b>' + _crosE(_osMachineLabelPorId(p.maquina_id, p.rotulo)) + '</b> · <span class="v231-st">' + st + '</span></span><span class="v231-acoes">' + bts + '</span></div>';
   });
   h += '</div>';
   var faltam = (c.por_maquina || []).filter(function (p) { return _v231PodeCriar(c, p); });
@@ -118378,7 +118418,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
     var n = Math.max(N(it.maquinas), mi.length);
     var url = ''; try { url = typeof _etqUrlDaOS === 'function' ? _etqUrlDaOS(id) : ''; } catch (e) { url = ''; }
     return { id: id, num: T(it.numero_os || o.numero_os) || id, cliente: T(it.cliente || o.cliente || o.cliente_nome),
-             maquina: maq, serie: p && p.m ? T(p.serie) : '', mais: n > 1 ? n - 1 : 0, tipo: T(it.tipo) || tipoNome(o),
+             maquina: maq, serie: p && p.m ? T(_osMachineSerieOuTag(p.m)) : '', mais: n > 1 ? n - 1 : 0, tipo: T(it.tipo) || tipoNome(o),
              entrada: dataOS(o.data_abertura), prazo: dataOS(o.data_prevista),
              estacao: it.os_id ? N(it.estacao) : null, desde: it.os_id ? data(it.desde) : '', noQuadro: !!it.os_id, url: url };
   }
@@ -127701,7 +127741,15 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
   }
 
   // ═══ 4 · a aba 🛠 OS e faturamento do card ⏱ (faixa, saldo do pacote, as OS do projeto) ═══════════════════════════════════
-  function osBoxHtml(o, col) {
+  // PCM VNOVO780 (#780): as máquinas da OS pelo cadastro, com o rótulo das outras listas; sem elas aqui, o texto do banco
+  function maqsDaOS(x, c) {
+    var ids = ((c && c.por_maquina) || []).filter(function (p) { return p.os_id && String(p.os_id) === String(x.os_id); }).map(function (p) { return p.maquina_id; });
+    if (!ids.length) { var os = (Array.isArray(_osList) ? _osList : []).find(function (y) { return String(y.id_os) === String(x.os_id); }); ids = (os && Array.isArray(os.maquinas_vinculadas) && os.maquinas_vinculadas.filter(Boolean)) || []; }
+    var rs = ids.map(function (id) { return _osMachineLabelPorId(id, ' '); });
+    if (!rs.length || rs.length < Number(x.n_maquinas || 0) || rs.indexOf(' ') >= 0) return x.maquinas || (x.n_maquinas ? x.n_maquinas + ' máquina(s)' : 'sem máquina');
+    return rs.slice(0, 4).join(', ') + (rs.length > 4 ? ' +' + (rs.length - 4) : '');
+  }
+  function osBoxHtml(o, col, c) {
     var D = V397.d[o.id];
     if (!D) { ler(o.id); return '<div class="cros-linha azul" id="v397Os">⏱ Lendo o projeto…</div>'; }
     if (D.erro || !D.projeto) return '';
@@ -127727,7 +127775,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     h += '<div class="v397-p"><div class="t">🛠 OS do projeto <small>levantamento = uma OS por dia de visita · execução = uma OS por máquina</small></div><div class="c">' +
       (oses.length ? oses.map(function (x) {
         var st = x.acabou ? '<span class="v397-chip ok">fechada</span> <span class="v397-chip">⏳ espera a medição</span>' : '<span class="v397-chip az">' + E(/andamento|execu/i.test(S(x.status)) ? 'em execução' : 'aberta') + '</span>';
-        return '<div class="v397-os"><b>' + E(x.numero || x.os_id) + '</b><span class="r v397-sub">' + E(x.maquinas || (x.n_maquinas ? x.n_maquinas + ' máquina(s)' : 'sem máquina')) + '</span>' + st +
+        return '<div class="v397-os"><b>' + E(x.numero || x.os_id) + '</b><span class="r v397-sub">' + E(maqsDaOS(x, c)) + '</span>' + st +
           '<button type="button" class="btn btn-secondary btn-sm" data-v200="os" data-os="' + E(x.os_id) + '">Abrir a OS</button></div>';
       }).join('') : '<div class="v397-sub">Nenhuma OS ainda — crie abaixo: levantamento (uma por dia de visita) ou execução (uma por máquina).</div>') + '</div></div>';
     return h + '</div>';
@@ -127744,7 +127792,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       var h = V397.orig.crosHtml.apply(this, arguments);
       try {
         if (!ehProj(o) || V397.semSql || o.perdida_em || o.fechada_em || !(col >= 6)) return h;
-        return osBoxHtml(o, col) + h;
+        return osBoxHtml(o, col, c) + h;   // PCM VNOVO780 (#780): as máquinas de cada OS
       } catch (e) { try { console.warn('[V397] caixa da OS:', e); } catch (x) {} return h; }
     };
   }
@@ -144638,6 +144686,94 @@ html.v774-on #r2aPainel [data-r2a="completo"],html.v774-on [data-r2a="antiga"]{d
 })();
 </script>
 <!-- ████ FIM PCM V485 ████ -->
+<!-- ████ INICIO PCM VNOVO780 · ⋯ AÇÕES DA OS: LISTA, PAINEL E FICHA DO CLIENTE (ProperCare-backlog#780, com a parte 2 da #790) ████ -->
+<style id="p780Css">
+/* a chave off desliga ESTA folha (lição da #676) */
+#r2aTab .p780-l { display: flex; align-items: center; gap: 4px; }
+#r2aTab .p780-l .r2a-l1 { min-width: 0; }
+#r2aTab .p780-l .acv1-mais { flex: none; margin: -4px 0; min-width: 30px; min-height: 26px; padding: 0 6px; }
+/* com o painel aberto a coluna do número cresce (tira do status) para o número da OS caber inteiro; em tela estreita, onde ele já
+   não cabia, o ⋯ da lista some e fica o "Mais…" do painel */
+.r2a-com-painel table#r2aTab col.c-os { width: 27%; }
+.r2a-com-painel table#r2aTab col.c-prz { width: 13%; }
+.r2a-com-painel table#r2aTab col.c-st { width: 20%; }
+@media (max-width: 1240px) { .r2a-com-painel #r2aTab .acv1-mais { display: none; } }
+.v222-os .acv1-mais { flex: none; margin: -3px 0; min-height: 28px; }
+#r2aPainel .r2a-pe .acv1-mais { min-width: 0; min-height: 0; margin: 0; padding: 0 11px; font: 500 12.5px/1 var(--font-sans, system-ui, sans-serif); letter-spacing: 0; }
+</style>
+<script>
+/* PCM VNOVO780 — 22/12/2026 — ProperCare-backlog#780 (com a parte 2 da #790; R4 da #674).
+   · UM catálogo da OS no motor ACOES_V1, com as ações do painel, na ordem dele e com as mesmas permissões: Editar · Etiqueta da máquina ·
+     Cartão de bancada · Reabrir · Relatório · Trocar roteiro · Empilhar execução · PDF das preventivas · Abrir no PCF · Excluir OS (no fim,
+     em vermelho, com o balão que já existia).
+   · O ⋯ aparece ao lado do número na Lista de OS e nas OS da ficha do cliente. No painel, o "Mais…" abre a mesma lista, mais as duas
+     portas que só ele tem: Fila da oficina e Detalhe completo (esta sai na parte 4 da #790).
+   · Uma porta por ação (R1): nada grava por outro caminho. O ⋯ chama R2A.acaoOS, a MESMA função dos botões do painel.
+   Chave de volta: localStorage pcm_vNOVO780 = off (some o ⋯ e o "Mais…" volta ao menu de antes; o rótulo com a TAG não muda). */
+(function () {
+  'use strict';
+  if (window.P780) return;
+  var X = window.P780 = {};
+  function off() { try { return localStorage.getItem('pcm_vNOVO780') === 'off'; } catch (e) { return false; } }
+  function on() { return !off() && !!window.ACOES_V1 && !ACOES_V1.off() && !!window.R2A && typeof R2A.acaoOS === 'function'; }
+  X.off = off; X.on = on;
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function admin() { return !!(window.PROPER_SESSION && PROPER_SESSION.is_admin === true); }
+  function daLista(id) { return (Array.isArray(_osList) ? _osList : []).find(function (o) { return o && S(o.id_os) === S(id); }) || null; }
+  // a OS da ficha do cliente vem do banco e pode chegar antes da lista de OS
+  function daFicha(id) { try { return ((V222.ficha && V222.ficha.os) || []).find(function (o) { return S(o.id_os) === S(id); }) || null; } catch (e) { return null; } }
+  function ler(id) { return daLista(id) || daFicha(id); }
+  function num(o) { return S(o.numero_os || o.id_os); }
+
+  function faz(k) {
+    return async function (o, ctx, bt) {
+      var id = S(o.id_os);
+      if (!daLista(id)) await R2A.carregar(true);
+      if (!daLista(id)) throw new Error('Esta OS não está na lista de ordens de serviço. Atualize a tela e tente de novo.');
+      await R2A.acaoOS(k, id, null, bt);
+    };
+  }
+  function fn(f) { return typeof window[f] === 'function'; }
+  var ACOES = [
+    { k: 'editar', rot: '✏️ Editar' },
+    { k: 'etiqueta', rot: '🏷 Etiqueta da máquina', quando: function () { return fn('_etqAbrir'); } },
+    { k: 'cartao', rot: '🃏 Cartão de bancada', quando: function (o) { return !!(window.CBAN && CBAN.botaoPainel(o)); } },
+    { k: 'reabrir', rot: '↩ Reabrir', quando: function (o) { return fn('_reabrirOsElegivel') && _reabrirOsElegivel(o); } },
+    { k: 'relatorio', rot: '📄 Relatório', quando: admin },
+    { k: 'trocar', rot: '🔀 Trocar roteiro', quando: function () { return admin() && fn('_abrirTrocarPipeline'); } },
+    { k: 'empilhar', rot: '➕ Empilhar execução', quando: function () { return admin() && fn('_abrirEmpilharPipeline'); } },
+    { k: 'pdf', rot: '🔧 PDF das preventivas', quando: function () { return admin() && fn('pcmGerarPdfPreventivaOS'); } },
+    { k: 'pcf', rot: '📱 Abrir no PCF', quando: function () { return fn('_openPCFFromOS'); } },
+    { k: 'excluir', rot: '🗑 Excluir OS…', destrutiva: true, quando: admin }
+  ];
+  var SO_PAINEL = [
+    { k: 'fila', rot: '🏭 Fila da oficina', quando: function () { return admin() && fn('_abrirFilaOficina'); } },
+    { k: 'detalhe', rot: '🗂 Detalhe completo (tela anterior)' }
+  ];
+  ACOES.concat(SO_PAINEL).forEach(function (a) { a.fazer = faz(a.k); });
+  function registrar() {
+    if (X.registrado || !window.ACOES_V1) return;
+    var nome = function (o, id) { return o ? '🛠 OS ' + num(o) + (o.cliente ? ' · ' + S(o.cliente).slice(0, 40) : '') : id; };
+    X.registrado = ACOES_V1.registrar('os', { nome: nome, ler: ler, acoes: ACOES }) &&
+      ACOES_V1.registrar('os_painel', { nome: nome, ler: ler, acoes: ACOES.concat(SO_PAINEL) });
+  }
+
+  // o ⋯ da linha (Lista de OS e ficha do cliente): só para quem tem a tela de OS (#774-3)
+  X.botao = function (id) {
+    var o = on() && _podeAbrirOS() && ler(id); if (!o) return '';
+    return ACOES_V1.botao('os', S(id), 'a OS ' + num(o));
+  };
+  // o "Mais…" do painel abre a mesma lista
+  X.mais = function (id) {
+    if (!on()) return '';
+    return '<button type="button" class="r2a-btn acv1-mais" data-r2a="mais" data-acv1="os_painel" data-acv1-id="' + E(id) + '" aria-haspopup="menu" aria-expanded="false" data-pw-off="1">Mais…</button>';
+  };
+  registrar();
+  var s = document.getElementById('p780Css'); if (s) s.disabled = !on();
+})();
+</script>
+<!-- ████ FIM PCM VNOVO780 ████ -->
 
 </body>
 </html>
