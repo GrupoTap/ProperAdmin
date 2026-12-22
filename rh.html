@@ -582,7 +582,8 @@ var RH = (function () {
   function carregar(mes) {
     var v = ++S.vez; mes = mes || S.mes || hoje().slice(0, 7);
     if (mes !== S.mes) { S.mes = mes; S.d = S.d ? Object.assign({}, S.d, { canhotos: null }) : null; S.aberta = ''; S.dev = null; S.errA = ''; }
-    return RH.rpc('rh_canhotos', { mes: mes }).then(function (d) { if (v !== S.vez) return; S.d = d; S.erro = ''; if (S.aberta && !achar(S.aberta)) { S.aberta = ''; S.dev = null; } pintar(); },
+    return RH.rpc('rh_canhotos', { mes: mes }).then(function (d) { if (v !== S.vez) return; S.d = d; S.erro = ''; if (S.aberta && !achar(S.aberta)) { S.aberta = ''; S.dev = null; }
+      if (S.atalho) { S.atalho = false; S.fil = lista().some(function (c) { return c.estado === 'enviado'; }) ? 'enviado' : 'pedido'; } pintar(); },
       function (e) { if (v !== S.vez) return; S.erro = e.message; pintar(); });
   }
   function lista() { return (S.d && S.d.canhotos) || []; }
@@ -615,7 +616,7 @@ var RH = (function () {
   function linha(c) {
     var ab = c.id === S.aberta, e = estreito.matches, oque = esc(c.descricao || c.loja || '—');
     var h = '<tr class="rh1-lin' + (ab ? ' rh1-aberta' : '') + '" data-rhc="' + esc(c.id) + '" tabindex="0" aria-expanded="' + ab + '"><td>' + (c.foto ? '<img class="rhc-mini" alt="" data-rhcimg="' + esc(c.foto) + '">' : '<span class="rh1-dica">sem foto</span>') + '</td>';
-    var rep = c.repetido ? '<span class="rhc-av">⚠ mesmo valor e dia de outro canhoto da pessoa</span>' : '', tag = '<span class="rhc-t ' + esc(c.estado) + '">' + esc(SIT[c.estado] || c.estado) + '</span>';
+    var rep = c.repetido ? '<span class="rhc-av">⚠ mesmo valor e dia de outro canhoto da pessoa</span>' : c.refeito ? '<span class="rhc-av">⚠ enviado no lugar de outro que ainda vale: confira os dois</span>' : '', tag = '<span class="rhc-t ' + esc(c.estado) + '">' + esc(SIT[c.estado] || c.estado) + '</span>';
     if (e) h += '<td class="rh1-nome"><b>' + esc(c.pessoa) + '</b><small>' + dia(c.data) + ' · ' + oque + (c.os_numero ? ' · OS ' + osTxt(c) : '') + '</small>' + rep + '</td><td class="rhc-n"><b>' + esc(brl(c.valor)) + '</b><br>' + tag + '</td>';
     else h += '<td><b>' + esc(c.pessoa) + '</b></td><td>' + dia(c.data) + '</td><td>' + oque + rep + '</td><td>' + osTxt(c) + '</td><td class="rhc-n">' + esc(brl(c.valor)) + '</td><td>' + tag + '</td>';
     return h + '</tr>' + (ab ? '<tr class="rh1-aberta" data-cfx-skip><td colspan="' + (e ? 3 : 7) + '">' + detalhe(c) + '</td></tr>' : '');
@@ -692,7 +693,7 @@ var RH = (function () {
     try {
       var r = await RH.rpc('rh_canhoto_decidir', { id: c.id, versao: c.versao, acao: acao, motivo: motivo || '' }, true);
       S.gravando = false; S.dev = null; trocar(r.canhoto);
-      if (acao === 'conferir' || acao === 'devolver') { S.des = { c: Object.assign({}, c, r.canhoto), t: (acao === 'conferir' ? 'Conferido: ' : 'Devolvido: ') + c.pessoa + ' · ' + brl(c.valor) + '.' }; S.aberta = S.fil === 'enviado' && prox ? prox.id : ''; }
+      if (acao === 'conferir' || acao === 'devolver') { S.des = { c: Object.assign({}, c, r.canhoto), t: (acao === 'conferir' ? 'Conferido: ' : 'Devolvido: ') + c.pessoa + ' · ' + brl(c.valor) + '.' }; S.aberta = S.fil === 'enviado' && prox ? prox.id : ''; S.abriu = Date.now(); }
       else { S.des = null; if (acao === 'cancelar_pedido') { S.aberta = ''; S.d.canhotos = S.d.canhotos.filter(function (x) { return x.id !== c.id; }); aviso('Pedido encerrado.', 'success'); } }
       pintar(); carregar();
     } catch (e) { S.gravando = false; S.errA = e.message; if (S.aberta !== c.id) aviso(e.message, 'error'); pintar(); if (e.rh !== 'rede' && e.rh !== 'login') { S.dev = null; carregar(); } }
@@ -705,7 +706,7 @@ var RH = (function () {
     try {
       await RH.rpc('rh_canhoto_pedir', { uid: P.uid, id_usuario: P.id_usuario, valor: P.valor.toFixed(2), data: P.data, loja: T(P.loja) }, true);
       S.gravando = false; S.ped = null; S.fil = 'pedido'; aviso('Pedido enviado para o celular da pessoa.', 'success'); pintar(); carregar(P.data.slice(0, 7));
-    } catch (e) { S.gravando = false; P.erro = e.message; pintar(); }
+    } catch (e) { S.gravando = false; P.erro = e.message; if (/já tinha sido gravado/.test(e.message)) { P.uid = novoUid(); carregar(); } pintar(); }
   }
   function ampliar(c) {
     foto(c.foto).then(function (u) {
@@ -717,14 +718,14 @@ var RH = (function () {
   function abrir(id) {
     if (S.gravando) return;
     if (S.dev != null && T(S.dev)) { aviso('Devolva ou cancele antes de abrir outro.', 'error'); return; }
-    S.aberta = S.aberta === id ? '' : id; S.dev = null; S.errA = ''; pintar();
+    S.aberta = S.aberta === id ? '' : id; S.dev = null; S.errA = ''; S.abriu = 0; pintar();
   }
   M.addEventListener('click', function (ev) {
     if (RH.atual() !== 'canhotos') return;
     var b = ev.target.closest('button'), c = achar(S.aberta), a = b && b.getAttribute('data-rhca');
     if (!b) { var l = ev.target.closest('tr[data-rhc]'); if (l) abrir(l.getAttribute('data-rhc')); return; }
     if (b.hasAttribute('data-rhcf')) { if (S.dev != null && T(S.dev)) { aviso('Devolva ou cancele antes de trocar a lista.', 'error'); return; } S.fil = b.getAttribute('data-rhcf'); S.aberta = ''; S.dev = null; S.errA = ''; pintar(); }
-    else if (b.hasAttribute('data-rhcmes')) mudarMes(b.getAttribute('data-rhcmes'));
+    else if (b.hasAttribute('data-rhcmes')) { S.atalho = !mexido(); mudarMes(b.getAttribute('data-rhcmes')); }
     else if (b.hasAttribute('data-rhcm')) { S.dev = b.getAttribute('data-rhcm'); pintar(); }
     else if (a === 'reler') { S.erro = ''; pintar(); carregar(); }
     else if (a === 'limpar') { S.busca = ''; S.pessoa = ''; pintar(); }
@@ -737,6 +738,7 @@ var RH = (function () {
     else if (a === 'abredev') { S.dev = ''; S.errA = ''; pintar(); document.getElementById('rhcMot').focus(); }
     else if (a === 'naodev') { S.dev = null; S.errA = ''; pintar(); }
     else if (a === 'devolver') { if (T(S.dev).length < 5) { S.errA = 'Escreva o motivo: a pessoa precisa saber o que refazer.'; pintar(); return; } decidir(c, 'devolver', T(S.dev)); }
+    else if (a === 'conferir' && Date.now() - (S.abriu || 0) < 800) return;      // o duplo clique não confere o próximo, que abriu no mesmo lugar
     else if (a) decidir(c, a);
   });
   function mudarMes(m) { if (mexido() || S.gravando) { aviso('Termine ou cancele antes de trocar de mês.', 'error'); pintar(); return; } S.des = null; carregar(m); pintar(); }
