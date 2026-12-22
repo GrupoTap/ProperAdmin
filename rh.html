@@ -181,7 +181,7 @@ var RH = (function () {
     window.addEventListener('resize', altura);
     ir((/^#([a-z]+)/.exec(location.hash || '') || [])[1] || '');
   }
-  return { secao: secao, ir: ir, atual: atual, rpc: rpc, aviso: aviso, esc: esc, norm: norm, T: T, uid: uid, sessao: sessao, mexeu: mexeu, pintou: pintou, ligar: ligar };
+  return { cfg: CFG, secao: secao, ir: ir, atual: atual, rpc: rpc, aviso: aviso, esc: esc, norm: norm, T: T, uid: uid, sessao: sessao, mexeu: mexeu, pintou: pintou, ligar: ligar };
 })();
 </script>
 <!-- ████ FIM RH BASE ████ -->
@@ -538,6 +538,231 @@ var RH = (function () {
 })();
 </script>
 <!-- ████ FIM RH PESSOAS E EMPRESA ████ -->
+
+<!-- ████ INICIO RH CANHOTOS · conferência dos canhotos do cartão da empresa (ProperCare-backlog#819) ████
+     O canhoto chega da Minha área (Hub) com foto e valor; aqui o RH confere, devolve com o motivo ou pede o que falta.
+     Funções do banco: rh_canhotos, rh_canhoto_decidir, rh_canhoto_pedir. A foto é privada: sai do Storage com o crachá de quem olha. -->
+<style>
+.rhc-f{display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap}.rhc-f .rhc-dir{margin-left:auto}
+.rhc-in{height:34px;border:1px solid #D0D5DD;border-radius:8px;padding:0 10px;font-size:13px;background:#fff;color:#1D2939;max-width:100%}
+.rh1-tab td.rhc-n,.rh1-tab th.rhc-n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rhc-mini{display:block;width:34px;height:44px;border-radius:4px;background:#F2F4F7;object-fit:cover}
+.rhc-t{display:inline-block;border-radius:20px;padding:1px 8px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.rhc-t.enviado{background:#FFF4ED;color:#B54708}.rhc-t.conferido{background:#ECFDF3;color:#027A48}.rhc-t.devolvido{background:#FEF3F2;color:#B42318}.rhc-t.pedido,.rhc-t.sem_canhoto{background:#EEF4FF;color:#3538CD}
+.rhc-av{display:block;color:#B54708;font-size:12px;font-weight:600}
+.rhc-d{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;padding:6px 2px}
+.rhc-foto{border:0;background:#F2F4F7;padding:0;border-radius:8px;cursor:zoom-in;display:block;width:100%;min-height:120px;color:#475467;font:600 13px inherit}
+.rhc-foto img{width:100%;border-radius:8px;display:block}
+.rhc-d dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 10px;margin:0;font-size:13px}.rhc-d dt{color:#667085}.rhc-d dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.rhc-bal{border:1px solid #D0D5DD;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(16,24,40,.14);padding:12px;margin:10px 0;max-width:460px}
+.rhc-bal b{display:block;margin-bottom:6px}.rhc-bal label{display:block;font-size:12px;font-weight:700;color:#344054;margin:8px 0 3px}.rhc-bal .rhc-in{width:100%}
+.rhc-2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.rhc-ver{position:fixed;inset:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:rgba(16,24,40,.9);padding:12px;text-align:center;cursor:zoom-out}
+.rhc-ver img{max-width:100%;max-height:100%}
+.rhc-des{display:flex;gap:10px;align-items:center;background:#ECFDF3;border:1px solid #A6F4C5;color:#054F31;border-radius:8px;padding:6px 12px;margin-bottom:10px;font-size:13px}
+@media (max-width:700px){.rhc-d{grid-template-columns:minmax(0,1fr)}.rhc-foto{max-width:220px;margin:0 auto}.rhc-in{height:44px;font-size:16px}.rhc-f .rhc-in{flex:1 1 140px;order:2}.rhc-f #rhcMes{order:0}.rhc-f .rhc-dir{order:1}.rhc-mini{width:40px;height:52px}}
+</style>
+<script>
+(function () {
+  'use strict';
+  var esc = RH.esc, norm = RH.norm, T = RH.T, aviso = RH.aviso, M = document.getElementById('rhMain');
+  var SIT = { enviado: 'a conferir', conferido: 'conferido', devolvido: 'devolvido', pedido: 'pedido · esperando', sem_canhoto: 'respondeu que não tem' };
+  var FIL = [['enviado', 'A conferir'], ['devolvido', 'Devolvidos'], ['pedido', 'Pedidos'], ['conferido', 'Conferidos'], ['todos', 'Todos']];
+  var S = { d: null, mes: '', erro: '', vez: 0, fil: 'enviado', pessoa: '', busca: '', aberta: '', dev: null, ped: null, gravando: false, errA: '', des: null };
+  var estreito = window.matchMedia('(max-width:700px)'); estreito.addEventListener('change', function () { pintar(); });
+  function brl(v) { return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  function dia(i) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(T(i)); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function quando(i) { try { return new Date(i).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(', ', ' às '); } catch (e) { return ''; } }
+  function hoje() { return (S.d && S.d.hoje) || new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); }
+  function nomeMes(m) { var t = new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function novoUid() { var a = new Uint8Array(12); crypto.getRandomValues(a); return 'cn' + Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function so(v) { var n = T(v).replace(/\D/g, '').replace(/^0+/, '').slice(0, 7); return n ? Number(n) / 100 : 0; }
+
+  // ── a leitura (a última pedida vale: trocar de mês depressa não mostra o mês anterior) ──
+  function carregar(mes) {
+    var v = ++S.vez; mes = mes || S.mes || hoje().slice(0, 7);
+    if (mes !== S.mes) { S.mes = mes; S.d = S.d ? Object.assign({}, S.d, { canhotos: null }) : null; S.aberta = ''; S.dev = null; S.errA = ''; }
+    return RH.rpc('rh_canhotos', { mes: mes }).then(function (d) { if (v !== S.vez) return; S.d = d; S.erro = ''; if (S.aberta && !achar(S.aberta)) { S.aberta = ''; S.dev = null; } pintar(); },
+      function (e) { if (v !== S.vez) return; S.erro = e.message; pintar(); });
+  }
+  function lista() { return (S.d && S.d.canhotos) || []; }
+  function achar(id) { return lista().filter(function (c) { return c.id === id; })[0]; }
+  function noFiltro(c, f) { return f === 'todos' || c.estado === f || (f === 'pedido' && c.estado === 'sem_canhoto'); }
+  function base() {
+    var q = norm(S.busca).split(/\s+/).filter(Boolean);
+    return lista().filter(function (c) {
+      if (S.pessoa && c.id_usuario !== S.pessoa) return false;
+      var t = norm([c.pessoa, c.descricao, c.loja, c.os_numero, brl(c.valor), c.valor, dia(c.data)].join(' '));
+      return q.every(function (x) { return t.indexOf(x) >= 0; });
+    });
+  }
+  function vista() { return base().filter(function (c) { return noFiltro(c, S.fil) || c.id === S.aberta; }); }
+
+  // ── a foto: privada, uma leitura por foto enquanto o RH está aberto; a miniatura só busca quando a linha aparece ──
+  var fotos = {};
+  function foto(path) {
+    return fotos[path] || (fotos[path] = fetch(RH.cfg.url + '/storage/v1/object/authenticated/rh-canhotos/' + path, { headers: { apikey: RH.cfg.anon, Authorization: 'Bearer ' + (RH.sessao().supa_token || '') } })
+      .then(function (r) { if (!r.ok) throw new Error('foto'); return r.blob(); }).then(function (b) { return URL.createObjectURL(b); }).catch(function (e) { delete fotos[path]; throw e; }));
+  }
+  function porFoto(im) {
+    foto(im.getAttribute('data-rhcimg')).then(function (u) { im.onload = RH.pintou; im.src = u; im.hidden = false; }, function () {
+      var b = im.closest('.rhc-foto'); if (b) b.textContent = 'A foto não abriu. Toque para tentar de novo.'; else im.title = 'A foto não abriu'; });
+  }
+  var olho = new IntersectionObserver(function (L) { L.forEach(function (x) { if (x.isIntersecting) { olho.unobserve(x.target); porFoto(x.target); } }); }, { rootMargin: '150px' });
+
+  // ── a tela ──
+  function osTxt(c) { return c.os_numero ? esc(c.os_numero) : '—'; }
+  function linha(c) {
+    var ab = c.id === S.aberta, e = estreito.matches, oque = esc(c.descricao || c.loja || '—');
+    var h = '<tr class="rh1-lin' + (ab ? ' rh1-aberta' : '') + '" data-rhc="' + esc(c.id) + '" tabindex="0" aria-expanded="' + ab + '"><td>' + (c.foto ? '<img class="rhc-mini" alt="" data-rhcimg="' + esc(c.foto) + '">' : '<span class="rh1-dica">sem foto</span>') + '</td>';
+    var rep = c.repetido ? '<span class="rhc-av">⚠ mesmo valor e dia de outro canhoto da pessoa</span>' : '', tag = '<span class="rhc-t ' + esc(c.estado) + '">' + esc(SIT[c.estado] || c.estado) + '</span>';
+    if (e) h += '<td class="rh1-nome"><b>' + esc(c.pessoa) + '</b><small>' + dia(c.data) + ' · ' + oque + (c.os_numero ? ' · OS ' + osTxt(c) : '') + '</small>' + rep + '</td><td class="rhc-n"><b>' + esc(brl(c.valor)) + '</b><br>' + tag + '</td>';
+    else h += '<td><b>' + esc(c.pessoa) + '</b></td><td>' + dia(c.data) + '</td><td>' + oque + rep + '</td><td>' + osTxt(c) + '</td><td class="rhc-n">' + esc(brl(c.valor)) + '</td><td>' + tag + '</td>';
+    return h + '</tr>' + (ab ? '<tr class="rh1-aberta" data-cfx-skip><td colspan="' + (e ? 3 : 7) + '">' + detalhe(c) + '</td></tr>' : '');
+  }
+  function detalhe(c) {
+    var dis = S.gravando ? ' disabled' : '', meu = S.d.eu && c.id_usuario === S.d.eu.id && !S.d.eu.admin, L = [];
+    L.push([c.enviado_em ? 'Enviado por' : 'Pedido a', esc(c.pessoa) + (c.enviado_em ? ' · ' + quando(c.enviado_em) : '')], ['Valor', esc(brl(c.valor))], ['Dia da compra', dia(c.data)]);
+    if (c.loja) L.push(['Loja', esc(c.loja)]);
+    if (c.enviado_em) L.push(['O que foi', esc(c.descricao || '—')], ['É de uma OS?', c.de_os ? 'Sim · ' + osTxt(c) : 'Não']);
+    if (c.estado === 'devolvido' || c.estado === 'sem_canhoto') L.push([c.estado === 'devolvido' ? 'Motivo' : 'Resposta', esc(c.motivo || '—')]);
+    if (c.decidido_em && (c.estado === 'conferido' || c.estado === 'devolvido')) L.push([c.estado === 'conferido' ? 'Conferido por' : 'Devolvido por', esc(c.decidido_por || '') + ' · ' + quando(c.decidido_em)]);
+    var h = '<div class="' + (c.foto ? 'rhc-d' : '') + '">' + (c.foto ? '<button type="button" class="rhc-foto" data-rhca="ampliar" aria-label="Ampliar a foto"><img alt="Foto do canhoto" hidden data-rhcimg="' + esc(c.foto) + '"></button>' : '') + '<div' + (c.foto ? '' : ' class="rhc-d" style="display:block"') + '><dl>' +
+      L.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl>';
+    if (S.errA) h += '<div class="rh1-erro" role="alert">' + esc(S.errA) + '</div>';
+    if (meu) return h + '<div class="rh1-dica" style="margin-top:12px">O próprio canhoto, só o administrador confere.</div></div></div>';
+    if (S.dev != null) return h + '<div class="rhc-bal"><b>Devolver a ' + esc(c.pessoa) + '</b><input class="rhc-in" id="rhcMot" maxlength="200" autocomplete="off" placeholder="Motivo (a pessoa lê no celular)" value="' + esc(S.dev) + '"' + dis + '>' +
+      '<div class="rh1-acoes">' + ['A foto cortou o valor', 'Foto escura', 'O valor não bate'].map(function (m) { return '<button type="button" class="rh1-chip" data-rhcm="' + m + '"' + dis + '>' + m + '</button>'; }).join('') + '</div>' +
+      '<div class="rh1-acoes"><button type="button" class="rh1-b pri" data-rhca="devolver"' + dis + '>Devolver</button><button type="button" class="rh1-b" data-rhca="naodev"' + dis + '>Cancelar</button></div></div></div></div>';
+    var b = '';
+    if (c.estado === 'enviado') b = '<button type="button" class="rh1-b pri" data-rhca="conferir"' + dis + '>Conferir</button><button type="button" class="rh1-b" data-rhca="abredev"' + dis + '>Devolver…</button>';
+    else if (c.estado === 'conferido') b = '<button type="button" class="rh1-b" data-rhca="desfazer"' + dis + '>Desfazer a conferência</button><button type="button" class="rh1-b" data-rhca="abredev"' + dis + '>Devolver…</button>';
+    else if (c.estado === 'devolvido') b = '<button type="button" class="rh1-b" data-rhca="desfazer"' + dis + '>Desfazer a devolução</button>';
+    else b = '<button type="button" class="rh1-b" data-rhca="cancelar_pedido"' + dis + '>' + (c.estado === 'pedido' ? 'Cancelar o pedido' : 'Encerrar o pedido') + '</button>';
+    return h + '<div class="rh1-acoes">' + b + '</div></div></div>';
+  }
+  function pedirHTML() {
+    var P = S.ped, dis = S.gravando ? ' disabled' : ''; if (!P) return '';
+    return '<div class="rhc-bal" id="rhcPed"><b>Pedir canhoto</b><div class="rh1-dica">O pedido aparece no celular da pessoa, na Minha área.</div>' +
+      '<label for="rhcP">Pessoa</label><select class="rhc-in" id="rhcP"' + dis + '><option value="">Escolha…</option>' + (S.d.pessoas || []).map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === P.id_usuario ? ' selected' : '') + '>' + esc(p.nome) + '</option>'; }).join('') + '</select>' +
+      '<div class="rhc-2"><div><label for="rhcV">Valor</label><input class="rhc-in" id="rhcV" inputmode="numeric" autocomplete="off" placeholder="R$ 0,00" value="' + (P.valor ? esc(brl(P.valor)) : '') + '"' + dis + '></div>' +
+      '<div><label for="rhcD">Dia da compra</label><input class="rhc-in" id="rhcD" type="date" max="' + hoje() + '" value="' + esc(P.data) + '"' + dis + '></div></div>' +
+      '<label for="rhcL">Loja (como está na fatura)</label><input class="rhc-in" id="rhcL" maxlength="80" autocomplete="off" value="' + esc(P.loja) + '"' + dis + '>' +
+      (P.erro ? '<div class="rh1-erro" role="alert">' + esc(P.erro) + '</div>' : '') +
+      '<div class="rh1-acoes"><button type="button" class="rh1-b pri" data-rhca="pedir"' + dis + '>Pedir</button><button type="button" class="rh1-b" data-rhca="naoped"' + dis + '>Cancelar</button></div></div>';
+  }
+  function meses() {
+    var h = hoje().slice(0, 7), L = [], a = +h.slice(0, 4), m = +h.slice(5), pend = {};
+    for (var i = 0; i < 13; i++) { L.push(a + '-' + ('0' + m).slice(-2)); if (!--m) { m = 12; a--; } }
+    ((S.d && S.d.pendentes) || []).forEach(function (p) { pend[p.mes] = p.n; });
+    Object.keys(pend).concat(S.mes || []).forEach(function (k) { if (L.indexOf(k) < 0) L.push(k); });
+    return L.sort().reverse().map(function (k) { return '<option value="' + k + '"' + (k === S.mes ? ' selected' : '') + '>' + nomeMes(k) + (pend[k] ? ' · ' + pend[k] + ' a resolver' : '') + '</option>'; }).join('');
+  }
+  function pintar() {
+    if (RH.atual() !== 'canhotos') return;
+    if (!S.d) { M.innerHTML = S.erro ? '<div class="rh1-vazio"><b>Os canhotos não abriram</b>' + esc(S.erro) + '<br><br><button type="button" class="rh1-b" data-rhca="reler">Tentar de novo</button></div>' : '<div class="rh1-vazio">Abrindo os canhotos…</div>'; RH.pintou(); return; }
+    var f = document.activeElement, foco = f && M.contains(f) ? f.id : '', pos = null; try { pos = foco ? f.selectionStart : null; } catch (e) {}
+    var B = base(), L = vista(), pes = {}, outros = (S.d.pendentes || []).reduce(function (a, p) { return a + Number(p.n); }, 0);
+    (S.d.pessoas || []).concat(lista().map(function (c) { return { id: c.id_usuario, nome: c.pessoa }; })).forEach(function (p) { pes[p.id] = p.nome; });
+    var h = '<div class="rhc-f"><select class="rhc-in" id="rhcMes" aria-label="Mês">' + meses() + '</select><select class="rhc-in" id="rhcPes" aria-label="Pessoa"><option value="">Todas as pessoas</option>' +
+      Object.keys(pes).sort(function (a, b) { return pes[a].localeCompare(pes[b]); }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === S.pessoa ? ' selected' : '') + '>' + esc(pes[k]) + '</option>'; }).join('') + '</select>' +
+      '<input class="rhc-in" id="rhcBus" autocomplete="off" name="rhc_busca_nofill" data-lpignore="true" data-1p-ignore placeholder="Buscar pessoa, compra, OS…" value="' + esc(S.busca) + '"><button type="button" class="rh1-b pri rhc-dir" data-rhca="abreped">Pedir canhoto</button></div>' + pedirHTML();
+    h += '<div class="rhc-f">' + FIL.map(function (x) { return '<button type="button" class="rh1-chip" data-rhcf="' + x[0] + '" aria-pressed="' + (S.fil === x[0]) + '">' + x[1] + ' ' + B.filter(function (c) { return noFiltro(c, x[0]); }).length + '</button>'; }).join('') + '</div>';
+    if (S.erro) h += '<div class="rh1-erro" role="alert" style="margin:0 0 10px">' + esc(S.erro) + ' <button type="button" class="rh1-b pq" data-rhca="reler">Tentar de novo</button></div>';
+    if (S.des) h += '<div class="rhc-des" role="status">' + esc(S.des.t) + ' <button type="button" class="rh1-b pq" data-rhca="desfazerUlt"' + (S.gravando ? ' disabled' : '') + '>Desfazer</button></div>';
+    if (outros) h += '<div class="rh1-dica" style="margin:0 0 10px">' + outros + ' a resolver em outro mês: ' + S.d.pendentes.map(function (p) { return '<button type="button" class="rh1-b pq" data-rhcmes="' + esc(p.mes) + '">' + nomeMes(p.mes) + ' · ' + p.n + '</button>'; }).join(' ') + '</div>';
+    if (!S.d.canhotos) h += S.erro ? '' : '<div class="rh1-vazio">Abrindo ' + nomeMes(S.mes) + '…</div>';
+    else if (!L.length) h += '<div class="rh1-vazio"><b>' + (S.fil === 'enviado' && lista().length && !S.busca && !S.pessoa ? 'Tudo conferido em ' + nomeMes(S.mes) : 'Nada aqui') + '</b>' +
+      (S.busca || S.pessoa ? '<button type="button" class="rh1-b" data-rhca="limpar">Limpar a busca</button>' : S.fil !== 'todos' && lista().length ? '<button type="button" class="rh1-b" data-rhcf="todos">Ver todos do mês</button>' : 'Os canhotos chegam da Minha área, pelo celular.') + '</div>';
+    else h += '<table class="rh1-tab">' + (estreito.matches ? '' : '<thead><tr><th data-cfx-skip>Foto</th><th>Pessoa</th><th>Compra</th><th>O que foi</th><th>OS</th><th class="rhc-n">Valor</th><th>Situação</th></tr></thead>') + '<tbody>' + L.map(linha).join('') + '</tbody></table>';
+    var C = B.filter(function (c) { return c.foto; }), P = B.length - C.length;
+    if (S.d.canhotos && B.length) h += '<div class="rh1-tot">' + nomeMes(S.mes) + ': ' + C.length + (C.length === 1 ? ' canhoto' : ' canhotos') + ' · <b>' + esc(brl(C.reduce(function (a, c) { return a + Math.round(Number(c.valor) * 100); }, 0) / 100)) + '</b>' + (P ? ' · ' + P + (P === 1 ? ' pedido sem canhoto' : ' pedidos sem canhoto') : '') + '</div>';
+    M.innerHTML = h;
+    if (foco && document.getElementById(foco)) { var n = document.getElementById(foco); n.focus({ preventScroll: true }); try { if (pos != null) n.setSelectionRange(pos, pos); } catch (e) {} }
+    olho.disconnect(); Array.prototype.forEach.call(M.querySelectorAll('[data-rhcimg]'), function (im) { if (im.classList.contains('rhc-mini')) olho.observe(im); else porFoto(im); });
+    RH.pintou();
+  }
+
+  // ── decidir e pedir ──
+  function trocar(c) { if (S.d && S.d.canhotos) S.d.canhotos = S.d.canhotos.map(function (x) { return x.id === c.id ? Object.assign({}, x, c) : x; }); }
+  async function decidir(c, acao, motivo) {
+    if (!c || S.gravando) return;
+    var L = vista().filter(function (x) { return x.estado === 'enviado'; }), i = L.map(function (x) { return x.id; }).indexOf(c.id), prox = L[i + 1] || L[i - 1];
+    S.gravando = true; S.errA = ''; pintar();
+    try {
+      var r = await RH.rpc('rh_canhoto_decidir', { id: c.id, versao: c.versao, acao: acao, motivo: motivo || '' }, true);
+      S.gravando = false; S.dev = null; trocar(r.canhoto);
+      if (acao === 'conferir' || acao === 'devolver') { S.des = { c: Object.assign({}, c, r.canhoto), t: (acao === 'conferir' ? 'Conferido: ' : 'Devolvido: ') + c.pessoa + ' · ' + brl(c.valor) + '.' }; S.aberta = S.fil === 'enviado' && prox ? prox.id : ''; }
+      else { S.des = null; if (acao === 'cancelar_pedido') { S.aberta = ''; S.d.canhotos = S.d.canhotos.filter(function (x) { return x.id !== c.id; }); aviso('Pedido encerrado.', 'success'); } }
+      pintar(); carregar();
+    } catch (e) { S.gravando = false; S.errA = e.message; if (S.aberta !== c.id) aviso(e.message, 'error'); pintar(); if (e.rh !== 'rede' && e.rh !== 'login') { S.dev = null; carregar(); } }
+  }
+  async function pedir() {
+    var P = S.ped; if (!P || S.gravando) return;
+    P.erro = !P.id_usuario ? 'Escolha a pessoa.' : !(P.valor > 0) ? 'Digite o valor.' : !P.data || P.data > hoje() ? 'Confira o dia da compra.' : '';
+    if (P.erro) { pintar(); return; }
+    S.gravando = true; pintar();
+    try {
+      await RH.rpc('rh_canhoto_pedir', { uid: P.uid, id_usuario: P.id_usuario, valor: P.valor.toFixed(2), data: P.data, loja: T(P.loja) }, true);
+      S.gravando = false; S.ped = null; S.fil = 'pedido'; aviso('Pedido enviado para o celular da pessoa.', 'success'); pintar(); carregar(P.data.slice(0, 7));
+    } catch (e) { S.gravando = false; P.erro = e.message; pintar(); }
+  }
+  function ampliar(c) {
+    foto(c.foto).then(function (u) {
+      var d = document.createElement('dialog'); d.className = 'rhc-ver'; d.setAttribute('aria-label', 'Foto do canhoto'); d.innerHTML = '<img alt="Foto do canhoto">'; d.firstChild.src = u;
+      d.addEventListener('click', function () { d.close(); }); d.addEventListener('close', function () { d.remove(); }); document.body.appendChild(d); d.showModal();
+    }, function () { pintar(); });
+  }
+  function mexido() { return !!((S.ped && (S.ped.id_usuario || S.ped.valor || T(S.ped.loja))) || (S.dev != null && T(S.dev))); }
+  function abrir(id) {
+    if (S.gravando) return;
+    if (S.dev != null && T(S.dev)) { aviso('Devolva ou cancele antes de abrir outro.', 'error'); return; }
+    S.aberta = S.aberta === id ? '' : id; S.dev = null; S.errA = ''; pintar();
+  }
+  M.addEventListener('click', function (ev) {
+    if (RH.atual() !== 'canhotos') return;
+    var b = ev.target.closest('button'), c = achar(S.aberta), a = b && b.getAttribute('data-rhca');
+    if (!b) { var l = ev.target.closest('tr[data-rhc]'); if (l) abrir(l.getAttribute('data-rhc')); return; }
+    if (b.hasAttribute('data-rhcf')) { if (S.dev != null && T(S.dev)) { aviso('Devolva ou cancele antes de trocar a lista.', 'error'); return; } S.fil = b.getAttribute('data-rhcf'); S.aberta = ''; S.dev = null; S.errA = ''; pintar(); }
+    else if (b.hasAttribute('data-rhcmes')) mudarMes(b.getAttribute('data-rhcmes'));
+    else if (b.hasAttribute('data-rhcm')) { S.dev = b.getAttribute('data-rhcm'); pintar(); }
+    else if (a === 'reler') { S.erro = ''; pintar(); carregar(); }
+    else if (a === 'limpar') { S.busca = ''; S.pessoa = ''; pintar(); }
+    else if (a === 'abreped') { if (!S.ped) S.ped = { uid: novoUid(), id_usuario: S.pessoa && (S.d.pessoas || []).some(function (p) { return p.id === S.pessoa; }) ? S.pessoa : '', valor: 0, data: hoje(), loja: '', erro: '' }; pintar(); document.getElementById('rhcP').focus(); }
+    else if (a === 'naoped') { S.ped = null; pintar(); }
+    else if (a === 'pedir') pedir();
+    else if (a === 'desfazerUlt') { if (S.des) decidir(achar(S.des.c.id) || S.des.c, 'desfazer'); }
+    else if (!c) return;
+    else if (a === 'ampliar') ampliar(c);
+    else if (a === 'abredev') { S.dev = ''; S.errA = ''; pintar(); document.getElementById('rhcMot').focus(); }
+    else if (a === 'naodev') { S.dev = null; S.errA = ''; pintar(); }
+    else if (a === 'devolver') { if (T(S.dev).length < 5) { S.errA = 'Escreva o motivo: a pessoa precisa saber o que refazer.'; pintar(); return; } decidir(c, 'devolver', T(S.dev)); }
+    else if (a) decidir(c, a);
+  });
+  function mudarMes(m) { if (mexido() || S.gravando) { aviso('Termine ou cancele antes de trocar de mês.', 'error'); pintar(); return; } S.des = null; carregar(m); pintar(); }
+  function digitou(ev) {
+    if (RH.atual() !== 'canhotos') return; var i = ev.target, P = S.ped;
+    if (P && P.erro && /^rhc[PVDL]$/.test(i.id)) { P.erro = ''; var er = M.querySelector('#rhcPed .rh1-erro'); if (er) er.remove(); }
+    if (i.id === 'rhcMes') { if (ev.type === 'change') mudarMes(i.value); }
+    else if (i.id === 'rhcPes') { if (ev.type === 'change') { S.pessoa = i.value; pintar(); } }
+    else if (i.id === 'rhcBus') { if (ev.type === 'input') { S.busca = i.value; pintar(); } }
+    else if (i.id === 'rhcMot') S.dev = i.value;
+    else if (P && i.id === 'rhcP') P.id_usuario = i.value;
+    else if (P && i.id === 'rhcD') P.data = i.value;
+    else if (P && i.id === 'rhcL') P.loja = i.value;
+    else if (P && i.id === 'rhcV' && ev.type === 'input') { P.valor = so(i.value); i.value = P.valor ? brl(P.valor) : ''; }
+  }
+  M.addEventListener('input', digitou); M.addEventListener('change', digitou);
+  M.addEventListener('keydown', function (ev) {
+    if (RH.atual() !== 'canhotos') return; var i = ev.target;
+    if (ev.key === 'Enter' && i.id === 'rhcMot') { ev.preventDefault(); var b = M.querySelector('[data-rhca="devolver"]'); if (b) b.click(); }
+    else if (ev.key === 'Escape' && S.dev != null) { S.dev = null; S.errA = ''; pintar(); }
+    else if (ev.key === 'Enter' && i.matches && i.matches('tr[data-rhc]')) abrir(i.getAttribute('data-rhc'));
+  });
+  RH.secao({ k: 'canhotos', rot: 'Canhotos', ordem: 50, pintar: function () { if (!mexido()) { S.ped = null; S.dev = null; S.errA = ''; S.des = null; } pintar(); }, mostrar: function () { carregar(); }, mexeu: mexido });
+})();
+</script>
+<!-- ████ FIM RH CANHOTOS ████ -->
 
 <script>RH.ligar();</script>
 
