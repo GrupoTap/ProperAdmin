@@ -6420,6 +6420,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   no Quadro da Oficina e nos cartoes da oficina da Caixa de entrada; o aviso abre ali as maquinas do cliente e o Cadastrar maquina
   aqui, e grava pelo saveOS de sempre. O menu ⋯ da OS entra no cartao do Quadro (com Registrar a saida nas colunas de saida), em
   Por tecnico e em Servicos externos. Chave de volta: localStorage pcm_v496 = off.
+  PCM VNOVO824 — 23/12/2026 — AGENDA "POR SERVICO": A SEMANA E O MES COMO A FOLHA, COM "A MARCAR", FEITO/NAO FEITO E IMPRIMIR
+  (ProperCare-backlog#824, parte 2 do foco 8 da #632). SQL AGENDA_POR_SERVICO (so leitura: pc_agenda_servicos) roda ANTES; sem GAS.
+  Semana e Mes ganham "Por pessoa | Por servico": cada linha e a OS ou a demanda (Cliente, Servico, Quem, Turno, Observacoes,
+  situacao); oficina so com "Mostrar oficina"; bloco "A marcar" sem contador; dias passados com feito/nao feito; folha A4.
+  Chave de volta: localStorage pcm_vNOVO824 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V496)</title>
 <meta name="app-build" content="PCM_V496" data-date="2026-12-22">
@@ -68134,6 +68139,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
     else {
       h += barraPeriodo();
       var corpo = st.vista === 'semana' ? htmlSemana() : (st.vista === 'dia' ? htmlDia() : htmlMes());
+      try { if (window.VNOVO824 && VNOVO824.ativo(st.vista)) corpo = VNOVO824.corpo(); } catch (e824) { console.warn('[VNOVO824] por serviço:', e824); }   // PCM VNOVO824 (#824)
       var comPainel = !!st.painel;
       h += '<div class="r3a-grade' + (comPainel ? ' r3a-com-painel' : '') + '" id="r3aGrade">' + corpo + htmlPainel() + '</div>';
     }
@@ -68157,7 +68163,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
   function barraPeriodo() {
     var st = R3A.st, f = st.f, M = modelo(), p = periodo();
     var pessoas = M.pessoas.filter(function (x) { return x.k !== '#SEM'; });
-    return '<div class="r3a-barra">' +
+    return '<div class="r3a-barra' + ((window.VNOVO824 && VNOVO824.ativo(st.vista)) ? ' v824-on' : '') + '">' +   // PCM VNOVO824 (#824)
       '<button type="button" class="r3a-btn" data-r3a="nav" data-k="-1" aria-label="Período anterior">‹</button>' +
       '<button type="button" class="r3a-btn" data-r3a="nav" data-k="0">Hoje</button>' +
       '<button type="button" class="r3a-btn" data-r3a="nav" data-k="1" aria-label="Próximo período">›</button>' +
@@ -68167,6 +68173,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
         pessoas.map(function (x) { return '<option value="' + E(x.k) + '"' + (f.pessoa === x.k ? ' selected' : '') + '>' + E(x.nome) + '</option>'; }).join('') + '</select></label>' +
       '<label>Setor <select data-r3a="setor" id="r3aSetor"><option value="">Todos</option>' +
         [['campo', 'Campo'], ['oficina', 'Oficina'], ['adm', 'Adm']].map(function (s) { return '<option value="' + s[0] + '"' + (f.setor === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></label>' +
+      (window.VNOVO824 ? VNOVO824.botoes(st.vista) : '') +   // PCM VNOVO824 (#824): Por pessoa | Por serviço
       '<button type="button" class="r3a-btn" data-r3a="atualizar" title="Ler a agenda de novo">↻</button>' +
       '</div>';
   }
@@ -146044,6 +146051,308 @@ body.mob-on button.p711-sem { padding: 10px 12px; }
 })();
 </script>
 <!-- ████ FIM PCM V496 ████ -->
+<!-- ████ INICIO PCM VNOVO824 · 🗂 AGENDA "POR SERVIÇO": A SEMANA E O MÊS COMO A FOLHA, COM "A MARCAR", FEITO/NÃO FEITO E 🖨 IMPRIMIR (ProperCare-backlog#824) ████ -->
+<style id="v824Css">
+.v824-lista{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.v824-lista th{position:sticky;top:0;z-index:2;background:var(--surface,#fff);text-align:left;font-size:12px;font-weight:600;color:var(--text-muted,#6B6B6B);padding:8px 10px;border-bottom:1px solid var(--border,#E6E6E6)}
+.v824-lista td{padding:8px 10px;border-bottom:1px solid #F1F1F1;vertical-align:top;line-height:1.35}
+.v824-lista tr.v824-dia td{background:#F7F7F7;font-weight:700;font-size:12.5px;color:var(--text,#262626);padding:6px 10px}
+.v824-lista tr.v824-dia.hoje td{background:#EEF4FF}
+.v824-lista tr.v824-dia td span{font-weight:500;color:var(--text-muted,#6B6B6B)}
+.v824-lista tr.v824-marcar td{background:#FFF8E6;font-weight:700;font-size:12.5px;color:#6B4700;padding:6px 10px}
+.v824-lista tr.v824-of td{color:var(--text-muted,#6B6B6B)}
+.v824-lista td.v824-cli{font-weight:600;max-width:200px}
+.v824-lista td.v824-obs{color:var(--text2,#4F4F4F);max-width:260px;overflow-wrap:anywhere}
+.v824-lista td.v824-tur{white-space:nowrap}
+.v824-lista td.v824-sit{white-space:nowrap;text-align:right}
+.v824-org{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--border-strong,#DADADA);display:inline-flex;align-items:center;min-height:28px}
+.v824-org:hover{background:#F4F4F4}
+.v824-org.d{color:#6B4700;border-color:#F4C46A}
+span.v824-org{cursor:default}
+span.v824-org:hover{background:none}
+.v824-sit-ok{color:#027A48;font-weight:600;margin-left:6px}
+.v824-sit-no{color:#B42318;font-weight:600;margin-left:6px}
+.v824-of-tag{font-size:11px;color:var(--text-muted,#6B6B6B);border:1px solid #E6E6E6;border-radius:6px;padding:0 5px;margin-left:4px}
+.r3a-barra.v824-on label:has(#r3aSetor){display:none}
+#v824Folha{display:none}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  html.v824-imp body>*:not(#v824Folha){display:none!important}
+  html.v824-imp #v824Folha{display:block!important;font:10.5pt/1.3 Arial,Helvetica,sans-serif;color:#000}
+  #v824Folha h1{font-size:14pt;margin:0 0 2mm}
+  #v824Folha .sub{font-size:9pt;color:#444;margin:0 0 4mm}
+  #v824Folha table{width:100%;border-collapse:collapse}
+  #v824Folha th{text-align:left;font-size:9pt;border-bottom:1.5pt solid #000;padding:1.5mm 2mm}
+  #v824Folha td{border-bottom:.5pt solid #999;padding:1.5mm 2mm;vertical-align:top}
+  #v824Folha tr.dia td{font-weight:700;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact;border-bottom:.5pt solid #000}
+  #v824Folha tr{break-inside:avoid}
+}
+</style>
+<script>
+/* PCM VNOVO824 (ProperCare-backlog#824, parte 2 do foco 8 da #632; decisões D1, D3, D4 e D7 de 22/12/2026).
+   A Agenda ganha, na Semana e no Mês, o botão "Por pessoa | Por serviço". Por serviço, cada linha é um serviço, como a folha:
+   Cliente · Serviço · Quem · Turno · Observações · e a situação (OS ou demanda; nos dias que passaram, ✓ feito ou não feito).
+   A linha é a OS, quando ela existe, ou a demanda (nada de cadastro novo). Oficina fica fora; "Mostrar oficina" a traz só para
+   consulta. No fim, o bloco "A marcar": OS de campo e demandas sem dia, sem contador nem aviso. 🖨 Imprimir dá a folha A4.
+   Leitura: rpc pc_agenda_servicos (SQL AGENDA_POR_SERVICO), uma ida por período. Sem o SQL ou com o espelho que não serve, a lista
+   sai do que a Agenda já leu (só o que está aberto) e uma faixa diz o que falta. Chave de volta: localStorage pcm_vNOVO824 = off. */
+(function () {
+  'use strict';
+  if (window.VNOVO824) return;
+  var CHAVE = 'pcm_vNOVO824';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, String(v)); } catch (e) {} return null; }
+  function T(v) { return String(v === null || v === undefined ? '' : v); }
+  function S(v) { return T(v).trim(); }
+  function E(v) { return T(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nk(v) { return S(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toUpperCase(); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function keyDe(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dataDe(k) { var p = S(k).split('-'); return new Date(+p[0], (+p[1]) - 1, +p[2]); }
+  function somaDias(k, n) { var d = dataDe(k); d.setDate(d.getDate() + n); return keyDe(d); }
+  function segundaDe(k) { var d = dataDe(k), w = d.getDay(); d.setDate(d.getDate() + (w === 0 ? -6 : 1 - w)); return keyDe(d); }
+  function diaBR(k) { var p = S(k).split('-'); return p.length < 3 ? S(k) : p[2] + '/' + p[1]; }
+  var DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function diaLongo(k) { var d = dataDe(k); return DS[d.getDay()] + ' ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1); }
+  function ehKey(k) { return /^\d{4}-\d{2}-\d{2}$/.test(S(k)); }
+
+  var V = window.VNOVO824 = { off: off };
+  var st = V.st = { modo: ls('pcm_r3a_modo') === 'servico' ? 'servico' : 'pessoa', oficina: false, cache: {}, lendo: {} };
+
+  function R() { return window.R3A || null; }
+  function hoje() {
+    try { var d = R() && R().dados; if (d && d.fonte === 'postgres' && ehKey(d.hoje)) return d.hoje; } catch (e) {}
+    try { var x = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); if (ehKey(x)) return x; } catch (e) {}
+    return keyDe(new Date());
+  }
+  // o período da vista: a semana inteira (seg a dom) ou o mês inteiro (dia 1 ao último)
+  function periodo(vista) {
+    var base = S(R() && R().st && R().st.data) || hoje();
+    if (vista === 'mes') {
+      var d = dataDe(base), ini = keyDe(new Date(d.getFullYear(), d.getMonth(), 1)), fim = keyDe(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+      return { de: ini, ate: fim, rot: MESES[d.getMonth()] + ' ' + d.getFullYear(), k: ini + '|' + fim };
+    }
+    var seg = segundaDe(base), dom = somaDias(seg, 6);
+    return { de: seg, ate: dom, rot: 'semana de ' + diaBR(seg) + ' a ' + diaBR(dom), k: seg + '|' + dom };
+  }
+  V.ativo = function (vista) { return !off() && st.modo === 'servico' && (vista === 'semana' || vista === 'mes'); };
+
+  // ── a barra: Por pessoa | Por serviço (só Semana e Mês) + Mostrar oficina + 🖨 Imprimir ──
+  V.botoes = function (vista) {
+    if (off() || (vista !== 'semana' && vista !== 'mes')) return '';
+    var srv = st.modo === 'servico';
+    var h = '<div class="r3a-seg" role="group" aria-label="Formato" id="v824Modo">' +
+      '<button type="button" data-v824="modo" data-k="pessoa" aria-pressed="' + !srv + '">Por pessoa</button>' +
+      '<button type="button" data-v824="modo" data-k="servico" aria-pressed="' + srv + '">Por serviço</button></div>';
+    if (srv) {
+      h += '<label title="A oficina fica fora do plano; marque só para consultar"><input type="checkbox" class="r3a-chk-i" data-v824="oficina" id="v824Oficina"' + (st.oficina ? ' checked' : '') + '> Mostrar oficina</label>' +
+        '<button type="button" class="r3a-btn" data-v824="imprimir" id="v824Imprimir" title="Folha A4 com a lista desta tela">🖨 Imprimir</button>';
+    }
+    return h;
+  };
+
+  // ── a leitura: uma ida por período; sem o SQL, o que a Agenda já tem ──
+  function ler(p) {
+    if (st.lendo[p.k]) return st.lendo[p.k];
+    var r = R();
+    var pr = (async function () {
+      var c;
+      try {
+        if (!r || typeof r._rpc !== 'function') throw new Error('a Agenda não está pronta');
+        var j = await r._rpc('pc_agenda_servicos', { p_de: p.de, p_ate: p.ate });
+        if (j && j.ok === true && Array.isArray(j.os) && Array.isArray(j.demandas)) c = { os: j.os, demandas: j.demandas, hoje: S(j.hoje), quando: Date.now() };
+        else c = { reserva: true, motivo: 'o banco não serviu a leitura (' + S(j && j.motivo || 'sem ok') + ')', quando: Date.now() };
+      } catch (e) {
+        c = { reserva: true, motivo: S(e && (e.message || e)) || 'erro', quando: Date.now() };
+        console.warn('[VNOVO824] pc_agenda_servicos:', e);
+      }
+      st.cache[p.k] = c;
+      return c;
+    })();
+    st.lendo[p.k] = pr;
+    pr.then(function () { delete st.lendo[p.k]; try { var x = R(); if (x && x.st && V.ativo(x.st.vista) && periodo(x.st.vista).k === p.k && typeof x.pintar === 'function') x.pintar(); } catch (e) {} });
+    return pr;
+  }
+  V.ler = ler;
+  V.esquecer = function () { st.cache = {}; };
+
+  // ── o modelo: linhas de serviço (OS ou demanda) ──
+  function equipe() { try { return (R().dados.env.equipe || []).filter(function (e) { return e && S(e.nome); }); } catch (e) { return []; } }
+  function nome(v) {
+    var a = S(v); if (!a) return '';
+    var eq = equipe();
+    for (var i = 0; i < eq.length; i++) if (S(eq[i].id) === a) return S(eq[i].nome);
+    for (var k = 0; k < eq.length; k++) if (nk(eq[k].nome) === nk(a)) return S(eq[k].nome);
+    try { if (typeof _v151NomeDoResponsavel === 'function') { var n = S(_v151NomeDoResponsavel(a)); if (n) return n; } } catch (e) {}
+    return '';
+  }
+  function lista(v) {
+    if (Array.isArray(v)) return v.map(S).filter(Boolean);
+    var s = S(v); if (!s) return [];
+    if (s.charAt(0) === '[') { try { var a = JSON.parse(s); if (Array.isArray(a)) return a.map(function (x) { return S(x && typeof x === 'object' ? (x.id || x.nome) : x); }).filter(Boolean); } catch (e) {} }
+    return s.split(/[;,]/).map(S).filter(Boolean);
+  }
+  function semRepetir(arr) { var v = {}, out = []; arr.forEach(function (n) { var k = nk(n); if (k && !v[k]) { v[k] = 1; out.push(n); } }); return out; }
+  function setorDeLocal(v) { var s = S(v).toLowerCase(); return (s === 'interno' || s === 'interna' || s === 'oficina') ? 'oficina' : 'campo'; }
+  function tipoNome(o) { try { if (typeof _gosTipoNome === 'function') { var t = S(_gosTipoNome(o)); return t === '—' ? '' : t; } } catch (e) {} return S(o && o.tipo_os); }
+  function maq(o) { try { var r = R(); if (r && typeof r._maqDaOS === 'function') { var m = r._maqDaOS(o.id_os); if (m && m.txt && m.txt.charAt(0) !== '—') return S(m.txt); } } catch (e) {} return ''; }
+  function minDe(hm) { var m = /^(\d{1,2}):(\d{2})/.exec(S(hm)); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function turno(ini, dur) {
+    var a = minDe(ini); if (a === null) return { rot: 'Dia todo', hora: '', ord: 0 };
+    var b = a + (Number(dur) || 60), hm = pad(Math.floor(a / 60)) + ':' + pad(a % 60);
+    return { rot: (a < 720 && b > 840) ? 'Dia todo' : (a < 720 ? 'Manhã' : 'Tarde'), hora: hm, ord: 1 + a };
+  }
+  function abertasDaAgenda() {
+    var d = (R() && R().dados) || {}, env = d.env || {}, os = {}, dm = {};
+    (d.os || []).forEach(function (o) { os[S(o.id_os)] = o; });
+    try { if (typeof _osList !== 'undefined' && Array.isArray(_osList)) _osList.forEach(function (o) { if (o && !os[S(o.id_os)]) os[S(o.id_os)] = o; }); } catch (e) {}
+    (env.demandas || []).forEach(function (x) { dm[S(x.demanda_id)] = x; });
+    return { os: os, dm: dm };
+  }
+  function linhaOS(o, ab) {
+    var dia = ''; try { dia = typeof _v151DataISO === 'function' ? S(_v151DataISO(o.data_prevista)) : ''; } catch (e) { dia = ''; }
+    if (!dia && ehKey(o.dia)) dia = S(o.dia);
+    var j = null; try { j = typeof _v151JanelaOS === 'function' ? _v151JanelaOS(o) : null; } catch (e) { j = null; }
+    var tu = j ? turno(j.ini, j.dur) : turno('', 0);
+    var quem = semRepetir([nome(o.usuario_atual) || S(o.usuario_atual)].concat(lista(o.ajudantes).map(function (id) { return nome(id) || id; })).filter(Boolean));
+    var tp = tipoNome(o), mq = maq(o);
+    return { k: 'o', id: S(o.id_os), num: S(o.numero_os) || S(o.id_os), cliente: S(o.cliente), servico: tp + (mq ? (tp ? ' · ' : '') + mq : ''),
+      quem: quem, dia: dia, tu: tu, obs: S(o.descricao), feito: o.feito === true, oficina: setorDeLocal(o.local_atendimento) === 'oficina',
+      aberta: !!ab.os[S(o.id_os)] };
+  }
+  function linhaDem(x, ab) {
+    var rs = (Array.isArray(x.responsaveis) && x.responsaveis.length) ? x.responsaveis : (typeof window.PROPER_DEM_RESPS === 'function' ? window.PROPER_DEM_RESPS(S(x.responsavel)) : lista(x.responsavel));
+    var ini = S(x.inicio_previsto), hm = (!x.sem_hora && ini.length >= 16) ? ini.slice(11, 16) : '';
+    return { k: 'd', id: S(x.demanda_id), cliente: S(x.cliente), servico: S(x.titulo) + (S(x.maquina_rotulo) ? ' · ' + S(x.maquina_rotulo) : ''),
+      quem: semRepetir((rs || []).map(function (n) { return S(n && typeof n === 'object' ? n.nome : n); }).filter(Boolean)), dia: S(x.dia), tu: turno(hm, x.tempo_estimado_min),
+      obs: S(x.descricao), feito: x.feito === true || S(x.status).toLowerCase() === 'concluida', oficina: false, aberta: !!ab.dm[S(x.demanda_id)] };
+  }
+  function up(v) { return S(v).toUpperCase(); }   // a comparação de pessoa da Agenda (nk do R3A)
+  function filtroPessoa(l) {
+    var f = (R() && R().st && R().st.f) || {}, alvo = '';
+    if (f.minhas) {
+      try { alvo = up(typeof _v156MeuNome === 'function' ? _v156MeuNome() : ''); } catch (e) { alvo = ''; }
+      if (!alvo) { var s = window.PROPER_SESSION || {}; alvo = up((s.tecnico && s.tecnico.nome) || s.nome_tecnico || s.nome || ''); }
+      if (!alvo) return true;
+    } else if (f.pessoa) alvo = S(f.pessoa);
+    if (!alvo) return true;
+    return l.quem.some(function (n) { return up(n) === alvo; });
+  }
+  // as linhas do período, na ordem: dia, turno, cliente; e o "A marcar" (sem dia) por cliente
+  V.linhas = function (vista) {
+    var p = periodo(vista), c = st.cache[p.k], ab = abertasDaAgenda(), out = [];
+    if (!c) return null;
+    if (c.reserva) {
+      var d = (R() && R().dados) || {};
+      Object.keys(ab.os).forEach(function (k) { var o = ab.os[k], s = S(o.status).toLowerCase(); if (s !== 'concluida' && s !== 'cancelada' && S(o.data_prevista)) out.push(linhaOS(o, ab)); });
+      ((d.env && d.env.demandas) || []).forEach(function (x) { out.push(linhaDem(x, ab)); });
+    } else {
+      c.os.forEach(function (o) { out.push(linhaOS(o, ab)); });
+      c.demandas.forEach(function (x) { out.push(linhaDem(x, ab)); });
+    }
+    var dias = [], marcar = [];
+    out.forEach(function (l) {
+      if (l.oficina && !st.oficina) return;
+      if (!filtroPessoa(l)) return;
+      if (!l.dia) { if (!c.reserva && !l.oficina) marcar.push(l); return; }
+      if (l.dia < p.de || l.dia > p.ate) return;
+      dias.push(l);
+    });
+    var cmp = function (a, b) { return a.cliente.localeCompare(b.cliente, 'pt-BR') || a.servico.localeCompare(b.servico, 'pt-BR'); };
+    dias.sort(function (a, b) { return a.dia < b.dia ? -1 : (a.dia > b.dia ? 1 : (a.tu.ord - b.tu.ord) || cmp(a, b)); });
+    marcar.sort(cmp);
+    return { p: p, dias: dias, marcar: marcar, reserva: !!c.reserva, motivo: c.motivo || '', hoje: c.hoje || hoje() };
+  };
+
+  // ── a pintura (dentro da grade da Agenda: o painel ao lado continua funcionando) ──
+  function situacao(l, hj) {
+    var org = l.k === 'o'
+      ? '<button type="button" class="v824-org" data-r3a="' + (l.aberta ? 'item' : 'abriros') + '" data-tp="o" data-id="' + E(l.id) + '" title="' + (l.aberta ? 'Ver a OS ao lado' : 'Abrir a OS (sai da agenda)') + '">OS ' + E(l.num) + '</button>'
+      : (l.aberta ? '<button type="button" class="v824-org d" data-r3a="item" data-tp="d" data-id="' + E(l.id) + '" title="Ver a demanda ao lado">demanda</button>' : '<span class="v824-org d">demanda</span>');
+    var s = '';
+    if (l.dia && l.dia < hj) s = l.feito ? '<span class="v824-sit-ok">✓ feito</span>' : '<span class="v824-sit-no">não feito</span>';
+    else if (l.feito) s = '<span class="v824-sit-ok">✓ feito</span>';
+    return org + s;
+  }
+  function linhaHtml(l, hj) {
+    return '<tr class="v824-l' + (l.oficina ? ' v824-of' : '') + '" data-k="' + l.k + '" data-id="' + E(l.id) + '"><td class="v824-cli">' + E(l.cliente || '—') + '</td>' +
+      '<td>' + E(l.servico || '—') + (l.oficina ? '<span class="v824-of-tag">oficina</span>' : '') + '</td>' +
+      '<td>' + E(l.quem.join(', ') || '—') + '</td>' +
+      '<td class="v824-tur">' + (l.dia ? E(l.tu.rot) + (l.tu.hora ? ' <small>' + E(l.tu.hora) + '</small>' : '') : '—') + '</td>' +
+      '<td class="v824-obs" title="' + E(l.obs) + '">' + E(l.obs.length > 120 ? l.obs.slice(0, 117) + '…' : l.obs) + '</td>' +
+      '<td class="v824-sit">' + situacao(l, hj) + '</td></tr>';
+  }
+  V.corpo = function () {
+    var r = R(), vista = r.st.vista, p = periodo(vista);
+    if (!st.cache[p.k]) { ler(p); return '<div class="r3a-rolo" id="r3aRolo"><div class="r3a-vazio" id="v824Lendo">Lendo os serviços do período…</div></div>'; }
+    var M = V.linhas(vista), hj = M.hoje;
+    var h = '<div class="r3a-rolo" id="r3aRolo">';
+    if (M.reserva) h += '<div class="r3a-aviso amar" id="v824Reserva">Mostrando só o que está aberto: feito/não feito e "A marcar" não carregaram. <button type="button" class="r3a-btn sm" data-v824="reler">Tentar de novo</button></div>';
+    h += '<table class="v824-lista" id="v824Lista" data-cfx-off="lista por serviço (o filtro desta tela é Pessoa)"><thead><tr><th>Cliente</th><th>Serviço</th><th>Quem</th><th>Turno</th><th>Observações</th><th></th></tr></thead><tbody>';
+    if (!M.dias.length && !M.marcar.length) {
+      h += '<tr><td colspan="6"><div class="r3a-vazio" id="v824Vazio"><b>Nada marcado ' + (vista === 'mes' ? 'neste mês' : 'nesta semana') + '</b><br>Use ＋ Nova demanda para pôr um serviço no plano.</div></td></tr>';
+    }
+    var ult = '';
+    M.dias.forEach(function (l) {
+      if (l.dia !== ult) { ult = l.dia; h += '<tr class="v824-dia' + (l.dia === hj ? ' hoje' : '') + '" data-dia="' + l.dia + '"><td colspan="6">' + E(diaLongo(l.dia)) + (l.dia === hj ? ' <span>· hoje</span>' : '') + '</td></tr>'; }
+      h += linhaHtml(l, hj);
+    });
+    if (M.marcar.length) {
+      h += '<tr class="v824-marcar" id="v824Marcar"><td colspan="6">A marcar <span>(serviço de campo sem dia)</span></td></tr>';
+      M.marcar.forEach(function (l) { h += linhaHtml(l, hj); });
+    }
+    return h + '</tbody></table></div>';
+  };
+
+  // ── 🖨 a folha A4: a mesma lista, sem botões nem cor de tela ──
+  function folhaHtml(M) {
+    var hj = M.hoje, sit = function (l) { return l.k === 'o' ? 'OS ' + E(l.num) + (l.dia && l.dia < hj ? (l.feito ? ' · feito' : ' · não feito') : '') : 'demanda' + (l.dia && l.dia < hj ? (l.feito ? ' · feito' : ' · não feito') : ''); };
+    var lin = function (l) { return '<tr><td>' + E(l.cliente || '—') + '</td><td>' + E(l.servico || '—') + (l.oficina ? ' (oficina)' : '') + '</td><td>' + E(l.quem.join(', ') || '—') + '</td><td>' + (l.dia ? E(l.tu.rot) + (l.tu.hora ? ' ' + E(l.tu.hora) : '') : '') + '</td><td>' + E(l.obs) + '</td><td>' + sit(l) + '</td></tr>'; };
+    var h = '<h1>Agenda por serviço — ' + E(M.p.rot) + '</h1><p class="sub">Impresso em ' + E(new Date().toLocaleString('pt-BR')) + (st.oficina ? ' · com a oficina' : '') + '</p>' +
+      '<table><thead><tr><th style="width:16%">Cliente</th><th style="width:22%">Serviço</th><th style="width:18%">Quem</th><th style="width:10%">Turno</th><th>Observações</th><th style="width:12%"></th></tr></thead><tbody>';
+    var ult = '';
+    M.dias.forEach(function (l) { if (l.dia !== ult) { ult = l.dia; h += '<tr class="dia"><td colspan="6">' + E(diaLongo(l.dia)) + '</td></tr>'; } h += lin(l); });
+    if (M.marcar.length) { h += '<tr class="dia"><td colspan="6">A marcar</td></tr>'; M.marcar.forEach(function (l) { h += lin(l); }); }
+    return h + '</tbody></table>';
+  }
+  V.folha = function () { var r = R(); var M = r && V.linhas(r.st.vista); return M ? folhaHtml(M) : ''; };
+  function imprimir() {
+    var html = V.folha(); if (!html) return;
+    var f = document.getElementById('v824Folha');
+    if (!f) { f = document.createElement('div'); f.id = 'v824Folha'; document.body.appendChild(f); }
+    f.innerHTML = html;
+    document.documentElement.classList.add('v824-imp');
+    var fim = function () { document.documentElement.classList.remove('v824-imp'); window.removeEventListener('afterprint', fim); };
+    window.addEventListener('afterprint', fim);
+    try { window.print(); } finally { setTimeout(fim, 1500); }
+  }
+  V.imprimir = imprimir;
+
+  // ── os cliques e o "↻": delegação no documento (a tela repinta sem perder o ouvido) ──
+  document.addEventListener('click', function (ev) {
+    if (off()) return;
+    var t = ev.target;
+    if (t.closest && t.closest('[data-r3a="atualizar"]')) { V.esquecer(); return; }   // ↻ da Agenda relê também a lista
+    var el = t.closest && t.closest('[data-v824]'); if (!el) return;
+    var a = el.getAttribute('data-v824'), r = R(); if (!r) return;
+    if (a === 'modo') { st.modo = el.getAttribute('data-k') === 'servico' ? 'servico' : 'pessoa'; ls('pcm_r3a_modo', st.modo); r.pintar(true); }
+    else if (a === 'oficina') { st.oficina = !!el.checked; r.pintar(true); }
+    else if (a === 'imprimir') imprimir();
+    else if (a === 'reler') { V.esquecer(); r.pintar(true); }
+  }, true);
+  // depois de gravar, a Agenda relê pela mesma porta: a lista relê junto
+  (function embrulhar(n) {
+    var r = R();
+    if (!r || typeof r.recarregar !== 'function') { if (n < 40) setTimeout(function () { embrulhar(n + 1); }, 250); return; }
+    if (r.recarregar.v824) return;
+    var o = r.recarregar;
+    r.recarregar = function () { V.esquecer(); return o.apply(this, arguments); };
+    r.recarregar.v824 = true;
+  })(0);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO824 ████ -->
 
 </body>
 </html>
