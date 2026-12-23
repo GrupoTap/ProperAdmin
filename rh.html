@@ -772,6 +772,299 @@ var RH = (function () {
 </script>
 <!-- ████ FIM RH PONTO ████ -->
 
+<!-- ████ INICIO RH DOCUMENTOS VNOVO821 · o holerite: subir o PDF do contador, conferir, liberar e acompanhar (ProperCare-backlog#821) ████ -->
+<style>
+.rhd-b{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.rhd-m{font-weight:700;font-size:15px;min-width:150px;text-align:center}
+.rhd-c{border:2px solid #EE7625;border-radius:10px;padding:12px 16px;margin:0 0 18px;background:#fff;font-size:13px}
+.rhd-h{font-size:14px;font-weight:700;margin:0 0 8px}.rhd-h small{font-weight:400;color:#475467;font-size:12.5px;margin-left:6px}
+.rhd-a{background:#FFFAEB;border:1px solid #FEDF89;border-radius:8px;padding:8px 12px;margin:0 0 8px;font-size:13px}
+.rhd-a.v{background:#FEF3F2;border-color:#FECDCA;margin-bottom:14px}.rhd-a.v>b{color:#B42318}.rhd-a p{margin:4px 0 0}
+.rhd-l{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:14px;padding:12px 0;border-top:1px solid #F2F4F7;align-items:start}
+.rhd-i{width:96px;min-height:130px;border:1px solid #E4E7EC;border-radius:4px;background:#F9FAFB;display:flex;align-items:center;justify-content:center;font-size:11.5px;color:#667085;text-align:center;overflow:hidden;padding:0;cursor:zoom-in}
+.rhd-i img{width:100%;display:block}.rhd-i.g{width:150px;min-height:200px}
+.rhd-l .c{display:grid;gap:7px}.rhd-l.x .c{border-left:3px solid #F79009;padding-left:10px}.rhd-l .m{color:#B42318}
+.rhd-l select,.rhd-l input{height:32px;border:1px solid #D0D5DD;border-radius:8px;background:#fff;padding:0 8px;font-size:13px;max-width:100%}
+.rhd-v{display:flex;flex-direction:column;gap:6px}
+.rhd-t{border-radius:20px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}.rhd-t.ok{background:#ECFDF3;color:#027A48}.rhd-t.am{background:#FFFAEB;color:#B54708}.rhd-t.ver{background:#FEF3F2;color:#B42318}.rhd-t.ne{background:#F2F4F7;color:#475467}
+.rhd-r{background:#fff;border:1px solid #E4E7EC;border-radius:10px;font-size:13px}.rhd-r>div{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #F2F4F7;flex-wrap:wrap}.rhd-r>div:first-child{border-top:0}
+.rhd-r .t{flex:1 1 300px}.rhd-r small{display:block;color:#475467;margin-top:2px}.rhd-r .r b{text-decoration:line-through;color:#667085}
+.rhd-r .rhd-d{background:#FFFAF5;display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.rhd-d h4{margin:0 0 6px;font-size:13px}.rhd-d p{margin:0 0 5px}
+.rhd-r .rhd-p{background:#F9FAFB;display:block}.rhd-p canvas{display:block;width:100%;max-width:820px;height:auto;margin:10px auto 0;border:1px solid #E4E7EC;background:#fff}
+.rhd-arq{display:inline-block;position:relative;overflow:hidden}.rhd-arq input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:30px}.rhd-arq:focus-within{outline:2px solid #EE7625;outline-offset:2px}
+.rhd-b .pri{background:#1D2939;border-color:#1D2939}
+@media(max-width:700px){.rhd-l{grid-template-columns:72px minmax(0,1fr)}.rhd-i{width:72px;min-height:100px}.rhd-v{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}.rhd-r .rhd-d{grid-template-columns:minmax(0,1fr)}
+  .rhd-l select,.rhd-l input{height:44px;width:100%;font-size:16px;margin:4px 0}.rhd-m{min-width:0;flex:1}}
+</style>
+<script>
+/* RH › Documentos (ProperCare-backlog#821): o PDF do contador com o holerite de todo mundo vira uma página por pessoa, o RH confere e libera, e
+   acompanha quem abriu, baixou e assinou. SQL: RH_DOCUMENTO (rodar ANTES). O PDF é lido e separado aqui no navegador (lib/holerite.js).
+   · De quem é cada página quem decide é o banco (número da folha + nome). Na dúvida ele não escolhe: alguém confirma. Nada sai sem o Liberar.
+   · Abrir ou baixar um holerite liberado passa por rh_doc_abrir: fica registrado, e só então o arquivo vem.
+   Quem vê: o administrador e quem tem o papel RH; o banco decide. */
+(function () {
+  'use strict';
+  var esc = RH.esc, M = document.getElementById('rhMain'), BAL = 'rh-documentos';
+  var S = { d: null, mes: '', erro: '', voo: 0, ocupado: '', log: [], det: null, ver: null, acao: null, sel: {}, mini: {}, bytes: {} };
+  var TIPO = { mensal: 'Mensal', ferias: 'Férias', decimo: '13º Salário', outro: 'Outro' }, MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function nomeMes(m) { return MES[Number(m.slice(5)) - 1] + ' de ' + m.slice(0, 4); }
+  function soMes(m) { return MES[Number(m.slice(5)) - 1]; }
+  function anda(m, n) { return new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)) - 1 + n, 1)).toISOString().slice(0, 7); }
+  function data(iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; }
+  function quando(ts) { try { return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts)).replace(',', ''); } catch (e) { return ''; } }
+  function n1(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
+  function uid(p) { var a = new Uint8Array(12); crypto.getRandomValues(a); return p + Array.from(a).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+  function msg(e) { return String((e && e.message) || 'Não deu certo. Tente de novo.').replace(/^NÃO foi gravada: /, ''); }
+  function H() {
+    if (window.HOLERITE) return Promise.resolve(window.HOLERITE);
+    return S.lib || (S.lib = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'lib/holerite.js'; s.charset = 'utf-8'; s.onload = function () { ok(window.HOLERITE); }; s.onerror = function () { S.lib = null; s.remove(); no(new Error('O leitor de PDF não abriu. Confira a internet e tente de novo.')); }; document.head.appendChild(s); }));
+  }
+  function carregar() {
+    var meu = ++S.voo;
+    return RH.rpc('rh_docs_painel', S.mes ? { mes: S.mes } : {}).then(function (d) { if (meu !== S.voo) return; S.d = d; S.mes = d.mes; S.erro = ''; pintar(); minis(); },
+      function (e) { if (meu !== S.voo) return; S.erro = msg(e); pintar(); });
+  }
+  function achar(u) { return S.d.docs.filter(function (x) { return x.uid === u; })[0]; }
+
+  // ── o arquivo no bucket ──
+  function cab(tipo) { var h = { apikey: RH.cfg.anon, Authorization: 'Bearer ' + (RH.sessao().supa_token || '') }; if (tipo) { h['Content-Type'] = tipo; h['x-upsert'] = 'false'; } return h; }
+  async function guardar(caminho, bytes) {
+    var r, t; try { r = await fetch(RH.cfg.url + '/storage/v1/object/' + BAL + '/' + caminho, { method: 'POST', headers: cab('application/pdf'), body: new Blob([bytes], { type: 'application/pdf' }) }); } catch (e) { throw new Error('Sem conexão: o PDF não subiu.'); }
+    if (r.ok) return; t = await r.text().catch(function () { return ''; });
+    if (r.status === 409 || /duplicate|already exists/i.test(t)) return;
+    throw new Error(r.status === 401 || /jwt|exp"/i.test(t) ? 'O login venceu: entre de novo pelo Hub com o PIN.' : 'O PDF não subiu (' + r.status + ').');
+  }
+  async function trazer(caminho, hash) {
+    var r, L = await H(); try { r = await fetch(RH.cfg.url + '/storage/v1/object/authenticated/' + BAL + '/' + caminho, { headers: cab(), cache: 'no-store' }); } catch (e) { throw new Error('Sem conexão: o PDF não abriu.'); }
+    if (!r.ok) throw new Error('O PDF não abriu (' + r.status + ').');
+    var b = new Uint8Array(await r.arrayBuffer()); if (await L.hash(b) !== hash) throw new Error('O arquivo não confere com o que foi liberado. Não abra: avise o administrador.');
+    return b;
+  }
+  async function pegar(u, acao) {                                                // registra e traz; assinado já vem com o carimbo
+    var L = await H(), j = await RH.rpc('rh_doc_abrir', { uid: u, acao: acao, aparelho: L.aparelho() }), b = await trazer(j.caminho, j.hash);
+    return { j: j, b: j.assinatura ? await L.carimbar(b, j.assinatura) : b };
+  }
+  function url(c) { return new Promise(function (ok) { c.toBlob(function (b) { ok(URL.createObjectURL(b)); }, 'image/png'); }); }
+  var fila = Promise.resolve();
+  function minis() {                                                             // as miniaturas da conferência, uma de cada vez
+    S.d.conferir.forEach(function (x) {
+      if (S.mini[x.uid]) return; S.mini[x.uid] = { vai: 1 };
+      fila = fila.then(async function () { var b = S.bytes[x.uid] || await trazer(x.caminho, x.hash), L = await H(); S.mini[x.uid] = { url: await url(await L.pintar(b, 260)) }; S.bytes[x.uid] = b; }).catch(function () { S.mini[x.uid] = { erro: 1 }; })
+        .then(function () { var e = M.querySelector('[data-rhdmini="' + x.uid + '"]'); if (e && RH.atual() === 'documentos') { e.innerHTML = img(x.uid); RH.pintou(); } });
+    });
+  }
+  function img(u) { var m = S.mini[u] || {}; return m.url ? '<img src="' + m.url + '" alt="A página do PDF">' : m.erro ? 'não abriu' : 'abrindo…'; }
+
+  // ── subir ──
+  async function subir(arq) {
+    if (!arq || S.ocupado) return; S.log = []; S.ocupado = 'Lendo o PDF…'; pintar();
+    var foi = 0, meses = {}, total = 0, pedido = S.mes;
+    try {
+      if (!/\.pdf$/i.test(arq.name) && arq.type !== 'application/pdf') throw new Error('Escolha o PDF que o contador mandou.');
+      if (arq.size > 40 * 1048576) throw new Error('O arquivo passa de 40 MB. Confira se é o PDF dos holerites.');
+      var L = await H(), b = new Uint8Array(await arq.arrayBuffer()), P = await L.ler(b), minha = String(S.d.cnpj || '').replace(/\D/g, '');
+      if (P.length > 200) throw new Error('O PDF tem mais de 200 páginas. Divida em dois.');
+      if (minha && P.some(function (x) { return x.cnpj && x.cnpj.slice(0, 8) !== minha.slice(0, 8); })) throw new Error('Este PDF é de outra empresa: o CNPJ não é o da ficha da empresa. Nada foi gravado.');
+      var F = await L.partir(b), lote = uid('lo'); total = F.length;
+      for (var i = 0; i < F.length; i++) {
+        S.ocupado = 'Subindo ' + (i + 1) + ' de ' + total + '…'; pintar();
+        if (F[i].length > 3145728) throw new Error('A página ' + (i + 1) + ' passa de 3 MB.');
+        var x = P[i], u = uid('rd'), m = x.mes || pedido, cam = m + '/' + u + '.pdf', p = { uid: u, lote: lote, competencia: m, subtipo: x.titulo ? x.subtipo : 'mensal', referencia: x.referencia, arquivo: arq.name, pagina: i + 1, hash: await L.hash(F[i]), aparelho: L.aparelho(),
+          lido: { nome: x.nome, codigo: x.codigo, titulo: x.titulo, admissao: x.admissao, cnpj: x.cnpj } };
+        await guardar(cam, F[i]); var r = await RH.rpc('rh_doc_preparar', p, true);
+        if (r.ok === false) { await guardar(cam, F[i]); r = await RH.rpc('rh_doc_preparar', p, true); if (r.ok === false) throw new Error(r.erro); }
+        S.bytes[u] = F[i]; meses[m] = 1; foi++;
+      }
+      var K = Object.keys(meses); if (K.length === 1 && K[0] !== pedido) { S.mes = K[0]; S.log.push('O PDF é de ' + nomeMes(K[0]) + ': a tela foi para lá.'); }
+    } catch (e) { S.log.push('✕ ' + arq.name + ': ' + msg(e) + (foi ? ' Subiram ' + foi + ' de ' + total + ' páginas; suba o mesmo PDF de novo, que não duplica.' : '')); }
+    S.ocupado = ''; await carregar();
+  }
+
+  // ── a tela ──
+  function op(L, v) { return L.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+  function bt(a, rot, u, cls, dis) { return '<button type="button" class="rh1-b' + (cls ? ' ' + cls : '') + '" data-rhda="' + a + '"' + (u ? ' data-u="' + esc(u) + '"' : '') + (dis || S.ocupado ? ' disabled' : '') + '>' + rot + '</button>'; }
+  function escolhido(x) { return S.sel[x.uid] != null ? S.sel[x.uid] : x.id_usuario || ''; }
+  function iguais(x) { return !!x.id_usuario && S.d.conferir.some(function (y) { return y.uid !== x.uid && y.id_usuario === x.id_usuario && y.subtipo === x.subtipo && y.mes === x.mes && y.referencia === x.referencia; }); }
+  function pronta(x) { return !!x.id_usuario && escolhido(x) === x.id_usuario && x.troca !== 'assinado' && !iguais(x); }
+  function pagina(x) {
+    var ok = pronta(x), pe = S.d.pessoas.map(function (p) { return [p.id, p.nome + (p.codigo ? ' · nº ' + p.codigo : '')]; }), nome = (S.d.pessoas.filter(function (p) { return p.id === x.id_usuario; })[0] || {}).nome || '', m = '';
+    if (!x.id_usuario) m = esc(x.aviso || '') + (/inativa/.test(x.aviso || '') ? '' : ' Escolha a pessoa e confirme.' + (x.lido_codigo ? ' Ao liberar, o número ' + esc(x.lido_codigo) + ' fica gravado para ela nos próximos meses.' : ''));
+    else if (iguais(x)) m = 'Há duas páginas iguais para ' + esc(nome) + '. Descarte uma, ou escreva a diferença em Referência.';
+    else if (x.troca === 'assinado') m = esc(nome) + ' já assinou este holerite. Para trocar, o administrador reabre o assinado antes.';
+    return '<div class="rhd-l' + (ok ? '' : ' x') + '" data-rhdpag="' + esc(x.uid) + '"><button type="button" class="rhd-i" data-rhda="ampliar" data-u="' + esc(x.uid) + '" data-rhdmini="' + esc(x.uid) + '" aria-label="Ampliar a página">' + img(x.uid) + '</button><div class="c"><div>' +
+      (x.lido_nome ? 'Lido no PDF: <b>' + esc(x.lido_nome) + '</b>' + (x.lido_codigo ? ' · número ' + esc(x.lido_codigo) : '') : 'Página ' + Number(x.pagina) + ' de ' + esc(x.arquivo)) + (x.lido_titulo ? ' · ' + esc(x.lido_titulo) : '') + ' · ' + nomeMes(x.mes) + '</div>' +
+      '<div>Tipo <select data-rhds="subtipo" data-u="' + esc(x.uid) + '" aria-label="Tipo do holerite"' + (S.ocupado ? ' disabled' : '') + '>' + op(Object.keys(TIPO).map(function (k) { return [k, TIPO[k]]; }), x.subtipo) + '</select>' +
+      (x.subtipo === 'outro' || x.referencia || iguais(x) ? ' <input data-rhds="referencia" data-u="' + esc(x.uid) + '" maxlength="60" aria-label="Referência" placeholder="Referência" value="' + esc(x.referencia) + '">' : '') + '</div>' +
+      '<div>Vai para <select data-rhds="pessoa" data-u="' + esc(x.uid) + '" aria-label="De quem é"' + (S.ocupado ? ' disabled' : '') + '>' + op([['', 'escolher…']].concat(pe), escolhido(x)) + '</select> ' +
+      (x.id_usuario && escolhido(x) === x.id_usuario ? '<span class="rhd-t ok">' + (x.casamento === 'manual' ? 'confirmado' : 'casou') + '</span>' : bt('confirmar', 'Confirmar', x.uid, 'pri', !escolhido(x))) + '</div>' +
+      (m ? '<div class="m">' + m + '</div>' : (x.troca ? '<div class="rh1-dica">Já há um liberado, sem assinatura: este toma o lugar dele.</div>' : '')) + '</div><div class="rhd-v">' + (ok ? bt('liberar', 'Liberar', x.uid) : '') + bt('descartar', 'Descartar', x.uid) + '</div></div>' +
+      (S.ver && S.ver.u === x.uid ? visor() : '');
+  }
+  function visor() { return '<div class="rhd-p" id="rhdVer"><div class="rh1-acoes" style="margin:0">' + (S.ver.b ? bt('baixar', 'Baixar', S.ver.u) : '') + bt('fechar', 'Fechar') + '<span class="rh1-dica">' + esc(S.ver.erro || (S.ver.c || S.ver.b ? '' : 'Abrindo o PDF…')) + '</span></div></div>'; }
+  var SIT = { liberado: ['am', 'aguardando assinatura'], assinado: ['ok', 'assinado'], devolvido: ['ver', 'devolvido: não é dele'], recolhido: ['ne', 'recolhido'], reaberto: ['ne', 'reaberto: espera o certo'] };
+  function como(a) { return a.metodo === 'pin' ? 'com o PIN' : 'com a digital' + (a.situacao === 'a_conferir' ? ' (falta conferir)' : ''); }
+  function acessos(x) { return !x.aberto && !x.baixado ? 'ninguém abriu' : 'aberto ' + Number(x.aberto) + 'x · baixado ' + Number(x.baixado) + 'x'; }
+  function linha(x) {
+    var s = x.vencido ? ['ver', 'prazo vencido'] : SIT[x.situacao] || ['ne', x.situacao], a = x.assinatura, vivo = x.situacao === 'liberado' || x.situacao === 'assinado', sub =
+      x.situacao === 'assinado' && a ? 'assinado em ' + quando(a.em) + ', ' + como(a) + ' · ' + acessos(x) : x.situacao === 'liberado' ? 'prazo ' + data(x.prazo) + ' · ' + acessos(x) : x.situacao + ' em ' + quando(x.mudou_em);
+    return '<div class="' + (vivo ? '' : 'r') + '" data-rhddoc="' + esc(x.uid) + '"><span class="t"><b>' + esc(x.nome) + '</b> · ' + TIPO[x.subtipo] + (x.referencia ? ' (' + esc(x.referencia) + ')' : '') + ' · v' + Number(x.versao) + ' <span class="rhd-t ' + s[0] + '">' + esc(s[1]) + '</span><small>' + esc(sub) + '</small></span>' +
+      (vivo ? bt('ver', 'Ver', x.uid) : '') + bt('detalhe', 'Detalhe', x.uid) + (x.situacao === 'liberado' ? bt('recolher', 'Recolher', x.uid) : '') + (x.situacao === 'assinado' && S.d.admin ? bt('reabrir', 'Reabrir', x.uid) : '') + '</div>' + pergunta(x.uid) +
+      (S.ver && S.ver.u === x.uid ? visor() : '') + (S.det && S.det.u === x.uid ? detalhe(S.det) : '');
+  }
+  var ACAO = { recolher: ['Recolher', 'Sai do celular da pessoa agora. Depois é só subir o certo e liberar.'], reabrir: ['Reabrir', 'A assinatura desta versão deixa de valer (fica no histórico). Depois suba a corrigida e libere: ela pede assinatura de novo.'] };
+  function pergunta(u) {
+    var A = S.acao; if (!A || A.u !== u) return '';
+    return '<div class="rh1-conf" style="margin:0;border-radius:0"><span style="flex:1 1 260px">' + ACAO[A.k][1] + '</span><input id="rhdMot" maxlength="200" aria-label="Motivo" placeholder="Motivo" autocomplete="off" value="' + esc(A.txt) + '">' + bt('simacao', ACAO[A.k][0], u, 'perigo') + bt('naoacao', 'Voltar') + (A.erro ? '<b class="rh1-sem" role="alert">' + esc(A.erro) + '</b>' : '') + '</div>';
+  }
+  var HIST = { subiu: 'Subido', definiu: 'Dono confirmado', liberou: 'Liberado', substituiu: 'Trocado por uma versão nova', assinatura_recusada: 'A digital não conferiu: voltou a esperar assinatura', devolveu: 'Tocou em “não é meu holerite”', recolheu: 'Recolhido', reabriu: 'Reaberto' };
+  function detalhe(D) {
+    if (!D.d) return '<div class="rhd-d" style="display:block">' + esc(D.erro || 'Abrindo…') + '</div>';
+    var x = D.d, p = function (t, s) { return '<p>' + t + '<small>' + s + '</small></p>'; };
+    return '<div class="rhd-d"><span class="rhd-i g" style="cursor:default">' + (D.url ? '<img src="' + D.url + '" alt="O holerite">' : esc(D.semfoto || 'abrindo…')) + '</span><div><h4>Quem abriu e quem baixou</h4>' +
+      (x.acessos.map(function (e) { return p(esc(e.nome) + (e.papel === 'dono' ? ' (o funcionário)' : '') + (e.tipo === 'abriu' ? ' abriu' : ' baixou'), esc(quando(e.em) + (e.aparelho ? ' · ' + e.aparelho : ''))); }).join('') || '<span class="rh1-dica">Ninguém abriu ainda.</span>') + '</div><div><h4>Histórico (todas as versões)</h4>' +
+      x.historia.map(function (e) { return p((e.tipo === 'assinou' ? 'Assinado com ' + (e.metodo === 'pin' ? 'o PIN' : 'a digital') : HIST[e.tipo] || esc(e.tipo)) + (Number(x.versao) > 1 || Number(e.versao) !== Number(x.versao) ? ' · v' + Number(e.versao) : '') + (e.detalhe && e.tipo !== 'assinou' ? ': ' + esc(e.detalhe) : ''), esc(quando(e.em) + ' · ' + e.nome + (e.aparelho && e.tipo === 'assinou' ? ' · ' + e.aparelho : ''))); }).join('') + '</div></div>';
+  }
+  function atencao() {
+    var A = S.d.atencao; if (!A.length) return '';
+    return '<div class="rhd-a v" id="rhdAt"><b>Pede atenção (' + A.length + ')</b>' + A.map(function (x) {
+      return '<p>' + esc(x.nome) + ' · ' + nomeMes(x.mes) + ' · ' + (x.situacao === 'devolvido' ? 'tocou em “não é meu holerite” em ' + quando(x.mudou_em) + ': chegou à pessoa errada. Ninguém assina esta versão: confira e solte a certa.' : 'não assinou até ' + data(x.prazo) + '. Ainda pode assinar pelo celular.') +
+        ' ' + (x.mes !== S.d.mes ? '<button type="button" class="rh1-b pq" data-rhda="irmes" data-m="' + x.mes + '">Ir para o mês</button>' : (x.situacao === 'devolvido' ? '<button type="button" class="rh1-b pq" data-rhda="recolher" data-u="' + esc(x.uid) + '">Já resolvi, recolher</button>' : '')) + '</p>'; }).join('') + '</div>';
+  }
+  function conferir() {
+    var C = S.d.conferir, sem = C.filter(function (x) { return !x.id_usuario; }).length, ok = C.filter(pronta).length, F = S.d.faltam, a = [];
+    if (!C.length) return '';
+    if (F.length) a.push('Sem holerite em ' + nomeMes(S.d.mes) + ' (deveria receber): ' + F.map(esc).join(', ') + '.');
+    if (sem) a.push(n1(sem, 'página', 'páginas') + ' sem dono confirmado.');
+    return '<div class="rhd-c" id="rhdConf"><p class="rhd-h">Conferir antes de liberar <small>' + n1(C.length, 'página subida', 'páginas subidas') + ' · ' + n1(ok, 'pronta', 'prontas') + '. O funcionário não vê nada até você clicar em Liberar.</small></p>' + (a.length ? '<div class="rhd-a">' + a.join('<br>') + '</div>' : '') + C.map(pagina).join('') +
+      '<div class="rh1-acoes">' + (ok ? bt('todos', ok === 1 ? 'Liberar o conferido' : 'Liberar os ' + ok + ' conferidos', '', 'pri') : '') + (S.todas ? '<span>Descartar ' + n1(C.length, 'página', 'páginas') + '?</span>' + bt('simtodas', 'Descartar', '', 'perigo') + bt('naotodas', 'Voltar') : bt('todas', 'Descartar todas')) + '</div></div>';
+  }
+  function pintar() {
+    if (RH.atual() !== 'documentos') return;
+    var d = S.d, h = '';
+    if (!d) { M.innerHTML = S.erro ? '<div class="rh1-vazio"><b>Os documentos não abriram</b>' + esc(S.erro) + '<br><button type="button" class="rh1-b" style="margin-top:10px" data-rhda="denovo">Tentar de novo</button></div>' : '<div class="rh1-vazio">Carregando…</div>'; RH.pintou(); return; }
+    var foco = document.activeElement && document.activeElement.id === 'rhdMot', D = d.docs, ass = D.filter(function (x) { return x.situacao === 'assinado'; }).length, ag = D.filter(function (x) { return x.situacao === 'liberado'; }).length, viv = D.filter(function (x) { return x.situacao === 'liberado' || x.situacao === 'assinado'; }).length;
+    if (S.erro) h += '<div class="rh1-erro" style="margin:0 0 12px">' + esc(S.erro) + ' <button type="button" class="rh1-b pq" data-rhda="denovo">Tentar de novo</button></div>';
+    h += atencao() + '<div class="rhd-b"><button type="button" class="rh1-b" data-rhda="antes" aria-label="Mês anterior"' + (S.ocupado ? ' disabled' : '') + '>‹</button><span class="rhd-m">' + nomeMes(d.mes) + '</span><button type="button" class="rh1-b" data-rhda="depois" aria-label="Mês seguinte"' + (S.ocupado || d.mes >= anda(d.hoje.slice(0, 7), 1) ? ' disabled' : '') + '>›</button>' +
+      '<label class="rh1-b rhd-arq' + (d.conferir.length || !viv ? ' pri' : '') + '">' + (S.ocupado ? esc(S.ocupado) : 'Subir PDF de ' + soMes(d.mes)) + '<input type="file" id="rhdArq" accept="application/pdf,.pdf" aria-label="Escolher o PDF do contador"' + (S.ocupado ? ' disabled' : '') + '></label>' +
+      bt('zip', 'Baixar assinados (.zip)', '', '', !ass) + bt('planilha', 'Planilha', '', '', !D.length) + bt('pdf', 'PDF', '', '', !D.length) + '</div>';
+    if (S.log.length) h += '<div class="rhd-a" role="status">' + S.log.map(esc).join('<br>') + '</div>';
+    h += conferir() + '<p class="rhd-h">' + nomeMes(d.mes) + ' <small>' + n1(viv, 'holerite', 'holerites') + (ag ? ' · ' + ag + ' aguardando o funcionário' : '') + (ass ? ' · ' + n1(ass, 'assinado', 'assinados') : '') + '</small></p>';
+    if (!d.conferir.length && D.length && d.faltam.length) h += '<div class="rhd-a">Sem holerite neste mês (deveria receber): ' + d.faltam.map(esc).join(', ') + '.</div>';
+    h += D.length ? '<div class="rhd-r" id="rhdLista">' + D.map(linha).join('') + '</div>' : '<div class="rh1-dica">Nada liberado em ' + nomeMes(d.mes) + '.</div>';
+    M.innerHTML = h;
+    var v = document.getElementById('rhdVer'); if (v && S.ver && S.ver.c) v.appendChild(S.ver.c);
+    var q = document.getElementById('rhdMot'); if (q && foco) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    RH.pintou();
+    // no próprio campo: a tela pode se redesenhar com a janela de escolher o arquivo aberta
+    document.getElementById('rhdArq').addEventListener('change', function () { if (RH.atual() === 'documentos') subir((this.files || [])[0]); });
+  }
+
+  // ── o que se faz ──
+  async function grava(fn, p) {                                                  // um por vez; depois relê do banco
+    if (S.ocupado) return null; S.ocupado = 'Gravando…'; S.log = []; pintar(); var L = await H().catch(function () { return null; }), r = null;
+    try { r = await RH.rpc(fn, Object.assign({ aparelho: L ? L.aparelho() : 'computador' }, p), true); } catch (e) { S.log.push('✕ ' + msg(e)); }
+    S.ocupado = ''; await carregar(); return r;
+  }
+  async function liberar(L) {
+    var nome = {}; S.d.conferir.forEach(function (x) { nome[x.uid] = x.lido_nome || 'página ' + x.pagina; });
+    var r = await grava('rh_doc_liberar', { uids: L }); if (!r) return;
+    r.itens.filter(function (x) { return !x.ok; }).forEach(function (x) { S.log.push('✕ ' + nome[x.uid] + ': ' + x.erro); });
+    if (r.liberados) RH.aviso(n1(r.liberados, 'holerite liberado', 'holerites liberados') + '. Já ' + (r.liberados === 1 ? 'está' : 'estão') + ' no celular, com 7 dias para assinar.', 'success'); pintar();
+  }
+  async function ver(u, conf) {
+    var V = S.ver = { u: u }; pintar();
+    try {
+      var x = conf && S.d.conferir.filter(function (y) { return y.uid === u; })[0], g = x ? { b: S.bytes[u] || await trazer(x.caminho, x.hash) } : await pegar(u, 'ver'), L = await H();
+      V.c = await L.pintar(g.b, 820); V.c.setAttribute('role', 'img'); V.c.setAttribute('aria-label', 'O holerite'); if (!x) V.b = 1;
+    } catch (e) { V.erro = msg(e); }
+    if (S.ver === V) pintar();
+  }
+  async function abreDet(u) {
+    var D = S.det = { u: u }, x = achar(u); pintar();
+    try { D.d = await RH.rpc('rh_doc_detalhe', { uid: u }); } catch (e) { D.erro = msg(e); }
+    if (S.det !== D) return; pintar();
+    if (!D.d) return; if (!x || (x.situacao !== 'liberado' && x.situacao !== 'assinado')) { D.semfoto = 'fora do celular da pessoa'; pintar(); return; }
+    try { var g = await pegar(u, 'ver'); D.url = await url(await (await H()).pintar(g.b, 300)); } catch (e) { D.semfoto = 'não abriu'; }
+    if (S.det === D) pintar();
+  }
+  function salvar(blob, nome) { var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+  function limpo(s) { return String(s).replace(/[\\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function nomeArq(x, m) { return limpo('Holerite ' + m + ' ' + TIPO[x.subtipo] + (x.referencia ? ' ' + x.referencia : '') + ' - ' + x.nome) + '.pdf'; }
+  async function baixar(u) { if (S.ocupado) return; S.ocupado = 'Baixando…'; pintar(); try { var g = await pegar(u, 'baixar'); salvar(new Blob([g.b], { type: 'application/pdf' }), nomeArq(g.j, g.j.mes)); S.log = []; } catch (e) { S.log = ['✕ ' + msg(e)]; } S.ocupado = ''; await carregar(); }
+  // o .zip sem compactar (os PDFs já são compactados)
+  var CRC = null;
+  function crc(b) { if (!CRC) { CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } } var r = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) r = CRC[(r ^ b[i]) & 255] ^ (r >>> 8); return (r ^ 0xFFFFFFFF) >>> 0; }
+  function zip(F) {
+    var P = [], C = [], pos = 0, tam = 0, d = new Date(), h = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    function n(v) { var b = []; for (var i = 1; i < arguments.length; i++) { var w = arguments[i], x = v[i - 1]; while (w--) { b.push(x & 255); x = Math.floor(x / 256); } } return new Uint8Array(b); }
+    F.forEach(function (f) {
+      var nm = new TextEncoder().encode(f.nome), k = crc(f.b), c = [20, 0x0800, 0, h, dt, k, f.b.length, f.b.length, nm.length, 0], cb = n(c, 2, 2, 2, 2, 2, 4, 4, 4, 2, 2);
+      P.push(n([0x04034b50], 4), cb, nm, f.b); C.push(n([0x02014b50, 20], 4, 2), cb, n([0, 0, 0, 0, pos], 2, 2, 2, 4, 4), nm); tam += 46 + nm.length; pos += 30 + nm.length + f.b.length;
+    });
+    return new Blob(P.concat(C, [n([0x06054b50, 0, 0, F.length, F.length, tam, pos, 0], 4, 2, 2, 2, 2, 4, 4, 2)]), { type: 'application/zip' });
+  }
+  async function baixarZip() {
+    if (S.ocupado) return; var D = S.d.docs.filter(function (x) { return x.situacao === 'assinado'; }), m = S.d.mes, F = [], jaTem = {}, mal = []; S.log = [];
+    for (var i = 0; i < D.length; i++) {
+      S.ocupado = 'Juntando ' + (i + 1) + ' de ' + D.length + '…'; pintar();
+      try { var g = await pegar(D[i].uid, 'baixar'), nm = nomeArq(D[i], m); if (jaTem[nm]) nm = nm.replace(/\.pdf$/, ' (' + (++jaTem[nm]) + ').pdf'); else jaTem[nm] = 1; F.push({ nome: nm, b: g.b }); } catch (e) { mal.push(D[i].nome + ' (' + msg(e) + ')'); }
+    }
+    if (F.length) salvar(zip(F), 'holerites_assinados_' + m + '.zip'); if (mal.length) S.log.push('✕ Não entraram no .zip: ' + mal.join(', '));
+    S.ocupado = ''; await carregar();
+  }
+  // a planilha e o PDF do acompanhamento: o PCM em volta já sabe gerar
+  function doPCM(f) { try { var w = window.parent; return w !== window && typeof w[f] === 'function' ? w[f].bind(w) : null; } catch (e) { return null; } }
+  function tabela() { return S.d.docs.map(function (x) { var a = x.assinatura; return [x.nome, TIPO[x.subtipo] + (x.referencia ? ' (' + x.referencia + ')' : ''), x.versao, x.vencido ? 'prazo vencido' : (SIT[x.situacao] || ['', x.situacao])[1], quando(x.liberado_em), data(x.prazo), a ? quando(a.em) : '', a ? (a.metodo === 'pin' ? 'PIN' : 'digital') : '', a ? a.aparelho : '', x.aberto, x.baixado]; }); }
+  async function exportar(k) {
+    var fn = doPCM(k === 'pdf' ? 'pcmEnsureJsPDF' : '_v155BaixarXlsx'), nome = 'holerites_' + S.d.mes, T = tabela(), m = S.d.mes, falt = S.d.faltam; S.log = [];
+    if (!fn) { S.log.push('Para baixar, abra o RH dentro do PCM.'); pintar(); return; }
+    try {
+      if (k !== 'pdf') { fn([{ nome: 'Holerites', linhas: [['Pessoa', 'Tipo', 'Versão', 'Situação', 'Liberado em', 'Prazo', 'Assinado em', 'Como', 'Aparelho', 'Aberto', 'Baixado']].concat(T, falt.map(function (f) { return [f, 'Mensal', '', 'sem holerite']; })) }], nome + '.xlsx'); return; }
+      var J = await fn(), doc = new J.jsPDF({ unit: 'mm', format: 'a4' }), y = 18; doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('Holerites · ' + nomeMes(m), 14, y); y += 9; doc.setFontSize(9);
+      T.forEach(function (l) { if (y > 280) { doc.addPage(); y = 18; } doc.setFont('helvetica', 'bold'); doc.text(String(l[0]).slice(0, 60) + ' · ' + l[1], 14, y); doc.setFont('helvetica', 'normal'); doc.text(l[6] ? 'assinado em ' + l[6] + ' (' + l[7] + (l[8] ? ', ' + l[8] : '') + ')' : l[3] + ' · prazo ' + l[5], 14, y + 4.4); y += 11; });
+      if (falt.length) { if (y > 275) { doc.addPage(); y = 18; } doc.text(doc.splitTextToSize('Sem holerite neste mês: ' + falt.join(', '), 180), 14, y); }
+      doc.save(nome + '.pdf');
+    } catch (e) { S.log.push('Não deu para gerar o arquivo. Confira a internet e tente de novo.'); pintar(); }
+  }
+  function irMes(m) { S.mes = m; S.ver = S.det = S.acao = null; S.log = []; S.todas = false; carregar(); }
+  async function agir(ev) {
+    if (RH.atual() !== 'documentos') return; var b = ev.target.closest('[data-rhda]'); if (!b || b.disabled) return; var u = b.getAttribute('data-u') || '', k = b.getAttribute('data-rhda'), A = S.acao;
+    if (A && A.txt.trim() && ['simacao', 'naoacao'].indexOf(k) < 0) { A.erro = 'Termine ou toque em Voltar.'; pintar(); return; }
+    switch (k) {
+      case 'denovo': S.erro = ''; pintar(); carregar(); break;
+      case 'antes': irMes(anda(S.d.mes, -1)); break;
+      case 'depois': irMes(anda(S.d.mes, 1)); break;
+      case 'irmes': irMes(b.getAttribute('data-m')); break;
+      case 'confirmar': if (await grava('rh_doc_definir', { uid: u, id_usuario: escolhido({ uid: u }) })) { delete S.sel[u]; pintar(); } break;
+      case 'liberar': liberar([u]); break;
+      case 'todos': liberar(S.d.conferir.filter(pronta).map(function (x) { return x.uid; })); break;
+      case 'descartar': grava('rh_doc_encerrar', { acao: 'descartar', uids: [u] }); break;
+      case 'todas': S.todas = true; pintar(); break;
+      case 'naotodas': S.todas = false; pintar(); break;
+      case 'simtodas': S.todas = false; grava('rh_doc_encerrar', { acao: 'descartar', uids: S.d.conferir.map(function (x) { return x.uid; }) }); break;
+      case 'ampliar': if (S.ver && S.ver.u === u) { S.ver = null; pintar(); } else ver(u, true); break;
+      case 'ver': if (S.ver && S.ver.u === u) { S.ver = null; pintar(); } else ver(u); break;
+      case 'fechar': S.ver = null; pintar(); break;
+      case 'baixar': baixar(u); break;
+      case 'detalhe': if (S.det && S.det.u === u) { S.det = null; pintar(); } else abreDet(u); break;
+      case 'recolher': case 'reabrir': S.acao = { u: u, k: k, txt: '' }; pintar(); var q = document.getElementById('rhdMot'); if (q) q.focus(); break;
+      case 'naoacao': S.acao = null; pintar(); break;
+      case 'simacao': if (A.txt.trim().length < 3) { A.erro = 'Escreva o motivo.'; pintar(); break; } if (await grava('rh_doc_encerrar', { acao: A.k, uid: u, motivo: A.txt })) { S.acao = S.det = S.ver = null; pintar(); } break;
+      case 'zip': baixarZip(); break;
+      case 'planilha': case 'pdf': exportar(k); break;
+    }
+  }
+  M.addEventListener('click', agir);
+  M.addEventListener('input', function (ev) { if (ev.target.id === 'rhdMot' && S.acao) S.acao.txt = ev.target.value; });
+  M.addEventListener('change', function (ev) {
+    var k = ev.target.getAttribute && ev.target.getAttribute('data-rhds'), u = k && ev.target.getAttribute('data-u'), p; if (!k || RH.atual() !== 'documentos') return;
+    if (k === 'pessoa') { S.sel[u] = ev.target.value; pintar(); return; }
+    p = { uid: u }; p[k] = ev.target.value; grava('rh_doc_definir', p);
+  });
+  RH.secao({ k: 'documentos', rot: 'Documentos', ordem: 60, pode: function (p) { return !!(p.admin || p.rh); }, pintar: pintar, mostrar: function () { if (!S.ocupado) carregar(); }, mexeu: function () { return !!S.ocupado || !!(S.acao && S.acao.txt.trim()); } });
+})();
+</script>
+<!-- ████ FIM RH DOCUMENTOS VNOVO821 ████ -->
+
 <script>RH.ligar();</script>
 
 <!-- ████ INICIO BLOCOS PADRAO UX (PWAIT + ERRO + CFX) ████ -->
