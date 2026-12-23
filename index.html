@@ -6434,6 +6434,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Posse nao registrada); a maquina livre tem Entregar (a Nova OS de entrega com ela marcada); o Registrar entrega deixa
   escolher a maquina, liga a maquina a OS e registra a posse; a gaveta da OS lembra o tipo de entrega quando o tipo nao usa
   maquina da Proper. Chave de volta: localStorage pcm_v499 = off.
+  PCM VNOVO851 — 23/12/2026 — FROTA DE LOCACAO: LOCACAO E CESSAO COMO CONTRATO (ProperCare-backlog#851, parte 1).
+  SQL FROTA_CONTRATO roda ANTES. A aba Frota fora de casa vira Frota de locacao: Contratos (um cartao por contrato vivo,
+  a locacao aceita no CRM entra sozinha, a posse sem contrato pede o Registrar contrato) e Maquinas da frota (a lista de
+  sempre). O contrato se registra, completa, edita e encerra num painel lateral. Todas as maquinas ganha Clientes, Frota
+  de locacao e Todas (padrao Clientes) e o selo Frota. Chave de volta: localStorage pcm_vNOVO851 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V499)</title>
 <meta name="app-build" content="PCM_V499" data-date="2026-12-23">
@@ -14238,7 +14243,7 @@ function _usuarioEstaDigitandoEm_(el) {
     comercial: 'Comercial',   // V200
     pecasTrocar: 'Peças a trocar',   // V208
     itensCampo: 'Itens adicionados em campo',   // V209
-    campo: 'Campo', frota: 'Parque fora de casa', parqueOS: 'OS na locação', parqueTags: 'TAGs e placas', maqPlacas: 'TAGs e placas', romaneio: 'Romaneio',   // V178 · V236
+    campo: 'Campo', frota: 'Frota de locação', parqueOS: 'OS na locação', parqueTags: 'TAGs e placas', maqPlacas: 'TAGs e placas', romaneio: 'Romaneio',   // V178 · V236
     // V172 (Z2) — as três que faltavam. Sem elas a trilha não era atualizada, e
     // aí ela não ficava vazia: ficava mostrando o nome da tela ANTERIOR.
     tarefasAdm: 'Mesa do ADM',
@@ -108190,7 +108195,7 @@ html.v330-on #viewTarefasAdm.v330-inv > #v328Pipe{display:block!important}
       { k: 'almox', rot: 'Almoxarifado', ico: 'box', abas: [['separacao', '🧺 Separação'], ['recebimento', '📬 Recebimento'], ['v334Estoque', '📦 Estoque'], ['v374Etiquetas', '🏷 Etiquetas'], ['v336Fracionar', '⚗ Fracionar'], ['v350Equivalencias', '🔁 Equivalências'], ['romaneio', 'Romaneio']] },   // PCM V350 (ProperCare-backlog#150): 🔁 Equivalências · PCM V334 (ProperCare-backlog#115): 📦 Estoque · PCM V336 (ProperCare-backlog#117): ⚗ Fracionar
       { k: 'financeiro', rot: 'Financeiro', ico: 'cash', abas: [['v333AFaturar', '💵 A faturar'], ['v330Financeiro', 'Financeiro'], ['v330Notas', 'Notas fiscais']] },   // PCM V333 (ProperCare-backlog#112): 💵 A faturar
       { k: 'clientes', rot: 'Clientes', ico: 'users', abas: [['clients', 'Clientes'], ['unidades', 'Unidades do cliente']] },
-      { k: 'maquinas', rot: 'Máquinas', ico: 'machine', abas: [['machines', 'Todas as máquinas'], ['preventivas', 'Preventivas'], ['estoque', 'Peças a vencer'], ['calibracao', 'Calibração'], [viewTags(), 'TAGs e placas'], ['frota', 'Frota fora de casa'], ['parqueOS', 'OS na locação']] },
+      { k: 'maquinas', rot: 'Máquinas', ico: 'machine', abas: [['machines', 'Todas as máquinas'], ['preventivas', 'Preventivas'], ['estoque', 'Peças a vencer'], ['calibracao', 'Calibração'], [viewTags(), 'TAGs e placas'], ['frota', 'Frota de locação'], ['parqueOS', 'OS na locação']] },
       { k: 'catalogo', rot: 'Catálogo', ico: 'book', abas: [['catalog', 'Modelos e peças'], ['v330Produtos', 'Produtos e serviços'], ['itensCampo', 'Itens adicionados em campo'], ['conciliacao', 'Peças × Omie'], ['v338Pendencias', '🧹 Pendências de cadastro']] },   // PCM V338 (ProperCare-backlog#124): 🧹 Pendências de cadastro
       { k: 'gestao', rot: 'Gestão', ico: 'chart', abas: [['reunioes', '🗓 Reuniões'], ['v330Resultados', '📊 Resultados comerciais'], [r2a() ? 'osRelatorios' : 'termometro', '📈 Produção, prazos e espera']] },
       { k: 'docs', rot: 'Documentos', ico: 'file', abas: (window.V381 && V381.ligado()) ? V381.abas() : [['docs', 'Documentos']] }   // PCM V381 (ProperCare-backlog#303)
@@ -146732,6 +146737,570 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
 })();
 </script>
 <!-- ████ FIM PCM V499 ████ -->
+<!-- ████ INICIO PCM VNOVO851 · FROTA DE LOCAÇÃO: LOCAÇÃO E CESSÃO COMO CONTRATO · FILTRO DA FROTA EM TODAS AS MÁQUINAS (ProperCare-backlog#851) ████ -->
+<style id="p851Css">
+/* a chave off desliga ESTA folha (lição da #676) */
+.p851-sec{border:1px solid var(--border,#E6E6E6);border-radius:12px;padding:12px 14px;margin:0 0 16px;background:var(--surface,#fff)}
+.p851-h{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--blue-mid,#1d4ed8);margin:0 0 10px;font-weight:700}
+.p851-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.p851-ct{border:1px solid var(--border,#E6E6E6);border-radius:10px;margin:0 0 8px;overflow:hidden;background:var(--surface,#fff)}
+.p851-ct.atras{border-color:#F5B5AE;background:#FFF7F6}
+.p851-ct.falta{border-style:dashed;border-color:#E5A44B;background:#FFFBEB}
+.p851-l{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.3fr;gap:10px;padding:10px 12px;align-items:start;font-size:13px}
+.p851-l>div{min-width:0;overflow-wrap:anywhere}
+.p851-l>.p851-acs{grid-column:1/-1;margin-top:-4px}
+.p851-nm{font-weight:700}
+.p851-mini{font-size:11.5px;color:var(--text-muted,#6B6B6B);margin-top:2px;line-height:1.45}
+.p851-mini .d{display:block}
+.p851-mod{display:inline-block;font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;background:#EFF6FF;color:#1D4ED8}
+.p851-mod.ces{background:#F5F3FF;color:#6D28D9}
+.p851-tag{font-variant-numeric:tabular-nums;font-size:11px;font-weight:700;background:#F2F2F2;border-radius:6px;padding:1px 6px;margin:0 4px 2px 0;display:inline-block;white-space:nowrap}
+.p851-val{font-weight:700;font-variant-numeric:tabular-nums}
+.p851-est{font-size:11.5px;font-weight:700}.p851-est.ok{color:#1E7B45}.p851-est.am{color:#8A5A00}.p851-est.vm{color:#B42318}
+.p851-acs{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.p851-abre{border-top:1px solid var(--border,#E6E6E6);background:#FAFAFA;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12.5px}
+.p851-abre table{width:100%;border-collapse:collapse;font-size:12px}
+.p851-abre td,.p851-abre th{padding:3px 6px;border-bottom:1px solid var(--border,#E6E6E6);text-align:left}
+.p851-abre th{font-size:11px;text-transform:uppercase;color:var(--text-muted,#6B6B6B)}
+.p851-abre .n{text-align:right;font-variant-numeric:tabular-nums}
+.p851-kv{display:grid;grid-template-columns:110px 1fr;gap:3px 10px}.p851-kv>span:nth-child(odd){color:var(--text-muted,#6B6B6B)}
+.p851-mh{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--blue-mid,#1d4ed8);margin:4px 0 8px;font-weight:700}
+.p851-maqs label{display:flex;align-items:flex-start;gap:8px;padding:7px 8px;border:1px solid var(--border,#E6E6E6);border-radius:8px;margin:0 0 6px;font-size:13px;color:var(--text,#262626)}
+.p851-maqs label small{display:block;font-size:11.5px;color:var(--text-muted,#6B6B6B)}
+.p851-maqs input[type=text]{width:110px;margin-left:auto}
+#p851Fundo{position:fixed;inset:0;background:rgba(15,23,42,.22);z-index:9100}
+#p851Painel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--surface,#fff);z-index:9101;display:flex;flex-direction:column;box-shadow:-12px 0 40px rgba(0,0,0,.18)}
+#p851Painel .p851-pcab{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border,#E6E6E6)}
+#p851Painel .p851-pcab b{font-size:16px;flex:1;min-width:0}
+#p851Painel .p851-pcorpo{flex:1;overflow:auto;padding:14px 16px}
+#p851Painel .p851-ppe{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--border,#E6E6E6)}
+#p851Painel .p851-erro{margin:8px 0 0;color:#8A1C12;font-size:12.5px}
+.p851-maqbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.p851-selo{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;border-radius:8px;padding:1px 7px;background:#FFF1E6;color:#B4530B;vertical-align:middle}
+@media (max-width:700px){.p851-l{grid-template-columns:1fr}.p851-abre{grid-template-columns:1fr}.p851-acs{justify-content:flex-start}.p851-kv{grid-template-columns:100px 1fr}}
+</style>
+<script id="p851Js">
+/* PCM VNOVO851 — 23/12/2026 — ProperCare-backlog#851 (parte 1; D1–D5 e a prévia aprovadas em 23/12). SQL: FROTA_CONTRATO (roda ANTES).
+   · Máquinas › "Frota fora de casa" vira "Frota de locação" com duas partes:
+     1. Contratos — um cartão por contrato vivo: locação mensal, diária ou cessão remunerada, com cliente, máquinas, valor mensal,
+        vigência e estado (em dia · vence em 30 dias · atrasado · sem data). A locação ACEITA no CRM entra sozinha (com o que o CRM
+        tem) e ganha "Completar contrato"; a posse de máquina da frota sem contrato (locação antiga) aparece tracejada, com
+        "＋ Registrar contrato". Chips: Todos · Atrasados · Vencem em 30 dias · Sem contrato. A linha se abre (máquinas e valores,
+        prazo, reajuste, faturamento, manutenção, observação) com Editar e Encerrar (motivo pelo CONFIRMA_V1).
+     2. Máquinas da frota — a lista de sempre (V236 + a linha Situação da #464), com "Ver contrato" / "＋ Registrar contrato" na linha.
+     O contrato se registra e se edita num painel lateral (endereço #frota/contrato, o Voltar fecha), com o cliente pelo ESCOLHA_V1.
+   · Todas as máquinas ganha Clientes · Frota de locação · Todas (padrão: Clientes) e o selo "Frota" na linha. Com busca digitada ou
+     um cliente escolhido no filtro, a frota não se esconde (a busca acha tudo).
+   Chamadas: +1 ao abrir a Frota de locação (pc_frota_contratos, em paralelo com as do V236 e da #464; 60 s de cache), pintada depois
+   da lista de sempre. Todas as máquinas não chama nada (a lista da frota fica guardada da última leitura; sem ela, pelo nome do dono).
+   Embrulha renderMachines, _machFiltrar e _machTbodyHtml; observa só os filhos de #viewFrota e do .v236 dela.
+   Chave de volta: localStorage pcm_vNOVO851 = off (a tela e Todas as máquinas de antes). */
+(function () {
+  'use strict';
+  if (window.P851) return;
+  var CHAVE = 'pcm_vNOVO851';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  var X = window.P851 = { dados: null, em: 0, voo: null, erro: '', cod: '', chip: 'todos', aberto: {}, envios: {}, chave: CHAVE, off: off,
+                          maqModo: 'clientes', gravando: false };
+  try { var mm = localStorage.getItem('pcm_p851_maqmodo'); if (mm === 'frota' || mm === 'todas' || mm === 'clientes') X.maqModo = mm; } catch (e) {}
+  (function () { var css = document.getElementById('p851Css'); if (css && off()) css.disabled = true; })();
+
+  function S(v) { return String(v == null ? '' : v); }
+  function T(v) { return S(v).trim(); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function norm(s) { return S(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function aviso(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function nota(e, onde) { try { console.warn('[PCM VNOVO851] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function br(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(S(s)); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function iso(s) { s = T(s); var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s); if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
+  function reais(v) { var n = Number(v); return isFinite(n) && v !== null && v !== '' ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''; }
+  // dinheiro digitado em pt-BR (3.000,00 · 3000 · 3000.5) → número; lixo → NaN
+  function numBR(s) {
+    s = T(s).replace(/^R\$\s*/i, ''); if (!s) return NaN;
+    if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s) || /^\d+(,\d{1,2})?$/.test(s)) return Number(s.replace(/\./g, '').replace(',', '.'));
+    if (/^\d+(\.\d{1,2})?$/.test(s)) return Number(s);
+    return NaN;
+  }
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  var MOD = { mensal: 'Locação mensal', diaria: 'Diária', cessao: 'Cessão remunerada' };
+  function uid() { return 'p851-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9); }
+  function rotMaq(m) { return [T(m.marca), T(m.modelo)].filter(Boolean).join(' ') || T(m.id); }
+
+  // ── o banco, com o crachá do login com PIN (o mesmo transporte do V236) ─────────────────────────
+  async function rpc(fn, args, escrita) {
+    var tok = null;
+    try { tok = typeof _pcTokenTurbo === 'function' ? await _pcTokenTurbo() : null; } catch (e) { tok = null; }
+    if (!tok) throw Object.assign(new Error('Para usar o banco, saia e entre de novo pelo ProperHub (login com PIN).'), { cod: 'sem_token' });
+    if (typeof SUPA_URL === 'undefined' || typeof SUPA_ANON === 'undefined') throw Object.assign(new Error('PCM sem o endereço do banco.'), { cod: 'sem_banco' });
+    var r = null, tent = escrita ? 1 : 2;
+    for (var i = 0; i < tent; i++) {
+      r = null;
+      try {
+        r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, { method: 'POST', signal: (typeof _pcmSinalTimeout_ === 'function' ? _pcmSinalTimeout_(!!escrita) : undefined),
+          headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
+      } catch (e) { continue; }
+      if (!escrita && r.status >= 500 && i + 1 < tent) continue;
+      break;
+    }
+    if (!r) throw Object.assign(new Error(escrita ? 'Sem conexão — o contrato NÃO foi confirmado. Pode tocar de novo: o mesmo envio não grava duas vezes.' : 'Sem conexão com o banco.'), { cod: 'rede' });
+    var txt = ''; try { txt = await r.text(); } catch (e) {}
+    var j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+    if (r.ok) return j;
+    if (escrita && (r.status === 502 || r.status === 503 || r.status === 504))
+      throw Object.assign(new Error('O banco não respondeu a tempo — não deu para confirmar se gravou. Pode tocar de novo: o mesmo envio não grava duas vezes.'), { cod: 'rede' });
+    var cod = (j && j.code) || '';
+    if (cod === 'PGRST202' || (cod === '42883' && new RegExp('function public\\.' + fn + '\\(').test(txt))) { nota(txt, fn); throw Object.assign(new Error('Tela indisponível — avise o administrador.'), { cod: 'sem_sql' }); }
+    var msg = S((j && (j.message || j.hint)) || ('HTTP ' + r.status)).replace(/^(Parque|Contrato|Cadastro):\s*/, '');
+    if (r.status === 401 || /jwt/i.test(msg)) throw Object.assign(new Error('A sua chave de acesso ao banco venceu — saia e entre de novo pelo ProperHub.' + (escrita ? ' Nada foi gravado.' : '')), { cod: 'token' });
+    throw Object.assign(new Error((escrita ? 'NÃO foi gravado: ' : '') + msg), { cod: cod || 'erro' });
+  }
+  // um client_uid POR ENVIO: o mesmo conteúdo depois de "sem conexão" reaproveita o uid (o banco devolve a resposta guardada)
+  async function rpcEnvio(fn, args) {
+    var sig = fn + '|' + JSON.stringify(args);
+    var en = X.envios[sig] || { uid: uid() };
+    X.envios[sig] = en;
+    try {
+      var r = await rpc(fn, Object.assign({}, args, { p_client_uid: en.uid }), true);
+      if (X.envios[sig] === en) delete X.envios[sig];
+      return r;
+    } catch (e) { if (e.cod !== 'rede' && X.envios[sig] === en) delete X.envios[sig]; throw e; }
+  }
+
+  // ═══ 1 · A LEITURA ════════════════════════════════════════════════════════════════════
+  function ler(forcar) {
+    if (off()) return Promise.resolve(null);
+    if (X.voo) return X.voo;
+    if (!forcar && X.dados && Date.now() - X.em < 60000) return Promise.resolve(X.dados);
+    X.voo = rpc('pc_frota_contratos', {}).then(function (r) {
+      if (!r || !r.ok) throw new Error('resposta sem ok');
+      X.dados = r; X.em = Date.now(); X.erro = ''; X.cod = '';
+      try { localStorage.setItem('pcm_p851_frota', JSON.stringify({ ids: r.frota_ids || [], dono: r.frota_cliente_id || '', em: Date.now() })); } catch (e) {}
+    }).catch(function (e) { X.erro = S(e && e.message || e); X.cod = (e && e.cod) || ''; X.em = Date.now(); nota(e, 'leitura dos contratos'); })
+      .then(function () { X.voo = null; decorar(); return X.dados; });
+    return X.voo;
+  }
+  function itens() {
+    var D = X.dados; if (!D) return [];
+    return (D.contratos || []).concat(D.sem_contrato || []).map(function (c) {
+      c._k = c.origem === 'contrato' ? 'c' + c.id : c.origem === 'crm' ? 'o' + c.oportunidade_id : 'p' + T(c.cliente_id) + '|' + T(c.tipo_posse);
+      return c;
+    });
+  }
+  function conta(l) {
+    var n = { todos: l.length, atrasado: 0, vence30: 0, sem: 0 };
+    l.forEach(function (c) { if (c.estado === 'atrasado') n.atrasado++; else if (c.estado === 'vence30') n.vence30++; if (c.origem !== 'contrato') n.sem++; });
+    return n;
+  }
+  function passa(c) {
+    if (X.chip === 'atrasado') return c.estado === 'atrasado';
+    if (X.chip === 'vence30') return c.estado === 'vence30';
+    if (X.chip === 'sem') return c.origem !== 'contrato';
+    return true;
+  }
+  function contratoDaMaq(mid) {
+    var l = itens(); for (var i = 0; i < l.length; i++) if ((l[i].maquinas || []).some(function (m) { return T(m.id) === T(mid); })) return l[i];
+    return null;
+  }
+
+  // ═══ 2 · A TELA ═══════════════════════════════════════════════════════════════════════
+  function estadoHtml(c) {
+    var f = c.fim_vale ? br(c.fim_vale) : '';
+    var dev = c.modalidade === 'mensal' ? 'até ' : 'devolução ';
+    var h = f ? '<div>' + dev + E(f) + '</div>' : '<div>—</div>';
+    if (c.origem === 'posse') return h + '<div class="p851-est am">sem contrato</div>';
+    var hoje = (X.dados && X.dados.hoje) || '';
+    var dias = f && hoje ? Math.round((Date.parse(c.fim_vale + 'T12:00:00Z') - Date.parse(hoje + 'T12:00:00Z')) / 86400000) : null;
+    var reaj = c.reajuste_indice && c.reajuste_indice !== 'nenhum' && c.reajuste_mes ? ' · reajuste ' + E(c.reajuste_indice) + ' em ' + MESES[c.reajuste_mes - 1].slice(0, 3) : '';
+    if (c.estado === 'atrasado') return h + '<div class="p851-est vm">' + (c.modalidade === 'mensal' ? 'vigência vencida' : 'atrasada') + (dias != null ? ' há ' + (-dias) + ' dia' + (dias === -1 ? '' : 's') : '') + '</div>';
+    if (c.estado === 'vence30') return h + '<div class="p851-est am">faltam ' + dias + ' dia' + (dias === 1 ? '' : 's') + reaj + '</div>';
+    if (c.estado === 'sem_data') return h + '<div class="p851-est am">sem data' + reaj + '</div>';
+    return h + '<div class="p851-est ok">em dia' + reaj + '</div>';
+  }
+  function cartaoHtml(c, pode) {
+    var ces = c.modalidade === 'cessao';
+    var cls = 'p851-ct' + (c.origem === 'posse' || c.origem === 'crm' ? ' falta' : c.estado === 'atrasado' ? ' atras' : '');
+    var desde = c.origem === 'posse' ? 'com o cliente desde ' + br(c.inicio) : 'desde ' + br(c.inicio);
+    var mod = c.origem === 'posse' ? (ces ? 'Cessão' : 'Locação') : MOD[c.modalidade] || c.modalidade;
+    var maqs = c.maquinas || [];
+    var val = c.valor_mensal != null ? '<div class="p851-val">R$ ' + E(reais(c.valor_mensal)) + '</div><div class="p851-mini">por mês' + (c.dia_faturamento ? ' · fatura dia ' + E(c.dia_faturamento) : '') + '</div>'
+      : c.valor_diaria != null ? '<div class="p851-val">R$ ' + E(reais(c.valor_diaria)) + '</div><div class="p851-mini">por dia</div>'
+      : '<div class="p851-val" style="color:var(--text-muted,#6B6B6B)">—</div><div class="p851-mini">sem valor no sistema</div>';
+    var ab = !!X.aberto[c._k];
+    var acs = '';
+    if (c.origem === 'posse') acs = pode ? '<button type="button" class="btn btn-primary btn-xs" data-p851-novo="' + E(c._k) + '">＋ Registrar contrato</button>' : '';
+    else acs = (c.origem === 'crm' && pode ? '<button type="button" class="btn btn-primary btn-xs" data-p851-novo="' + E(c._k) + '">Completar contrato</button>' : '') +
+      '<button type="button" class="btn btn-secondary btn-xs" data-p851-abrir="' + E(c._k) + '" aria-expanded="' + ab + '">' + (ab ? '▴ Fechar' : '▾ Abrir') + '</button>';
+    var h = '<div class="' + cls + '" data-p851-ct="' + E(c._k) + '"><div class="p851-l">' +
+      '<div><div class="p851-nm">' + E(c.cliente || c.cliente_id) + '</div><div class="p851-mini"><span class="p851-mod' + (ces ? ' ces' : '') + '">' + E(mod) + '</span> <span class="d">' + E(desde) + '</span></div></div>' +
+      '<div>' + maqs.map(function (m) { return '<span class="p851-tag" title="' + E(rotMaq(m)) + '">' + E(T(m.tag) || rotMaq(m)) + '</span>'; }).join('') +
+        '<div class="p851-mini">' + maqs.length + ' máquina' + (maqs.length === 1 ? '' : 's') + '</div></div>' +
+      '<div>' + val + '</div><div>' + estadoHtml(c) + '</div>' +
+      (acs ? '<div class="p851-acs">' + acs + '</div>' : '') + '</div>';
+    if (ab && c.origem !== 'posse') {
+      h += '<div class="p851-abre"><div><table><thead><tr><th>Máquina</th><th class="n">Valor</th></tr></thead><tbody>' +
+        maqs.map(function (m) { return '<tr><td>' + E([T(m.tag), rotMaq(m)].filter(Boolean).join(' · ')) + '</td><td class="n">' + (m.valor != null ? E(reais(m.valor)) : '—') + '</td></tr>'; }).join('') +
+        '</tbody></table>' + (c.oportunidade_id ? '<div class="p851-mini" style="margin-top:6px">Veio da oportunidade ' + E(c.oportunidade_id) + '.' +
+          (c.origem === 'crm' ? ' Falta completar o contrato (prazo, reajuste, faturamento).' : '') + '</div>' : '') + '</div>';
+      if (c.origem === 'contrato') {
+        h += '<div class="p851-kv"><span>Contrato</span><span>nº ' + E(c.id) + '</span><span>Início</span><span>' + E(br(c.inicio)) + '</span>' +
+          '<span>' + (c.modalidade === 'mensal' ? 'Prazo mínimo' : 'Devolução') + '</span><span>' + (c.prazo_meses ? E(c.prazo_meses) + ' meses' + (c.fim_vale ? ' (até ' + E(br(c.fim_vale)) + ')' : '') : c.fim ? E(br(c.fim)) : 'sem prazo') + '</span>' +
+          '<span>Reajuste</span><span>' + (c.reajuste_indice === 'nenhum' || !c.reajuste_mes ? 'sem reajuste' : E(c.reajuste_indice) + ', todo ' + MESES[c.reajuste_mes - 1]) + '</span>' +
+          '<span>Faturamento</span><span>' + (c.dia_faturamento ? 'dia ' + E(c.dia_faturamento) : '—') + '</span>' +
+          '<span>Manutenção</span><span>' + (c.manutencao_inclusa ? 'inclusa no valor' : 'cobrada à parte') + '</span>' +
+          '<span>Observação</span><span>' + (c.observacao ? E(c.observacao) : '—') + '</span>' +
+          (pode ? '<span></span><span class="p851-acs" style="justify-content:flex-start"><button type="button" class="btn btn-secondary btn-xs" data-p851-editar="' + E(c._k) + '">Editar contrato</button>' +
+            '<button type="button" class="btn btn-secondary btn-xs" data-p851-encerrar="' + E(c._k) + '">Encerrar contrato</button></span>' : '') + '</div>';
+      } else h += '<div class="p851-kv"><span>Início</span><span>' + E(br(c.inicio)) + '</span><span>Fim previsto</span><span>' + (c.fim_vale ? E(br(c.fim_vale)) : '—') + '</span></div>';
+      h += '</div>';
+    }
+    return h + '</div>';
+  }
+  function secaoHtml() {
+    var D = X.dados;
+    var h = '<div class="p851-h">Contratos</div>';
+    if (!D && X.erro) return h + '<div class="v236-aviso ' + (X.cod === 'sem_sql' ? 'amar' : 'verm') + '"><b>Não deu para ler os contratos agora.</b> ' + E(X.erro) +
+      (X.cod === 'sem_sql' ? '' : ' <button class="btn btn-secondary btn-xs" type="button" data-p851-reler="1">↻ Tentar de novo</button>') + '</div>';
+    if (!D) return h + '<div class="v236-esq"></div><div class="v236-esq" style="width:70%"></div>';
+    var pode = !!D.pode_escrever, l = itens(), n = conta(l);
+    if (X.erro) h += '<div class="v236-aviso amar">Não deu para atualizar os contratos (' + E(X.erro) + '): a lista abaixo é a da leitura anterior. <button class="btn btn-secondary btn-xs" type="button" data-p851-reler="1">↻ Tentar de novo</button></div>';
+    var chips = [['todos', 'Todos', n.todos], ['atrasado', '⚠ Atrasados', n.atrasado], ['vence30', 'Vencem em 30 dias', n.vence30], ['sem', 'Sem contrato', n.sem]];
+    h += '<div class="p851-chips">' + chips.map(function (c) {
+      return '<button type="button" class="v236-chip' + ((c[0] === 'atrasado' || c[0] === 'sem') && c[2] ? ' verm' : '') + '" data-p851-chip="' + c[0] + '" aria-pressed="' + (X.chip === c[0]) + '">' + c[1] + ' <b>' + c[2] + '</b></button>';
+    }).join('') + '</div>';
+    if (!l.length) return h + '<div class="v236-vazio">Nenhum contrato ainda.<br><span style="font-size:12.5px">A locação aceita no CRM aparece aqui sozinha.</span>' +
+      (pode ? '<br><button type="button" class="btn btn-primary btn-xs" style="margin-top:8px" data-p851-novo="">＋ Registrar contrato</button>' : '') + '</div>';
+    var f = l.filter(passa);
+    if (!f.length) return h + '<div class="v236-vazio">Nenhum contrato neste filtro. <button class="btn btn-secondary btn-xs" type="button" data-p851-chip="todos">Ver todos</button></div>';
+    var ordem = { atrasado: 0, vence30: 1, sem_contrato: 2, sem_data: 3, em_dia: 4 };
+    f.sort(function (a, b) { return ((ordem[a.estado] != null ? ordem[a.estado] : 9) - (ordem[b.estado] != null ? ordem[b.estado] : 9)) || S(a.cliente).localeCompare(S(b.cliente), 'pt-BR'); });
+    return h + f.map(function (c) { return cartaoHtml(c, pode); }).join('');
+  }
+  function raizFrota() {
+    var el = document.getElementById('viewFrota'); if (!el) return null;
+    for (var i = 0; i < el.children.length; i++) if (el.children[i].classList.contains('v236')) return el.children[i];
+    return null;
+  }
+  // o que ESTE bloco põe na tela: o título, o botão, a seção Contratos (logo depois do topo e dos avisos) e o título "Máquinas da frota"
+  function decorar() {
+    if (off()) return;
+    var raiz = raizFrota(); if (!raiz) return;
+    var topo = raiz.querySelector(':scope > .v236-topo');
+    if (topo) {
+      var h2 = topo.querySelector('h2'); if (h2 && h2.textContent !== 'Frota de locação') h2.textContent = 'Frota de locação';
+      var sub = topo.querySelector('.v236-sub'); if (sub && sub.style.display !== 'none') sub.style.display = 'none';
+      if (!topo.querySelector('[data-p851-novo]') && X.dados && X.dados.pode_escrever) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary'; b.setAttribute('data-p851-novo', ''); b.textContent = '＋ Registrar contrato';
+        topo.appendChild(document.createTextNode(' ')); topo.appendChild(b);
+      }
+    }
+    var sec = document.getElementById('p851Sec');
+    if (!sec || sec.parentNode !== raiz) { if (sec) sec.remove(); sec = document.createElement('div'); sec.id = 'p851Sec'; sec.className = 'p851-sec p851-x'; }
+    var html = secaoHtml(); if (sec.__h !== html) { sec.innerHTML = html; sec.__h = html; }
+    var mh = document.getElementById('p851MaqH');
+    if (!mh || mh.parentNode !== raiz) { if (mh) mh.remove(); mh = document.createElement('div'); mh.id = 'p851MaqH'; mh.className = 'p851-mh p851-x'; mh.textContent = 'Máquinas da frota'; }
+    arrumar(raiz, sec, mh);
+    decorarLinhas(raiz);
+  }
+  // a ordem: topo · avisos do V236 · Contratos · "Máquinas da frota" · o resto (a linha Situação da #464 e a lista)
+  function arrumar(raiz, sec, mh) {
+    var antes = null;
+    for (var k = 0; k < raiz.children.length; k++) {
+      var c = raiz.children[k];
+      if (c === sec || c === mh || c.classList.contains('v236-topo') || (c.classList.contains('v236-aviso') && !c.classList.contains('p464-x'))) continue;
+      antes = c; break;
+    }
+    var certo = sec.parentNode === raiz && sec.nextSibling === mh && (antes ? mh.nextSibling === antes : mh === raiz.lastChild);
+    if (certo) return;
+    raiz.insertBefore(sec, antes); raiz.insertBefore(mh, antes);
+  }
+  // "Ver contrato" / "＋ Registrar contrato" na linha da máquina (a lista da #464 e a do V236)
+  function decorarLinhas(raiz) {
+    if (!X.dados) return;
+    var pode = !!X.dados.pode_escrever;
+    Array.prototype.slice.call(raiz.querySelectorAll('tr[data-p464-maq] td.v236-acoes')).forEach(function (td) {
+      if (td.querySelector('[data-p851-ver],[data-p851-novo]')) return;
+      var c = contratoDaMaq(td.parentNode.getAttribute('data-p464-maq')); if (!c) return;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary btn-xs';
+      if (c.origem === 'posse') { if (!pode) return; b.setAttribute('data-p851-novo', c._k); b.textContent = '＋ Registrar contrato'; }
+      else { b.setAttribute('data-p851-ver', c._k); b.textContent = 'Ver contrato'; }
+      td.insertBefore(b, td.firstChild);
+    });
+  }
+  X.decorar = decorar;
+  function vigiar() {
+    var el = document.getElementById('viewFrota'); if (!el || el.__p851) return;
+    el.__p851 = true;
+    var obsRaiz = null, raizVista = null;
+    function pegar() {
+      if (off()) return;
+      var raiz = raizFrota(); if (!raiz || raiz === raizVista) return;
+      raizVista = raiz;
+      if (obsRaiz) obsRaiz.disconnect();
+      // a linha Situação da #464 entra depois da pintura do V236: põe Contratos de volta na frente dela (só os filhos do .v236)
+      obsRaiz = new MutationObserver(function () { if (!off() && raizFrota() === raiz) decorar(); });
+      obsRaiz.observe(raiz, { childList: true });
+      decorar(); ler(false);
+    }
+    new MutationObserver(pegar).observe(el, { childList: true });   // o V236 troca o innerHTML do #viewFrota a cada pintura
+    pegar();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vigiar); else vigiar();
+
+  document.addEventListener('click', function (ev) {
+    if (off()) return;
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-p851-chip],[data-p851-abrir],[data-p851-ver],[data-p851-novo],[data-p851-editar],[data-p851-encerrar],[data-p851-reler],[data-v236-atualizar="frota"],[data-p851-pfechar],[data-p851-salvar],[data-p851-maqmodo]') : null;
+    if (!t || t.disabled) return;
+    if (t.hasAttribute('data-p851-maqmodo')) { X.maqModo = t.getAttribute('data-p851-maqmodo'); try { localStorage.setItem('pcm_p851_maqmodo', X.maqModo); } catch (e) {} if (typeof renderMachines === 'function') renderMachines(); return; }
+    if (t.hasAttribute('data-v236-atualizar')) { if (!X.voo) ler(true); return; }
+    if (t.hasAttribute('data-p851-reler')) { X.erro = ''; X.em = 0; ler(true); decorar(); return; }
+    if (t.hasAttribute('data-p851-chip')) { X.chip = t.getAttribute('data-p851-chip'); decorar(); return; }
+    if (t.hasAttribute('data-p851-abrir')) { var k = t.getAttribute('data-p851-abrir'); X.aberto[k] = !X.aberto[k]; decorar(); return; }
+    if (t.hasAttribute('data-p851-ver')) {
+      var kv = t.getAttribute('data-p851-ver'); X.aberto[kv] = true; X.chip = 'todos'; decorar();
+      var card = document.querySelector('[data-p851-ct="' + kv.replace(/"/g, '') + '"]'); if (card) try { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+      return;
+    }
+    if (t.hasAttribute('data-p851-pfechar')) { fecharPainel(false); return; }
+    if (t.hasAttribute('data-p851-salvar')) { salvar(t); return; }
+    if (t.hasAttribute('data-p851-novo')) { abrirForm(acharItem(t.getAttribute('data-p851-novo')), false); return; }
+    if (t.hasAttribute('data-p851-editar')) { abrirForm(acharItem(t.getAttribute('data-p851-editar')), true); return; }
+    if (t.hasAttribute('data-p851-encerrar')) { encerrar(acharItem(t.getAttribute('data-p851-encerrar')), t); return; }
+  });
+  function acharItem(k) { return itens().filter(function (c) { return c._k === k; })[0] || null; }
+
+  // ═══ 3 · O PAINEL: REGISTRAR · COMPLETAR · EDITAR ══════════════════════════════════════════
+  var PN = { aberto: false, hist: false, sujo: false, base: null, editar: false, esc: null, cli: null };
+  function abrirPainel(titulo) {
+    fecharPainel(true);
+    var f = document.createElement('div'); f.id = 'p851Fundo'; f.setAttribute('data-j1-livre', '1');
+    var p = document.createElement('div'); p.id = 'p851Painel'; p.className = 'mob-keep'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', titulo); p.setAttribute('data-j1-livre', '1');
+    p.innerHTML = '<div class="p851-pcab"><b>' + E(titulo) + '</b><button type="button" class="btn btn-secondary btn-xs" data-p851-pfechar="1">✕ Fechar</button></div>' +
+      '<div class="p851-pcorpo" id="p851PCorpo"></div><div class="p851-ppe" id="p851PPe"></div>';
+    f.addEventListener('click', function () { if (!PN.sujo) fecharPainel(false); });
+    document.body.appendChild(f); document.body.appendChild(p);
+    PN.aberto = true; PN.sujo = false;
+    try {
+      if (location.hash && !/^#frota\//.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
+      history.pushState({ p851: 1 }, '', location.pathname + location.search + '#frota/contrato'); PN.hist = true;
+    } catch (e) { PN.hist = false; }
+    p.addEventListener('input', function () { PN.sujo = true; });
+    p.addEventListener('change', function () { PN.sujo = true; });
+    return p;
+  }
+  function fecharPainel(semHist) {
+    if (!PN.aberto) return true;
+    if (X.gravando && !semHist) { aviso('Espere terminar a gravação.', 'warning'); return false; }
+    var f = document.getElementById('p851Fundo'), p = document.getElementById('p851Painel');
+    if (f) f.remove(); if (p) p.remove();
+    PN.aberto = false;
+    if (PN.hist) { PN.hist = false; try { if (history.state && history.state.p851) { if (semHist) history.replaceState(null, '', location.pathname + location.search); else history.back(); } } catch (e) {} }
+    return true;
+  }
+  window.addEventListener('popstate', function () {
+    if (!PN.aberto) return;
+    if (X.gravando) { try { history.pushState({ p851: 1 }, '', location.pathname + location.search + '#frota/contrato'); } catch (e) {} aviso('Espere terminar a gravação.', 'warning'); return; }
+    PN.hist = false; fecharPainel(true);
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && PN.aberto && !document.getElementById('cfv1Balao') && !PN.sujo) fecharPainel(false); });
+
+  function opt(v, rot, sel) { return '<option value="' + E(v) + '"' + (S(sel) === S(v) ? ' selected' : '') + '>' + E(rot) + '</option>'; }
+  function campo(rot, html, cheio) { return '<div class="v236-campo"' + (cheio ? ' style="grid-column:1/-1"' : '') + '><label>' + rot + '</label>' + html + '</div>'; }
+  async function clientesLista() {
+    if (X.cli && Date.now() - X.cliEm < 5 * 60000) return X.cli;
+    try { var r = await rpc('pc_parque_clientes', {}); if (Array.isArray(r)) { X.cli = r; X.cliEm = Date.now(); } } catch (e) { nota(e, 'clientes'); }
+    return X.cli || [];
+  }
+  async function abrirForm(c, editar) {
+    if (!X.dados) { aviso('Espere a lista de contratos carregar.', 'warning'); return; }
+    var p = abrirPainel(editar ? 'Editar contrato nº ' + c.id : c && c.origem === 'crm' ? 'Completar contrato' : 'Registrar contrato');
+    PN.base = c || null; PN.editar = !!editar; PN.cli = c ? { id: T(c.cliente_id), nome: T(c.cliente || c.cliente_id) } : null;
+    var corpo = document.getElementById('p851PCorpo');
+    var mod = c ? (c.modalidade || 'mensal') : 'mensal';
+    var pz = c && c.prazo_meses != null && c.prazo_meses !== '' ? c.prazo_meses : (c && c.id ? '' : (mod === 'mensal' ? 12 : ''));   // novo (posse ou CRM) mensal: 12 meses de partida
+    var sub = !c ? '' : editar ? E(c.cliente) : c.origem === 'crm' ? E(c.cliente) + ' · da oportunidade ' + E(c.oportunidade_id) : E(c.cliente) + ' · locação antiga, sem proposta no CRM';
+    var ini = c ? br(c.inicio) : '';
+    var valor = c && c.valor_mensal != null ? reais(c.valor_mensal) : '';
+    var meses = [opt('', '—', '')].concat(MESES.map(function (m, i) { return opt(i + 1, m.charAt(0).toUpperCase() + m.slice(1), c && c.reajuste_mes); })).join('');
+    corpo.innerHTML = (sub ? '<div class="p851-mini" style="margin:-4px 0 10px">' + sub + '</div>' : '') +
+      '<div class="v236-grade">' +
+      campo('Cliente', '<div id="p851Cli"></div>', true) +
+      campo('Modalidade', '<select id="p851Mod">' + opt('mensal', 'Locação mensal', mod) + opt('diaria', 'Diária', mod) + opt('cessao', 'Cessão remunerada', mod) + '</select>') +
+      campo('Início', '<input id="p851Ini" type="text" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" value="' + E(ini) + '">') +
+      campo('Máquinas da frota', '<div class="p851-maqs" id="p851Maqs"></div>', true) +
+      campo('Valor mensal (R$)', '<input id="p851Val" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off" value="' + E(valor) + '"><div class="p851-mini" id="p851ValPrev"></div>') +
+      campo('Prazo mínimo', '<select id="p851Prazo">' + opt('', 'Sem prazo', pz) + [3, 6, 12, 18, 24, 36].map(function (n) { return opt(n, n + ' meses', pz); }).join('') + '</select>') +
+      campo('Fim / devolução', '<input id="p851Fim" type="text" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" value="' + E(c && (c.fim || (c.origem === 'crm' ? c.fim_vale : '')) ? br(c.fim || c.fim_vale) : '') + '">') +
+      campo('Reajuste', '<select id="p851Ind">' + opt('IPCA', 'IPCA', c && c.reajuste_indice || 'IPCA') + opt('IGP-M', 'IGP-M', c && c.reajuste_indice) + opt('nenhum', 'Sem reajuste', c && c.reajuste_indice) + '</select>') +
+      campo('Mês do reajuste', '<select id="p851Mes">' + meses + '</select>') +
+      campo('Dia do faturamento', '<input id="p851Dia" type="text" inputmode="numeric" placeholder="1 a 31" autocomplete="off" value="' + E(c && c.dia_faturamento || '') + '">') +
+      campo('Manutenção', '<select id="p851Man">' + opt('1', 'Inclusa no valor', c && c.manutencao_inclusa === false ? '0' : '1') + opt('0', 'Cobrada à parte', c && c.manutencao_inclusa === false ? '0' : '1') + '</select>') +
+      campo('Observação', '<textarea id="p851Obs" maxlength="1000">' + E(c && c.observacao || '') + '</textarea>', true) +
+      '</div><div class="p851-erro" id="p851Erro" role="alert"></div>';
+    document.getElementById('p851PPe').innerHTML = '<button type="button" class="btn btn-secondary" data-p851-pfechar="1">Cancelar</button><button type="button" class="btn btn-primary" data-p851-salvar="1">Salvar contrato</button>';
+    // o cliente: travado no editar (não muda) e quando veio de uma linha; senão, escolher (ESCOLHA_V1)
+    var caixa = document.getElementById('p851Cli');
+    if (c) caixa.innerHTML = '<div class="esc-v1-esc"><b>' + E(PN.cli.nome) + '</b></div>';
+    else if (window.ESCOLHA && typeof ESCOLHA.montar === 'function') {
+      var lista = await clientesLista();
+      if (!PN.aberto) return;
+      PN.esc = ESCOLHA.montar(caixa, { id: 'p851CliE', nome: 'cliente', placeholder: 'Buscar cliente',
+        itens: function () { return lista.filter(function (k) { return T(k.id) !== T(X.dados.frota_cliente_id); }).map(function (k) { return { id: T(k.id), nome: T(k.nome || k.id), sub: [k.cidade, k.uf].filter(Boolean).join('/'), busca: norm(k.nome) }; }); },
+        aoMudar: function (v) { PN.cli = v && v[0] ? { id: v[0].id, nome: v[0].nome } : null; pintarMaqs(); } });
+    } else caixa.innerHTML = '<div class="p851-mini">Escolha o contrato pela linha da máquina (＋ Registrar contrato).</div>';
+    pintarMaqs();
+    var val = document.getElementById('p851Val'); if (val) val.addEventListener('input', prevValor); prevValor();
+  }
+  function prevValor() {
+    var i = document.getElementById('p851Val'), p = document.getElementById('p851ValPrev'); if (!i || !p) return;
+    var n = numBR(i.value); p.textContent = !T(i.value) ? '' : isFinite(n) && n > 0 ? 'Vai gravar R$ ' + reais(n) + ' por mês.' : 'Valor não entendido — use 3.000,00.';
+  }
+  // as máquinas que cabem: as deste contrato, as com posse neste cliente e as livres (fora de contrato e sem posse)
+  function pintarMaqs() {
+    var box = document.getElementById('p851Maqs'); if (!box) return;
+    var c = PN.base, cli = PN.cli && PN.cli.id;
+    var meus = {}; ((c && c.maquinas) || []).forEach(function (m) { meus[T(m.id)] = m; });
+    var marcar = {}; if (c) Object.keys(meus).forEach(function (k) { marcar[k] = true; });
+    var l = (X.dados.frota || []).filter(function (m) {
+      if (meus[T(m.id)]) return true;
+      if (m.contrato_id) return false;
+      return (cli && T(m.posse_cliente_id) === cli) || !T(m.posse_cliente_id);
+    });
+    if (!cli && !c) { box.innerHTML = '<div class="p851-mini">Escolha o cliente para ver as máquinas.</div>'; return; }
+    var ant = {}; Array.prototype.slice.call(box.querySelectorAll('input[data-p851-m]')).forEach(function (i) { ant[i.getAttribute('data-p851-m')] = { on: i.checked }; });
+    Array.prototype.slice.call(box.querySelectorAll('input[data-p851-mv]')).forEach(function (i) { (ant[i.getAttribute('data-p851-mv')] = ant[i.getAttribute('data-p851-mv')] || {}).v = i.value; });
+    if (!l.length) { box.innerHTML = '<div class="p851-mini">Nenhuma máquina da frota livre ou com este cliente.</div>'; return; }
+    box.innerHTML = l.map(function (m) {
+      var id = T(m.id), on = ant[id] ? !!ant[id].on : !!marcar[id] || (!c && cli && T(m.posse_cliente_id) === cli);
+      var v = ant[id] && ant[id].v != null ? ant[id].v : meus[id] && meus[id].valor != null ? reais(meus[id].valor) : '';
+      var sit = T(m.posse_cliente_id) === cli ? 'com este cliente' : !T(m.posse_cliente_id) ? 'livre na Proper' : 'neste contrato';
+      return '<label><input type="checkbox" data-p851-m="' + E(id) + '"' + (on ? ' checked' : '') + '><span>' + E([T(m.tag), rotMaq(m)].filter(Boolean).join(' · ')) +
+        '<small>' + E(sit) + '</small></span><input type="text" inputmode="decimal" placeholder="valor (opcional)" autocomplete="off" data-p851-mv="' + E(id) + '" value="' + E(v) + '"></label>';
+    }).join('');
+  }
+  function lerForm() {
+    function v(id) { var e = document.getElementById(id); return e ? T(e.value) : ''; }
+    var erros = [];
+    var cli = PN.cli && PN.cli.id;
+    if (!cli && PN.esc && typeof PN.esc.resolver === 'function' && PN.esc.resolver() === 'pendente') erros.push('Escolha o cliente da lista.');
+    else if (!cli) erros.push('Escolha o cliente.');
+    var ini = iso(v('p851Ini')); if (!ini) erros.push('Início no formato dd/mm/aaaa.');
+    var fimT = v('p851Fim'), fim = iso(fimT); if (fimT && !fim) erros.push('Fim no formato dd/mm/aaaa.');
+    var val = numBR(v('p851Val')); if (!(isFinite(val) && val > 0)) erros.push('Informe o valor mensal (ex.: 3.000,00).');
+    var ind = v('p851Ind'), mes = v('p851Mes'); if (ind !== 'nenhum' && !mes) erros.push('Escolha o mês do reajuste.');
+    var dia = v('p851Dia'); if (dia && !(/^\d{1,2}$/.test(dia) && +dia >= 1 && +dia <= 31)) erros.push('Dia do faturamento entre 1 e 31.');
+    var mod = v('p851Mod'); if ((mod === 'diaria' || mod === 'cessao') && !fim) erros.push('Diária e cessão precisam da data de devolução (fim).');
+    var maqs = [];
+    Array.prototype.slice.call(document.querySelectorAll('#p851Maqs input[data-p851-m]')).forEach(function (i) {
+      if (!i.checked) return; var id = i.getAttribute('data-p851-m');
+      var vi = document.querySelector('#p851Maqs input[data-p851-mv="' + id.replace(/"/g, '') + '"]'), vt = vi ? T(vi.value) : '', vn = numBR(vt);
+      if (vt && !(isFinite(vn) && vn > 0)) erros.push('Valor da máquina não entendido — use 1.500,00 ou deixe vazio.');
+      maqs.push(vt ? { id: id, valor: vn.toFixed(2) } : { id: id });
+    });
+    if (!maqs.length) erros.push('Marque ao menos uma máquina da frota.');
+    var p = { cliente_id: cli, modalidade: mod, inicio: ini, prazo_meses: v('p851Prazo') || null, fim: fim || null, valor_mensal: isFinite(val) ? val.toFixed(2) : null,
+              reajuste_indice: ind, reajuste_mes: ind === 'nenhum' ? null : (mes || null), dia_faturamento: dia || null, manutencao_inclusa: v('p851Man') !== '0',
+              observacao: v('p851Obs') || null, maquinas: maqs };
+    var b = PN.base;
+    if (PN.editar && b) { p.id = b.id; p.versao = b.versao; }
+    else if (b && b.origem === 'crm') p.oportunidade_id = b.oportunidade_id;
+    return { p: p, erros: erros };
+  }
+  async function salvar(btn) {
+    if (X.gravando) return;
+    var f = lerForm(), er = document.getElementById('p851Erro');
+    if (f.erros.length) { if (er) er.textContent = f.erros[0]; return; }
+    X.gravando = true; btn.disabled = true; btn.setAttribute('data-pcm-enviando', '1'); var txt = btn.textContent; btn.textContent = 'Salvando…';
+    if (er) er.textContent = '';
+    try {
+      var r = await rpcEnvio('pc_frota_contrato_salvar', { p: f.p });
+      if (!r || !r.ok) throw new Error('o banco não confirmou');
+      X.gravando = false; PN.sujo = false;
+      var id = r.contrato && r.contrato.id;
+      fecharPainel(false);
+      aviso('Contrato nº ' + id + ' ' + (PN.editar ? 'atualizado.' : 'registrado.'), 'success');
+      if (id) X.aberto['c' + id] = true;
+      X.em = 0; await ler(true);
+    } catch (e) {
+      if (er) er.textContent = S(e && e.message || e);
+    } finally { X.gravando = false; if (document.body.contains(btn)) { btn.disabled = false; btn.removeAttribute('data-pcm-enviando'); btn.textContent = txt; } }
+  }
+  async function encerrar(c, btn) {
+    if (!c || X.gravando) return;
+    if (!window.CONFIRMA_V1) { aviso('Atualize a página para encerrar o contrato.', 'warning'); return; }
+    var mot = await CONFIRMA_V1.campo({ titulo: 'Encerrar o contrato nº ' + c.id + '?', texto: 'As máquinas ficam livres para outro contrato. A posse continua até a devolução.',
+                                        dica: 'Motivo (ex.: máquina devolvida)', sim: 'Encerrar', perigo: true, ancora: btn });
+    if (mot == null) return;
+    if (T(mot).length < 3) { aviso('Escreva o motivo do encerramento.', 'warning'); return; }
+    X.gravando = true; btn.disabled = true;
+    try {
+      var r = await rpcEnvio('pc_frota_contrato_encerrar', { p_id: c.id, p_motivo: T(mot) });
+      if (!r || !r.ok) throw new Error('o banco não confirmou');
+      aviso('Contrato nº ' + c.id + ' encerrado.', 'success');
+      X.em = 0; X.gravando = false; await ler(true);
+    } catch (e) { aviso(S(e && e.message || e), 'error'); }
+    finally { X.gravando = false; if (document.body.contains(btn)) btn.disabled = false; }
+  }
+
+  // ═══ 4 · TODAS AS MÁQUINAS: Clientes · Frota de locação · Todas ═══════════════════════════════════
+  function frotaIds() {
+    var s = {};
+    try { var j = JSON.parse(localStorage.getItem('pcm_p851_frota') || 'null'); ((j && j.ids) || []).forEach(function (i) { s[S(i)] = 1; }); } catch (e) {}
+    if (X.dados) (X.dados.frota_ids || []).forEach(function (i) { s[S(i)] = 1; });
+    return s;
+  }
+  function ehFrota(eq, ids) { return !!(eq && (ids[S(eq.id)] || /proper\s*loca/.test(norm(eq.client)))); }
+  function buscaAtiva() {
+    var i = document.getElementById('machineSearchInput'); var q = i ? T(i.value) : '';
+    var f = ''; try { f = typeof _machFilter !== 'undefined' ? T(_machFilter) : ''; } catch (e) {}
+    return !!(q || f);
+  }
+  if (typeof window._machFiltrar === 'function') {
+    var _oFiltrar = window._machFiltrar;
+    // ⚠ SOBRESCREVE _machFiltrar
+    window._machFiltrar = function () {
+      var l = _oFiltrar.apply(this, arguments);
+      if (off() || !Array.isArray(l) || X.maqModo === 'todas' || buscaAtiva()) return l;
+      var ids = frotaIds();
+      return l.filter(function (eq) { return X.maqModo === 'frota' ? ehFrota(eq, ids) : !ehFrota(eq, ids); });
+    };
+  }
+  if (typeof window._machTbodyHtml === 'function') {
+    var _oTbody = window._machTbodyHtml;
+    // ⚠ SOBRESCREVE _machTbodyHtml
+    window._machTbodyHtml = function (machines) {
+      if (off() || !Array.isArray(machines) || !machines.length) return _oTbody.apply(this, arguments);
+      var ids = frotaIds(), self = this;
+      return machines.map(function (eq) {
+        var h = _oTbody.call(self, [eq]);
+        return ehFrota(eq, ids) ? h.replace(/(<div class="mach-model-name">[^<]*)<\/div>/, '$1<span class="p851-selo" title="Máquina da frota Proper Locação">Frota</span></div>') : h;
+      }).join('');
+    };
+  }
+  if (typeof window.renderMachines === 'function') {
+    var _oRender = window.renderMachines;
+    // ⚠ SOBRESCREVE renderMachines
+    window.renderMachines = function () {
+      var r = _oRender.apply(this, arguments);
+      try { barraMaq(); } catch (e) { nota(e, 'filtro da frota'); }
+      return r;
+    };
+  }
+  function barraMaq() {
+    if (off()) return;
+    var el = document.getElementById('viewMachines'); if (!el) return;
+    var velho = document.getElementById('p851MaqBar'); if (velho) velho.remove();
+    var st = el.querySelector('.stats-grid'); if (!st) return;
+    var ids = frotaIds(), n = { clientes: 0, frota: 0, todas: 0 };
+    try { (db.machines || []).forEach(function (eq) { n.todas++; if (ehFrota(eq, ids)) n.frota++; else n.clientes++; }); } catch (e) {}
+    var b = document.createElement('div'); b.id = 'p851MaqBar'; b.className = 'p851-maqbar';
+    b.innerHTML = [['clientes', 'Clientes', n.clientes], ['frota', 'Frota de locação', n.frota], ['todas', 'Todas', n.todas]].map(function (c) {
+      return '<button type="button" class="v236-chip" data-p851-maqmodo="' + c[0] + '" aria-pressed="' + (X.maqModo === c[0]) + '">' + c[1] + ' <b>' + c[2] + '</b></button>';
+    }).join('') + (buscaAtiva() && X.maqModo !== 'todas' ? '<span class="p851-mini">Com busca ou cliente escolhido, a lista mostra a frota também.</span>' : '');
+    st.parentNode.insertBefore(b, st);
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO851 ████ -->
 
 </body>
 </html>
