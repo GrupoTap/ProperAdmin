@@ -146209,7 +146209,7 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     var l = filtrada(), h = '';
     if (X.erro) h += '<div class="v236-aviso amar">Não deu para atualizar a frota (' + E(X.erro) + '): a lista abaixo é a da leitura anterior. <button class="btn btn-secondary btn-xs" type="button" data-p464-reler="1">↻ Tentar de novo</button></div>';
     if (D.osErro) h += '<div class="v236-aviso amar">Não deu para ler as OS abertas (' + E(D.osErro) + '): a "posse não registrada" não foi conferida.</div>';
-    if (!D.maqs.length) return h + '<div class="v236-lista"><div class="v236-vazio">Nenhuma máquina no cadastro da Proper Locação. <button class="btn btn-secondary btn-xs" type="button" data-p464-tags="1">Abrir TAGs e placas</button></div></div>';
+    if (!D.maqs.length) return h + '<div class="v236-lista"><div class="v236-vazio">Nenhuma máquina no cadastro da Proper Locação. <button class="btn btn-secondary btn-xs" type="button" data-p464-reler="1">↻ Ler de novo</button></div></div>';
     if (!l.length) return h + '<div class="v236-lista"><div class="v236-vazio">Nenhuma máquina nesta situação.' + (X.q ? ' <button class="btn btn-secondary btn-xs" type="button" data-p464-limpar="1">Limpar a busca</button>' : '') + '</div></div>';
     return h + '<div class="v236-mini" style="margin:0 0 6px">' + l.length + ' de ' + D.maqs.length + ' máquina(s) da frota</div>' +
       '<div class="v236-lista"><table class="v236-tab" id="p464Tab"><thead><tr><th>Máquina</th><th>Situação</th><th></th></tr></thead><tbody>' + l.map(linhaHtml).join('') + '</tbody></table></div>';
@@ -146267,13 +146267,12 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
   });
   document.addEventListener('click', function (ev) {
     if (off()) return;
-    var t = ev.target && ev.target.closest ? ev.target.closest('[data-p464-sit],[data-p464-entregar],[data-p464-registrar],[data-p464-reler],[data-p464-limpar],[data-p464-tags],[data-v236-atualizar="frota"]') : null;
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-p464-sit],[data-p464-entregar],[data-p464-registrar],[data-p464-reler],[data-p464-limpar],[data-v236-atualizar="frota"]') : null;
     if (!t || t.disabled) return;
     if (t.hasAttribute('data-v236-atualizar')) { if (!X.voo) ler(true); return; }      // o ↻ Atualizar do V236 relê a frota também
     if (t.hasAttribute('data-p464-sit')) { X.sit = t.getAttribute('data-p464-sit'); decorar(); ler(false); return; }
-    if (t.hasAttribute('data-p464-reler')) { X.erro = ''; X.em = 0; ler(true); decorar(); return; }
+    if (t.hasAttribute('data-p464-reler')) { X.erro = ''; X.em = 0; var noForm = !!t.closest('#p464EntMaqs'); ler(true).then(function () { if (noForm) pintarMaqs([]); }); decorar(); return; }
     if (t.hasAttribute('data-p464-limpar')) { X.q = ''; decorar(); return; }
-    if (t.hasAttribute('data-p464-tags')) { try { _v178FecharModal(); } catch (e) {} try { showView('parqueTags'); } catch (e) { nota(e, 'TAGs e placas'); } return; }
     if (t.hasAttribute('data-p464-entregar')) { entregar(t.getAttribute('data-p464-entregar')); return; }
     if (t.hasAttribute('data-p464-registrar')) { window._v178EntregaForm({ os_id: t.getAttribute('data-p464-os'), mid: t.getAttribute('data-p464-registrar') }); return; }
   });
@@ -146361,7 +146360,7 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     var D = X.dados; if (!D) return '<div class="v236-mini">⏳ Lendo a frota…</div>';
     var os = D.os.filter(function (o) { return T(o.id_os) === T(osId); })[0] || null, naOS = maqsDe(os), h = '';
     var l = D.maqs;
-    if (!l.length) return '<div class="v236-mini">Nenhuma máquina no cadastro da Proper Locação. <button class="btn btn-secondary btn-xs" type="button" data-p464-tags="1">Abrir TAGs e placas</button></div>';
+    if (!l.length) return '<div class="v236-mini">Nenhuma máquina no cadastro da Proper Locação. <button class="btn btn-secondary btn-xs" type="button" data-p464-reler="1">↻ Ler de novo</button></div>';
     l.forEach(function (m) {
       var aqui = naOS.indexOf(m.id) >= 0, comOutro = m.sit === 'cliente' && !(aqui && os && norm(m.com && m.com.cliente) === norm(os.cliente));
       var ocup = comOutro, marc = !ocup && (aqui || marcar.indexOf(m.id) >= 0);
