@@ -598,6 +598,7 @@ var RH = (function () {
       case 'almoco': return ['am', 'No almoço'];
       case 'encerrou': return ['ne', 'Encerrou'];
       case 'folga': return ['ne', x.feriado ? 'Feriado' : 'Folga'];
+      case 'justificado': return ['ne', 'Atestado ou justificado'];                                       // #665
       case 'aguarda': return ['ne', 'Entra às ' + esc(x.hora_ref || '')];
       case 'sem_entrada': return ['ver', 'Não bateu a entrada' + h];
       case 'sem_volta': return ['ver', 'Não bateu a volta' + h];
@@ -863,7 +864,7 @@ var RH = (function () {
   function decidir(id, p, certo) {
     if (P.indo) return; P.indo = id; P.falha = ''; pintar(); P.voo++;                                    // a leitura que estava no ar não pode trazer o pedido de volta
     return X.rpc('rh_ponto_pedido_decidir', Object.assign({ id: id }, p), true).then(function (r) {
-      P.indo = 0; if (p.acao !== 'categoria') limpa();
+      P.indo = 0; if (p.acao !== 'categoria' && P.bal === id) limpa();                             // aprovar um não apaga a resposta que se escreve em outro
       if (P.d) P.d.pedidos = P.d.pedidos.map(function (y) { return y.id === id ? r.pedido : y; }).filter(function (y) { return y.situacao === P.d.situacao; });
       if (certo) RH.aviso(certo, 'success'); pintar(); X.velho(); return carregar();
     }, function (e) { P.indo = 0; var m = String(e.message).replace(/^NÃO foi gravada: /, ''); if (P.bal === id) P.falha = m; else RH.aviso(m, 'error'); pintar(); if (P.bal !== id) carregar(); });
