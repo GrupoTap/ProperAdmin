@@ -945,7 +945,7 @@ window.ESPELHO = window.ESPELHO || (function () {
   function mesMais(m, n) { return new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 7); }
   function hotel(b) { return /hotel/.test(b.tipo || ''); }
   function valem(d) { return (d.batidas || []).filter(function (b) { return b.conta && !hotel(b); }); }
-  function ausencia(a, sem) { return AUS[a.tipo] + (a.hora_ini ? ' ' + a.hora_ini + ' às ' + a.hora_fim : '') + (a.tipo === 'folga' ? (a.desconta ? (sem ? ' (a descontar)' : ' (banco)') : ' (empresa)') : a.tipo === 'atestado' ? ' (abonado)' : ''); }
+  function ausencia(a, sem) { return AUS[a.tipo] + (a.hora_ini ? ' ' + a.hora_ini + ' às ' + a.hora_fim : '') + (a.desconta ? (sem ? ' (a descontar)' : ' (banco)') : a.tipo === 'folga' ? ' (empresa)' : a.tipo === 'atestado' ? ' (abonado)' : ''); }
   // o que aconteceu no dia, em palavras. sem: a pessoa não tem banco · tol: diz também a diferença que ficou na tolerância (só no escritório)
   function obs(d, sem_, tol) {
     var L = [], s = d.sit, n = valem(d).length;
@@ -958,6 +958,8 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (s === 'fora' && n && d.saldo == null) L.push('trabalhou na ausência: o escritório decide');
     if (d.extra) L.push('100%: ' + hm(d.extra));
     if (s === 'ok' && !d.escala && n && !d.feriado) L.push((sem(d.dia) === 'sáb' ? 'sábado' : 'dia sem escala') + ': hora por hora');
+    if (d.sem_almoco) L.push('sem almoço registrado');
+    if (d.daqui) L.push((d.daqui === 1 ? '1 batida do aplicativo ficou' : d.daqui + ' batidas do aplicativo ficaram') + ' fora: vale o EzPoint');
     if (d.almoco_curto) L.push('almoço de ' + d.almoco + ' min');
     if (tol && d.dif) L.push('na tolerância (' + sal(d.dif) + ')');
     if (d.venceu) L.push('venceu no banco: ' + hm(d.venceu));
@@ -1099,7 +1101,7 @@ window.ESPELHO = window.ESPELHO || (function () {
     var t = D.totais, B = D.banco, ag = D.mes === D.hoje.slice(0, 7), so = t.dias_ez > 0 && !t.dias_aqui, h = '', K;
     if (t.dias_ez) h += '<div class="rhp-fx">' + (so ? 'Este mês veio do EzPoint. É só para consulta: as contas são as de lá.' : 'Uma parte deste mês veio do EzPoint: nesses dias as contas são as de lá e não entram no banco daqui.') + '</div>';
     K = so ? [['Trabalhadas', hm(t.feitas)], ['Banco no mês, no EzPoint', sal(t.saldo), cor(t.saldo)], ['Faltas', t.faltas, t.faltas ? 'A' : '']]
-      : [['Trabalhadas', hm(t.feitas)], [ag ? 'Previstas até hoje' : 'Previstas', hm(t.previstas)], ['Saldo do mês', sal(t.saldo), cor(t.saldo)], ['Banco: início → ' + (ag ? 'hoje' : 'fim'), !B ? 'sem acordo' : B.fim == null ? '—' : sal(B.inicio) + ' → ' + sal(B.fim), 'lg'],
+      : [['Trabalhadas', hm(t.feitas)], [ag ? 'Previstas até ontem' : 'Previstas', hm(t.previstas)], ['Saldo do mês', sal(t.saldo), cor(t.saldo)], ['Banco: início → ' + (ag ? 'hoje' : 'fim'), !B ? 'sem acordo' : B.fim == null ? '—' : sal(B.inicio) + ' → ' + sal(B.fim), 'lg'],
         ['Domingo e feriado (100%)', hm(t.extra), t.extra ? 'A' : ''], ['Faltas', t.faltas, t.faltas ? 'A' : ''], ['Dias com batida faltando', t.faltando, t.faltando ? 'A' : ''], ['Pedidos aguardando', t.pedidos, t.pedidos ? 'A' : '']];
     h += '<div class="rhe-c">' + K.map(function (k) { return '<div' + (k[2] === 'A' ? ' class="am"' : '') + '><span>' + k[0] + '</span><b class="' + (k[2] === 'A' ? '' : k[2] || '') + '">' + k[1] + '</b></div>'; }).join('') + '</div>';
     if (so) return h;
@@ -1130,7 +1132,7 @@ window.ESPELHO = window.ESPELHO || (function () {
   function gravar(fn, p, certo) {
     S.indo = true; S.voo++; pintar();
     return X.rpc(fn, p, true).then(function () { S.indo = false; S.b = null; S.ret = 0; RH.aviso(certo, 'success'); pintar(); return carregar(); },
-      function (e) { S.indo = false; if (S.b) S.b.erro = limpo(e); else { S.ret = 0; RH.aviso(limpo(e), 'error'); } pintar(); if (!S.b) carregar(); });
+      function (e) { S.indo = false; if (S.b) S.b.erro = limpo(e); else { S.ret = 0; RH.aviso(limpo(e), 'error'); } pintar(); carregar(); });
   }
   function baixar() {
     var u = URL.createObjectURL(E.pdf(S.d)), a = document.createElement('a'); a.href = u; a.download = E.arquivo(S.d); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
@@ -1169,7 +1171,7 @@ window.ESPELHO = window.ESPELHO || (function () {
   }
   function bLinha(x) {
     var v = (x.venceu || []).map(function (z) { return '<div class="rhe-rd">' + hm(z.min) + ' venceram em ' + br(z.dia) + ': a pagar</div>'; }).join('') + (x.a_vencer || []).map(function (z) { return '<div class="rhe-rd">' + hm(z.min) + ' em ' + br(z.vence) + '</div>'; }).join('');
-    return '<tr data-quem="' + esc(x.id) + '"><td class="rh1-nome di"><b>' + esc(x.nome) + '</b><small>' + esc(x.cargo || '') + '</small></td><td class="b">' + (x.acordo ? 'assinado em ' + brA(x.acordo) + ' ' : '<span class="rhp-t am">sem acordo</span> ') +
+    return '<tr data-quem="' + esc(x.id) + '"><td class="rh1-nome di"><b>' + esc(x.nome) + '</b><small>' + esc((x.cargo || '') + (x.ativo === false ? ' · desligado: horas a acertar' : '')) + '</small></td><td class="b">' + (x.acordo ? 'assinado em ' + brA(x.acordo) + ' ' : '<span class="rhp-t am">sem acordo</span> ') +
       (x.meu ? '<span class="rh1-dica">este é o seu: outra pessoa grava</span>' : '<button type="button" class="rh1-b pq' + (x.acordo ? '' : ' pri') + '" data-rhb="abrir" data-id="' + esc(x.id) + '">' + (x.acordo ? 'Corrigir' : 'Informar') + '</button>') + '</td><td class="n" data-r="do EzPoint">' + (x.acordo ? sal(x.trazido) : '—') + '</td><td class="n ' + (x.acordo ? cor(x.saldo) : '') + '" data-r="hoje">' + (x.acordo ? sal(x.saldo) : 'sem banco') + '</td><td data-r="vence">' + (v || '—') + '</td>' +
       '<td><button type="button" class="rh1-b pq" data-rhb="espelho" data-id="' + esc(x.id) + '">Espelho</button></td></tr>';
   }
@@ -1195,7 +1197,7 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (f.erro) { f.conf = !f.acordo && !!f.a0 && !isNaN(m); bPintar(); return; }
     B.indo = true; B.voo++; bPintar();
     X.rpc('rh_banco_salvar', { id: f.id, acordo: f.acordo, saldo_min: f.acordo ? m : 0, versao: f.versao }, true).then(function () { B.indo = false; B.f = null; S.d = null; RH.aviso('Banco de horas gravado.', 'success'); bPintar(); return bCarregar(); },
-      function (e) { B.indo = false; f.erro = limpo(e); bPintar(); });
+      function (e) { B.indo = false; f.erro = limpo(e); bPintar(); bCarregar(); });
   }
   M.addEventListener('click', function (ev) {
     if (!bAberta()) return; var b = ev.target.closest('[data-rhb]'), id, x; if (!b || b.disabled) return; id = b.getAttribute('data-id'); x = ((B.d && B.d.pessoas) || []).filter(function (y) { return y.id === id; })[0];
@@ -1250,9 +1252,9 @@ window.ESPELHO = window.ESPELHO || (function () {
     var L = [];
     if (x.cancelada_em) return 'Cancelada em ' + esc(X.quando(x.cancelada_em)) + ': “' + esc(x.cancelada_motivo) + '”';
     if (x.inss_desde) L.push('<span class="rhe-rd">Passa de 15 dias seguidos: a partir de ' + br(x.inss_desde) + ' é com o INSS. Avise o contador.</span>');
-    if (x.tipo === 'folga') L.push(x.desconta ? 'Desconta do banco' : 'Por conta da empresa: não desconta do banco');
+    if (x.tipo === 'folga') L.push(x.desconta ? 'Desconta do banco' : 'Por conta da empresa: não desconta do banco'); else if (x.desconta) L.push('Desconta do banco');
     if (x.pedido) L.push('Pedido pelo celular' + ((x.anexos || []).length ? ' · <button type="button" class="rhe-lk" data-rha="foto" data-id="' + Number(x.id) + '">' + (S.ver === x.id ? 'esconder' : 'ver atestado') + '</button>' : ''));
-    else if (x.tipo !== 'folga') L.push('Lançada por ' + esc(x.criado_nome) + ' em ' + br(x.criado_em));
+    else if (x.tipo !== 'folga') L.push('Lançada por ' + esc(x.criado_nome) + ' em ' + X.quando(x.criado_em));
     if (x.observacao) L.push(esc(x.observacao));
     return L.join(' · ');
   }
@@ -1286,7 +1288,7 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (parte(f)) { m = f.hi && f.hf ? Number(f.hf.slice(0, 2)) * 60 + Number(f.hf.slice(3)) - Number(f.hi.slice(0, 2)) * 60 - Number(f.hi.slice(3)) : 0; if (m <= 0) return 'Diga das que horas até que horas.'; t = Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') + ' em ' + br(f.dia) + '. '; }
     else if (n < 1) return 'O último dia vem antes do primeiro.'; else t = (n === 1 ? '1 dia, ' + br(f.dia) : n + ' dias corridos, de ' + br(f.dia) + ' a ' + br(f.dia_fim)) + '. ';
     if (f.tipo === 'folga') return t + (f.empresa ? 'Por conta da empresa: não sai do banco e não conta como falta.' : 'As horas saem do banco e o dia não conta como falta.');
-    if (f.tipo === 'atestado') return t + 'As horas ficam abonadas.' + (n > 15 && !parte(f) ? ' Passa de 15 dias seguidos: do 16º em diante é com o INSS. Avise o contador.' : '');
+    if (f.tipo === 'atestado') return t + (f.desconta ? 'As horas saem do banco, como foi decidido no pedido.' : 'As horas ficam abonadas.') + (n > 15 && !parte(f) ? ' Passa de 15 dias seguidos: do 16º em diante é com o INSS. Avise o contador.' : '');
     return t + 'Esses dias não contam falta nem descontam do banco.';
   }
   function formulario() {
@@ -1333,12 +1335,12 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (f.id) { q.id = f.id; q.versao = f.versao; } else { q.uid = f.uid; q.quem = f.quem; }
     S.indo = f.id || -1; f.erro = ''; S.voo++; pintar();
     rpc('rh_ausencia_salvar', q, true).then(function (r) { var n = r.itens.length, a = r.itens[0]; if (a && (Number(a.dia.slice(0, 4)) > Number(S.ano) || Number(a.dia_fim.slice(0, 4)) < Number(S.ano))) S.ano = a.dia.slice(0, 4); return gravou(f.id ? 'Ausência corrigida.' : n > 1 ? 'Folga lançada para ' + n + ' pessoas.' : 'Ausência lançada.'); },
-      function (e) { S.indo = 0; f.erro = limpo(e); pintar(); });
+      function (e) { S.indo = 0; f.erro = limpo(e); pintar(); carregar(); });                                   // relê: 'feche e abra de novo' tem de abrir o que está no banco
   }
   function acao(id, a, motivo) {
     var x = achar(id); if (!x || S.indo) return; S.indo = id; S.voo++; pintar();
     rpc('rh_ausencia_acao', { id: id, versao: x.versao, acao: a, motivo: motivo }, true).then(function () { return gravou(a === 'cancelar' ? 'Ausência cancelada.' : a === 'empresa' ? 'A folga ficou por conta da empresa.' : 'A folga voltou a descontar do banco.'); },
-      function (e) { S.indo = 0; if (S.bal) { S.bal.erro = limpo(e); pintar(); } else { RH.aviso(limpo(e), 'error'); pintar(); carregar(); } });
+      function (e) { S.indo = 0; if (S.bal) S.bal.erro = limpo(e); else RH.aviso(limpo(e), 'error'); pintar(); carregar(); });
   }
   M.addEventListener('click', function (ev) {
     if (!aberta()) return; var b = ev.target.closest('[data-rha]'), id, x; if (!b || b.disabled) return; id = Number(b.getAttribute('data-id')); x = achar(id);
@@ -1350,7 +1352,7 @@ window.ESPELHO = window.ESPELHO || (function () {
       case 'tipo': S.f.tipo = b.getAttribute('data-v'); S.f.mexeu = true; S.f.erro = ''; pintar(); break;
       case 'fechaform': S.f = null; pintar(); break;
       case 'salvar': salvar(); break;
-      case 'corrigir': if (!ocupado()) { novo({ modo: 'corrigir', id: id, versao: x.versao, quem: [x.quem], tipo: x.tipo, parte: !!x.hora_ini, dia: x.dia, dia_fim: x.dia_fim, hi: x.hora_ini || '', hf: x.hora_fim || '', empresa: x.tipo === 'folga' && !x.desconta, obs: x.observacao || '' }); $('rhaDia').focus(); } break;
+      case 'corrigir': if (!ocupado()) { novo({ modo: 'corrigir', id: id, versao: x.versao, quem: [x.quem], tipo: x.tipo, parte: !!x.hora_ini, dia: x.dia, dia_fim: x.dia_fim, hi: x.hora_ini || '', hf: x.hora_fim || '', empresa: x.tipo === 'folga' && !x.desconta, desconta: x.tipo === 'atestado' && x.desconta, obs: x.observacao || '' }); $('rhaDia').focus(); } break;
       case 'pedecanc': if (!ocupado()) { S.f = null; S.bal = { id: id, q: 'cancelar', txt: '', erro: '' }; pintar(); $('rhaMot').focus(); } break;
       case 'cancelar': if (S.bal.txt.trim().length < 3) { S.bal.erro = 'Diga por que está cancelando.'; pintar(); $('rhaMot').focus(); } else { S.bal.erro = ''; acao(id, 'cancelar', S.bal.txt.trim()); } break;
       case 'empresa': case 'descontar': if (!ocupado()) { S.f = null; S.bal = null; acao(id, b.getAttribute('data-rha')); } break;
