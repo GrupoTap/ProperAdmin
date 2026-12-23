@@ -146076,7 +146076,6 @@ span.v824-org:hover{background:none}
 .r3a-barra.v824-on label:has(#r3aSetor){display:none}
 #v824Folha{display:none}
 @media print{
-  @page{size:A4 landscape;margin:10mm}
   html.v824-imp body>*:not(#v824Folha){display:none!important}
   html.v824-imp #v824Folha{display:block!important;font:10.5pt/1.3 Arial,Helvetica,sans-serif;color:#000}
   #v824Folha h1{font-size:14pt;margin:0 0 2mm}
@@ -146118,7 +146117,10 @@ span.v824-org:hover{background:none}
   function ehKey(k) { return /^\d{4}-\d{2}-\d{2}$/.test(S(k)); }
 
   var V = window.VNOVO824 = { off: off };
-  var st = V.st = { modo: ls('pcm_r3a_modo') === 'servico' ? 'servico' : 'pessoa', oficina: false, cache: {}, lendo: {} };
+  var st = V.st = { modo: ls('pcm_r3a_modo') === 'servico' ? 'servico' : 'pessoa', oficina: false, cache: {}, lendo: {}, gen: 0 };
+  function fpAgenda() { try { return S(R().dados && R().dados.fp); } catch (e) { return ''; } }
+  // a lista vale para a MESMA leitura da Agenda (o vigia de 60 s, o entrar e o gravar trocam o fp) e a mesma geração
+  function fresco(c) { return !!c && c.gen === st.gen && c.fp === fpAgenda(); }
 
   function R() { return window.R3A || null; }
   function hoje() {
@@ -146154,28 +146156,29 @@ span.v824-org:hover{background:none}
 
   // ── a leitura: uma ida por período; sem o SQL, o que a Agenda já tem ──
   function ler(p) {
-    if (st.lendo[p.k]) return st.lendo[p.k];
-    var r = R();
+    var lk = p.k + '#' + st.gen;
+    if (st.lendo[lk]) return st.lendo[lk];
+    var r = R(), gen = st.gen, fp = fpAgenda();
     var pr = (async function () {
       var c;
       try {
         if (!r || typeof r._rpc !== 'function') throw new Error('a Agenda não está pronta');
         var j = await r._rpc('pc_agenda_servicos', { p_de: p.de, p_ate: p.ate });
-        if (j && j.ok === true && Array.isArray(j.os) && Array.isArray(j.demandas)) c = { os: j.os, demandas: j.demandas, hoje: S(j.hoje), quando: Date.now() };
-        else c = { reserva: true, motivo: 'o banco não serviu a leitura (' + S(j && j.motivo || 'sem ok') + ')', quando: Date.now() };
+        if (j && j.ok === true && Array.isArray(j.os) && Array.isArray(j.demandas)) c = { os: j.os, demandas: j.demandas, hoje: S(j.hoje), quando: Date.now(), gen: gen, fp: fp };
+        else c = { reserva: true, motivo: 'o banco não serviu a leitura (' + S(j && j.motivo || 'sem ok') + ')', quando: Date.now(), gen: gen, fp: fp };
       } catch (e) {
-        c = { reserva: true, motivo: S(e && (e.message || e)) || 'erro', quando: Date.now() };
+        c = { reserva: true, motivo: S(e && (e.message || e)) || 'erro', quando: Date.now(), gen: gen, fp: fp };
         console.warn('[VNOVO824] pc_agenda_servicos:', e);
       }
-      st.cache[p.k] = c;
+      if (gen === st.gen) st.cache[p.k] = c;   // a resposta de antes de um "esquecer" não entra
       return c;
     })();
-    st.lendo[p.k] = pr;
-    pr.then(function () { delete st.lendo[p.k]; try { var x = R(); if (x && x.st && V.ativo(x.st.vista) && periodo(x.st.vista).k === p.k && typeof x.pintar === 'function') x.pintar(); } catch (e) {} });
+    st.lendo[lk] = pr;
+    pr.then(function () { delete st.lendo[lk]; try { var x = R(); if (x && x.st && V.ativo(x.st.vista) && periodo(x.st.vista).k === p.k && typeof x.pintar === 'function') x.pintar(); } catch (e) {} });
     return pr;
   }
   V.ler = ler;
-  V.esquecer = function () { st.cache = {}; };
+  V.esquecer = function () { st.gen++; };   // a lista na tela fica até a nova chegar (sem piscar nem perder a rolagem)
 
   // ── o modelo: linhas de serviço (OS ou demanda) ──
   function equipe() { try { return (R().dados.env.equipe || []).filter(function (e) { return e && S(e.nome); }); } catch (e) { return []; } }
@@ -146196,7 +146199,17 @@ span.v824-org:hover{background:none}
   function semRepetir(arr) { var v = {}, out = []; arr.forEach(function (n) { var k = nk(n); if (k && !v[k]) { v[k] = 1; out.push(n); } }); return out; }
   function setorDeLocal(v) { var s = S(v).toLowerCase(); return (s === 'interno' || s === 'interna' || s === 'oficina') ? 'oficina' : 'campo'; }
   function tipoNome(o) { try { if (typeof _gosTipoNome === 'function') { var t = S(_gosTipoNome(o)); return t === '—' ? '' : t; } } catch (e) {} return S(o && o.tipo_os); }
-  function maq(o) { try { var r = R(); if (r && typeof r._maqDaOS === 'function') { var m = r._maqDaOS(o.id_os); if (m && m.txt && m.txt.charAt(0) !== '—') return S(m.txt); } } catch (e) {} return ''; }
+  function maq(o) {
+    try { var r = R(); if (r && typeof r._maqDaOS === 'function') { var m = r._maqDaOS(o.id_os); if (m && m.txt && m.txt.charAt(0) !== '—') return S(m.txt); } } catch (e) {}
+    try {   // OS fora das listas da tela (concluída, sem dia): a máquina pela própria linha do banco
+      if (typeof _g8MaqItens === 'function') {
+        var it = _g8MaqItens(Object.assign({}, o, { maquinas_vinculadas: lista(o.maquinas_vinculadas) })) || [];
+        var p = it.length ? (typeof _g8MaqPrim === 'function' ? _g8MaqPrim(it) : it[0]) : null;
+        if (p && p.m) return S(p.nome) + (p.serie ? ' · ' + S(p.serie) : '') + (it.length > 1 ? ' +' + (it.length - 1) : '');
+      }
+    } catch (e) {}
+    return '';
+  }
   function minDe(hm) { var m = /^(\d{1,2}):(\d{2})/.exec(S(hm)); return m ? (+m[1]) * 60 + (+m[2]) : null; }
   function turno(ini, dur) {
     var a = minDe(ini); if (a === null) return { rot: 'Dia todo', hora: '', ord: 0 };
@@ -146211,11 +146224,12 @@ span.v824-org:hover{background:none}
     return { os: os, dm: dm };
   }
   function linhaOS(o, ab) {
-    var dia = ''; try { dia = typeof _v151DataISO === 'function' ? S(_v151DataISO(o.data_prevista)) : ''; } catch (e) { dia = ''; }
-    if (!dia && ehKey(o.dia)) dia = S(o.dia);
+    var dia = ehKey(o.dia) ? S(o.dia) : '';   // o dia que o banco calculou (Brasília); sem ele, a régua da Agenda
+    if (!dia && o.dia === undefined) { try { dia = typeof _v151DataISO === 'function' ? S(_v151DataISO(o.data_prevista)) : ''; } catch (e) { dia = ''; } }
     var j = null; try { j = typeof _v151JanelaOS === 'function' ? _v151JanelaOS(o) : null; } catch (e) { j = null; }
     var tu = j ? turno(j.ini, j.dur) : turno('', 0);
-    var quem = semRepetir([nome(o.usuario_atual) || S(o.usuario_atual)].concat(lista(o.ajudantes).map(function (id) { return nome(id) || id; })).filter(Boolean));
+    var ajOn = !(window.V264 && typeof V264.off === 'function' && V264.off());   // a grade por pessoa também os esconde com o V264 off
+    var quem = semRepetir([nome(o.usuario_atual) || S(o.usuario_atual)].concat(ajOn ? lista(o.ajudantes).map(function (id) { return nome(id) || id; }) : []).filter(Boolean));
     var tp = tipoNome(o), mq = maq(o);
     return { k: 'o', id: S(o.id_os), num: S(o.numero_os) || S(o.id_os), cliente: S(o.cliente), servico: tp + (mq ? (tp ? ' · ' : '') + mq : ''),
       quem: quem, dia: dia, tu: tu, obs: S(o.descricao), feito: o.feito === true, oficina: setorDeLocal(o.local_atendimento) === 'oficina',
@@ -146266,50 +146280,55 @@ span.v824-org:hover{background:none}
   };
 
   // ── a pintura (dentro da grade da Agenda: o painel ao lado continua funcionando) ──
-  function situacao(l, hj) {
+  function situacao(l, hj, reserva) {
     var org = l.k === 'o'
       ? '<button type="button" class="v824-org" data-r3a="' + (l.aberta ? 'item' : 'abriros') + '" data-tp="o" data-id="' + E(l.id) + '" title="' + (l.aberta ? 'Ver a OS ao lado' : 'Abrir a OS (sai da agenda)') + '">OS ' + E(l.num) + '</button>'
       : (l.aberta ? '<button type="button" class="v824-org d" data-r3a="item" data-tp="d" data-id="' + E(l.id) + '" title="Ver a demanda ao lado">demanda</button>' : '<span class="v824-org d">demanda</span>');
     var s = '';
+    if (reserva) return org;   // sem a leitura nova não se sabe o que foi feito: não afirmar
     if (l.dia && l.dia < hj) s = l.feito ? '<span class="v824-sit-ok">✓ feito</span>' : '<span class="v824-sit-no">não feito</span>';
     else if (l.feito) s = '<span class="v824-sit-ok">✓ feito</span>';
     return org + s;
   }
-  function linhaHtml(l, hj) {
+  function linhaHtml(l, hj, reserva) {
     return '<tr class="v824-l' + (l.oficina ? ' v824-of' : '') + '" data-k="' + l.k + '" data-id="' + E(l.id) + '"><td class="v824-cli">' + E(l.cliente || '—') + '</td>' +
       '<td>' + E(l.servico || '—') + (l.oficina ? '<span class="v824-of-tag">oficina</span>' : '') + '</td>' +
       '<td>' + E(l.quem.join(', ') || '—') + '</td>' +
       '<td class="v824-tur">' + (l.dia ? E(l.tu.rot) + (l.tu.hora ? ' <small>' + E(l.tu.hora) + '</small>' : '') : '—') + '</td>' +
       '<td class="v824-obs" title="' + E(l.obs) + '">' + E(l.obs.length > 120 ? l.obs.slice(0, 117) + '…' : l.obs) + '</td>' +
-      '<td class="v824-sit">' + situacao(l, hj) + '</td></tr>';
+      '<td class="v824-sit">' + situacao(l, hj, reserva) + '</td></tr>';
   }
   V.corpo = function () {
     var r = R(), vista = r.st.vista, p = periodo(vista);
-    if (!st.cache[p.k]) { ler(p); return '<div class="r3a-rolo" id="r3aRolo"><div class="r3a-vazio" id="v824Lendo">Lendo os serviços do período…</div></div>'; }
+    if (!fresco(st.cache[p.k])) ler(p);
+    if (!st.cache[p.k]) { return '<div class="r3a-rolo" id="r3aRolo"><div class="r3a-vazio" id="v824Lendo">Lendo os serviços do período…</div></div>'; }
     var M = V.linhas(vista), hj = M.hoje;
     var h = '<div class="r3a-rolo" id="r3aRolo">';
     if (M.reserva) h += '<div class="r3a-aviso amar" id="v824Reserva">Mostrando só o que está aberto: feito/não feito e "A marcar" não carregaram. <button type="button" class="r3a-btn sm" data-v824="reler">Tentar de novo</button></div>';
     h += '<table class="v824-lista" id="v824Lista" data-cfx-off="lista por serviço (o filtro desta tela é Pessoa)"><thead><tr><th>Cliente</th><th>Serviço</th><th>Quem</th><th>Turno</th><th>Observações</th><th></th></tr></thead><tbody>';
     if (!M.dias.length && !M.marcar.length) {
-      h += '<tr><td colspan="6"><div class="r3a-vazio" id="v824Vazio"><b>Nada marcado ' + (vista === 'mes' ? 'neste mês' : 'nesta semana') + '</b><br>Use ＋ Nova demanda para pôr um serviço no plano.</div></td></tr>';
+      var ff = r.st.f || {}, filtro = ff.minhas ? 'para você' : (ff.pessoa ? 'para esta pessoa' : '');
+      h += '<tr><td colspan="6"><div class="r3a-vazio" id="v824Vazio"><b>Nada marcado ' + (filtro ? filtro + ' ' : '') + (vista === 'mes' ? 'neste mês' : 'nesta semana') + '</b><br>' +
+        (filtro ? 'Tire o filtro de pessoa para ver a equipe toda.' : 'Use ＋ Nova demanda para pôr um serviço no plano.') + '</div></td></tr>';
     }
     var ult = '';
     M.dias.forEach(function (l) {
       if (l.dia !== ult) { ult = l.dia; h += '<tr class="v824-dia' + (l.dia === hj ? ' hoje' : '') + '" data-dia="' + l.dia + '"><td colspan="6">' + E(diaLongo(l.dia)) + (l.dia === hj ? ' <span>· hoje</span>' : '') + '</td></tr>'; }
-      h += linhaHtml(l, hj);
+      h += linhaHtml(l, hj, M.reserva);
     });
     if (M.marcar.length) {
       h += '<tr class="v824-marcar" id="v824Marcar"><td colspan="6">A marcar <span>(serviço de campo sem dia)</span></td></tr>';
-      M.marcar.forEach(function (l) { h += linhaHtml(l, hj); });
+      M.marcar.forEach(function (l) { h += linhaHtml(l, hj, M.reserva); });
     }
     return h + '</tbody></table></div>';
   };
 
   // ── 🖨 a folha A4: a mesma lista, sem botões nem cor de tela ──
   function folhaHtml(M) {
-    var hj = M.hoje, sit = function (l) { return l.k === 'o' ? 'OS ' + E(l.num) + (l.dia && l.dia < hj ? (l.feito ? ' · feito' : ' · não feito') : '') : 'demanda' + (l.dia && l.dia < hj ? (l.feito ? ' · feito' : ' · não feito') : ''); };
+    var hj = M.hoje, fz = function (l) { return (!M.reserva && l.dia && l.dia < hj) ? (l.feito ? ' · feito' : ' · não feito') : ''; },
+        sit = function (l) { return (l.k === 'o' ? 'OS ' + E(l.num) : 'demanda') + fz(l); };
     var lin = function (l) { return '<tr><td>' + E(l.cliente || '—') + '</td><td>' + E(l.servico || '—') + (l.oficina ? ' (oficina)' : '') + '</td><td>' + E(l.quem.join(', ') || '—') + '</td><td>' + (l.dia ? E(l.tu.rot) + (l.tu.hora ? ' ' + E(l.tu.hora) : '') : '') + '</td><td>' + E(l.obs) + '</td><td>' + sit(l) + '</td></tr>'; };
-    var h = '<h1>Agenda por serviço — ' + E(M.p.rot) + '</h1><p class="sub">Impresso em ' + E(new Date().toLocaleString('pt-BR')) + (st.oficina ? ' · com a oficina' : '') + '</p>' +
+    var h = '<h1>Agenda por serviço — ' + E(M.p.rot) + '</h1><p class="sub">Impresso em ' + E(new Date().toLocaleString('pt-BR')) + (st.oficina ? ' · com a oficina' : '') + (M.reserva ? ' · ⚠ só o que está aberto: feito/não feito e "A marcar" não carregaram' : '') + '</p>' +
       '<table><thead><tr><th style="width:16%">Cliente</th><th style="width:22%">Serviço</th><th style="width:18%">Quem</th><th style="width:10%">Turno</th><th>Observações</th><th style="width:12%"></th></tr></thead><tbody>';
     var ult = '';
     M.dias.forEach(function (l) { if (l.dia !== ult) { ult = l.dia; h += '<tr class="dia"><td colspan="6">' + E(diaLongo(l.dia)) + '</td></tr>'; } h += lin(l); });
@@ -146322,8 +146341,11 @@ span.v824-org:hover{background:none}
     var f = document.getElementById('v824Folha');
     if (!f) { f = document.createElement('div'); f.id = 'v824Folha'; document.body.appendChild(f); }
     f.innerHTML = html;
+    // o @page vale para o documento inteiro: entra só durante esta impressão (a ficha de faturamento e os relatórios seguem com o deles)
+    var pg = document.getElementById('v824Page');
+    if (!pg) { pg = document.createElement('style'); pg.id = 'v824Page'; pg.textContent = '@media print{@page{size:A4 landscape;margin:10mm}}'; document.head.appendChild(pg); }
     document.documentElement.classList.add('v824-imp');
-    var fim = function () { document.documentElement.classList.remove('v824-imp'); window.removeEventListener('afterprint', fim); };
+    var fim = function () { document.documentElement.classList.remove('v824-imp'); var x = document.getElementById('v824Page'); if (x) x.remove(); window.removeEventListener('afterprint', fim); };
     window.addEventListener('afterprint', fim);
     try { window.print(); } finally { setTimeout(fim, 1500); }
   }
