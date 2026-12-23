@@ -146967,8 +146967,8 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     h += '<div class="p851-chips">' + chips.map(function (c) {
       return '<button type="button" class="v236-chip' + ((c[0] === 'atrasado' || c[0] === 'sem') && c[2] ? ' verm' : '') + '" data-p851-chip="' + c[0] + '" aria-pressed="' + (X.chip === c[0]) + '">' + c[1] + ' <b>' + c[2] + '</b></button>';
     }).join('') + '</div>';
-    if (!l.length) return h + '<div class="v236-vazio">Nenhum contrato ainda.<br><span style="font-size:12.5px">A locação aceita no CRM aparece aqui sozinha.</span>' +
-      (pode ? '<br><button type="button" class="btn btn-primary btn-xs" style="margin-top:8px" data-p851-novo="">＋ Registrar contrato</button>' : '') + '</div>';
+    var bNovo = pode ? '<br><button type="button" class="btn btn-primary btn-xs" style="margin-top:8px" data-p851-novo="">＋ Registrar contrato</button>' : '';
+    if (!l.length) return h + '<div class="v236-vazio">Nenhum contrato ainda.<br><span style="font-size:12.5px">A locação aceita no CRM aparece aqui sozinha.</span>' + bNovo + '</div>';
     var f = l.filter(passa);
     if (!f.length) return h + '<div class="v236-vazio">Nenhum contrato neste filtro. <button class="btn btn-secondary btn-xs" type="button" data-p851-chip="todos">Ver todos</button></div>';
     var ordem = { atrasado: 0, vence30: 1, sem_contrato: 2, sem_data: 3, em_dia: 4 };
@@ -147168,7 +147168,7 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     if (!cli && !c) { box.innerHTML = '<div class="p851-mini">Escolha o cliente para ver as máquinas.</div>'; return; }
     var ant = {}; Array.prototype.slice.call(box.querySelectorAll('input[data-p851-m]')).forEach(function (i) { ant[i.getAttribute('data-p851-m')] = { on: i.checked }; });
     Array.prototype.slice.call(box.querySelectorAll('input[data-p851-mv]')).forEach(function (i) { (ant[i.getAttribute('data-p851-mv')] = ant[i.getAttribute('data-p851-mv')] || {}).v = i.value; });
-    if (!l.length) { box.innerHTML = '<div class="p851-mini">Nenhuma máquina da frota livre ou com este cliente.</div>'; return; }
+    if (!l.length) { box.innerHTML = '<div class="p851-mini">Nenhuma máquina da frota livre ou com este cliente. Encerre o contrato que a prende, ou registre a entrega na Frota de locação. <button type="button" class="btn btn-secondary btn-xs" data-p851-pfechar="1">Voltar à frota</button></div>'; return; }
     box.innerHTML = l.map(function (m) {
       var id = T(m.id), on = ant[id] ? !!ant[id].on : !!marcar[id] || (!c && cli && T(m.posse_cliente_id) === cli);
       var v = ant[id] && ant[id].v != null ? ant[id].v : meus[id] && meus[id].valor != null ? reais(meus[id].valor) : '';
@@ -147237,7 +147237,10 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
       if (!r || !r.ok) throw new Error('o banco não confirmou');
       aviso('Contrato nº ' + c.id + ' encerrado.', 'success');
       X.em = 0; X.gravando = false; await ler(true);
-    } catch (e) { aviso(S(e && e.message || e), 'error'); }
+    } catch (e) {
+      var msg = S(e && e.message || e);
+      aviso(msg + ' Confira e tente de novo; se repetir, avise o administrador.', 'error');
+    }
     finally { X.gravando = false; if (document.body.contains(btn)) btn.disabled = false; }
   }
 
