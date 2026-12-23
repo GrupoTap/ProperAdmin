@@ -6439,6 +6439,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Semana e Mes ganham "Por pessoa | Por servico": cada linha e a OS ou a demanda (Cliente, Servico, Quem, Turno, Observacoes,
   situacao); oficina so com "Mostrar oficina"; bloco "A marcar" sem contador; dias passados com feito/nao feito; folha A4.
   Chave de volta: localStorage pcm_v500 = off.
+  PCM VNOVO825 — 23/12/2026 — AGENDA "POR SERVICO": PLANEJAR NA LINHA (DIA, TURNO E EQUIPE NA LINHA, + LINHA COM ENTER, "SEM OS: ABRIR")
+  (ProperCare-backlog#825, parte 3 do foco 8 da #632). Sem SQL, sem GAS. Clicar em Quem ou Dia e turno abre a linha: dia, Manha/Tarde/Dia todo
+  (pelo turno cadastrado) e a equipe; grava pela saveOS parcial ou pela saveAgendaDemanda (objeto inteiro). OS de oficina: o dia nao muda.
+  + Linha: Enter grava como demanda e abre outra (mesmo dia e equipe), com Desfazer. Aviso de mesma pessoa em dois lugares. "sem OS: abrir"
+  na demanda de servico tecnico ou sem motivo. Chave de volta: localStorage pcm_vNOVO825 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V500)</title>
 <meta name="app-build" content="PCM_V500" data-date="2026-12-23">
@@ -68099,7 +68104,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
   function focoProtegido() {
     var a = document.activeElement;
     if (!a || a === document.body) return false;
-    if (!a.closest || !a.closest('#r3aPainel,#r3aBalao,.r3a-faixa,.r3a-barra')) return false;
+    if (!a.closest || !a.closest('#r3aPainel,#r3aBalao,.r3a-faixa,.r3a-barra,.v825-viva')) return false;   // PCM VNOVO825 (#825): a linha aberta e a nova
     return /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(a.tagName);
   }
   function menuAberto() { try { return !!document.querySelector('.cfx-menu.cfx-on'); } catch (e) { return false; } }   // A12
@@ -68124,6 +68129,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
     ajustarAltura();   /* PCM V295: a altura ANTES da rolagem — sem altura a grade não rola e o navegador zerava a rolagem (a tela subia ao abrir a demanda) */
     ROLOS.forEach(function (id) { var x = document.getElementById(id); if (x && pos[id]) { x.scrollTop = pos[id][0]; x.scrollLeft = pos[id][1]; } });
     R3A.pintadoEm = Date.now(); R3A.pinturas = (R3A.pinturas || 0) + 1;
+    try { if (window.VNOVO825) VNOVO825.depois(); } catch (e825) { console.warn('[VNOVO825] depois:', e825); }   // PCM VNOVO825 (#825)
   }
   R3A.pintar = pintar;
   function ajustarAltura() {
@@ -68185,7 +68191,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
       '<button type="button" class="r3a-btn" data-r3a="nav" data-k="-1" aria-label="Período anterior">‹</button>' +
       '<button type="button" class="r3a-btn" data-r3a="nav" data-k="0">Hoje</button>' +
       '<button type="button" class="r3a-btn" data-r3a="nav" data-k="1" aria-label="Próximo período">›</button>' +
-      '<span class="r3a-per" id="r3aPer">' + E(p.rot) + '</span><span class="r3a-sp"></span>' +
+      '<span class="r3a-per" id="r3aPer">' + E(p.rot) + '</span>' + (window.VNOVO825 ? VNOVO825.botao(st.vista) : '') + '<span class="r3a-sp"></span>' +   // PCM VNOVO825 (#825)
       '<label><input type="checkbox" class="r3a-chk-i" data-r3a="minhas"' + (f.minhas ? ' checked' : '') + '> Só as minhas</label>' +
       '<label>Pessoa <select data-r3a="pessoa" id="r3aPessoa"' + (f.minhas ? ' disabled' : '') + '><option value="">Todas</option>' +
         pessoas.map(function (x) { return '<option value="' + E(x.k) + '"' + (f.pessoa === x.k ? ' selected' : '') + '>' + E(x.nome) + '</option>'; }).join('') + '</select></label>' +
@@ -146921,14 +146927,14 @@ span.v824-org:hover{background:none}
     var tp = tipoNome(o), mq = maq(o);
     return { k: 'o', id: S(o.id_os), num: S(o.numero_os) || S(o.id_os), cliente: S(o.cliente), servico: tp + (mq ? (tp ? ' · ' : '') + mq : ''),
       quem: quem, dia: dia, tu: tu, obs: S(o.descricao), feito: o.feito === true, oficina: setorDeLocal(o.local_atendimento) === 'oficina',
-      aberta: !!ab.os[S(o.id_os)] };
+      aberta: !!ab.os[S(o.id_os)], raw: o };   // PCM VNOVO825 (#825): o dado cru
   }
   function linhaDem(x, ab) {
     var rs = (Array.isArray(x.responsaveis) && x.responsaveis.length) ? x.responsaveis : (typeof window.PROPER_DEM_RESPS === 'function' ? window.PROPER_DEM_RESPS(S(x.responsavel)) : lista(x.responsavel));
     var ini = S(x.inicio_previsto), hm = (!x.sem_hora && ini.length >= 16) ? ini.slice(11, 16) : '';
     return { k: 'd', id: S(x.demanda_id), cliente: S(x.cliente), servico: S(x.titulo) + (S(x.maquina_rotulo) ? ' · ' + S(x.maquina_rotulo) : ''),
       quem: semRepetir((rs || []).map(function (n) { return S(n && typeof n === 'object' ? n.nome : n); }).filter(Boolean)), dia: S(x.dia), tu: turno(hm, x.tempo_estimado_min),
-      obs: S(x.descricao), feito: x.feito === true || S(x.status).toLowerCase() === 'concluida', oficina: false, aberta: !!ab.dm[S(x.demanda_id)] };
+      obs: S(x.descricao), feito: x.feito === true || S(x.status).toLowerCase() === 'concluida', oficina: false, aberta: !!ab.dm[S(x.demanda_id)], raw: x };   // PCM VNOVO825 (#825)
   }
   function up(v) { return S(v).toUpperCase(); }   // a comparação de pessoa da Agenda (nk do R3A)
   function filtroPessoa(l) {
@@ -146979,21 +146985,23 @@ span.v824-org:hover{background:none}
     return org + s;
   }
   function linhaHtml(l, hj, reserva) {
-    return '<tr class="v824-l' + (l.oficina ? ' v824-of' : '') + '" data-k="' + l.k + '" data-id="' + E(l.id) + '"><td class="v824-cli">' + E(l.cliente || '—') + '</td>' +
+    var x825 = window.VNOVO825 && !VNOVO825.off();   // PCM VNOVO825 (#825)
+    return '<tr class="v824-l' + (l.oficina ? ' v824-of' : '') + (x825 ? VNOVO825.classe(l) : '') + '" data-k="' + l.k + '" data-id="' + E(l.id) + '"><td class="v824-cli">' + E(l.cliente || '—') + '</td>' +
       '<td>' + E(l.servico || '—') + (l.oficina ? '<span class="v824-of-tag">oficina</span>' : '') + '</td>' +
       '<td>' + E(l.quem.join(', ') || '—') + '</td>' +
-      '<td class="v824-tur">' + (l.dia ? E(l.tu.rot) + (l.tu.hora ? ' <small>' + E(l.tu.hora) + '</small>' : '') : '—') + '</td>' +
+      '<td class="v824-tur">' + (l.dia ? E(l.tu.rot) + (l.tu.hora ? ' <small>' + E(l.tu.hora) + '</small>' : '') : '—') + (x825 && !reserva ? VNOVO825.turnoExtra(l) : '') + '</td>' +
       '<td class="v824-obs" title="' + E(l.obs) + '">' + E(l.obs.length > 120 ? l.obs.slice(0, 117) + '…' : l.obs) + '</td>' +
-      '<td class="v824-sit">' + situacao(l, hj, reserva) + '</td></tr>';
+      '<td class="v824-sit">' + situacao(l, hj, reserva) + (x825 && !reserva ? VNOVO825.sitExtra(l) : '') + '</td></tr>' + (x825 && !reserva ? VNOVO825.depoisLinha(l) : '');
   }
   V.corpo = function () {
     var r = R(), vista = r.st.vista, p = periodo(vista);
     if (!fresco(st.cache[p.k])) ler(p);
     if (!st.cache[p.k]) { return '<div class="r3a-rolo" id="r3aRolo"><div class="r3a-vazio" id="v824Lendo">Lendo os serviços do período…</div></div>'; }
     var M = V.linhas(vista), hj = M.hoje;
+    try { if (window.VNOVO825 && !VNOVO825.off()) VNOVO825.preparar(M); } catch (e825) { console.warn('[VNOVO825] preparar:', e825); }   // PCM VNOVO825 (#825)
     var h = '<div class="r3a-rolo" id="r3aRolo">';
     if (M.reserva) h += '<div class="r3a-aviso amar" id="v824Reserva">Mostrando só o que está aberto: feito/não feito e "A marcar" não carregaram. <button type="button" class="r3a-btn sm" data-v824="reler">Tentar de novo</button></div>';
-    h += '<table class="v824-lista" id="v824Lista" data-cfx-off="lista por serviço (o filtro desta tela é Pessoa)"><thead><tr><th>Cliente</th><th>Serviço</th><th>Quem</th><th>Turno</th><th>Observações</th><th></th></tr></thead><tbody>';
+    h += '<table class="v824-lista" id="v824Lista" data-cfx-off="lista por serviço (o filtro desta tela é Pessoa)"><thead><tr><th>Cliente</th><th>Serviço</th><th>Quem</th><th>' + ((window.VNOVO825 && !VNOVO825.off() && !M.reserva) ? 'Dia e turno' : 'Turno') + '</th><th>Observações</th><th></th></tr></thead><tbody>';
     if (!M.dias.length && !M.marcar.length) {
       var ff = r.st.f || {}, filtro = ff.minhas ? 'para você' : (ff.pessoa ? 'para esta pessoa' : '');
       h += '<tr><td colspan="6"><div class="r3a-vazio" id="v824Vazio"><b>Nada marcado ' + (filtro ? filtro + ' ' : '') + (vista === 'mes' ? 'neste mês' : 'nesta semana') + '</b><br>' +
@@ -147004,6 +147012,7 @@ span.v824-org:hover{background:none}
       if (l.dia !== ult) { ult = l.dia; h += '<tr class="v824-dia' + (l.dia === hj ? ' hoje' : '') + '" data-dia="' + l.dia + '"><td colspan="6">' + E(diaLongo(l.dia)) + (l.dia === hj ? ' <span>· hoje</span>' : '') + '</td></tr>'; }
       h += linhaHtml(l, hj, M.reserva);
     });
+    try { if (window.VNOVO825 && !VNOVO825.off() && !M.reserva) h += VNOVO825.novaLinha(M); } catch (e825) { console.warn('[VNOVO825] linha nova:', e825); }   // PCM VNOVO825 (#825)
     if (M.marcar.length) {
       h += '<tr class="v824-marcar" id="v824Marcar"><td colspan="6">A marcar <span>(serviço de campo sem dia)</span></td></tr>';
       M.marcar.forEach(function (l) { h += linhaHtml(l, hj, M.reserva); });
@@ -147063,6 +147072,442 @@ span.v824-org:hover{background:none}
 })();
 </script>
 <!-- ████ FIM PCM V500 ████ -->
+<!-- ████ INICIO PCM VNOVO825 · 🗂 AGENDA "POR SERVIÇO": PLANEJAR NA LINHA (DIA, TURNO E EQUIPE NA LINHA, ＋ LINHA COM ENTER, "SEM OS: ABRIR") (ProperCare-backlog#825) ████ -->
+<style id="v825Css">
+.v824-lista tr.v825-pode td:nth-child(3),.v824-lista tr.v825-pode td:nth-child(4){cursor:pointer}
+.v824-lista tr.v825-pode:hover td:nth-child(3),.v824-lista tr.v825-pode:hover td:nth-child(4){background:#FFF6EE}
+.v824-lista tr.v825-aberta td{background:#FFFBF7}
+.v824-lista tr.v825-ed td{background:#FFFBF7;border-bottom:1px solid #F4D2B5;padding:6px 10px 12px}
+.v825-cx{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}
+.v825-cx label,.v825-rot{display:block;font-size:11.5px;font-weight:600;color:var(--text2,#4F4F4F);margin:0 0 3px}
+.v825-sel{box-sizing:border-box;min-height:36px;border:1px solid var(--border-strong,#DADADA);border-radius:8px;background:#fff;font:inherit;font-size:13px;padding:0 8px;color:var(--text,#262626)}
+.v825-tur{display:inline-flex;border:1px solid var(--border-strong,#DADADA);border-radius:8px;overflow:hidden;vertical-align:middle}
+.v825-tur button{all:unset;cursor:pointer;box-sizing:border-box;min-height:34px;padding:0 11px;font-size:12.5px;border-left:1px solid #E6E6E6;display:inline-flex;align-items:center}
+.v825-tur button:first-child{border-left:0}
+.v825-tur button:hover{background:#F4F4F4}
+.v825-tur button[aria-pressed="true"]{background:var(--accent,#EE7625);color:#fff;font-weight:600}
+.v825-hr{font-size:12px;color:var(--text-muted,#6B6B6B);margin-left:6px}
+.v825-ch{display:inline-flex;gap:5px;flex-wrap:wrap;max-width:520px}
+.v825-ch button{all:unset;cursor:pointer;box-sizing:border-box;border:1px solid var(--border-strong,#DADADA);border-radius:16px;padding:0 10px;min-height:32px;font-size:12.5px;display:inline-flex;align-items:center;gap:4px}
+.v825-ch button[aria-pressed="true"]{border-color:var(--accent,#EE7625);background:#FDF1E7;font-weight:600}
+.v825-ch button small{font-size:10.5px;color:#9A3B06}
+.v825-nota{flex-basis:100%;font-size:12px;color:var(--text-muted,#6B6B6B)}
+.v825-erro{flex-basis:100%;font-size:12.5px;color:#B42318;font-weight:600}
+.v825-av{display:block;margin-top:3px;font-size:11.5px;font-weight:600;color:#B54708;white-space:normal}
+.v825-trava{display:block;margin-top:2px;font-size:11.5px;color:var(--text-muted,#6B6B6B);white-space:normal}
+.v825-semos{all:unset;cursor:pointer;font-size:12px;font-weight:700;padding:0 9px;border-radius:999px;background:#FFF1E6;color:#9A3B06;border:1px solid #F4B183;margin-left:6px;min-height:28px;display:inline-flex;align-items:center}
+.v825-semos:hover{background:#FFE4CC}
+.v825-esc{all:unset;cursor:pointer;font-size:12px;color:#9A3B06;text-decoration:underline;margin-left:4px}
+.v824-lista tr.v825-nova td{background:#FFFBF7;border-top:2px solid var(--accent,#EE7625);vertical-align:top}
+.v825-nova input[type=text]{box-sizing:border-box;width:100%;min-height:36px;border:1px solid var(--border-strong,#DADADA);border-radius:8px;font:inherit;font-size:13px;padding:0 8px;background:#fff}
+.v825-nova .esc-v1{min-width:0}
+.v825-nova .v825-tur{margin-top:4px}
+.v825-ent{font-size:11.5px;color:var(--text-muted,#6B6B6B);white-space:normal;line-height:1.4}
+.v825-ent kbd{font:inherit;font-weight:700;border:1px solid #DADADA;border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#fff}
+.v825-ent .v825-erro{display:block;margin-top:4px}
+</style>
+<script>
+/* PCM VNOVO825 (ProperCare-backlog#825, parte 3 do foco 8 da #632; decisões D2 e D5 de 22/12/2026 e D1 da #825 de 23/12/2026).
+   Na Agenda "Por serviço" (PCM V500) se planeja na própria linha, como na folha de papel:
+   · clicar em Quem ou em Dia e turno abre a linha: o dia, os botões Manhã · Tarde · Dia todo (horário e duração pelo turno
+     cadastrado: início, intervalo e fim) e a equipe (o 1º é o responsável). Grava pelas actions de sempre: OS = saveOS parcial
+     (só data_prevista, hora_prevista, duracao_prevista_min, usuario_atual e ajudantes: o resto da OS fica); demanda =
+     saveAgendaDemanda com o objeto INTEIRO da agenda (a action reconstrói a linha) e três campos trocados.
+   · OS de oficina: o dia é o prazo de entrega combinado com o cliente ⇒ não muda aqui (🔒); turno e equipe mudam.
+   · ＋ Linha / a linha nova no fim: cliente (ESCOLHA_V1, cadastra no lugar), serviço, quem, dia, turno, observações. Enter grava
+     como demanda e abre outra com o mesmo dia e a mesma equipe; o aviso tem Desfazer (exclui a demanda).
+   · a mesma pessoa em dois serviços com horário que se cruza no mesmo dia: aviso na linha, sem bloquear.
+   · "sem OS: abrir" (D1 da #825): demanda aberta, sem OS, com motivo 🔧 Serviço técnico ou sem motivo (a da linha nova nasce
+     assim); o clique abre o "Transformar em OS" da demanda ao lado, que leva cliente, equipe, dia e horário (V495).
+   Sem SQL, sem GAS. Chave de volta: localStorage pcm_vNOVO825 = off (a lista do V500 fica como estava). */
+(function () {
+  'use strict';
+  if (window.VNOVO825) return;
+  var CHAVE = 'pcm_vNOVO825';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off' || !window.V500 || V500.off(); } catch (e) { return true; } }
+  function T(v) { return String(v === null || v === undefined ? '' : v); }
+  function S(v) { return T(v).trim(); }
+  function E(v) { return T(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nk(v) { return S(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toUpperCase(); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function hm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  function minDe(v) { var m = /^(\d{1,2}):(\d{2})/.exec(S(v)); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function dataDe(k) { var p = S(k).split('-'); return new Date(+p[0], (+p[1]) - 1, +p[2]); }
+  function keyDe(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  var DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  function diaLongo(k) { var d = dataDe(k); return DS[d.getDay()] + ' ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1); }
+  function R() { return window.R3A || null; }
+  function env() { try { return (R().dados && R().dados.env) || {}; } catch (e) { return {}; } }
+  function nota(e, onde) { try { console.warn('[VNOVO825] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function aviso(msg, tipo) { try { if (typeof toast === 'function') { toast(msg, tipo || 'success'); return; } } catch (e) {} try { console.log('[VNOVO825] ' + msg); } catch (e) {} }
+  function msgDe(e) { try { return typeof _erroTela === 'function' ? _erroTela(e, '') : S(e && (e.message || e)); } catch (x) { return S(e && (e.message || e)); } }
+  // depois de gravar: a Agenda relê pela mesma porta e a lista do período também, ANTES de pintar (a linha nova à vista, mesmo com o foco no cliente)
+  async function reler() {
+    try { await R().recarregar(); } catch (e) { nota(e, 'recarregar'); }
+    try { if (st.per && window.V500 && typeof V500.ler === 'function') await V500.ler(st.per); } catch (e) { nota(e, 'reler a lista'); }
+  }
+  function quemGrava() { var s = window.PROPER_SESSION || {}; return S((s.tecnico && s.tecnico.nome) || s.nome_tecnico || s.nome) || 'admin'; }
+
+  var V = window.VNOVO825 = { off: off };
+  // ed = a linha aberta para mudar · nova = a linha nova · av = avisos de mesma pessoa (id → [texto]) · per = o período da lista
+  var st = V.st = { ed: null, nova: null, av: {}, per: null, dias: [], gravando: false, foco: '' };
+
+  // ── o turno cadastrado: início, intervalos e fim (os mesmos parametros_turno da Agenda) ──
+  function turnoCad() {
+    var pt = env().parametros_turno || {}, iv = [];
+    try { iv = JSON.parse(T(pt.intervalos_json) || '[]'); } catch (e) { iv = []; }
+    if (!Array.isArray(iv)) iv = [];
+    var ini = minDe(pt.turno_inicio), fim = minDe(pt.turno_fim);
+    if (ini === null) ini = 480; if (fim === null || fim <= ini) fim = Math.max(ini + 60, 1080);
+    var pz = iv.map(function (x) { return x && { a: minDe(x.inicio), b: minDe(x.fim) }; }).filter(function (x) { return x && x.a !== null && x.b !== null && x.b > x.a && x.a > ini && x.b < fim; })
+      .sort(function (x, y) { return x.a - y.a; });
+    return { ini: ini, fim: fim, pz: pz };
+  }
+  // Manhã = do início ao 1º intervalo · Tarde = do fim do 1º intervalo ao fim · Dia todo = o turno inteiro (duração = o trabalho, sem os intervalos)
+  function janela(t) {
+    var tc = turnoCad(), p1 = tc.pz[0], almA = p1 ? p1.a : Math.min(720, tc.fim), almB = p1 ? p1.b : Math.max(780, tc.ini);
+    if (t === 'm') return { ini: tc.ini, dur: Math.max(30, almA - tc.ini) };
+    if (t === 't') return { ini: almB, dur: Math.max(30, tc.fim - almB) };
+    var pausas = tc.pz.reduce(function (s, x) { return s + (x.b - x.a); }, 0);
+    return { ini: tc.ini, dur: Math.max(60, tc.fim - tc.ini - pausas) };
+  }
+  function qualTurno(ini, dur) {
+    if (ini === null || ini === undefined || ini === '') return '';
+    var ks = ['m', 't', 'd'];
+    for (var i = 0; i < ks.length; i++) { var j = janela(ks[i]); if (j.ini === Number(ini) && j.dur === Number(dur)) return ks[i]; }
+    return '';
+  }
+  var ROT = { m: 'Manhã', t: 'Tarde', d: 'Dia todo' };
+  function botoesTurno(acao, sel) {
+    return '<span class="v825-tur" role="group" aria-label="Turno">' + ['m', 't', 'd'].map(function (k) {
+      return '<button type="button" data-v825="' + acao + '" data-t="' + k + '" aria-pressed="' + (sel === k) + '">' + ROT[k] + '</button>';
+    }).join('') + '</span>';
+  }
+
+  // ── a equipe (id ↔ nome) ──
+  function equipe() { return (env().equipe || []).filter(function (e) { return e && S(e.nome); }); }
+  function idDe(nome) { var a = nk(nome); var e = equipe().filter(function (x) { return nk(x.nome) === a || S(x.id) === S(nome); })[0]; return e ? S(e.id) : ''; }
+  function nomeDe(v) { var e = equipe().filter(function (x) { return S(x.id) === S(v) || nk(x.nome) === nk(v); })[0]; return e ? S(e.nome) : S(v); }
+  function ajOn() { return !(window.V264 && typeof V264.off === 'function' && V264.off()); }
+
+  // ── a demanda da Agenda (o objeto INTEIRO, com tipo e os_id) ──
+  function demDaAgenda(id) { return (env().demandas || []).filter(function (x) { return S(x.demanda_id) === S(id); })[0] || null; }
+  // D1 da #825: leva "sem OS: abrir" a demanda aberta, sem OS, com motivo 🔧 Serviço técnico ou sem motivo
+  function semOS(l) {
+    if (!l || l.k !== 'd' || l.feito || !l.aberta) return false;
+    var dm = demDaAgenda(l.id); if (!dm || S(dm.os_id)) return false;
+    var st0 = S(dm.status).toLowerCase(); if (st0 && st0 !== 'aberta') return false;
+    var ch = '';
+    try { ch = window.PROPER_DEMANDA_PARSE ? S(PROPER_DEMANDA_PARSE(dm.tipo).chave) : S(dm.tipo).split(':')[0]; } catch (e) { ch = S(dm.tipo).split(':')[0]; }
+    if (!ch) return true;
+    var def = null; try { def = window.PROPER_DEMANDA_DEF ? PROPER_DEMANDA_DEF(ch) : null; } catch (e) { def = null; }
+    return !!(def && def.sec === 'tec');
+  }
+  V.semOS = semOS;
+  // pode mudar na linha: aberta (a Agenda a tem) e não feita
+  function pode(l) {
+    if (!l || l.feito) return false;
+    if (l.k === 'd') return l.aberta && !!demDaAgenda(l.id);
+    var s0 = S(l.raw && l.raw.status).toLowerCase();   // a OS sem dia não está nas listas da Agenda: vale a situação dela
+    return s0 !== 'concluida' && s0 !== 'cancelada' && !(l.raw && /^N[ÃA]O$/i.test(S(l.raw.ativo)));
+  }
+
+  // ── ganchos do V500 ──────────────────────────────────────────────────────────────────────────────────
+  V.classe = function (l) { if (off()) return ''; var c = pode(l) ? ' v825-pode' : ''; if (st.ed && st.ed.k === l.k && st.ed.id === l.id) c += ' v825-aberta'; return c; };
+  // a janela de cada linha, para o aviso de mesma pessoa em dois lugares
+  function janelaDe(l) {
+    var r = l.raw || {}, ini = minDe(l.tu && l.tu.hora), dur;
+    if (ini === null) return null;
+    dur = l.k === 'o' ? Number(r.duracao_prevista_min) : Number(r.tempo_estimado_min);
+    if (!(dur > 0)) dur = 60;
+    return { a: ini, b: ini + dur };
+  }
+  // o outro lugar: o cliente; no mesmo cliente, o serviço
+  function onde(o, eu) {
+    if (o.cliente && nk(o.cliente) !== nk(eu.cliente)) return o.cliente;
+    var sv = S(o.servico).split(' · ')[0];
+    return sv || o.cliente || 'outro serviço';
+  }
+  // st.av[linha] = { pessoa: [lugares sem repetir] } — uma frase por pessoa
+  function anotar(l, n, lugar) {
+    var k = l.k + ':' + l.id, a = st.av[k] = st.av[k] || {}, ls0 = a[n] = a[n] || [];
+    if (ls0.map(nk).indexOf(nk(lugar)) < 0) ls0.push(lugar);
+  }
+  V.preparar = function (M) {
+    st.av = {}; st.per = M && M.p ? M.p : null;
+    if (off() || !M) return;
+    var porDia = {};
+    (M.dias || []).forEach(function (l) { var j = janelaDe(l); if (!j || !l.dia) return; (porDia[l.dia] = porDia[l.dia] || []).push({ l: l, j: j }); });
+    Object.keys(porDia).forEach(function (d) {
+      var xs = porDia[d];
+      for (var i = 0; i < xs.length; i++) for (var k = i + 1; k < xs.length; k++) {
+        var A = xs[i], B = xs[k];
+        if (!(A.j.a < B.j.b && B.j.a < A.j.b)) continue;
+        var bq = B.l.quem.map(nk);
+        A.l.quem.forEach(function (n) {
+          if (bq.indexOf(nk(n)) < 0) return;
+          anotar(A.l, n, onde(B.l, A.l)); anotar(B.l, n, onde(A.l, B.l));
+        });
+      }
+    });
+  };
+  V.turnoExtra = function (l) {
+    if (off()) return '';
+    var h = '';
+    var av = st.av[l.k + ':' + l.id] || {};
+    Object.keys(av).forEach(function (n) { var ls0 = av[n]; h += '<span class="v825-av">⚠ ' + E(n) + ' também em ' + E(ls0.length > 1 ? ls0.slice(0, -1).join(', ') + ' e ' + ls0[ls0.length - 1] : ls0[0]) + '</span>'; });
+    if (l.k === 'o' && l.oficina) h += '<span class="v825-trava">🔒 dia = prazo de entrega</span>';
+    else if (!l.dia && pode(l)) h += '<button type="button" class="v825-esc" data-v825="ed" data-k="' + l.k + '" data-id="' + E(l.id) + '">escolher dia</button>';
+    return h;
+  };
+  V.sitExtra = function (l) {
+    if (off() || !semOS(l)) return '';
+    return '<button type="button" class="v825-semos" data-v825="semos" data-id="' + E(l.id) + '" title="Abrir a OS desta demanda (leva cliente, equipe, dia e horário)">sem OS: abrir</button>';
+  };
+
+  // ── a linha aberta: dia, turno e equipe ─────────────────────────────────────────────────────────────
+  function diasDoPeriodo() {
+    var p = st.per; if (!p || !p.de || !p.ate) return [];
+    var out = [], d = dataDe(p.de), fim = dataDe(p.ate);
+    while (d <= fim && out.length < 32) { out.push(keyDe(d)); d.setDate(d.getDate() + 1); }
+    return out;
+  }
+  function opcoesDia(sel, comVazio, rotVazio) {
+    var ds = diasDoPeriodo(); if (sel && ds.indexOf(sel) < 0) ds.unshift(sel);
+    return (comVazio ? '<option value=""' + (sel ? '' : ' selected') + '>' + E(rotVazio) + '</option>' : '') +
+      ds.map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + E(diaLongo(k)) + '</option>'; }).join('');
+  }
+  function abrir(k, id) {
+    if (off()) return;
+    var M = null; try { M = V500.linhas(R().st.vista); } catch (e) { M = null; }
+    var l = M ? (M.dias.concat(M.marcar)).filter(function (x) { return x.k === k && x.id === id; })[0] : null;
+    if (!l || !pode(l)) return;
+    var r = l.raw || {}, ini = minDe(l.tu && l.tu.hora);
+    var dur = l.k === 'o' ? (Number(r.duracao_prevista_min) || 0) : (Number(r.tempo_estimado_min) || 0);
+    st.ed = { k: k, id: id, l: l, dia0: l.dia, dia: l.dia, ini0: ini, dur0: dur, ini: ini, dur: dur, quem0: l.quem.slice(), quem: l.quem.slice(),
+      ofic: l.k === 'o' && l.oficina, num: l.num || '', erro: '' };
+    R().pintar(true);
+  }
+  V.abrir = abrir;
+  function fechar() { st.ed = null; try { R().pintar(true); } catch (e) {} }
+  V.depoisLinha = function (l) {
+    var x = st.ed;
+    if (off() || !x || x.k !== l.k || x.id !== l.id) return '';
+    var sel = qualTurno(x.ini, x.dur), pes = equipe(), noTime = x.quem.map(nk);
+    // quem está na linha e não está no cadastro da equipe aparece também (não some ao abrir)
+    x.quem.forEach(function (n) { if (!pes.some(function (e) { return nk(e.nome) === nk(n); })) pes = pes.concat([{ id: '', nome: n }]); });
+    var hr = x.ini !== null && x.ini !== undefined ? hm(x.ini) + (x.dur ? ' às ' + hm(x.ini + x.dur) : '') + (sel ? ' · pelo turno cadastrado' : ' · como está') : 'sem horário';
+    var h = '<tr class="v825-ed v825-viva" id="v825Ed"><td colspan="6"><div class="v825-cx">';
+    if (x.ofic) h += '<div><span class="v825-rot">Dia</span><span class="v825-trava" style="margin:0;min-height:36px;display:inline-flex;align-items:center">🔒 ' + E(x.dia ? diaLongo(x.dia) : 'sem dia') + ' · prazo de entrega: muda na OS</span></div>';
+    else h += '<div><label for="v825EdDia">Dia</label><select class="v825-sel" id="v825EdDia" data-v825="edDia">' + opcoesDia(x.dia, x.k === 'd' || !x.dia0, x.k === 'd' ? 'sem dia (A marcar)' : 'escolher dia') + '</select></div>';
+    h += '<div><span class="v825-rot">Turno</span>' + botoesTurno('edTur', sel) + '<span class="v825-hr" id="v825EdHora">' + E(hr) + '</span></div>';
+    h += '<div><span class="v825-rot">Quem (o 1º é o responsável)</span><span class="v825-ch" id="v825EdQuem">' + pes.map(function (e) {
+      var i = noTime.indexOf(nk(e.nome));
+      return '<button type="button" data-v825="edPes" data-n="' + E(e.nome) + '" aria-pressed="' + (i >= 0) + '">' + (i >= 0 ? '✓ ' : '') + E(e.nome) + (i === 0 ? ' <small>resp.</small>' : '') + '</button>';
+    }).join('') + '</span></div>';
+    h += '<span class="r3a-sp"></span><button type="button" class="r3a-btn pri" data-v825="edGravar" id="v825EdGravar">Gravar</button><button type="button" class="r3a-btn" data-v825="edCancelar">Cancelar</button>';
+    h += '<div class="v825-nota">' + (x.k === 'o' ? 'Grava na OS ' + E(x.num) + ' só ' + (x.ofic ? 'o horário e a equipe' : 'o dia, o horário e a equipe') + '; o resto da OS fica como está.' : 'Grava na demanda só o dia, o horário e a equipe.') + ' Esc cancela.</div>';
+    if (x.erro) h += '<div class="v825-erro" id="v825EdErro" role="alert">' + E(x.erro) + '</div>';
+    return h + '</div></td></tr>';
+  };
+  function iguais(a, b) { return a.length === b.length && a.every(function (x, i) { return nk(x) === nk(b[i]); }); }
+  async function gravarEd(btn) {
+    var x = st.ed; if (!x || st.gravando) return;
+    var mudouDia = !x.ofic && x.dia !== x.dia0, mudouHora = x.ini !== x.ini0 || x.dur !== x.dur0, mudouQuem = !iguais(x.quem, x.quem0);
+    if (!mudouDia && !mudouHora && !mudouQuem) { fechar(); return; }
+    if (x.ini !== null && x.ini !== undefined && !x.dia) { x.erro = 'Escolha o dia: o turno vale para um dia.'; R().pintar(true); return; }
+    st.gravando = true; if (btn) { btn.disabled = true; btn.textContent = 'Gravando…'; }
+    try {
+      if (x.k === 'o') await gravarOS(x, mudouDia, mudouHora, mudouQuem);
+      else await gravarDem(x);
+      st.ed = null; st.gravando = false;
+      aviso(x.k === 'o' ? 'OS ' + (x.num || x.id) + ' gravada.' : 'Demanda gravada.', 'success');
+      await reler();
+      try { R().pintar(true); } catch (e) {}
+    } catch (e) {
+      st.gravando = false;
+      if (st.ed === x) { x.erro = 'NÃO gravou: ' + msgDe(e); try { R().pintar(true); } catch (e2) {} }
+      else aviso('NÃO gravou: ' + msgDe(e), 'error');
+    }
+  }
+  async function gravarOS(x, mudouDia, mudouHora, mudouQuem) {
+    var p = { action: 'saveOS', id_os: x.id, responsavel: quemGrava() };
+    if (mudouDia) p.data_prevista = x.dia;
+    if (mudouHora || (mudouDia && x.ini !== null && x.ini !== undefined)) {
+      // o horário só vale com dia (conferido antes de gravar); o dia que não mudou não vai (na oficina ele é o prazo)
+      p.hora_prevista = x.ini === null || x.ini === undefined ? '' : hm(x.ini);
+      p.duracao_prevista_min = (x.ini === null || x.ini === undefined || !x.dur) ? '' : x.dur;
+    }
+    if (mudouQuem) {
+      var ids = x.quem.map(idDe), semCad = x.quem.filter(function (n, i) { return !ids[i]; });
+      if (semCad.length) throw new Error(semCad.join(', ') + ' não está no cadastro da equipe');
+      p.usuario_atual = ids[0] || '';
+      if (ajOn()) p.ajudantes = ids.slice(1);
+      else if (ids.length > 1) throw new Error('ajudantes desligados neste PCM: escolha uma pessoa só');
+    }
+    var r = await gsPost(p);
+    if (r && r.status === 'error') throw new Error(r.error || 'o servidor recusou');
+    try { if (p.ajudantes && window._v264DepoisSaveOS) window._v264DepoisSaveOS(r, p); } catch (e) { nota(e, 'ajudantes'); }
+    return r;
+  }
+  async function gravarDem(x) {
+    var d = demDaAgenda(x.id); if (!d) throw new Error('a demanda saiu da agenda (atualize)');
+    var hora = x.ini === null || x.ini === undefined ? '' : hm(x.ini);
+    // 🔑 o OBJETO INTEIRO: o saveAgendaDemanda reconstrói a linha; campo que não vem é apagado (a mesma régua do arrastar, V171)
+    var dem = { demanda_id: S(d.demanda_id), titulo: S(d.titulo), descricao: T(d.descricao), tipo: S(d.tipo), prioridade: S(d.prioridade) || 'normal',
+      cliente: S(d.cliente), cliente_id: S(d.cliente_id), machine_id: S(d.machine_id), maquina_rotulo: S(d.maquina_rotulo),
+      responsavel: window.PROPER_DEM_RESPS_STR ? PROPER_DEM_RESPS_STR(x.quem) : x.quem.join('; '),
+      data_prevista: x.dia ? (hora ? x.dia + 'T' + hora : x.dia) : '',
+      tempo_estimado_min: (hora && x.dur) ? x.dur : (Number(d.tempo_estimado_min) || 0),
+      status: S(d.status) || 'aberta', os_id: S(d.os_id), convertida_em: d.convertida_em || '', origem: S(d.origem) || 'pcm' };
+    var r = await gsPost({ action: 'saveAgendaDemanda', demanda: dem, usuario: quemGrava() });
+    if (r && r.status === 'error') throw new Error(r.error || 'o servidor recusou');
+    return r;
+  }
+
+  // ── a linha nova: Enter grava como demanda e abre outra (mesmo dia e mesma equipe) ──────────────────
+  function novaZerada(dia, quem) { return { cli: null, srv: '', quem: quem || [], dia: dia || '', t: '', obs: '', erro: '' }; }
+  V.novaLinha = function (M) {
+    if (off() || !M || !M.p) return '';
+    var n = st.nova;
+    if (!n || (n.dia && (n.dia < M.p.de || n.dia > M.p.ate))) {
+      var hj = S(M.hoje), dia0 = hj >= M.p.de && hj <= M.p.ate ? hj : M.p.de;
+      n = st.nova = novaZerada(dia0, n ? n.quem : []);
+    }
+    return '<tr class="v825-nova v825-viva" id="v825Nova"><td><div id="v825NovaCli"></div></td>' +
+      '<td><input type="text" id="v825NovaSrv" data-v825="nSrv" placeholder="o que fazer…" autocomplete="off" value="' + E(n.srv) + '"></td>' +
+      '<td><div id="v825NovaQuem"></div></td>' +
+      '<td><select class="v825-sel" id="v825NovaDia" data-v825="nDia" aria-label="Dia">' + opcoesDia(n.dia, true, 'sem dia (A marcar)') + '</select><br>' + botoesTurno('nTur', n.t) + '</td>' +
+      '<td><input type="text" id="v825NovaObs" data-v825="nObs" placeholder="observações" autocomplete="off" value="' + E(n.obs) + '"></td>' +
+      '<td class="v825-ent"><kbd>Enter</kbd> grava e abre outra · nasce como demanda' + (n.erro ? '<span class="v825-erro" id="v825NovaErro" role="alert">' + E(n.erro) + '</span>' : '') + '</td></tr>';
+  };
+  V.botao = function (vista) {
+    if (off() || !(window.V500 && V500.ativo(vista))) return '';
+    return '<button type="button" class="r3a-btn pri" data-v825="linha" id="v825Linha" title="Lançar um serviço novo na linha do fim (Enter grava e abre outra)">＋ Linha</button>';
+  };
+  // depois de cada pintura (na mesma tarefa): o ESCOLHA_V1 do cliente e da equipe na linha nova, e o foco de volta
+  V.depois = function () {
+    if (off()) return;
+    var n = st.nova, cb = document.getElementById('v825NovaCli'), qb = document.getElementById('v825NovaQuem');
+    if (n && cb && !cb.firstChild && window.ESCOLHA) {
+      try {
+        var X = window.V448 || {};
+        var cfg = { id: 'v825Cli', nome: 'cliente', placeholder: '＋ cliente…', valor: n.cli ? [n.cli] : [],
+          itens: function () { try { return X.clientes ? X.clientes().map(X.itemCli) : ((window.db && db.clients) || []).map(function (c) { return { id: S(c.id), nome: S(c.nome), sub: S(c.cidade) }; }); } catch (e) { return []; } },
+          aoMudar: function (v) { n.cli = v[0] ? { id: S(v[0].id), nome: S(v[0].nome), sub: S(v[0].sub) } : null; } };
+        if (X.parecidosCli) cfg.parecidos = X.parecidosCli;
+        if (X.criarCliente) cfg.criar = X.criarCliente;
+        n.escCli = ESCOLHA.montar(cb, cfg);
+      } catch (e) { nota(e, 'cliente'); }
+    }
+    if (n && qb && !qb.firstChild && window.ESCOLHA) {
+      try {
+        n.escQuem = ESCOLHA.montar(qb, { id: 'v825Quem', nome: 'pessoa', multi: true, placeholder: 'quem…', valor: n.quem.map(function (q) { return { id: q, nome: q }; }),
+          itens: function () { return equipe().map(function (e) { return { id: S(e.nome), nome: S(e.nome) }; }); },
+          aoMudar: function (v) { n.quem = v.map(function (x) { return S(x.nome); }); } });
+      } catch (e) { nota(e, 'quem'); }
+    }
+    var f = st.foco; st.foco = '';
+    if (f) { var el = document.getElementById(f); if (el) { try { el.focus(); } catch (e) {} } }
+  };
+  async function gravarNova() {
+    var n = st.nova; if (!n || st.gravando) return;
+    n.erro = '';
+    var rc = 'vazio'; try { rc = n.escCli ? n.escCli.resolver() : 'vazio'; } catch (e) { rc = 'vazio'; }
+    if (rc === 'pendente') return;   // o ESCOLHA já diz no campo o que falta
+    var rq = 'vazio'; try { rq = n.escQuem ? n.escQuem.resolver() : 'vazio'; } catch (e) { rq = 'vazio'; }
+    if (rq === 'pendente') return;
+    if (!n.cli) { n.erro = 'Escolha o cliente (ou ＋ Cadastrar).'; st.foco = 'v825Cli_q'; R().pintar(true); return; }
+    if (!S(n.srv)) { n.erro = 'Escreva o serviço (o que fazer).'; st.foco = 'v825NovaSrv'; R().pintar(true); return; }
+    if (n.t && !n.dia) { n.erro = 'Escolha o dia: o turno vale para um dia.'; st.foco = 'v825NovaDia'; R().pintar(true); return; }
+    var j = n.t ? janela(n.t) : null, hora = j ? hm(j.ini) : '';
+    var dem = { demanda_id: '', titulo: S(n.srv), descricao: S(n.obs), tipo: '', prioridade: 'normal', cliente: n.cli.nome, cliente_id: n.cli.id,
+      responsavel: window.PROPER_DEM_RESPS_STR ? PROPER_DEM_RESPS_STR(n.quem) : n.quem.join('; '),
+      data_prevista: n.dia ? (hora ? n.dia + 'T' + hora : n.dia) : '', tempo_estimado_min: j ? j.dur : 60, status: 'aberta', origem: 'pcm_desktop' };
+    st.gravando = true;
+    var ent = document.querySelector('#v825Nova .v825-ent'); if (ent) ent.textContent = 'Gravando…';
+    var r;
+    try {
+      r = await gsPost({ action: 'saveAgendaDemanda', demanda: dem, usuario: quemGrava() });
+      if (r && r.status === 'error') throw new Error(r.error || 'o servidor recusou');
+    } catch (e) {
+      st.gravando = false; n.erro = 'NÃO gravou: ' + msgDe(e); st.foco = 'v825NovaSrv'; try { R().pintar(true); } catch (e2) {} return;
+    }
+    st.gravando = false;
+    var id = S(r && (r.demanda_id || (r.data && r.data.demanda_id) || (r.demanda && r.demanda.demanda_id)));
+    var txt = 'Demanda criada: ' + n.cli.nome + (n.dia ? ', ' + diaLongo(n.dia) : ', sem dia');
+    st.nova = novaZerada(n.dia, n.quem.slice());   // a próxima: o mesmo dia e a mesma equipe
+    await reler();
+    st.foco = 'v825Cli_q';   // depois da releitura: a última pintura devolve o foco ao cliente da linha nova
+    try { R().pintar(true); } catch (e) {}
+    try {
+      if (window.CONFIRMA_V1 && id) CONFIRMA_V1.feito({ texto: txt, desfazer: async function () {
+        var rd = await gsPost({ action: 'deleteAgendaDemanda', demanda_id: id, usuario: quemGrava() });
+        if (rd && rd.status === 'error') throw new Error(rd.error || 'o servidor recusou');
+        await reler();
+        try { R().pintar(true); } catch (e) {}
+      } });
+      else aviso(txt, 'success');
+    } catch (e) { nota(e, 'aviso'); }
+  }
+  V.gravarNova = gravarNova;
+
+  // ── "sem OS: abrir": o "Transformar em OS" da demanda, ao lado ──
+  function semOSAbrir(id) {
+    var r = R(); if (!r || typeof r.abrirPainel !== 'function') return;
+    r.abrirPainel({ tipo: 'dem', id: id });
+    try { r.st.abre = r.st.abre || {}; r.st.abre.virar = true; r.pintar(true); } catch (e) { nota(e, 'virar'); }
+  }
+
+  // ── cliques, campos e teclas (delegação: a lista repinta sem perder o ouvido) ──
+  function naLista(el) { return !!(el && el.closest && el.closest('#v824Lista')); }
+  document.addEventListener('click', function (ev) {
+    if (off()) return;
+    var t = ev.target;
+    var b = t.closest && t.closest('[data-v825]');
+    if (b) {
+      var a = b.getAttribute('data-v825');
+      if (a === 'ed') { ev.preventDefault(); abrir(b.getAttribute('data-k'), b.getAttribute('data-id')); return; }
+      if (a === 'semos') { ev.preventDefault(); ev.stopPropagation(); semOSAbrir(b.getAttribute('data-id')); return; }
+      if (a === 'linha') { st.foco = 'v825Cli_q'; try { R().pintar(true); } catch (e) {} var nl = document.getElementById('v825Nova'); if (nl && nl.scrollIntoView) { try { nl.scrollIntoView({ block: 'center' }); } catch (e) {} } return; }
+      if (a === 'edTur' && st.ed) { var k = b.getAttribute('data-t'), j = janela(k); if (qualTurno(st.ed.ini, st.ed.dur) === k) { st.ed.ini = st.ed.ini0; st.ed.dur = st.ed.dur0; } else { st.ed.ini = j.ini; st.ed.dur = j.dur; } st.ed.erro = ''; R().pintar(true); return; }
+      if (a === 'edPes' && st.ed) {
+        var nm = b.getAttribute('data-n'), q = st.ed.quem, i = q.map(nk).indexOf(nk(nm));
+        if (i >= 0) q.splice(i, 1); else q.push(nm);
+        st.ed.erro = ''; R().pintar(true); return;
+      }
+      if (a === 'edGravar') { gravarEd(b); return; }
+      if (a === 'edCancelar') { fechar(); return; }
+      if (a === 'nTur' && st.nova) { var k2 = b.getAttribute('data-t'); st.nova.t = st.nova.t === k2 ? '' : k2; st.nova.erro = ''; R().pintar(true); return; }
+      return;
+    }
+    // Quem e Dia e turno da linha abrem a linha
+    var td = t.closest && t.closest('#v824Lista tr.v825-pode > td');
+    if (td && !(t.closest('button,a,input,select'))) {
+      var idx = Array.prototype.indexOf.call(td.parentNode.children, td);
+      if (idx === 2 || idx === 3) { var tr = td.parentNode; abrir(tr.getAttribute('data-k'), tr.getAttribute('data-id')); }
+    }
+  });
+  document.addEventListener('change', function (ev) {
+    if (off()) return;
+    var el = ev.target, a = el && el.getAttribute && el.getAttribute('data-v825'); if (!a) return;
+    if (a === 'edDia' && st.ed) { st.ed.dia = S(el.value); st.ed.erro = ''; }
+    else if (a === 'nDia' && st.nova) { st.nova.dia = S(el.value); st.nova.erro = ''; }
+  });
+  document.addEventListener('input', function (ev) {
+    if (off() || !st.nova) return;
+    var el = ev.target, a = el && el.getAttribute && el.getAttribute('data-v825');
+    if (a === 'nSrv') st.nova.srv = el.value; else if (a === 'nObs') st.nova.obs = el.value;
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (off()) return;
+    var t = ev.target;
+    if (ev.key === 'Escape' && st.ed && t && t.closest && (t.closest('#v825Ed') || naLista(t) || t === document.body)) { ev.preventDefault(); fechar(); return; }
+    if (ev.key === 'Enter' && !ev.defaultPrevented && t && t.closest && t.closest('#v825Nova') && t.tagName !== 'BUTTON') { ev.preventDefault(); gravarNova(); }
+  });
+})();
+</script>
+<!-- ████ FIM PCM VNOVO825 ████ -->
 
 </body>
 </html>
