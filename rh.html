@@ -893,6 +893,385 @@ var RH = (function () {
 </script>
 <!-- ████ FIM RH PONTO PEDIDOS ████ -->
 
+<!-- ████ INICIO RH SEGURANÇA · EPI, treinamentos de segurança (NR) e ASO (ProperCare-backlog#822) ████ -->
+<style>
+.rhs-b{background:#fff;border:1px solid #E4E7EC;border-radius:10px;margin:0 0 14px;max-width:1060px;font-size:13px}
+.rhs-b h4{margin:0;padding:10px 14px;font-size:13.5px;border-bottom:1px solid #EAECF0}.rhs-b h4 i{font-style:normal;background:#F2F4F7;border-radius:10px;padding:1px 8px;font-size:12px;margin-left:4px}.rhs-b h4 small{font-weight:400;color:#667085;margin-left:8px}
+.rhs-l{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #F2F4F7}.rhs-b h4+.rhs-l{border-top:0}.rhs-l>div{flex:1;min-width:0;overflow-wrap:anywhere}.rhs-l small{display:block;color:#475467;margin-top:2px}.rhs-l small.r{color:#B42318;font-weight:600}
+.rhs-a{flex:none;display:flex;gap:6px;flex-wrap:wrap}
+.rhs-p{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;background:#98A2B3}.rhs-p.v{background:#D92D20}.rhs-p.m{background:#F79009}.rhs-p.g{background:#12B76A}
+.rhs-d{display:grid;grid-template-columns:270px minmax(0,1fr);gap:14px;max-width:1100px;font-size:13px}
+.rhs-g{background:#fff;border:1px solid #E4E7EC;border-radius:10px;align-self:start;overflow:hidden}.rhs-g button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #F2F4F7;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}.rhs-g button:first-child{border-top:0}
+.rhs-g button[aria-pressed="true"]{background:#FFFAF5;box-shadow:inset 3px 0 #EE7625}.rhs-g small{display:block;color:#475467}
+.rhs-c{background:#fff;border:1px solid #E4E7EC;border-radius:10px;padding:14px 16px;margin:0 0 14px;max-width:1060px;box-sizing:border-box}.rhs-c h3{font-size:15px;margin:0 0 6px}
+.rhs-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0;align-items:end}.rhs-f label{display:block;font-size:12px;font-weight:700;color:#344054;margin-bottom:3px}
+.rhs-f input:not([type=checkbox]),.rhs-f select{width:100%;box-sizing:border-box;height:34px;border:1px solid #D0D5DD;border-radius:8px;padding:0 8px;font:inherit;background:#fff}.rhs-f input[type=file]{padding:5px 8px}.rhs-f .dois{grid-column:span 2}.rhs-f .rh1-b{height:34px}
+.rhs-it{border-top:1px solid #F2F4F7}.rhs-fn{display:flex;gap:6px 14px;flex-wrap:wrap}.rhs-fn label{font-weight:400;font-size:13px;display:inline-flex;gap:6px;align-items:center;margin:0}
+.rhs-t{display:inline-block;border-radius:20px;padding:1px 8px;font-size:11.5px;font-weight:700;background:#F2F4F7;color:#475467}.rhs-t.v{background:#FEF3F2;color:#B42318}.rhs-t.m{background:#FFFAEB;color:#B54708}.rhs-t.g{background:#ECFDF3;color:#027A48}
+.rhs-mes{display:flex;gap:8px;align-items:center;margin:0 0 10px}.rhs-c .rh1-tab{margin:6px 0 14px}.rhs-c .rhq-sub{margin-top:12px}.rhs-ch{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+@media(max-width:700px){.rhs-d{grid-template-columns:minmax(0,1fr)}.rhs-l{flex-wrap:wrap}.rhs-l>div{flex:1 1 100%}.rhs-a{width:100%}.rhs-a .rh1-b{flex:1;text-align:center}.rhs-pc{display:none}.rhs-f input:not([type=checkbox]),.rhs-f select,.rhs-f .rh1-b{height:44px;font-size:16px}.rhs-f .dois{grid-column:1/-1}.rhs-fn label{min-height:44px}
+  .rhq-sub{overflow-x:auto;white-space:nowrap;scrollbar-width:none}.rhs-l .rh1-b,.rhs-g button{min-height:44px}}
+</style>
+<script>
+/* RH › Segurança (ProperCare-backlog#822), no jeito da tela da Engetap: Painel · Entregas · Pedidos · Fichas · Catálogo. A entrega lançada aqui vai para o
+   celular e só entra na ficha depois que a própria pessoa confirma com a digital ou o PIN. Nada se apaga: cancela, devolve ou anula com o motivo.
+   A lista por função nasceu do PGR e é do RH: muda no Catálogo. Só o administrador e o papel RH (quem recusa é o banco). SQL: RH_SEGURANCA (rodar ANTES). */
+(function () {
+  'use strict';
+  var esc = RH.esc, M = document.getElementById('rhMain'), BAL = 'rh-seguranca';
+  var ABAS = [['painel', 'Painel'], ['entregas', 'Entregas'], ['pedidos', 'Pedidos'], ['fichas', 'Fichas'], ['catalogo', 'Catálogo']];
+  var SUB = [['tamanhos', 'Tamanhos'], ['previstos', 'Previstos'], ['epis', 'EPIs'], ['treinos', 'Treinamentos'], ['aso', 'ASO']];
+  var MED = { calcado: ['Calçado', '34 35 36 37 38 39 40 41 42 43 44 45 46'], luva: ['Luva (letra)', 'PP P M G XG'], luva_numero: ['Luva isolante (número)', '7 8 9 10 11 12'], roupa: ['Roupa', 'PP P M G GG XG'] };
+  var MOT = ['Primeira entrega', 'Troca por desgaste', 'Danificado', 'Perdido', 'Acabou', 'Troca de tamanho', 'Outro'];
+  var S = { aba: 'painel', d: null, erro: '', voo: 0, form: null, bal: null, indo: false, quem: '', sub: 'previstos', p: null, pErro: '', prev: null, tam: null, busca: '', mes: '', lista: null, lErro: '', ped: 0 };
+
+  function br(d) { d = String(d || ''); return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '—'; }
+  function dias(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
+  function meses(d, n) { var a = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)) - 1 + Number(n), u = new Date(Date.UTC(a, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(a, m, Math.min(Number(d.slice(8, 10)), u))).toISOString().slice(0, 10); }
+  function quando(t) { try { return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(t)).replace(',', ''); } catch (e) { return ''; } }
+  function diaDe(t) { return new Date(t).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); }
+  function uid(p) { var a = new Uint8Array(12); crypto.getRandomValues(a); return p + Array.from(a).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+  function hoje() { return (S.d && S.d.hoje) || diaDe(Date.now()); }
+  function itens(t) { return ((S.d && S.d.itens) || []).filter(function (i) { return i.tipo === t; }); }
+  function item(id) { return ((S.d && S.d.itens) || []).filter(function (i) { return String(i.id) === String(id); })[0]; }
+  function pessoa(id) { return ((S.d && S.d.pessoas) || []).filter(function (x) { return x.id === id; })[0]; }
+  function vida(i) { var a = i.vida_min, b = i.vida_max; if (!b) return i.tipo === 'epi' ? 'não informada' : 'a definir'; if (i.tipo !== 'epi' && b % 12 === 0) return b / 12 + (b === 12 ? ' ano' : ' anos'); return (a && a !== b ? a + ' a ' + b : b) + (b === 1 ? ' mês' : ' meses'); }
+  function prazo(v) { var n = dias(hoje(), v); return n < 0 ? 'venceu há ' + (-n) + (n === -1 ? ' dia' : ' dias') : (n === 0 ? 'vence hoje' : 'vence em ' + n + (n === 1 ? ' dia' : ' dias')); }
+  function oItem(x) { return esc(x.nome) + ' ×' + Number(x.quantidade) + (x.tamanho ? ' (tam. ' + esc(x.tamanho) + ')' : ''); }
+  function B(rot, a, o) { o = o || {}; return '<button type="button" class="rh1-b' + (o.pri ? ' pri' : '') + (o.per ? ' perigo' : '') + (o.pq ? ' pq' : '') + '" data-sg="' + a + '"' + (o.id != null ? ' data-id="' + esc(o.id) + '"' : '') + (o.x != null ? ' data-x="' + esc(o.x) + '"' : '') + (S.indo ? ' disabled' : '') + '>' + rot + '</button>'; }
+  function lin(t, s, bt, cor, dep) { return '<div class="rhs-l"><div>' + (cor != null ? '<i class="rhs-p ' + cor + '" aria-hidden="true"></i>' : '') + t + (s ? '<small>' + s + '</small>' : '') + '</div>' + (bt ? '<span class="rhs-a">' + bt + '</span>' : '') + '</div>' + (dep || ''); }
+  function bloco(t, L, nota) { return L.length ? '<div class="rhs-b"><h4>' + t + ' <i>' + L.length + '</i>' + (nota ? '<small>' + nota + '</small>' : '') + '</h4>' + L.join('') + '</div>' : ''; }
+  function limpo(e) { return String((e && e.message) || 'Não deu certo.').replace(/^NÃO foi gravada: /, ''); }
+
+  // ── ler ──
+  function carregar() {
+    var meu = ++S.voo;
+    return RH.rpc('rh_seg_painel', {}).then(function (d) { if (meu !== S.voo) return; S.d = d; S.erro = ''; pintar(); }, function (e) { if (meu !== S.voo) return; S.erro = limpo(e); pintar(); });
+  }
+  function lerPessoa(id) {
+    var q = id || S.quem; if (!q) return Promise.resolve();
+    return RH.rpc('rh_seg_pessoa', { quem: q }).then(function (d) { if (S.quem !== q) return; S.p = d; S.pErro = ''; if (!S.prev || !S.prev.mudou) S.prev = null; pintar(); }, function (e) { if (S.quem !== q) return; S.pErro = limpo(e); pintar(); });
+  }
+  function lerLista() {
+    if (S.aba !== 'entregas' && S.aba !== 'pedidos') return Promise.resolve();
+    var k = S.aba, m = S.mes || hoje().slice(0, 7);
+    return RH.rpc('rh_seg_lista', { lista: k, mes: m }).then(function (d) { if (S.aba !== k || (S.mes || hoje().slice(0, 7)) !== m) return; S.lista = { k: k, mes: m, L: d[k] }; S.lErro = ''; pintar(); }, function (e) { if (S.aba === k) { S.lErro = limpo(e); pintar(); } });
+  }
+  function reler() { return Promise.all([carregar(), lerPessoa(), lerLista()]); }
+
+  // ── gravar: uma de cada vez; erro fica no formulário, com o digitado ──
+  function gravar(fn, p, certo) {
+    if (S.indo) return Promise.resolve(false); S.indo = true; if (S.form) S.form.erro = ''; if (S.bal) S.bal.erro = ''; S.voo++; pintar();
+    return RH.rpc(fn, p, true).then(function (r) { S.indo = false; if (certo) RH.aviso(certo, 'success'); return r || {}; },
+      function (e) { S.indo = false; var a = S.form || S.bal; if (a) a.erro = limpo(e); else RH.aviso(limpo(e), 'error'); pintar(); return false; });
+  }
+  function fechar() { S.form = null; S.bal = null; }
+  function sujo() { return !!((S.form && S.form.mudou) || (S.bal && S.bal.txt.trim()) || (S.prev && S.prev.mudou) || (S.tam && S.tam.mudou)); }
+  function livre() { if (S.indo) return false; if (!sujo()) return true; RH.aviso('Mudança não salva: salve ou volte antes de sair.', 'error'); return false; }
+
+  // ── os formulários ──
+  function opc(v, r, a) { return '<option value="' + esc(v) + '"' + (String(v) === String(a == null ? '' : a) ? ' selected' : '') + '>' + esc(r) + '</option>'; }
+  function campo(rot, id, c, dois) { return '<div' + (dois ? ' class="dois"' : '') + '><label for="' + id + '">' + rot + '</label>' + c + '</div>'; }
+  function inp(id, k, v, tipo, mais) { return '<input id="' + id + '" data-sgf="' + k + '" type="' + (tipo || 'text') + '" value="' + esc(v == null ? '' : v) + '"' + (mais || '') + '>'; }
+  function sel(id, k, L, v) { return '<select id="' + id + '" data-sgf="' + k + '">' + L.map(function (o) { return opc(o[0], o[1], v); }).join('') + '</select>'; }
+  function gente(v) { return sel('sgQuem', 'quem', [['', 'Escolha…']].concat(((S.d && S.d.pessoas) || []).map(function (x) { return [x.id, x.nome]; })), v); }
+  function pe(F, rot) { return (F.erro ? '<div class="rh1-erro" role="alert">' + esc(F.erro) + '</div>' : '') + '<div class="rh1-acoes"><span class="rh1-dir"></span>' + B('Voltar', 'fechar') + B(S.indo ? 'Gravando…' : rot, 'salvar', { pri: 1 }) + '</div>'; }
+  function tamPara(q, i) { var p = pessoa(q), t = (p && p.tamanhos) || {}; return (i && i.medida && t[i.medida]) || ''; }
+  function linhaNova(q, id) { return { item: id || '', tamanho: tamPara(q, item(id)), quantidade: '1', motivo: 'Primeira entrega' }; }
+  function faltam(q) { var f = ((S.d && S.d.falta) || []).filter(function (x) { return x.quem === q; })[0]; return f ? f.itens.filter(function (i) { return i.tipo === 'epi'; }) : []; }
+  function novaEntrega(q, ids, ped) { S.bal = null; S.form = { t: 'entrega', uid: uid('se'), quem: q || '', data: hoje(), pedido: ped || null, L: (ids && ids.length ? ids : ['']).map(function (i) { return linhaNova(q, i); }) }; }
+  function formHTML() {
+    var F = S.form, h = '', i;
+    if (!F) return '';
+    if (F.t === 'entrega') {
+      var tem = F.L.map(function (x) { return String(x.item); }), fal = faltam(F.quem).filter(function (x) { return tem.indexOf(String(x.item)) < 0; });
+      h = '<h3>Nova entrega de EPI</h3><div class="rhs-f">' + (F.pedido ? '<div><label>Funcionário</label><b>' + esc((pessoa(F.quem) || {}).nome) + '</b></div>' : campo('Funcionário', 'sgQuem', gente(F.quem))) + campo('Data', 'sgData', inp('sgData', 'data', F.data, 'date', ' max="' + hoje() + '"')) + '</div>' +
+        (fal.length ? '<p class="rh1-dica" style="margin:4px 0 0">Falta para ele pelo PGR:</p><div class="rhs-ch">' + fal.map(function (x) { return '<button type="button" class="rh1-chip" data-sg="mais" data-id="' + Number(x.item) + '">+ ' + esc(x.nome) + '</button>'; }).join('') + '</div>' : '') +
+        F.L.map(function (x, n) {
+          var it = item(x.item), a = ' data-sgi="' + n + '"', T = it && it.medida ? MED[it.medida][1].split(' ') : [];
+          if (x.tamanho && T.length && T.indexOf(x.tamanho) < 0) T.push(x.tamanho);
+          return '<div class="rhs-it"><div class="rhs-f"><div class="dois"><label for="sgE' + n + '">EPI</label><select id="sgE' + n + '"' + a + ' data-k="item">' + opc('', 'Escolha…', x.item) + itens('epi').filter(function (y) { return y.ativo; }).map(function (y) { return opc(y.id, y.nome + (y.ca ? '' : ' (falta o CA)'), x.item); }).join('') + '</select></div>' +
+            '<div><label>CA</label><div style="padding:7px 0">' + (it ? (it.ca ? esc(it.ca) + (it.ca_validade && it.ca_validade < hoje() ? ' <span class="rhs-t v">CA vencido em ' + br(it.ca_validade) + '</span>' : '') : '<span class="rh1-sem">falta o CA</span>') : '—') + '</div></div>' +
+            (T.length ? '<div><label for="sgT' + n + '">Tamanho</label><select id="sgT' + n + '"' + a + ' data-k="tamanho">' + opc('', 'Escolha…', x.tamanho) + T.map(function (t) { return opc(t, t, x.tamanho); }).join('') + '</select></div>' : '') +
+            '<div><label for="sgQ' + n + '">Quantidade</label><input id="sgQ' + n + '" type="number" min="1" max="99" value="' + esc(x.quantidade) + '"' + a + ' data-k="quantidade"></div>' +
+            '<div><label for="sgM' + n + '">Motivo</label><select id="sgM' + n + '"' + a + ' data-k="motivo">' + MOT.map(function (m) { return opc(m, m, x.motivo); }).join('') + '</select></div>' + (F.L.length > 1 ? '<div>' + B('Tirar', 'menos', { id: n }) + '</div>' : '') + '</div></div>'; }).join('') +
+        '<div style="margin-top:6px">' + B('+ outro EPI', 'mais') + '</div>' + pe(F, 'Lançar entrega') + '<p class="rh1-dica" style="margin-bottom:0">Vai para o celular da pessoa. Só entra na ficha depois que ela confirmar com a digital ou o PIN.</p>';
+    } else if (F.t === 'treino' || F.t === 'aso') {
+      var tr = F.t === 'treino';
+      h = '<h3>' + (tr ? 'Registrar treinamento de segurança (NR)' : 'Registrar ASO') + '</h3><div class="rhs-f">' + campo('Funcionário', 'sgQuem', gente(F.quem)) +
+        (tr ? campo('Treinamento', 'sgItem', sel('sgItem', 'item', [['', 'Escolha…']].concat(itens('treino').filter(function (y) { return y.ativo; }).map(function (y) { return [y.id, y.nome]; })), F.item), 1) : '') +
+        campo(tr ? 'Feito em' : 'Data do exame', 'sgData', inp('sgData', 'data', F.data, 'date', ' max="' + hoje() + '"')) + campo(tr ? 'Validade' : 'Validade (próximo exame)', 'sgVal', inp('sgVal', 'validade', F.validade, 'date')) +
+        (tr ? '' : campo('Resultado', 'sgRes', sel('sgRes', 'resultado', [['', 'Escolha…'], ['apto', 'Apto'], ['inapto', 'Inapto']], F.resultado))) + '</div>' +
+        '<div class="rhs-f"><div class="dois"><label for="sgArq">' + (tr ? 'Certificado' : 'Arquivo do ASO') + ' (PDF ou foto, opcional)</label><input id="sgArq" type="file" accept="application/pdf,image/jpeg,image/png"></div></div>' + (F.arq ? '<p class="rh1-dica">Anexo: ' + esc(F.arq.name) + '</p>' : '') + pe(F, 'Registrar') +
+        '<p class="rh1-dica" style="margin-bottom:0">' + (tr ? 'Sem validade, o treinamento não vence. O certificado abre para o RH e para a própria pessoa.' : 'Do exame só ficam a data, a validade e o resultado. O arquivo só abre para o RH.') + '</p>';
+    } else if (F.t === 'item') {
+      var ep = F.tipo === 'epi';
+      h = '<h3>' + (F.id ? 'Mudar ' : 'Novo ') + (ep ? 'EPI' : 'treinamento') + '</h3><div class="rhs-f">' + campo('Nome', 'sgNome', inp('sgNome', 'nome', F.nome, 'text', ' maxlength="120"'), 1) +
+        (ep ? campo('CA', 'sgCa', inp('sgCa', 'ca', F.ca, 'text', ' inputmode="numeric" maxlength="6"')) + campo('Validade do CA', 'sgCv', inp('sgCv', 'ca_validade', F.ca_validade, 'date')) +
+          campo('Tamanho', 'sgMed', sel('sgMed', 'medida', [['', 'não tem']].concat(Object.keys(MED).map(function (k) { return [k, MED[k][0]]; })), F.medida)) + campo('Vida útil: de (meses)', 'sgV1', inp('sgV1', 'vida_min', F.vida_min, 'number', ' min="1" max="240"')) : '') +
+        campo(ep ? 'até (meses)' : 'Validade (meses)', 'sgV2', inp('sgV2', 'vida_max', F.vida_max, 'number', ' min="1" max="240"')) + '</div><label class="rh1-rot">Funções que precisam</label><div class="rhs-fn">' +
+        S.d.funcoes.map(function (f) { return '<label><input type="checkbox" data-sgfn="' + esc(f) + '"' + (F.funcoes.indexOf(f) >= 0 ? ' checked' : '') + '>' + esc(f) + '</label>'; }).join('') + '</div>' + (F.id ? '<div class="rhs-fn" style="margin-top:8px"><label><input type="checkbox" data-sgativo' + (F.ativo ? ' checked' : '') + '>Em uso</label></div>' : '') + pe(F, 'Salvar');
+    }
+    return '<div class="rhs-c" id="sgForm">' + h + '</div>';
+  }
+  var PERG = { cancelar_entrega: ['Por que está cancelando a entrega?', 'Cancelar a entrega', 'Entrega cancelada.'], recusar_pedido: ['Por que está recusando? A pessoa vai ler.', 'Recusar pedido', 'Pedido recusado.'], devolver: ['Por que devolveu?', 'Registrar devolução', 'Devolução registrada.'],
+    anular_treino: ['Por que está anulando este registro?', 'Anular', 'Registro anulado.'], anular_aso: ['Por que está anulando este registro?', 'Anular', 'Registro anulado.'] };
+  function balao(a, id) {
+    var b = S.bal; if (!b || b.a !== a || b.id !== Number(id)) return '';
+    return '<div style="padding:0 14px 12px"><div class="rhq-bal"><label for="sgTxt"><b>' + PERG[a][0] + '</b></label><textarea id="sgTxt" rows="2" maxlength="300">' + esc(b.txt) + '</textarea>' + (a === 'devolver' ? '<label for="sgBd" class="rh1-rot">Data</label><input id="sgBd" type="date" max="' + hoje() + '" value="' + esc(b.data) + '" style="height:34px;border:1px solid #D0D5DD;border-radius:8px;padding:0 8px;margin-bottom:8px">' : '') +
+      (b.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(b.erro) + '</div>' : '') + '<div class="rhq-a">' + B('Voltar', 'fechar') + B(PERG[a][1], 'motivo', { pri: 1 }) + '</div></div></div>';
+  }
+
+  // ── as linhas ──
+  function lEntrega(e, comNome) {
+    var n = dias(diaDe(e.criado_em), hoje()), zap = 'Olá, ' + String(e.nome).split(' ')[0] + '. Há EPI esperando a sua confirmação: ' + e.itens.map(function (x) { return x.nome; }).join(', ') + '. Abra o ProperHub, Minha área, Segurança, e confirme com a digital ou o PIN.', st;
+    if (e.situacao === 'assinada') { st = '<span class="rhs-t g">confirmada</span> ' + (e.assinatura.metodo === 'digital' ? 'digital' : 'PIN') + ' em ' + quando(e.assinatura.em) + (e.assinatura.situacao === 'a_conferir' ? ' (conferindo a digital)' : ''); }
+    else if (e.situacao === 'cancelada') st = '<span class="rhs-t">cancelada</span> ' + esc(e.cancelada_motivo);
+    else if (e.situacao === 'nao_recebi') st = '<span class="rhs-t v">diz que não recebeu</span> “' + esc(e.nao_recebi) + '”';
+    else st = n > 2 ? '</small><small class="r">há ' + n + ' dias, passou de 2 dias' : 'lançada em ' + quando(e.criado_em) + (n === 0 ? ' · hoje' : ' · há ' + n + (n === 1 ? ' dia' : ' dias'));
+    var esp = e.situacao === 'aguardando' || e.situacao === 'nao_recebi';
+    return lin((comNome ? '<b>' + esc(e.nome) + '</b> · ' : '') + e.itens.map(oItem).join(' · '), 'entrega de ' + br(e.data) + ' · ' + st, esp ? '<a class="rh1-b" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(zap) + '">WhatsApp</a>' + B('Cancelar', 'balao', { id: e.id, x: 'cancelar_entrega' }) : '', null, balao('cancelar_entrega', e.id));
+  }
+  var PST = { aguardando: ['aguardando', 'm'], atendido: ['entregue', 'g'], recusado: ['recusado', 'v'], cancelado: ['cancelado pela pessoa', ''] };
+  function lPedido(x) {
+    var esp = x.situacao === 'aguardando';
+    return lin('<b>' + esc(x.nome) + '</b> · ' + esc(x.epi) + (x.tamanho ? ' (tam. ' + esc(x.tamanho) + ')' : ''), esc(x.motivo.toLowerCase()) + (x.texto ? ' · “' + esc(x.texto) + '”' : '') + ' · pedido em ' + quando(x.pedido_em) + (esp ? '' : ' · <span class="rhs-t ' + PST[x.situacao][1] + '">' + PST[x.situacao][0] + '</span>' + (x.resposta ? ' “' + esc(x.resposta) + '”' : '')),
+      esp ? B('Recusar com motivo', 'balao', { id: x.id, x: 'recusar_pedido' }) + B('Entregar', 'atender', { id: x.id, pri: 1 }) : '', null, balao('recusar_pedido', x.id));
+  }
+  function cor(p) { return p.vencidos ? 'v' : (p.vencendo || p.faltam || p.aguardam ? 'm' : (p.funcao ? 'g' : '')); }
+  function resumo(p) { var L = []; if (p.vencidos) L.push(p.vencidos + (p.vencidos === 1 ? ' vencido' : ' vencidos')); if (p.vencendo) L.push(p.vencendo + ' vencendo'); if (p.faltam) L.push(p.faltam + (p.faltam === 1 ? ' item faltando' : ' itens faltando')); if (p.aguardam) L.push(p.aguardam + ' a confirmar'); return L.join(' · ') || (p.funcao ? 'em dia' : ''); }
+
+  // ── as abas ──
+  function painel() {
+    var d = S.d, semF = d.pessoas.filter(function (p) { return !p.funcao && p.vinculo === 'clt'; }), h = '<div class="rh1-filtros">' + B('Nova entrega de EPI', 'nova', { pri: 1 }) + B('Registrar treinamento', 'treino') + B('Registrar ASO', 'aso') + '</div>', t;
+    t = bloco('Vencidos ou vencendo', d.vencendo.map(function (x) { return lin('<b>' + esc(x.pessoa) + '</b> · ' + esc(x.nome), prazo(x.validade) + (x.tipo === 'epi' ? ' pela vida útil estimada' : '') + ' · validade ' + br(x.validade), B('Abrir ficha', 'ficha', { id: x.quem, x: x.tipo === 'epi' ? 'epis' : (x.tipo === 'aso' ? 'aso' : 'treinos') }), x.estado === 'vencido' ? 'v' : 'm'); })
+        .concat(d.ca.map(function (x) { return lin('<b>CA</b> · ' + esc(x.nome), prazo(x.validade) + ' · validade do certificado ' + br(x.validade), B('Abrir no catálogo', 'item', { id: x.item }), x.validade < hoje() ? 'v' : 'm'); })), '60 dias antes') +
+      bloco('Pedidos de EPI feitos no celular', d.pedidos.map(lPedido)) + bloco('Entregas aguardando a confirmação do funcionário', d.aguardando.map(function (e) { return lEntrega(e, true); }), 'mais de 2 dias fica em vermelho') +
+      bloco('Falta pelo PGR', d.falta.map(function (x) { var ep = x.itens.some(function (i) { return i.tipo === 'epi'; }); return lin('<b>' + esc(x.pessoa) + '</b> · ' + x.itens.length + (x.itens.length === 1 ? ' item' : ' itens'), x.itens.map(function (i) { return esc(i.nome); }).join(' · '), (ep ? B('Nova entrega', 'novaDe', { id: x.quem }) : '') + B('Abrir ficha', 'ficha', { id: x.quem, x: 'previstos' })); }), 'previsto para a função e ainda sem registro') +
+      bloco('Sem função no PGR', semF.map(function (p) { return lin('<b>' + esc(p.nome) + '</b>', esc(p.cargo || ''), B('Escolher a função', 'ficha', { id: p.id, x: 'previstos' })); }), 'sem a função o sistema não sabe o que falta');
+    return h + (t || '<div class="rh1-vazio"><b>Tudo em dia</b>Nada vence em 60 dias, nada falta e ninguém espera resposta.</div>');
+  }
+  function mesTxt(m) { return m.slice(5) + '/' + m.slice(0, 4); }
+  function navMes() { var m = S.mes || hoje().slice(0, 7); return '<div class="rhs-mes">' + '<button type="button" class="rh1-b pq" data-sg="mes" data-x="-1" aria-label="Mês anterior">‹</button><b>' + mesTxt(m) + '</b><button type="button" class="rh1-b pq" data-sg="mes" data-x="1" aria-label="Mês seguinte"' + (m >= hoje().slice(0, 7) ? ' disabled' : '') + '>›</button></div>'; }
+  function listaMes(fn, tit) {
+    var m = S.mes || hoje().slice(0, 7), ok = S.lista && S.lista.k === S.aba && S.lista.mes === m, h = navMes();
+    if (S.lErro) return h + '<div class="rh1-vazio"><b>A lista não abriu</b>' + esc(S.lErro) + '<br>' + B('Tentar de novo', 'reler') + '</div>';
+    if (!ok) return h + '<div class="rh1-vazio">Carregando…</div>';
+    return h + (bloco(tit + ' de ' + mesTxt(m), S.lista.L.map(fn)) || '<div class="rh1-vazio"><b>Nada em ' + mesTxt(m) + '</b>' + (S.aba === 'entregas' ? B('Nova entrega de EPI', 'nova') : 'Os pedidos feitos na Minha área aparecem aqui.') + '</div>');
+  }
+  function est(e, i) {
+    if (!e || e.estado === 'sem') return '<span class="rhs-t v">' + (i.tipo === 'epi' ? 'sem entrega' : 'sem registro') + '</span>';
+    if (e.estado === 'aguarda') return '<span class="rhs-t m">aguarda confirmar</span>';
+    if (e.estado === 'vencido') return '<span class="rhs-t v">venceu ' + br(e.validade) + '</span>';
+    if (e.estado === 'vencendo') return '<span class="rhs-t m">vence ' + br(e.validade) + '</span>';
+    return '<span class="rhs-t g">' + (i.tipo === 'epi' ? 'entregue ' : 'feito ') + br(e.data) + '</span>';
+  }
+  function previstos(p) {
+    if (!S.prev) { var aj = {}; p.ajustes.forEach(function (a) { aj[a.item] = { acao: a.acao, motivo: a.motivo }; }); S.prev = { funcao: p.funcao || '', aj: aj, mudou: false, erro: '' }; }
+    var V = S.prev, sit = {}, fs = S.d.funcoes.slice(); p.situacao.forEach(function (s) { sit[s.item_id] = s; }); if (V.funcao && fs.indexOf(V.funcao) < 0) fs.unshift(V.funcao);
+    function tab(t, cab) {
+      var L = itens(t).filter(function (i) { return i.ativo && ((V.funcao && i.funcoes.indexOf(V.funcao) >= 0) || V.aj[i.id]); });
+      var fora = itens(t).filter(function (i) { return i.ativo && L.indexOf(i) < 0; });
+      return '<table class="rh1-tab" data-cfx="off"><tr><th>' + cab + '</th><th class="rhs-pc">' + (t === 'epi' ? 'Vida útil estimada' : 'Validade') + '</th><th>Situação</th><th></th></tr>' + (L.map(function (i) {
+        var a = V.aj[i.id], na = a && a.acao === 'nao_se_aplica';
+        return '<tr><td>' + esc(i.nome) + (na ? '<div class="rhs-f"><input data-sgm="' + i.id + '" maxlength="300" placeholder="Por que não se aplica" aria-label="Por que não se aplica" value="' + esc(a.motivo) + '"></div>' : '') + '</td><td class="rhs-pc">' + vida(i) + '</td><td>' + (na ? '<span class="rhs-t">não se aplica</span>' : est(sit[i.id], i)) + '</td><td>' + B(na ? 'Voltar a pedir' : (a ? 'Tirar' : 'Não se aplica'), na || a ? 'ajTira' : 'ajNao', { id: i.id, pq: 1 }) + '</td></tr>'; }).join('') || '<tr><td colspan="4">Escolha a função no PGR ou inclua um item abaixo.</td></tr>') + '</table>' +
+        (fora.length ? '<div class="rhs-f" style="margin-top:-6px"><div class="dois"><label for="sgInc' + t + '">Incluir ' + (t === 'epi' ? 'EPI' : 'treinamento') + ' para esta pessoa</label><select id="sgInc' + t + '" data-sginc>' + opc('', 'Escolha…', '') + fora.map(function (i) { return opc(i.id, i.nome, ''); }).join('') + '</select></div></div>' : '');
+    }
+    return '<div class="rhs-f"><div class="dois"><label for="sgFn">Função no PGR</label><select id="sgFn">' + opc('', 'sem função', V.funcao) + fs.map(function (f) { return opc(f, f, V.funcao); }).join('') + '</select></div></div><p class="rh1-dica">A função preenche a lista. Dá para incluir um item ou marcar “não se aplica” com o motivo.</p>' +
+      tab('epi', 'EPI previsto') + tab('treino', 'Treinamento de segurança previsto') + (V.erro ? '<div class="rh1-erro" role="alert">' + esc(V.erro) + '</div>' : '') + '<div class="rh1-acoes"><span class="rh1-dir"></span>' + (V.mudou ? B('Desfazer', 'prevVolta') : '') + B(S.indo ? 'Gravando…' : 'Salvar previstos', 'prevSalva', { pri: 1 }) + '</div>';
+  }
+  function tamanhos(p) {
+    if (!S.tam) S.tam = { v: Object.assign({}, p.tamanhos), mudou: false, erro: '' };
+    return '<div class="rhs-f">' + Object.keys(MED).map(function (k) { return campo(MED[k][0], 'sgTm_' + k, '<select id="sgTm_' + k + '" data-sgtm="' + k + '">' + opc('', 'não informado', S.tam.v[k]) + MED[k][1].split(' ').map(function (t) { return opc(t, t, S.tam.v[k]); }).join('') + '</select>'); }).join('') + '</div><p class="rh1-dica">O tamanho já vem preenchido na entrega e no pedido do celular.</p>' +
+      (S.tam.erro ? '<div class="rh1-erro" role="alert">' + esc(S.tam.erro) + '</div>' : '') + '<div class="rh1-acoes"><span class="rh1-dir"></span>' + B(S.indo ? 'Gravando…' : 'Salvar tamanhos', 'tamSalva', { pri: 1 }) + '</div>';
+  }
+  function lRegistro(x, aso) {
+    var v = x.validade, an = x.anulado, c = an ? '' : (!v ? 'g' : (v < hoje() ? 'v' : (dias(hoje(), v) <= 60 ? 'm' : 'g')));
+    return lin((aso ? 'Exame de ' + br(x.data) + ': <b>' + (x.resultado === 'apto' ? 'apto' : '<span style="color:#B42318">inapto</span>') + '</b>' : '<b>' + esc(x.nome) + '</b>'), (aso ? '' : 'feito em ' + br(x.data) + ' · ') + (v ? 'validade ' + br(v) : 'sem validade') + (an ? ' · <span class="rhs-t">anulado</span> ' + esc(an) : ''),
+      (x.arquivo ? B(aso ? 'Abrir o ASO' : 'Abrir o certificado', 'arquivo', { x: x.arquivo }) : '') + (an ? '' : B('Anular', 'balao', { id: x.id, x: aso ? 'anular_aso' : 'anular_treino' })), c, balao(aso ? 'anular_aso' : 'anular_treino', x.id));
+  }
+  function ficha() {
+    var p = S.p, g = pessoa(S.quem), h;
+    if (!S.quem) return '<div class="rhs-c">Escolha uma pessoa na lista.</div>';
+    if (S.pErro && !p) return '<div class="rhs-c"><b>A ficha não abriu.</b> ' + esc(S.pErro) + ' ' + B('Tentar de novo', 'reler') + '</div>';
+    if (!p || p.quem !== S.quem) return '<div class="rhs-c">Carregando…</div>';
+    h = '<div class="rhs-c"><div class="rhq-t"><i class="rhs-p ' + (g ? cor(g) : '') + '"></i><b style="font-size:15px">' + esc(p.nome) + '</b><span>' + esc(p.funcao || p.cargo || '') + '</span><small>' + (g ? resumo(g) : '') + '</small></div>' +
+      '<div class="rhq-sub" role="tablist">' + SUB.map(function (a) { return '<button type="button" role="tab" data-sg="sub" data-x="' + a[0] + '" aria-selected="' + (a[0] === S.sub) + '">' + a[1] + '</button>'; }).join('') + '</div>';
+    if (S.sub === 'tamanhos') h += tamanhos(p);
+    else if (S.sub === 'previstos') h += previstos(p);
+    else if (S.sub === 'epis') h += '<div class="rh1-filtros">' + B('Nova entrega de EPI', 'novaDe', { id: p.quem, pri: 1 }) + B('Ficha de EPI (PDF)', 'pdf') + '</div>' + (p.entregas.map(function (e) {
+      if (e.situacao !== 'assinada') return lEntrega(e, false);
+      return e.itens.map(function (x) { return lin('<b>' + oItem(x) + '</b>', 'CA ' + esc(x.ca) + ' · entregue em ' + br(e.data) + ' · ' + (e.assinatura.metodo === 'digital' ? 'digital' : 'PIN') + ' em ' + quando(e.assinatura.em) + (x.devolvido_em ? ' · <span class="rhs-t">devolvido em ' + br(x.devolvido_em) + '</span> ' + esc(x.devolvido_motivo) : (x.vence ? ' · vida útil estimada até ' + br(x.vence) : '')),
+        x.devolvido_em ? '' : B('Registrar devolução', 'balao', { id: x.id, x: 'devolver' }), null, balao('devolver', x.id)); }).join(''); }).join('') || '<p>Nenhuma entrega lançada para esta pessoa.</p>');
+    else if (S.sub === 'treinos') h += '<div class="rh1-filtros">' + B('Registrar treinamento', 'treino', { id: p.quem, pri: 1 }) + '</div>' + (p.treinos.map(function (x) { return lRegistro(x, false); }).join('') || '<p>Nenhum treinamento registrado.</p>');
+    else h += '<div class="rh1-filtros">' + B('Registrar ASO', 'aso', { id: p.quem, pri: 1 }) + '</div>' + (p.aso.map(function (x) { return lRegistro(x, true); }).join('') || '<p>Nenhum ASO registrado.</p>');
+    return h + '</div>';
+  }
+  function gLista() { var b = RH.norm(S.busca); return S.d.pessoas.filter(function (p) { return !b || RH.norm(p.nome + ' ' + (p.funcao || p.cargo || '')).indexOf(b) >= 0; }).map(function (p) { return '<button type="button" data-sg="ficha" data-id="' + esc(p.id) + '" aria-pressed="' + (p.id === S.quem) + '"><i class="rhs-p ' + cor(p) + '" title="' + (resumo(p) || 'sem função no PGR') + '"></i><b>' + esc(p.nome) + '</b><small>' + esc(p.funcao || ((p.cargo ? p.cargo + ' · ' : '') + 'sem função no PGR')) + '</small></button>'; }).join('') || '<button type="button" data-sg="semBusca">Ninguém com esse nome. Limpar a busca</button>'; }
+  function fichas() { return '<div class="rh1-filtros"><input class="rh1-busca" id="sgBusca" type="search" placeholder="Buscar pessoa ou função" aria-label="Buscar pessoa ou função" value="' + esc(S.busca) + '"></div><div class="rhs-d"><div class="rhs-g" id="sgGente">' + gLista() + '</div><div>' + ficha() + '</div></div>'; }
+  function catalogo() {
+    function tab(t) {
+      var ep = t === 'epi';
+      return '<div class="rh1-filtros" style="margin-top:14px"><b>' + (ep ? 'Catálogo de EPI' : 'Treinamentos de segurança (NR)') + '</b>' + B(ep ? 'Novo EPI' : 'Novo treinamento', 'itemNovo', { x: t }) + (ep ? '<span class="rh1-dica">Sem CA, o sistema não deixa entregar.</span>' : '') + '</div><table class="rh1-tab" data-cfx="off" style="max-width:1060px"><tr><th>' + (ep ? 'EPI' : 'Treinamento') + '</th>' + (ep ? '<th>CA</th><th class="rhs-pc">Validade do CA</th>' : '') + '<th' + (ep ? ' class="rhs-pc"' : '') + '>' + (ep ? 'Vida útil estimada' : 'Validade') + '</th><th class="rhs-pc">Função no PGR</th><th></th></tr>' +
+        itens(t).map(function (i) { return '<tr><td><b>' + esc(i.nome) + '</b>' + (i.ativo ? '' : ' <span class="rhs-t">fora de uso</span>') + '</td>' + (ep ? '<td>' + (i.ca ? esc(i.ca) : '<span class="rh1-sem">falta o CA</span>') + '</td><td class="rhs-pc">' + (i.ca_validade && i.ca_validade < hoje() ? '<span class="rhs-t v">venceu ' + br(i.ca_validade) + '</span>' : br(i.ca_validade)) + '</td>' : '') + '<td' + (ep ? ' class="rhs-pc"' : '') + '>' + vida(i) + '</td><td class="rhs-pc">' + (i.funcoes.map(esc).join(' · ') || '—') + '</td><td>' + B('Mudar', 'item', { id: i.id, pq: 1 }) + '</td></tr>'; }).join('') + '</table>';
+    }
+    return tab('epi') + tab('treino') + '<div class="rhs-c" style="margin-top:14px"><h3>PGR e funções</h3><div class="rhs-f"><div><label for="sgPgr">Lista tirada do PGR de</label><input id="sgPgr" type="date" max="' + hoje() + '" value="' + esc(S.d.pgr || '') + '"></div><div>' + B('Salvar data', 'pgr') + '</div><div><label for="sgFnova">Função nova</label><input id="sgFnova" maxlength="80" placeholder="Como está no PGR"></div><div>' + B('Incluir função', 'fnMais') + '</div></div>' +
+      '<div class="rhs-ch">' + S.d.funcoes.map(function (f) { return '<span class="rhs-t">' + esc(f) + '</span>' + B('Tirar', 'fnTira', { x: f, pq: 1 }); }).join('') + '</div><p class="rh1-dica" style="margin-bottom:0">Quando vier um PGR novo: acerte as funções e os itens aqui e troque a data. As fichas já assinadas não mudam.</p></div>';
+  }
+
+  function aberta() { return RH.atual() === 'seguranca'; }
+  function pintar() {
+    if (!aberta()) return;
+    var f = document.activeElement, id = f && M.contains(f) ? f.id : '', a = 0, b = 0; try { a = f.selectionStart; b = f.selectionEnd; } catch (e) {}
+    var d = S.d, n = d ? { painel: d.vencendo.length + d.ca.length + d.aguardando.length, pedidos: d.pedidos.length } : {}, h = '<div class="rhq-sub" role="tablist">' + ABAS.map(function (x) { return '<button type="button" role="tab" data-sg="aba" data-x="' + x[0] + '" aria-selected="' + (x[0] === S.aba) + '">' + x[1] + (n[x[0]] ? ' <i>' + n[x[0]] + '</i>' : '') + '</button>'; }).join('') + '</div>';
+    if (S.erro) h += d ? '<div class="rh1-erro" style="margin:0 0 12px">' + esc(S.erro) + ' O que está na tela é da última leitura. ' + B('Tentar de novo', 'reler', { pq: 1 }) + '</div>' : '<div class="rh1-vazio"><b>A Segurança não abriu</b>' + esc(S.erro) + '<br>' + B('Tentar de novo', 'reler') + '</div>';
+    if (d) h += formHTML() + (S.aba === 'painel' ? painel() : S.aba === 'entregas' ? '<div class="rh1-filtros">' + B('Nova entrega de EPI', 'nova', { pri: 1 }) + '</div>' + listaMes(function (e) { return lEntrega(e, true); }, 'Entregas') : S.aba === 'pedidos' ? listaMes(lPedido, 'Pedidos') : S.aba === 'fichas' ? fichas() : catalogo());
+    else if (!S.erro) h += '<div class="rh1-vazio">Carregando…</div>';
+    M.innerHTML = h; var c = id && document.getElementById(id); if (c && c.type !== 'file') { c.focus({ preventScroll: true }); try { c.setSelectionRange(a, b); } catch (e) {} } RH.pintou();
+  }
+  function noForm() { pintar(); var c = document.getElementById('sgForm'); if (c) { c.scrollIntoView({ block: 'nearest' }); var i = c.querySelector('input,select'); if (i) i.focus({ preventScroll: true }); } }
+  function irFicha(id, sub) { if (id !== S.quem) { S.p = null; S.pErro = ''; } S.quem = id; S.prev = null; S.tam = null; if (sub) S.sub = sub; S.aba = 'fichas'; fechar(); pintar(); lerPessoa(id); }
+
+  // ── o arquivo: sobe antes do registro, com o nome dele; abre numa aba nova ──
+  async function subir(F) {
+    var s = RH.sessao(), ext = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }[F.arq.type], p = pessoa(F.quem), r, c;
+    if (!ext) throw new Error('Anexe um PDF, JPG ou PNG.'); if (F.arq.size > 8 * 1024 * 1024) throw new Error('O arquivo passa de 8 MB.');
+    c = p.pasta + '/' + F.uid + '.' + ext;
+    try { r = await fetch(RH.cfg.url + '/storage/v1/object/' + BAL + '/' + c, { method: 'POST', headers: { apikey: RH.cfg.anon, Authorization: 'Bearer ' + (s.supa_token || ''), 'Content-Type': F.arq.type, 'x-upsert': 'false' }, body: F.arq }); } catch (e) { throw new Error('Sem conexão: o arquivo não subiu.'); }
+    if (!r.ok) { var t = await r.text().catch(function () { return ''; }); if (!(r.status === 409 || /duplicate|already exists/i.test(t))) throw new Error(r.status === 401 || /jwt|exp/i.test(t) ? 'O login venceu: entre de novo pelo Hub com o PIN.' : 'O arquivo não subiu (' + r.status + '). Tente de novo.'); }
+    return c;
+  }
+  function mostrar(url, nome, w) { if (w) { w.location.href = url; } else { var a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); } setTimeout(function () { URL.revokeObjectURL(url); }, 120000); }
+  async function abrirArquivo(n) {
+    var w = window.open('', '_blank'), s = RH.sessao(), r;                                             // a aba nasce no toque: depois da resposta o navegador bloqueia
+    try { r = await fetch(RH.cfg.url + '/storage/v1/object/authenticated/' + BAL + '/' + n.split('/').map(encodeURIComponent).join('/'), { headers: { apikey: RH.cfg.anon, Authorization: 'Bearer ' + (s.supa_token || '') } }); if (!r.ok) throw 0; mostrar(URL.createObjectURL(await r.blob()), n.split('/').pop(), w); }
+    catch (e) { if (w) w.close(); RH.aviso('O arquivo não abriu. Tente de novo.', 'error'); }
+  }
+  async function salvar() {
+    var F = S.form, r, q, ruim = '';
+    if (!F || S.indo) return;
+    if (F.t !== 'item' && !F.quem) ruim = 'Escolha o funcionário.';
+    else if (F.t !== 'item' && !F.data) ruim = 'Preencha a data.';
+    if (!ruim && F.t === 'entrega') {
+      F.L.forEach(function (x) { var i = item(x.item); if (ruim) return; if (!i) ruim = 'Escolha o EPI.'; else if (!i.ca) ruim = i.nome + ' está sem CA. Preencha no Catálogo antes de entregar.'; else if (i.medida && !x.tamanho) ruim = i.nome + ': escolha o tamanho.'; });
+      if (!ruim) { r = await gravar('rh_seg_entregar', { uid: F.uid, quem: F.quem, data: F.data, pedido: F.pedido, itens: F.L }, 'Entrega lançada. Falta a pessoa confirmar no celular.'); }
+    } else if (!ruim && F.t === 'item') r = await gravar('rh_seg_item_salvar', { id: F.id, versao: F.versao, tipo: F.tipo, nome: F.nome, ca: F.ca, ca_validade: F.ca_validade, medida: F.medida, vida_min: F.vida_min, vida_max: F.vida_max, funcoes: F.funcoes, ativo: F.ativo }, 'Catálogo salvo.');
+    else if (!ruim) {
+      if (F.t === 'treino' && !F.item) ruim = 'Escolha o treinamento.'; else if (F.t === 'aso' && !F.validade) ruim = 'Preencha a validade.'; else if (F.t === 'aso' && !F.resultado) ruim = 'Escolha apto ou inapto.';
+      if (!ruim) {
+        q = { uid: F.uid, quem: F.quem, item: F.item, data: F.data, validade: F.validade || '', resultado: F.resultado };
+        if (F.arq) { S.indo = true; F.erro = ''; pintar(); try { q.arquivo = await subir(F); } catch (e) { ruim = e.message; } S.indo = false; }
+        if (!ruim) r = await gravar('rh_seg_registrar', q, F.t === 'aso' ? 'ASO registrado.' : 'Treinamento registrado.');
+      }
+    }
+    if (ruim) { F.erro = ruim; pintar(); return; }
+    if (r) { fechar(); pintar(); reler(); }
+  }
+
+  M.addEventListener('click', function (ev) {
+    if (!aberta()) return; var b = ev.target.closest('[data-sg]'), id, x, F = S.form, i; if (!b || b.disabled) return; id = b.getAttribute('data-id'); x = b.getAttribute('data-x');
+    switch (b.getAttribute('data-sg')) {
+      case 'aba': if (x === S.aba || !livre()) return; fechar(); S.prev = S.tam = null; S.aba = x; S.lErro = ''; pintar(); if (x === 'entregas' || x === 'pedidos') lerLista(); else if (x === 'fichas') lerPessoa(); break;
+      case 'sub': if (x === S.sub || !livre()) return; fechar(); S.prev = S.tam = null; S.sub = x; pintar(); break;
+      case 'ficha': if (!livre()) return; irFicha(id, x); break;
+      case 'semBusca': S.busca = ''; pintar(); break;
+      case 'reler': S.erro = S.pErro = S.lErro = ''; pintar(); reler(); break;
+      case 'mes': i = (S.mes || hoje().slice(0, 7)) + '-01'; S.mes = meses(i, Number(x)).slice(0, 7); S.lErro = ''; pintar(); lerLista(); break;
+      case 'nova': if (!livre()) return; novaEntrega('', []); noForm(); break;
+      case 'novaDe': if (!livre()) return; novaEntrega(id, faltam(id).map(function (y) { return y.item; })); noForm(); break;
+      case 'atender': if (!livre()) return; i = S.d.pedidos.concat((S.lista && S.lista.k === 'pedidos' && S.lista.L) || []).filter(function (y) { return y.id === Number(id); })[0]; if (!i) return; novaEntrega(i.quem, [i.item], i.id); if (i.tamanho) S.form.L[0].tamanho = i.tamanho; if (MOT.indexOf(i.motivo) >= 0) S.form.L[0].motivo = i.motivo; noForm(); break;
+      case 'treino': if (!livre()) return; S.bal = null; S.form = { t: 'treino', uid: uid('st'), quem: id || '', item: '', data: hoje(), validade: '' }; noForm(); break;
+      case 'aso': if (!livre()) return; S.bal = null; S.form = { t: 'aso', uid: uid('sa'), quem: id || '', data: hoje(), validade: meses(hoje(), 12), resultado: '' }; noForm(); break;
+      case 'itemNovo': if (!livre()) return; S.form = { t: 'item', tipo: x, nome: '', funcoes: [], ativo: true }; noForm(); break;
+      case 'item': if (!livre()) return; i = item(id); if (!i) return; S.aba = 'catalogo'; S.bal = null; S.form = Object.assign({ t: 'item' }, i, { funcoes: i.funcoes.slice() }); noForm(); break;
+      case 'mais': if (!F) return; i = F.L.length === 1 && !F.L[0].item && id ? 0 : F.L.length; if (i >= 20) return; F.L[i] = linhaNova(F.quem, id); F.mudou = true; pintar(); break;
+      case 'menos': F.L.splice(Number(id), 1); F.mudou = true; pintar(); break;
+      case 'fechar': fechar(); pintar(); break;
+      case 'salvar': salvar(); break;
+      case 'balao': if (!livre()) return; S.form = null; S.bal = { a: x, id: Number(id), txt: '', data: hoje(), erro: '' }; pintar(); i = document.getElementById('sgTxt'); if (i) i.focus(); break;
+      case 'motivo': i = S.bal; if (i.txt.trim().length < 3) { i.erro = 'Escreva o motivo.'; pintar(); return; } gravar('rh_seg_agir', { acao: i.a, id: i.id, motivo: i.txt.trim(), data: i.data }, PERG[i.a][2]).then(function (r) { if (r) { fechar(); pintar(); reler(); } }); break;
+      case 'arquivo': abrirArquivo(x); break;
+      case 'pdf': mostrar(URL.createObjectURL(fichaEpi(S.p.ficha)), 'ficha_epi.pdf', window.open('', '_blank')); break;
+      case 'ajNao': S.prev.aj[id] = { acao: 'nao_se_aplica', motivo: '' }; S.prev.mudou = true; pintar(); break;
+      case 'ajTira': delete S.prev.aj[id]; S.prev.mudou = true; pintar(); break;
+      case 'prevVolta': S.prev = null; pintar(); break;
+      case 'prevSalva': i = S.prev; if (Object.keys(i.aj).some(function (k) { return i.aj[k].acao === 'nao_se_aplica' && i.aj[k].motivo.trim().length < 3; })) { i.erro = 'Escreva por que não se aplica.'; pintar(); return; }
+        gravar('rh_seg_pessoa_salvar', { quem: S.quem, funcao: i.funcao, ajustes: Object.keys(i.aj).map(function (k) { return { item: Number(k), acao: i.aj[k].acao, motivo: i.aj[k].motivo }; }) }, 'Previstos salvos.').then(function (r) { if (r) { S.prev = null; reler(); } }); break;
+      case 'tamSalva': gravar('rh_seg_pessoa_salvar', { quem: S.quem, tamanhos: S.tam.v }, 'Tamanhos salvos.').then(function (r) { if (r) { S.tam = null; if (S.p) S.p.tamanhos = {}; reler().then(function () { S.tam = null; pintar(); }); } }); break;
+      case 'pgr': i = document.getElementById('sgPgr').value; if (!i) { RH.aviso('Preencha a data do PGR.', 'error'); return; } gravar('rh_seg_item_salvar', { pgr: i }, 'Data do PGR salva.').then(function (r) { if (r) reler(); }); break;
+      case 'fnMais': i = document.getElementById('sgFnova').value.trim(); if (i.length < 2) { RH.aviso('Escreva o nome da função.', 'error'); return; } gravar('rh_seg_item_salvar', { funcao: i }, 'Função incluída. Marque nos itens quem precisa.').then(function (r) { if (r) reler(); }); break;
+      case 'fnTira': gravar('rh_seg_item_salvar', { funcao: x, ativa: false }, 'Função tirada da lista.').then(function (r) { if (r) reler(); }); break;
+    }
+  });
+  function digitou(ev) {
+    if (!aberta()) return; var c = ev.target, F = S.form, k, i, fim = ev.type === 'change';
+    if (c.id === 'sgTxt') { S.bal.txt = c.value; return; } if (c.id === 'sgBd') { S.bal.data = c.value; return; }
+    if (c.id === 'sgBusca') { S.busca = c.value; document.getElementById('sgGente').innerHTML = gLista(); RH.pintou(); return; }
+    if (c.id === 'sgFn') { if (S.prev.funcao !== c.value) { S.prev.funcao = c.value; S.prev.mudou = true; pintar(); } return; }
+    if (c.hasAttribute('data-sginc')) { if (fim && c.value) { S.prev.aj[c.value] = { acao: 'incluir', motivo: '' }; S.prev.mudou = true; pintar(); } return; }
+    if ((k = c.getAttribute('data-sgm'))) { S.prev.aj[k].motivo = c.value; S.prev.mudou = true; return; }
+    if ((k = c.getAttribute('data-sgtm'))) { if (c.value) S.tam.v[k] = c.value; else delete S.tam.v[k]; S.tam.mudou = true; return; }
+    if (!F) return;
+    if (c.id === 'sgArq') { if (fim) { F.arq = c.files[0] || F.arq; F.mudou = true; pintar(); } return; }
+    if ((k = c.getAttribute('data-sgfn'))) { if (!fim) return; i = F.funcoes.indexOf(k); if (c.checked && i < 0) F.funcoes.push(k); else if (!c.checked && i >= 0) F.funcoes.splice(i, 1); F.mudou = true; return; }
+    if (c.hasAttribute('data-sgativo')) { F.ativo = c.checked; F.mudou = true; return; }
+    if ((k = c.getAttribute('data-sgf'))) {
+      if (F[k] === c.value) return; F[k] = c.value; F.mudou = true;
+      if (k === 'validade') F.valDela = true;
+      if (F.t === 'treino' && (k === 'item' || k === 'data') && !F.valDela) { i = item(F.item); F.validade = i && i.vida_max && F.data ? meses(F.data, i.vida_max) : ''; pintar(); }
+      if (F.t === 'aso' && k === 'data' && !F.valDela && F.data) { F.validade = meses(F.data, 12); pintar(); }
+      if (F.t === 'entrega' && k === 'quem') { F.L.forEach(function (x) { x.tamanho = tamPara(F.quem, item(x.item)); }); pintar(); }
+      return;
+    }
+    if (c.hasAttribute('data-sgi')) { i = F.L[Number(c.getAttribute('data-sgi'))]; k = c.getAttribute('data-k'); if (i[k] === c.value) return; i[k] = c.value; F.mudou = true; if (k === 'item') { i.tamanho = tamPara(F.quem, item(i.item)); pintar(); } }
+  }
+  M.addEventListener('input', digitou); M.addEventListener('change', digitou);
+
+  /* FICHA_EPI — a ficha de controle de fornecimento em PDF, no modelo do PGR, escrita sem biblioteca. IGUAL na rh.html (PCM) e na minha.html (Hub). */
+  function fichaEpi(f) {
+    function br(d) { d = String(d || ''); return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : ''; }
+    function dh(t) { try { return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(t)).replace(',', ''); } catch (e) { return ''; } }
+    function t(s) { return String(s == null ? '' : s).replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[^\x20-\x7e\xa0-\xff]/g, '?').replace(/([\\()])/g, '\\$1'); }
+    function quebra(s, n) { var L = [], l = ''; String(s == null ? '' : s).split(' ').forEach(function (p) { while (p.length > n) { if (l) { L.push(l); l = ''; } L.push(p.slice(0, n)); p = p.slice(n); } if (l && (l + ' ' + p).length > n) { L.push(l); l = p; } else l = l ? l + ' ' + p : p; }); if (l || !L.length) L.push(l); return L; }
+    var pags = [], c = '', y = 0, X = [40, 92, 262, 304, 384, 480, 555], CAB = ['Entrega', 'Equipamento', 'CA', 'Devolução', 'Assinatura', 'Visto da empresa'], N = [10, 36, 8, 16, 20, 15];
+    function tx(x, s, tam, neg) { c += 'BT /F' + (neg ? 2 : 1) + ' ' + (tam || 9) + ' Tf ' + x + ' ' + y + ' Td (' + t(s) + ') Tj ET\n'; }
+    function linha(cel, neg) {
+      var Q = cel.map(function (s, i) { return quebra(s, N[i]); }), alt = Math.max.apply(null, Q.map(function (q) { return q.length; })) * 11 + 7, topo = y;
+      if (y - alt < 60) { nova(); tabela(); topo = y; }
+      Q.forEach(function (q, i) { y = topo - 12; q.forEach(function (s) { tx(X[i] + 3, s, 8, neg); y -= 11; }); c += X[i] + ' ' + (topo - alt) + ' ' + (X[i + 1] - X[i]) + ' ' + alt + ' re S\n'; });
+      y = topo - alt;
+    }
+    function tabela() { linha(CAB, true); }
+    function nova() { if (c) pags.push(c); c = '0.5 w 0.6 G\n'; y = 800; tx(150, 'FICHA DE CONTROLE DE FORNECIMENTO DE EPI', 13, true); y -= 24; }
+    nova();
+    var e = f.empresa || {}, cn = String(e.cnpj || '');
+    [['Empresa', (e.nome || '') + (cn.length === 14 ? ' - CNPJ ' + cn.replace(/(\d\d)(\d{3})(\d{3})(\d{4})(\d\d)/, '$1.$2.$3/$4-$5') : '')], ['Nome', f.nome], ['Função', f.funcao || ''], ['Admissão', br(f.admissao)]].forEach(function (l) { tx(40, l[0] + ':', 10); tx(100, l[1], 10, true); y -= 15; });
+    y -= 6;
+    ['Conforme o art. 166 da CLT (Lei nº 6.514, de 22/12/1977) e a NR-6, Equipamentos de Proteção Individual:', '- Declaro ter recebido gratuitamente os EPIs relacionados nesta ficha, a título de empréstimo, e a orientação de uso.',
+      '- Comprometo-me a usá-los apenas para a finalidade a que se destinam, a cuidar da guarda e da conservação e a comunicar à empresa qualquer alteração que os torne impróprios para uso.',
+      '- Estou ciente de que devo devolvê-los na troca, quando a vida útil vencer ou no meu desligamento.',
+      '- Estou ciente de que deixar de usar o EPI em serviço está sujeito às sanções disciplinares da CLT (art. 482), nos termos da NR-1 e da NR-6.',
+      '- Estou ciente de que, se o EPI for danificado ou perdido por mau uso ou negligência, a empresa fornece outro e pode cobrar o valor, na forma do art. 462 da CLT.'].forEach(function (p) { quebra(p, 108).forEach(function (s) { tx(40, s, 9); y -= 12; }); y -= 2; });
+    y -= 8; tabela();
+    (f.entregas || []).forEach(function (g) {
+      var a = g.assinatura || {}, ass = (a.metodo === 'digital' ? 'Digital' : 'PIN') + ' ' + dh(a.em) + (a.situacao === 'a_conferir' ? ' (conferindo)' : '');
+      (g.itens || []).forEach(function (i) { linha([br(g.data), i.nome + (i.tamanho ? ' (tam. ' + i.tamanho + ')' : '') + (i.quantidade > 1 ? ' x' + i.quantidade : ''), i.ca, i.devolvido_em ? br(i.devolvido_em) + ' ' + (i.devolvido_motivo || '') : '-', ass, g.visto]); });
+    });
+    if (!(f.entregas || []).length) { y -= 16; tx(40, 'Sem entrega confirmada até agora.', 9); }
+    y -= 20; if (y < 50) nova(); tx(40, 'Emitida em ' + dh(Date.now()) + '. Cada entrega foi confirmada pelo próprio funcionário com a digital ou o PIN.', 8);
+    pags.push(c);
+    var o = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[' + pags.map(function (_, i) { return (5 + i * 2) + ' 0 R'; }).join(' ') + ']/Count ' + pags.length + '>>', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>'];
+    pags.forEach(function (p, i) { o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ' + (6 + i * 2) + ' 0 R>>', '<</Length ' + p.length + '>>\nstream\n' + p + 'endstream'); });
+    var s = '%PDF-1.4\n', pos = []; o.forEach(function (x, i) { pos.push(s.length); s += (i + 1) + ' 0 obj\n' + x + '\nendobj\n'; });
+    var ini = s.length; s += 'xref\n0 ' + (o.length + 1) + '\n0000000000 65535 f \n' + pos.map(function (p) { return String(p).padStart(10, '0') + ' 00000 n \n'; }).join('') + 'trailer\n<</Size ' + (o.length + 1) + '/Root 1 0 R>>\nstartxref\n' + ini + '\n%%EOF';
+    return new Blob([Uint8Array.from(s, function (ch) { return ch.charCodeAt(0) & 255; })], { type: 'application/pdf' });
+  }
+  /* FIM FICHA_EPI */
+  RH.secao({ k: 'seguranca', rot: 'Segurança', ordem: 60, pode: function (p) { return !!(p.admin || p.rh); }, pintar: pintar, mostrar: function () { reler(); }, mexeu: sujo });
+})();
+</script>
+<!-- ████ FIM RH SEGURANÇA ████ -->
+
 <script>RH.ligar();</script>
 
 <!-- ████ INICIO BLOCOS PADRAO UX (PWAIT + ERRO + CFX) ████ -->
