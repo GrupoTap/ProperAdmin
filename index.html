@@ -6453,6 +6453,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM VNOVO666 — 23/12/2026 — RH > ESPELHOS, BANCO DE HORAS E AUSENCIAS (ProperCare-backlog#666, Minha area e ponto 4/6). O Ponto ganha as
   abas Espelhos (mes de cada um, com PDF) e Banco de horas (saldo do acordo, o que vence, horas a pagar); a secao Ausencias
   junta folga, ferias, atestado e licenca num cadastro so. SQL RH_ESPELHO antes do merge; sem GAS. Volta: reverter a PR.
+  PCM VNOVO820 — 23/12/2026 — RH > FOLGA E FERIAS, E O "FORA" NA AGENDA (ProperCare-backlog#820, Minha area e ponto 6/6). A secao
+  Ausencias ganha os pedidos do celular (aprovar, recusar), o Mapa do ano, os Saldos de ferias e Quem nao sai junto. A Agenda mostra
+  "fora" no dia de quem nao vem, sem dizer o motivo, e o Designar avisa sem travar. SQL RH_FERIAS antes do merge; sem GAS.
+  Chave de volta (so a Agenda): localStorage pcm_vNOVO820 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V500)</title>
 <meta name="app-build" content="PCM_V500" data-date="2026-12-23">
@@ -36019,6 +36023,7 @@ async function _satAbrirDesignar(osId, tarefaId, opts) {
   ['satMdUsuario','satMdDia','satMdHora','satMdTempo'].forEach(id =>
     document.getElementById(id).addEventListener('input', _satChecarConflito));
   _satChecarConflito();
+  try { if (window.FORA820) FORA820.rever(); } catch (e820) {}   // PCM VNOVO820 (ProperCare-backlog#820)
 }
 
 function _satFecharModal() { document.getElementById('satModalOverlay')?.remove(); _satModalCtx = null; }
@@ -62217,6 +62222,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       h = '<div class="r2a-menu" role="menu">' + B.itens.map(function (it, i) { return '<button type="button" role="menuitem" data-r2a-b="item" data-i="' + i + '">' + E(it.t) + '</button>'; }).join('') + '</div>';
     }
     b.innerHTML = h;
+    try { if (window.FORA820) FORA820.rever(); } catch (e820) {}   // PCM VNOVO820 (ProperCare-backlog#820)
     posicionar();
   }
   function aoDigitarBalao(ev) {
@@ -68137,6 +68143,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
     }
     ajustarAltura();   /* PCM V295: a altura ANTES da rolagem — sem altura a grade não rola e o navegador zerava a rolagem (a tela subia ao abrir a demanda) */
     ROLOS.forEach(function (id) { var x = document.getElementById(id); if (x && pos[id]) { x.scrollTop = pos[id][0]; x.scrollLeft = pos[id][1]; } });
+    try { if (window.FORA820) FORA820.rever(); } catch (e820) {}   // PCM VNOVO820 (ProperCare-backlog#820)
     R3A.pintadoEm = Date.now(); R3A.pinturas = (R3A.pinturas || 0) + 1;
   }
   R3A.pintar = pintar;
@@ -68293,6 +68300,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
       var nAtr = atrOrd.filter(function (x) { return !!x.dia; }).length, nSem = atrOrd.length - nAtr;
       h += '<td class="r3a-atr" data-col="atr">' + (atrOrd.length ? '<div class="r3a-atr-cab">' + (nAtr ? '<b>' + nAtr + ' atrasada' + (nAtr > 1 ? 's' : '') + '</b>' : '') + (nAtr && nSem ? ' · ' : '') + (nSem ? nSem + ' sem data' : '') + '</div>' : '<span class="r3a-livre">—</span>') +
         atrOrd.slice(0, 6).map(function (it) { return itemHtml(it, null, su); }).join('') + (atrOrd.length > 6 ? '<div class="r3a-oculto">+ ' + (atrOrd.length - 6) + ' (use a vista Dia ou filtre a pessoa)</div>' : '') + '</td>';
+      var prim820 = cols.filter(function (c) { return c >= corte; })[0];   // PCM VNOVO820 (ProperCare-backlog#820)
       cols.forEach(function (k) {
         var util = M.uteis.indexOf(dowIso(k)) >= 0;
         if (k < corte) {
@@ -68302,6 +68310,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
         var todos = porDia[k] || [], vis = todos.filter(filtroSetor), marc = choques(todos), min = minutosDe(todos);
         var armada = R3A.st.armada === p.k + '|' + k;
         h += '<td class="cel' + (util ? '' : ' nutil') + (armada ? ' armada' : '') + '" data-r3a="celula" data-p="' + E(p.k) + '" data-dia="' + k + '" data-r3a-min="' + min + '" data-r3a-nivel="' + nivel(min, M.cap) + '">' +
+          (window.FORA820 ? FORA820.celula(p.nome, k, prim820) : '') +   // PCM VNOVO820 (ProperCare-backlog#820)
           ordenar(vis).map(function (it) { return itemHtml(it, marc, su); }).join('') +
           (todos.length > vis.length ? '<div class="r3a-oculto">' + (todos.length - vis.length) + ' oculto(s) pelo filtro Setor</div>' : '') +
           '<button type="button" class="r3a-mais" data-r3a="aqui" data-p="' + E(p.k) + '" data-dia="' + k + '" tabindex="' + (armada ? '0' : '-1') + '">＋ demanda aqui</button>' +
@@ -68327,6 +68336,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
       var vis = noDia.filter(filtroSetor), marc = choques(noDia), min = minutosDe(noDia);
       h += '<div class="r3a-dcard" data-p="' + E(p.k) + '" data-dia="' + k + '" data-r3a-min="' + min + '" data-r3a-nivel="' + nivel(min, M.cap) + '"><div class="r3a-pn"><span class="r3a-av">' + (p.k === '#SEM' ? '—' : E(iniciais(p.nome))) + '</span><span style="min-width:0"><b>' + E(p.nome) + '</b>' +
         (p.emEquipe || p.k === '#SEM' ? '' : '<small class="fora">fora da equipe ativa</small>') + '</span></div>' +
+        (window.FORA820 ? FORA820.celula(p.nome, k, k) : '') +   // PCM VNOVO820 (ProperCare-backlog#820)
         (vis.length ? ordenar(vis).map(function (it) { return itemHtml(it, marc, su); }).join('') : '<div class="r3a-dvz">' + (noDia.length ? 'tudo oculto pelo filtro Setor' : 'nada marcado') + '</div>') +
         (p.k !== '#SEM' ? '<button type="button" class="r3a-btn sm" style="width:100%;margin-top:4px" data-r3a="aqui" data-p="' + E(p.k) + '" data-dia="' + k + '">＋ demanda aqui</button>' : '') +
         ocHtml(min, M.cap, !noDia.length) + (atr ? '<div class="r3a-datr">' + atr + ' atrasada(s)/sem data — na Semana, coluna da esquerda</div>' : '') + '</div>';
@@ -68518,9 +68528,9 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
     var h = '<aside class="r3a-eq" id="r3aEquipe" aria-label="Equipe hoje"><h3>Equipe hoje <small>' + E(diaLongo(hoje)) + '</small></h3>';
     if (!eq.length) h += '<div class="r3a-vazio">O envelope não trouxe a equipe ativa (servidor antigo?) — designe pela faixa ou pelo botão da linha.</div>';
     eq.forEach(function (p) {
-      var oc = ocupacaoDia(M, p, hoje), livre = M.cap - oc;
+      var oc = ocupacaoDia(M, p, hoje), livre = M.cap - oc, fora820 = window.FORA820 ? FORA820.livre(p.nome, hoje) : null;   // PCM VNOVO820 (ProperCare-backlog#820)
       h += '<button type="button" class="r3a-eqp" data-r3a="eqp" data-p="' + E(p.nome) + '" data-livre="' + livre + '" title="' + (sel ? 'Designar as ' + sel + ' selecionadas para ' + E(p.nome) : 'Marque tarefas à esquerda e clique aqui para designar') + '">' +
-        '<span class="l1"><span class="r3a-av">' + E(iniciais(p.nome)) + '</span><b>' + E(p.nome) + '</b><span class="lv' + (livre <= 0 ? ' lot' : '') + '">' + (livre <= 0 ? 'lotado' : livre + ' min livres') + '</span></span>' + ocHtml(oc, M.cap, !oc) + '</button>';
+        '<span class="l1"><span class="r3a-av">' + E(iniciais(p.nome)) + '</span><b>' + E(p.nome) + '</b><span class="lv' + (fora820 ? ' v820-lv' : (livre <= 0 ? ' lot' : '')) + '">' + (fora820 ? E(fora820.txt) : (livre <= 0 ? 'lotado' : livre + ' min livres')) + '</span></span>' + (fora820 ? '' : ocHtml(oc, M.cap, !oc)) + '</button>';
     });
     return h + '</aside>';
   }
@@ -68781,6 +68791,7 @@ table.r3a-tab col.c-ck{width:44px}table.r3a-tab col.c-os{width:13%}table.r3a-tab
     }
     b.innerHTML = h;
     posicionar(b, B.ancora && B.ancora.isConnected ? B.ancora : document.querySelector(B.ancoraSel || '#r3aRaiz'));
+    try { if (window.FORA820) FORA820.rever(); } catch (e820) {}   // PCM VNOVO820 (ProperCare-backlog#820)
   }
   function avisoBalao(B) {
     if (!B.p) return 'Sem pessoa: a tarefa volta para "Sem designação".';
@@ -146700,6 +146711,174 @@ span.v824-org:hover{background:none}
 })();
 </script>
 <!-- ████ FIM PCM V500 ████ -->
+<!-- ████ INICIO PCM VNOVO820 · 🌴 QUEM ESTÁ FORA APARECE NA AGENDA E NO DESIGNAR (ProperCare-backlog#820) ████ -->
+<style id="v820Css">
+.v820-fora{display:block;box-sizing:border-box;padding:6px 8px;margin:0 0 4px;border-radius:7px;background:#F1F2F8;color:#4A5268;font-size:12px;font-weight:600;line-height:1.3}
+.v820-av{font-size:12.5px;font-weight:600;color:#B42318;margin:0 0 8px;line-height:1.4}
+.v820-av:empty{display:none}
+.r3a-pessoa .lv.v820-lv,.r3a-eqp .lv.v820-lv,.r2a-pessoa .livre.v820-lv{color:#4A5268;font-weight:600}
+</style>
+<script>
+/* PCM VNOVO820 (ProperCare-backlog#820, Minha área e ponto 6/6; prévia aprovada em 23/12/2026).
+   A Agenda e os três "Designar" (Agenda, Oficina e a folha antiga) passam a saber quem está fora: folga, férias, recesso, atestado e
+   licença do RH. Mostra só "fora" e até quando, nunca o motivo: a rpc rh_fora_agenda não o devolve. Designar quem está fora AVISA e
+   não trava: o botão vira "Salvar assim mesmo". Leitura por mês, guardada por 1 minuto; sem o SQL RH_FERIAS nada aparece e nada quebra.
+   Chave de volta: localStorage pcm_vNOVO820 = off. */
+(function () {
+  'use strict';
+  if (window.FORA820) return;
+  function off() { try { return localStorage.getItem('pcm_vNOVO820') === 'off'; } catch (e) { return false; } }
+  function S(v) { return String(v === null || v === undefined ? '' : v).trim(); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nk(v) { return S(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toUpperCase(); }
+  function ehKey(k) { return /^\d{4}-\d{2}-\d{2}$/.test(S(k)); }
+  function br(k) { var p = S(k).split('-'); return p[2] + '/' + p[1]; }
+  function hm(h) { var p = S(h).split(':'); return (+p[0]) + 'h' + (p[1] && p[1] !== '00' ? p[1] : ''); }
+  function min(h) { var p = S(h).split(':'); return p.length < 2 ? null : (+p[0]) * 60 + (+p[1]); }
+  function hoje() {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch (e) { return ''; }
+  }
+
+  // ── a leitura: o mês inteiro do dia pedido, uma ida só, valendo 1 minuto ──
+  var mes = {}, VALE = 60000;                                  // 'AAAA-MM' → { fora, quando, voo, erro }
+  function carregar(m) {
+    var c = mes[m] || (mes[m] = { fora: null, quando: 0, voo: null, erro: '' });
+    if (c.voo || (c.quando && Date.now() - c.quando < VALE)) return c.voo;
+    if (!window.R3A || typeof R3A._rpc !== 'function') return null;
+    var p = m.split('-'), ult = new Date(+p[0], +p[1], 0).getDate();
+    c.voo = R3A._rpc('rh_fora_agenda', { p: { de: m + '-01', ate: m + '-' + ult } }).then(function (r) {
+      if (!r || r.ok !== true || !Array.isArray(r.fora)) throw new Error('resposta sem a lista');
+      return { fora: r.fora, erro: '' };
+    }).catch(function (e) {
+      if (!e || e.r3a !== 'sem_sql') console.warn('[VNOVO820] rh_fora_agenda:', e);
+      return { fora: c.fora, erro: (e && e.r3a === 'sem_sql') ? '' : 'erro' };
+    }).then(function (x) {
+      var mudou = JSON.stringify(x.fora) !== JSON.stringify(c.fora) || x.erro !== c.erro;
+      c.fora = x.fora; c.erro = x.erro; c.quando = Date.now(); c.voo = null;
+      if (mudou) repintar();
+    });
+    return c.voo;
+  }
+  function repintar() {
+    try { if (R3A.dados) R3A.pintar(); } catch (e) { console.warn('[VNOVO820] pintar:', e); }
+    try { rever(); } catch (e2) { console.warn('[VNOVO820] rever:', e2); }
+  }
+  function esquecer() { Object.keys(mes).forEach(function (m) { mes[m].quando = 0; }); }
+
+  // ── a pessoa: as telas falam por nome, o banco por id. Nome repetido em dois cadastros não adivinha ninguém ──
+  function idDe(quem) {
+    var a = S(quem), ids = {}, listas = [];
+    if (!a) return '';
+    try { listas.push(R3A.dados.env.equipe || []); } catch (e) {}
+    try { if (typeof _usuList !== 'undefined' && Array.isArray(_usuList)) listas.push(_usuList); } catch (e) {}
+    var achou = '';
+    listas.forEach(function (l) { l.forEach(function (u) {
+      var id = S(u && (u.id || u.id_usuario || u.ID_Usuario)); if (!id || achou) return;
+      if (id === a) { achou = id; return; }
+      if (S(u.ativo).toUpperCase() !== 'NÃO' && nk(u.nome) === nk(a)) ids[id] = 1;
+    }); });
+    if (achou) return achou;
+    var k = Object.keys(ids);
+    return k.length === 1 ? k[0] : '';
+  }
+  // o trecho fora que pega o dia: o de dia inteiro vence o de horas
+  function trecho(quem, dia) {
+    if (off() || !ehKey(dia)) return null;
+    carregar(dia.slice(0, 7));
+    var c = mes[dia.slice(0, 7)]; if (!c || !c.fora || !c.fora.length) return null;
+    var id = idDe(quem); if (!id) return null;
+    var t = c.fora.filter(function (f) { return S(f.id) === id && f.dia <= dia && f.dia_fim >= dia; });
+    return t.filter(function (f) { return !f.hora_ini; })[0] || t[0] || null;
+  }
+  function horas(t) { return 'das ' + hm(t.hora_ini) + ' às ' + hm(t.hora_fim); }
+  function curto(t) { return t.hora_ini ? 'fora ' + horas(t) : (t.dia === t.dia_fim ? 'fora em ' + br(t.dia) : 'fora de ' + br(t.dia) + ' a ' + br(t.dia_fim)); }
+
+  // ── a grade: o primeiro dia à vista diz até quando; os outros, só "fora" ──
+  function celula(quem, dia, primeiro) {
+    var t = trecho(quem, dia); if (!t) return '';
+    var ate = !t.hora_ini && t.dia !== t.dia_fim && (dia === t.dia || dia === primeiro) && dia !== t.dia_fim;
+    return '<span class="v820-fora" data-v820="' + E(dia) + '">' + E(t.hora_ini ? curto(t) : 'fora' + (ate ? ' até ' + br(t.dia_fim) : '')) + '</span>';
+  }
+  // ── a lista de pessoas dos balões: { txt } no lugar dos minutos livres (folga de horas continua mostrando os minutos) ──
+  function livre(quem, dia) {
+    var t = trecho(quem, dia || hoje());
+    return t && !t.hora_ini ? { txt: curto(t) } : null;
+  }
+  // ── o aviso de quem vai designar ──
+  function frase(nomes, dia, hora, dur) {
+    if (off() || !ehKey(dia)) return '';
+    var inteiro = [], parte = [], visto = {};
+    nomes.forEach(function (n) {
+      var t = trecho(n, dia), k = nk(n); if (!t || visto[k]) return; visto[k] = 1;
+      if (!t.hora_ini) { inteiro.push(S(n)); return; }
+      var a = min(hora);
+      if (a === null || (a < min(t.hora_fim) && a + (Number(dur) || 60) > min(t.hora_ini))) parte.push(S(n) + ' está fora ' + horas(t) + ' em ' + br(dia) + '.');
+    });
+    var out = [];
+    if (inteiro.length) out.push((inteiro.length > 1 ? inteiro.slice(0, -1).join(', ') + ' e ' + inteiro[inteiro.length - 1] + ' estão' : inteiro[0] + ' está') + ' fora em ' + br(dia) + '. Escolha outra pessoa ou outro dia.');
+    if (parte.length) out.push(parte.join(' ') + ' Escolha outra hora ou outra pessoa.');
+    if (!out.length && nomes.length) { var c = mes[dia.slice(0, 7)]; if (c && c.erro && !c.fora) return '~Não consegui conferir quem está fora nesse dia.'; }
+    return out.join(' ');
+  }
+  // põe a frase antes de `antes`, esconde o aviso comum e troca o nome do botão
+  function mostrar(caixaId, antes, comum, botao, txt, rotulo) {
+    if (!antes || !antes.parentNode) return;
+    var d = document.getElementById(caixaId), so = txt.charAt(0) === '~';
+    if (!d || d.parentNode !== antes.parentNode) { if (d) d.remove(); d = document.createElement('div'); d.id = caixaId; d.setAttribute('role', 'alert'); antes.parentNode.insertBefore(d, antes); }
+    d.className = so ? 'r3a-bal-av' : 'v820-av';
+    if (d.textContent !== txt.replace('~', '')) d.textContent = txt.replace('~', '');
+    if (comum) comum.style.display = txt && !so && !/^Você mexeu/.test(comum.textContent) ? 'none' : '';   // o recado do Esc continua à vista
+    if (!botao || botao.getAttribute('data-pcm-enviando') === '1') return;
+    if (txt && !so) { if (!botao.hasAttribute('data-v820-rot')) botao.setAttribute('data-v820-rot', botao.textContent); botao.textContent = rotulo; }
+    else if (botao.hasAttribute('data-v820-rot')) { botao.textContent = botao.getAttribute('data-v820-rot'); botao.removeAttribute('data-v820-rot'); }
+  }
+  function ajudantes(B) { return B && Array.isArray(B.aj) ? B.aj : []; }
+  function el(id) { return document.getElementById(id); }
+  function lista(sel, dia) {                                    // o balão aberto: troca os minutos pelo "fora" sem repintar o que foi digitado
+    document.querySelectorAll(sel).forEach(function (p) {
+      var s = p.querySelector('.lv,.livre'), nome = p.getAttribute('data-p') || p.getAttribute('data-r2a-p'), l = s && livre(nome, dia);
+      if (l) { s.textContent = l.txt; s.classList.add('v820-lv'); s.classList.remove('nada', 'pouco', 'lot'); }
+    });
+  }
+  function balaoAgenda() {
+    var B = window.R3A && R3A.bal, b = el('r3aBalao'); if (!B || !b || b.hidden) return;
+    var pe = b.querySelector('.r3a-bal-pe');
+    if (B.tipo === 'designar') {
+      lista('#r3aBalao .r3a-pessoa', B.dia);
+      mostrar('v820Av', el('r3aBAv'), el('r3aBAv'), el('r3aBSalvar'), B.p ? frase([B.p].concat(ajudantes(B)), B.dia, B.hora, B.est) : '', 'Salvar assim mesmo');
+    } else if (B.tipo === 'lote') mostrar('v820Av', pe, null, el('r3aBLote'), frase([B.p], B.dia, B.hora, 0), 'Designar assim mesmo');
+  }
+  function balaoOficina() {
+    var B = window.R2A && R2A.balao; if (!B || B.tipo !== 'designar' || !el('r2aBAviso')) return;
+    var dia = S((el('r2aBDia') || {}).value), hora = S((el('r2aBHora') || {}).value), b = document.querySelector('#r2aBalao [data-r2a-b="designar"]');
+    lista('#r2aBalao .r2a-pessoa', dia);
+    mostrar('v820AvOf', el('r2aBAviso'), B.erro ? null : el('r2aBAviso'), b, B.pessoa ? frase([nomeDe(B.pessoa)].concat(ajudantes(B)), dia, hora, 0) : '', 'Designar assim mesmo');
+  }
+  function nomeDe(id) { try { var u = (_usuList || []).filter(function (x) { return S(x.id || x.id_usuario) === S(id); })[0]; return u ? S(u.nome) : S(id); } catch (e) { return S(id); } }
+  function folhaAntiga() {
+    var u = el('satMdUsuario'); if (!u) return;
+    mostrar('v820AvSat', el('satMdAviso'), el('satMdAviso'), el('satMdOk'), u.value ? frase([u.value], el('satMdDia').value, el('satMdHora').value, el('satMdTempo').value) : '', 'Salvar assim mesmo');
+  }
+  function faixa() {                                            // Sem designação: "Designar para… dia… hora"
+    var d = el('r3aDestDia'), b = document.querySelector('#r3aRaiz [data-r3a="lote"]'); if (!d || !b) return;
+    var t = R3A.st.pool.dest, fx = b.closest('.r3a-faixa') || b.parentNode;
+    mostrar('v820AvFx', fx, null, b, t.p ? frase([t.p], t.dia, t.hora, 0) : '', 'Designar assim mesmo');
+  }
+  function rever() { if (off()) return; balaoAgenda(); balaoOficina(); folhaAntiga(); faixa(); }
+
+  window.FORA820 = { off: off, trecho: trecho, celula: celula, livre: livre, frase: frase, rever: rever, esquecer: esquecer, carregar: carregar };
+
+  // trocar a pessoa, o dia ou a hora refaz o aviso (depois de a própria tela ter pintado)
+  var depois = function (ev) {
+    if (off() || !ev.target || !ev.target.closest || !ev.target.closest('#r3aBalao,#r2aBalao,#satModalOverlay,#r3aRaiz')) return;
+    setTimeout(function () { try { rever(); } catch (e) { console.warn('[VNOVO820]', e); } }, 0);
+  };
+  ['input', 'change', 'click', 'keydown'].forEach(function (n) { document.addEventListener(n, depois, true); });
+  // depois de gravar e no ↻ da Agenda, a próxima pintura relê
+  document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-r3a="atualizar"]')) esquecer(); }, true);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO820 ████ -->
 
 </body>
 </html>
