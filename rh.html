@@ -846,7 +846,7 @@ var RH = (function () {
       (x.motivo !== x.motivo_original ? '<br><span class="rh1-dica">a pessoa escolheu: ' + esc(x.motivo_original) + '</span>' : '') + '</div></div>' +
       '<div class="rhq-x">“' + esc(x.texto) + '”' + (n ? ' · <button type="button" data-rhq="foto"' + id + '>' + (P.ver === x.id ? 'esconder' : 'ver') + (n > 1 ? ' as ' + n + ' fotos' : ' foto') + '</button>' : '') + '</div>';
     if (P.ver === x.id) h += '<div class="rhq-f">' + x.anexos.map(function (a, i) { var f = P.fotos[a]; return f && f.url ? '<img alt="Foto ' + (i + 1) + ' do atestado" src="' + esc(f.url) + '">' : '<span class="rhp-foto">' + (f && f.erro ? 'foto não abriu' : 'abrindo a foto…') + '</span>'; }).join('') + '</div>';
-    if (!esp) h += '<p class="rhq-r">' + (x.situacao === 'aprovado' ? 'Aprovado' : 'Recusado') + ' por ' + esc(x.decidido_nome) + ' em ' + esc(quando(x.decidido_em)) + (x.decisao ? ' · ' + (x.decisao === 'banco' ? 'descontar do banco' : 'abonado') : '') + (x.resposta ? ' · “' + esc(x.resposta) + '”' : '') +
+    if (!esp) h += '<p class="rhq-r">' + (x.cancelado_em ? 'Cancelado' : x.situacao === 'aprovado' ? 'Aprovado' : 'Recusado') + ' por ' + esc(x.cancelado_em ? x.cancelado_nome : x.decidido_nome) + ' em ' + esc(quando(x.cancelado_em || x.decidido_em)) + (x.decisao ? ' · ' + (x.decisao === 'banco' ? 'descontar do banco' : 'abonado') : '') + (x.resposta ? ' · “' + esc(x.resposta) + '”' : '') +
       (x.desfeito_em ? '<br>Desfeito por ' + esc(x.desfeito_nome) + ' em ' + esc(quando(x.desfeito_em)) + ': “' + esc(x.desfeito_motivo) + '”. A batida voltou a valer.' : '') + '</p>';
     if (P.bal === x.id) h += balao(x);
     else if (esp && x.meu) h += '<div class="rhq-a"><span class="rh1-dica">Este pedido é seu: outra pessoa precisa responder.</span></div>';
@@ -991,21 +991,23 @@ window.ESPELHO = window.ESPELHO || (function () {
       while (larg(a, tam, n) > max) { var k = a.length - 1; while (k > 1 && larg(a.slice(0, k), tam, n) > max) k--; L.push(a.slice(0, k)); a = a.slice(k); } });
     if (a) L.push(a); return L;
   }
+  function cabe(s, tam, min, max, n) { s = String(s || ''); while (tam > min && larg(s, tam, n) > max) tam -= 0.5; if (larg(s, tam, n) > max) { while (s.length > 1 && larg(s + '…', tam, n) > max) s = s.slice(0, -1); s += '…'; } return [s, tam]; }   // encolhe a letra até caber; se nem assim, corta com reticências
   var CINZA = '0.36 0.4 0.44', PRETO = '0.08 0.09 0.11', VERDE = '0.12 0.48 0.3', VERM = '0.71 0.14 0.09';
   function pdf(j) {
     var pg = [], c = '', y = 0, X0 = 36, X1 = 559, t = j.totais, B = j.banco, P = j.pessoa, E = j.empresa, atual = j.mes === String(j.hoje).slice(0, 7), ez = t.dias_ez > 0 && !t.dias_aqui;
     function tx(s, x, yy, tam, o) { o = o || {}; var v = win(s).replace(/([\\()])/g, '\\$1'), xx = o.d ? x - larg(s, tam, o.n) : x; c += 'BT /' + (o.n ? 'F2' : 'F1') + ' ' + tam + ' Tf ' + (o.c || PRETO) + ' rg ' + xx.toFixed(2) + ' ' + yy.toFixed(2) + ' Td (' + v + ') Tj ET\n'; }
     function ret(x, yy, w, h, cor, borda) { c += borda ? cor + ' RG 0.7 w ' + x + ' ' + yy.toFixed(2) + ' ' + w + ' ' + h + ' re S\n' : cor + ' rg ' + x + ' ' + yy.toFixed(2) + ' ' + w + ' ' + h.toFixed(2) + ' re f\n'; }
     function traco(yy, a, b, cor, g) { c += cor + ' RG ' + g + ' w ' + a + ' ' + yy.toFixed(2) + ' m ' + b + ' ' + yy.toFixed(2) + ' l S\n'; }
+    function nm(s, x, yy, tam, min, max, n) { var q = cabe(s, tam, min, max, n); tx(q[0], x, yy, q[1], { n: n }); }
     function cor(v) { return v > 0 ? VERDE : v < 0 ? VERM : PRETO; }
     function cab() { ret(X0, y - 14, X1 - X0, 14, '0.12 0.16 0.22'); [['Dia', 40], ['Entrada', 98], ['Almoço', 138], ['Volta', 178], ['Saída', 218], ['Feitas', 294, 1], ['Saldo', 341, 1], ['Banco', 390, 1], ['Observação', 398]].forEach(function (h) { tx(h[0], h[1], y - 10, 7.5, { n: 1, d: h[2], c: '1 1 1' }); }); y -= 14; }
     function folha() { if (c) pg.push(c); c = ''; y = 806; }
     folha();
-    tx(linhas(E.nome || 'Empresa', 12, 270, 1)[0], X0, y - 10, 12, { n: 1 }); tx('ESPELHO DE PONTO', X1, y - 6, 14, { n: 1, d: 1 }); tx(mes(j.mes) + (atual ? ' · até ' + br(j.hoje) : ''), X1, y - 19, 8.5, { d: 1 });
+    nm(E.nome || 'Empresa', X0, y - 10, 12, 9, 300, 1); tx('ESPELHO DE PONTO', X1, y - 6, 14, { n: 1, d: 1 }); tx(mes(j.mes) + (atual ? ' · até ' + br(j.hoje) : ''), X1, y - 19, 8.5, { d: 1 });
     traco(y - 27, X0, X1, '0.93 0.46 0.15', 1.6); y -= 35;
-    [[X0, 'EMPRESA', E.nome || '—', ['CNPJ ' + cnpj(E.cnpj)].concat(linhas(E.endereco || '', 8, 240).slice(0, 2))], [301, 'FUNCIONÁRIO', P.nome, [(P.cargo ? P.cargo + ' · ' : '') + 'CPF ' + cpf(P.cpf)].concat(linhas(jornada(j.jornada), 8, 240).slice(0, 2))]].forEach(function (k) {
-      ret(k[0], y - 57, 258, 57, '0.82 0.84 0.87', 1); tx(k[1], k[0] + 7, y - 11, 6.5, { n: 1, c: CINZA }); tx(linhas(k[2], 10, 244, 1)[0], k[0] + 7, y - 23, 10, { n: 1 }); k[3].forEach(function (s, i) { tx(linhas(s, 8, 244)[0], k[0] + 7, y - 34 - i * 10, 8); }); });
-    y -= 64;
+    [[X0, 'EMPRESA', E.nome || '—', ['CNPJ ' + cnpj(E.cnpj)].concat(linhas(E.endereco || '', 8, 240).slice(0, 2))], [301, 'FUNCIONÁRIO', P.nome, ['CPF ' + cpf(P.cpf), P.cargo || ''].concat(linhas(jornada(j.jornada), 8, 240).slice(0, 2)).filter(Boolean)]].forEach(function (k) {
+      ret(k[0], y - 67, 258, 67, '0.82 0.84 0.87', 1); tx(k[1], k[0] + 7, y - 11, 6.5, { n: 1, c: CINZA }); nm(k[2], k[0] + 7, y - 23, 10, 7, 244, 1); k[3].forEach(function (s, i) { nm(s, k[0] + 7, y - 34 - i * 10, 8, 6, 244); }); });
+    y -= 74;
     var fim = B ? B.fim : null, K = ez ? [['TRABALHADAS', hm(t.feitas)], ['BANCO NO MÊS, NO EZPOINT', sal(t.saldo), t.saldo], ['FALTAS', String(t.faltas)]]
       : [['TRABALHADAS', hm(t.feitas)], ['PREVISTAS', hm(t.previstas)], ['SALDO DO MÊS', sal(t.saldo), t.saldo], ['BANCO', fim == null ? (B ? '—' : 'sem acordo') : sal(fim), fim], ['DOMINGO E FERIADO', hm(t.extra)], ['BATIDA FALTANDO', t.faltando + (t.faltando === 1 ? ' dia' : ' dias')]];
     var w = (X1 - X0 - 7 * (K.length - 1)) / K.length; K.forEach(function (k, i) { var x = +(X0 + i * (w + 7)).toFixed(2); ret(x, y - 31, +w.toFixed(2), 31, '0.82 0.84 0.87', 1); tx(k[0], x + 6, y - 11, 6.2, { n: 1, c: CINZA }); tx(k[1], x + 6, y - 24, 10.5, { n: 1, c: cor(k[2] || 0) }); });
@@ -1027,7 +1029,7 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (y - 12 - R.length * 9 - 62 < 30) folha();
     y -= 12; R.forEach(function (s) { tx(s, X0, y, 7, { c: CINZA }); y -= 9; });
     y -= 34; traco(y, X0, 280, PRETO, 0.8); traco(y, 315, X1, PRETO, 0.8);
-    tx(linhas(P.nome, 8.5, 240)[0], X0, y - 11, 8.5); tx('Funcionário', X0, y - 21, 8, { c: CINZA }); tx(linhas(E.nome || '—', 8.5, 240)[0], 315, y - 11, 8.5); tx('Empresa', 315, y - 21, 8, { c: CINZA });
+    nm(P.nome, X0, y - 11, 8.5, 6, 240); tx('Funcionário', X0, y - 21, 8, { c: CINZA }); nm(E.nome || '—', 315, y - 11, 8.5, 6, 240); tx('Empresa', 315, y - 21, 8, { c: CINZA });
     pg.push(c);
     var o = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[' + pg.map(function (x, i) { return (5 + i * 2) + ' 0 R'; }).join(' ') + ']/Count ' + pg.length + '>>', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>'], s = '%PDF-1.4\n', pos = [];
     pg.forEach(function (x, i) { if (pg.length > 1) x += 'BT /F1 7 Tf ' + CINZA + ' rg 500 20 Td (' + win('Folha ' + (i + 1) + ' de ' + pg.length) + ') Tj ET\n'; o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ' + (6 + i * 2) + ' 0 R>>', '<</Length ' + x.length + '>>\nstream\n' + x + 'endstream'); });
@@ -1178,14 +1180,14 @@ window.ESPELHO = window.ESPELHO || (function () {
   function bBalao() {
     var f = B.f, dis = B.indo ? ' disabled' : '';
     return '<div class="rhe-bal" role="group" aria-label="Banco de horas" style="margin:12px 0 0"><b>Banco de horas · ' + esc(f.nome) + '</b><div class="rhe-f"><label>Acordo assinado em<input type="date" id="rhbDia" max="' + B.d.hoje + '" value="' + esc(f.acordo) + '"' + dis + '></label><label>Saldo trazido do EzPoint<input id="rhbSaldo" inputmode="text" placeholder="+02:15" value="' + esc(f.saldo) + '"' + dis + '></label></div>' +
-      '<div class="rh1-dica" style="margin-bottom:8px">O banco começa a contar na data do acordo. O saldo do EzPoint entra nesse dia e tem ' + Number(B.d.prazo_meses) + ' meses para ser usado. Devendo horas, use o sinal de menos: −06:10.</div>' + (f.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(f.erro) + '</div>' : '') +
+      '<div class="rh1-dica" style="margin-bottom:8px">O banco começa a contar na data do acordo. O saldo do EzPoint entra nesse dia e tem ' + Number(f.acordo && f.acordo === f.a0 ? f.prazo : B.d.prazo_meses) + ' meses para ser usado. Devendo horas, use o sinal de menos: −06:10.</div>' + (f.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(f.erro) + '</div>' : '') +
       '<div class="rhq-a"><button type="button" class="rh1-b" data-rhb="voltar"' + dis + '>Voltar</button><button type="button" class="rh1-b pri" data-rhb="salvar"' + dis + '>' + (B.indo ? 'Salvando…' : f.conf ? 'Tirar o acordo' : 'Salvar') + '</button></div></div>';
   }
   function bPintar() {
     if (!bAberta()) return; var d = B.d, h = X.abas() + falhou('O banco de horas não abriu', B.erro, d, 'data-rhb="reler"'), f = document.activeElement && document.activeElement.id, e;
     if (d && !d.pessoas.length) h += '<div class="rh1-vazio"><b>Ninguém bate ponto ainda</b>Aparece aqui quem é CLT, com “bate ponto” marcado em Pessoas.</div>';
     else if (d) h += '<table class="rh1-tab rhe-t" id="rhbTab" data-cfx-skip><thead><tr><th>Pessoa</th><th>Acordo de banco</th><th class="n">Trazido do EzPoint</th><th class="n">Banco hoje</th><th>Vence em até ' + Number(d.aviso_dias) + ' dias</th><th></th></tr></thead><tbody>' + d.pessoas.map(bLinha).join('') + '</tbody></table>' + (B.f ? bBalao() : '') +
-      '<p class="rh1-dica" style="margin-top:12px">Quem não tem acordo não tem banco: o que passar do horário é hora extra (50%). As horas mais antigas saem primeiro; o que passar de ' + Number(d.prazo_meses) + ' meses sai do banco e aparece como hora a pagar.</p>';
+      '<p class="rh1-dica" style="margin-top:12px">Quem não tem acordo não tem banco: o que passar do horário é hora extra (50%). As horas mais antigas saem primeiro; o que passar do prazo do acordo (' + Number(d.prazo_meses) + ' meses nos novos) sai do banco e aparece como hora a pagar.</p>';
     else if (!B.erro) h += '<div class="rh1-vazio">Carregando…</div>';
     M.innerHTML = h; if (f && /^rhb/.test(f) && (e = $(f))) e.focus({ preventScroll: true }); RH.pintou();
   }
@@ -1203,7 +1205,7 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (!bAberta()) return; var b = ev.target.closest('[data-rhb]'), id, x; if (!b || b.disabled) return; id = b.getAttribute('data-id'); x = ((B.d && B.d.pessoas) || []).filter(function (y) { return y.id === id; })[0];
     switch (b.getAttribute('data-rhb')) {
       case 'reler': B.erro = ''; bPintar(); bCarregar(); break;
-      case 'abrir': if (bMexeu()) { RH.aviso('Termine ou volte no banco que está mudando.', 'error'); break; } B.f = { id: id, nome: x.nome, versao: x.versao, acordo: x.acordo || '', a0: x.acordo || '', saldo: x.acordo ? sal(x.trazido) : '', s0: x.acordo ? sal(x.trazido) : '', erro: '', conf: false }; bPintar(); $('rhbDia').focus(); $('rhbDia').scrollIntoView({ block: 'nearest' }); break;
+      case 'abrir': if (bMexeu()) { RH.aviso('Termine ou volte no banco que está mudando.', 'error'); break; } B.f = { id: id, nome: x.nome, versao: x.versao, prazo: x.prazo_meses, acordo: x.acordo || '', a0: x.acordo || '', saldo: x.acordo ? sal(x.trazido) : '', s0: x.acordo ? sal(x.trazido) : '', erro: '', conf: false }; bPintar(); $('rhbDia').focus(); $('rhbDia').scrollIntoView({ block: 'nearest' }); break;
       case 'voltar': B.f = null; bPintar(); break;
       case 'salvar': bSalvar(); break;
       case 'espelho': if (bMexeu()) { RH.aviso('Termine ou volte no banco que está mudando.', 'error'); break; } B.f = null; S.id = id; S.mes = B.d.hoje.slice(0, 7); S.d = null; X.ir('espelhos'); break;
@@ -1240,7 +1242,11 @@ window.ESPELHO = window.ESPELHO || (function () {
   function rpc(fn, p, escrita) { return RH.rpc(fn, p, escrita).catch(function (e) { if (e && e.rh === 'acesso') e.message = 'O banco recusou: só o administrador, o RH ou quem aprova o ponto, e nunca a própria ausência' + (escrita ? ' (nada foi gravado).' : '.'); throw e; }); }
   function carregar() {
     var meu = ++S.voo;
-    return rpc('rh_ausencias', S.ano ? { ano: S.ano } : {}).then(function (d) { if (meu !== S.voo) return; S.d = d; S.ano = String(d.ano); S.erro = ''; pintar(); }, function (e) { if (meu !== S.voo) return; S.erro = limpo(e); pintar(); });
+    return rpc('rh_ausencias', S.ano ? { ano: S.ano } : {}).then(function (d) { if (meu !== S.voo) return; S.d = d; S.ano = String(d.ano); S.erro = ''; sumiu(); pintar(); }, function (e) { if (meu !== S.voo) return; S.erro = limpo(e); pintar(); });
+  }
+  function sumiu() {                                                                                    // outra pessoa cancelou (ou mudou de ano) a que se corrigia: fecha e diz, senão a seção fica presa
+    var k = S.f && S.f.id ? S.f : S.bal, x = k && achar(k.id); if (S.indo || !k || (x && (!x.cancelada_em || k.q === 'registro'))) return;
+    if (k.q !== 'registro') RH.aviso(k.erro || 'Outra pessoa mudou esta ausência: ela não está mais aqui.', 'error'); if (k === S.f) S.f = null; else S.bal = null;
   }
   function achar(id) { return ((S.d && S.d.itens) || []).filter(function (x) { return x.id === id; })[0]; }
   function pessoa(id) { return ((S.d && S.d.pessoas) || []).filter(function (x) { return x.id === id; })[0]; }
