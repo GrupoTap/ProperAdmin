@@ -146207,6 +146207,7 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     if (!D && X.erro) return '<div class="v236-aviso verm"><b>Não deu para ler a frota agora.</b> ' + E(X.erro) + ' <button class="btn btn-secondary btn-xs" type="button" data-p464-reler="1">↻ Tentar de novo</button></div>';
     if (!D) return '<div class="v236-lista"><div class="v236-vazio">⏳ Lendo a frota…</div></div>';
     var l = filtrada(), h = '';
+    if (X.erro) h += '<div class="v236-aviso amar">Não deu para atualizar a frota (' + E(X.erro) + '): a lista abaixo é a da leitura anterior. <button class="btn btn-secondary btn-xs" type="button" data-p464-reler="1">↻ Tentar de novo</button></div>';
     if (D.osErro) h += '<div class="v236-aviso amar">Não deu para ler as OS abertas (' + E(D.osErro) + '): a "posse não registrada" não foi conferida.</div>';
     if (!D.maqs.length) return h + '<div class="v236-lista"><div class="v236-vazio">Nenhuma máquina no cadastro da Proper Locação.</div></div>';
     if (!l.length) return h + '<div class="v236-lista"><div class="v236-vazio">Nenhuma máquina nesta situação.' + (X.q ? ' <button class="btn btn-secondary btn-xs" type="button" data-p464-limpar="1">Limpar a busca</button>' : '') + '</div></div>';
@@ -146250,6 +146251,8 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     new MutationObserver(function () {
       if (off()) return;
       var raiz = el.querySelector(':scope > .v236'); if (!raiz || raiz.getAttribute('data-p464')) return;
+      var U = window.V236 && V236.ultimo;
+      if (U && U !== X.ultV236) { if (X.ultV236) X.em = 0; X.ultV236 = U; }   // o V236 releu (↩ Devolvida, Transferir…): relê a frota também
       decorar();
       ler(false);
     }).observe(el, { childList: true });
@@ -146289,7 +146292,7 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     try { ok = V.abrir({ descricao: 'Entrega de ' + rot + ' (máquina da Proper Locação).' }); } catch (e) { nota(e, 'abrir a gaveta'); }
     var N = R && R.nova;
     if (!ok || !N) { X.pend = null; aviso('Não consegui abrir a Nova OS. Tente pela ＋ Nova OS.', 'error'); return false; }
-    X.pend.uid = T(N.uid);
+    X.pend.uid = T(N.uid); X.em = 0;   // ao voltar à Frota, relê (a OS de entrega pode ter nascido)
     aplicarPend(N);
     try { if (typeof R.salvarRascunhoJa === 'function') R.salvarRascunhoJa(); } catch (e) {}
     try { R.pintarPainel(); } catch (e) { nota(e, 'pintar a gaveta'); }
@@ -146315,12 +146318,17 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
   // a máquina volta marcada quando o cliente é escolhido (o painel zera as máquinas ao escolher o cliente); só uma vez por cliente
   function aplicarPend(N) {
     var P = X.pend; if (!P || !N || T(N.uid) !== P.uid) return false;
-    var cid = N.cli ? T(N.cli.id) : '';
-    if (!cid || cid === P.cli) return false;
-    P.cli = cid;
     if (!Array.isArray(N.maqs)) N.maqs = [];
-    if (N.maqs.indexOf(P.mid) >= 0) return false;
-    N.maqs.push(P.mid);
+    var i = N.maqs.indexOf(P.mid);
+    // tipo sem máquina da Proper: a caixa da frota some — a máquina posta por este bloco sai junto (não grava escondida) e volta com o tipo da frota
+    if (T(N.tipo) && !usaFrota(N.tipo)) { if (i >= 0 && P.posta) { N.maqs.splice(i, 1); P.fora = true; return true; } return false; }
+    if (P.fora && N.cli) { P.fora = false; if (i < 0) { N.maqs.push(P.mid); return true; } return false; }
+    if (P.posta && i < 0 && N.cli === P.cliObj) P.posta = false;   // a pessoa desmarcou: vale
+    // o cliente escolhido (o objeto, não o id: "trocar" e escolher o mesmo cliente também zera as máquinas)
+    if (!N.cli || N.cli === P.cliObj) return false;
+    P.cliObj = N.cli; P.cli = T(N.cli.id);
+    if (i >= 0) return false;
+    N.maqs.push(P.mid); P.posta = true;
     return true;
   }
   X.aplicarPend = aplicarPend;
@@ -146355,25 +146363,26 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     var l = D.maqs;
     if (!l.length) return '<div class="v236-mini">Nenhuma máquina no cadastro da Proper Locação.</div>';
     l.forEach(function (m) {
-      var aqui = naOS.indexOf(m.id) >= 0, ocup = m.sit === 'cliente' && !aqui, marc = !ocup && (aqui || marcar.indexOf(m.id) >= 0);
-      var sub = ocup ? 'já com ' + T(m.com && m.com.cliente) : aqui ? 'já ligada a esta OS' : m.sit === 'semposse' ? '⚠ ligada à OS ' + m.os.num + (m.os.cli ? ' de ' + m.os.cli : '') + ', sem posse'
+      var aqui = naOS.indexOf(m.id) >= 0, comOutro = m.sit === 'cliente' && !(aqui && os && norm(m.com && m.com.cliente) === norm(os.cliente));
+      var ocup = comOutro, marc = !ocup && (aqui || marcar.indexOf(m.id) >= 0);
+      var sub = ocup ? '⚠ hoje com ' + T(m.com && m.com.cliente) + ': registre a devolução antes' : aqui ? 'já ligada a esta OS' : m.sit === 'semposse' ? '⚠ ligada à OS ' + m.os.num + (m.os.cli ? ' de ' + m.os.cli : '') + ', sem posse'
         : m.sit === 'oficina' ? 'na oficina' : 'na Proper (livre)';
       h += '<label class="p464-m' + (ocup ? ' ocup' : '') + '"><input type="checkbox" class="p464-ent-maq" value="' + E(m.id) + '"' + (marc ? ' checked' : '') + (ocup ? ' disabled' : '') + '>' +
         '<span>' + E(rotMaq(m)) + (m.tag ? ' · <b>' + E(m.tag) + '</b>' : '') + '<small' + (m.sit === 'semposse' && !aqui ? ' class="verm"' : '') + '>' + E(sub) + '</small></span></label>';
     });
     return h;
   }
+  // trocar a OS começa a escolha do zero (a marcada da OS anterior não vai para a nova; lição do kitSel)
   function pintarMaqs(marcar) {
     var box = document.getElementById('p464EntMaqs'), sel = document.getElementById('v178EntOS'); if (!box || !sel) return;
-    var ja = Array.prototype.slice.call(box.querySelectorAll('.p464-ent-maq:checked')).map(function (c) { return c.value; });
-    box.innerHTML = maqsHtml(sel.value, (marcar || []).concat(ja));
+    box.innerHTML = maqsHtml(sel.value, marcar || []);
   }
   async function formEntrega(pre) {
     _v178Modal('🚚 Registrar entrega de máquina da Proper', '<div style="padding:16px;color:var(--text-muted)">⏳ Lendo as OS abertas e a frota…</div>');
     var D = null;
     try { D = await ler(true); } catch (e) {}
     var body = _v178ModalBody(); if (!body) return;
-    if (!D || D.osErro) { body.innerHTML = _v178Tarja('erro', 'Não deu para ler ' + (D ? 'as OS abertas: ' + E(D.osErro) : 'a frota: ' + E(X.erro)) + '.') + '<div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="_v178FecharModal()">Fechar</button><button class="btn btn-primary" type="button" onclick="_v178EntregaForm()">↻ Tentar de novo</button></div>'; return; }
+    if (!D || D.osErro || X.erro) { body.innerHTML = _v178Tarja('erro', 'Não deu para ler ' + (D && !X.erro ? 'as OS abertas: ' + E(D.osErro) : 'a frota: ' + E(X.erro)) + '.') + '<div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="_v178FecharModal()">Fechar</button><button class="btn btn-primary" type="button" onclick="_v178EntregaForm()">↻ Tentar de novo</button></div>'; return; }
     var os = D.os.filter(function (o) { return !D.frotaId || T(o.id_cliente) !== D.frotaId; })
       .sort(function (a, b) { return S(b.numero_os).localeCompare(S(a.numero_os)); });
     var osPre = pre && T(pre.os_id), mPre = pre && T(pre.mid) ? [T(pre.mid)] : [];
@@ -146416,8 +146425,15 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
       if (r.fila) { aviso(T(r.aviso) || 'Registro guardado no servidor: entra sozinho em alguns minutos.', 'warning'); _v178FecharModal(); _v178RenderFrota(); return; }
       if (!(r.maquinas || []).length) {
         var mot = (r.ignoradas_motivo || []).map(function (x) { return T(x && (x.motivo || x.maquina_id)); }).filter(Boolean).join(' · ');
-        out.innerHTML = _v178Tarja('aviso', 'Nada foi registrado: o servidor não aceitou a máquina marcada' + (mot ? ' (' + E(mot) + ')' : '') + '.');
+        out.innerHTML = _v178Tarja('aviso', 'Nada foi registrado: o servidor não aceitou a máquina marcada' + (mot ? ' (' + E(mot) + ')' : '') + '.' + (ligadas.length ? ' Ela ficou ligada à OS.' : ''));
         solta(); return;
+      }
+      var foram = (r.maquinas || []).map(T), fora = ids.filter(function (x) { return foram.indexOf(x) < 0; });
+      if (fora.length) {
+        var mot2 = (r.ignoradas_motivo || []).map(function (x) { return T(x && (x.motivo || x.maquina_id)); }).filter(Boolean).join(' · ');
+        out.innerHTML = _v178Tarja('aviso', 'Registrada a entrega de ' + foram.length + ' máquina(s). O servidor não aceitou ' + E(fora.join(', ')) + (mot2 ? ' (' + E(mot2) + ')' : '') +
+          (ligadas.length ? '; as marcadas ficaram ligadas à OS.' : '.'));
+        btn.textContent = txt; btn.removeAttribute('data-pcm-enviando'); btn.disabled = true; return;
       }
       aviso('Entrega registrada: ' + r.maquinas.length + ' máquina(s).', 'success');
       _v178FecharModal(); _v178RenderFrota();
