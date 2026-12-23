@@ -162,7 +162,7 @@ var RH = (function () {
   }
   function nav() {
     $('rhNav').innerHTML = vejo().map(function (x) {
-      return '<button type="button" role="tab" data-rhsec="' + esc(x.k) + '" aria-selected="' + (x.k === S.atual) + '">' + esc(x.rot) + '</button>'; }).join('');
+      return '<button type="button" role="tab" data-rhsec="' + esc(x.k) + '" aria-selected="' + (x.k === S.atual) + '">' + esc(x.rot) + (x.conta && x.conta() ? ' <i>' + Number(x.conta()) + '</i>' : '') + '</button>'; }).join('');
   }
   function ir(k) {
     var V = vejo(), x = V.filter(function (y) { return y.k === k; })[0] || V[0]; if (!x) return;
@@ -187,9 +187,9 @@ var RH = (function () {
     });
     window.addEventListener('resize', altura);
     var k = (/^#([a-z]+)/.exec(location.hash || '') || [])[1] || '';
-    papeis().then(function () { ir(S.pedida || k); });
+    papeis().then(function () { ir(S.pedida || k); vejo().forEach(function (x) { if (x.contar) x.contar(); }); });      // o número da aba sem abrir a seção
   }
-  return { cfg: CFG, secao: secao, ir: ir, atual: atual, rpc: rpc, aviso: aviso, esc: esc, norm: norm, T: T, uid: uid, sessao: sessao, mexeu: mexeu, pintou: pintou, ligar: ligar };
+  return { cfg: CFG, nav: nav, secao: secao, ir: ir, atual: atual, rpc: rpc, aviso: aviso, esc: esc, norm: norm, T: T, uid: uid, sessao: sessao, mexeu: mexeu, pintou: pintou, ligar: ligar };
 })();
 </script>
 <!-- ████ FIM RH BASE ████ -->
@@ -1222,36 +1222,57 @@ window.ESPELHO = window.ESPELHO || (function () {
 .rha-l{background:#fff;border:1px solid #E4E7EC;border-radius:10px;margin:0 0 14px;overflow:hidden}
 .rha-i{display:grid;grid-template-columns:minmax(190px,1.5fr) 110px 130px minmax(300px,auto);gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #F2F4F7;font-size:13px}.rha-i:first-child{border-top:0}
 .rha-i small{display:block;color:#475467;font-size:12px;overflow-wrap:anywhere}.rha-i.can{background:#F9FAFB}.rha-i.can b,.rha-i.can .per{color:#667085}
-.rha-t{justify-self:start;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:700}.rha-t.ferias,.rha-t.recesso{background:#EEF4FF;color:#3538CD}.rha-t.folga{background:#ECFDF3;color:#027A48}.rha-t.atestado{background:#FEF3F2;color:#B42318}.rha-t.can{background:#F2F4F7;color:#475467}
+.rha-t{justify-self:start;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:700}.rha-t.ferias{background:#EEF4FF;color:#3538CD}.rha-t.folga{background:#ECFDF3;color:#027A48}.rha-t.atestado{background:#FEF3F2;color:#B42318}.rha-t.can{background:#F2F4F7;color:#475467}
 .rha-b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.rha-x{grid-column:1/-1}.rha-x .rhe-bal{max-width:560px;margin:0}
 .rha-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 12px;max-height:240px;overflow:auto;border:1px solid #E4E7EC;border-radius:8px;padding:8px 10px;margin-top:3px}
+#rhNav i{font-style:normal;background:#B42318;color:#fff;border-radius:10px;padding:0 6px;font-size:11.5px;margin-left:2px}
+.rha-av{color:#B54708}.rha-i.pede{background:#FFFCF5}.rha-i small.rhe-rd{color:#B42318;font-weight:600}.rha-t.recesso{background:#F4F3FF;color:#5925DC}.rha-fx{background:#FFFAEB;border:1px solid #FEDF89;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:13px}
+.rham{background:#fff;border:1px solid #E4E7EC;border-radius:10px;overflow:hidden;margin-bottom:12px;font-size:13px}.rham-l{display:grid;grid-template-columns:170px minmax(0,1fr);border-top:1px solid #F2F4F7;min-height:38px;align-items:center}.rham-l:first-child{border-top:0;min-height:28px;background:#F9FAFB}
+.rham-n{padding:4px 12px;font-weight:600;overflow-wrap:anywhere}.rham-t{position:relative;height:38px}.rham-l:first-child .rham-t{height:28px}.rham-m{position:absolute;top:0;bottom:0;border-left:1px solid #EAECF0;font-size:11.5px;color:#475467;padding:6px 0 0 5px}
+.rham-b{position:absolute;top:9px;height:20px;border:0;border-radius:4px;min-width:6px;font:700 11px/20px inherit;font-family:inherit;color:#fff;padding:0 4px;box-sizing:border-box;overflow:hidden;white-space:nowrap;cursor:pointer;text-align:left}
+.rham-b.ferias{background:#3538CD}.rham-b.folga{background:#027A48}.rham-b.recesso{background:#6938EF}.rham-b.pd{background:#EEF4FF;color:#3538CD;border:1.5px dashed #3538CD;line-height:17px}.rham-b.folga.pd{background:#ECFDF3;color:#027A48;border-color:#027A48}.rham-b.recesso.pd{background:#F4F3FF;color:#5925DC;border-color:#5925DC}
+.rham-b.ch{box-shadow:0 0 0 2px #D92D20}.rham-b[aria-pressed="true"]{outline:2px solid #EE7625;outline-offset:2px}.rham-b.lim{background:none;border-left:3px dashed #D92D20;border-radius:0;top:3px;height:32px;min-width:3px;padding:0;cursor:default}
+.rham-lg{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:#475467;margin:0 0 10px;align-items:center}.rham-lg .rham-b{position:static;display:inline-block;width:18px;height:12px;vertical-align:-2px;margin-right:5px;cursor:default}.rham-lg .rham-b.lim{width:3px;height:14px}
+.rhas{background:#fff;border:1px solid #E4E7EC;border-radius:10px;margin:0 0 12px;padding:12px 14px;font-size:13px}.rhas-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rhas-h small{color:#475467;font-size:12px}.rhas-h .dir{margin-left:auto}
+.rhas-v{border-radius:20px;padding:2px 9px;font-size:12px;font-weight:600;background:#F2F4F7;color:#475467;white-space:nowrap}.rhas-v.am{background:#FFFAEB;color:#B54708}.rhas-v.ver{background:#FEF3F2;color:#B42318}
+.rhas-p{display:grid;grid-template-columns:minmax(230px,1.6fr) repeat(5,78px) minmax(150px,1fr);gap:8px;align-items:center;padding:8px 0;border-top:1px solid #F2F4F7}.rhas-p.cab{font-size:12px;color:#475467;font-weight:600;border:0;padding:10px 0 4px}.rhas-p small{display:block;color:#475467;font-size:12px}.rhas-p .n{text-align:right;font-variant-numeric:tabular-nums}.rhas-aj{margin:8px 0 0 auto!important;max-width:520px!important}
+.rhar{display:flex;gap:10px;align-items:center;padding:12px 14px;font-size:13px;flex-wrap:wrap;border-top:1px solid #F2F4F7}.rhar:first-child{border-top:0}.rhar small{display:block;color:#475467;font-size:12px}.rhar small.rhe-rd{color:#B42318}.rhar .rha-b{margin-left:auto;align-items:center}.rhar .rha-x{flex:1 1 100%}
+@media(max-width:700px){.rham-l{grid-template-columns:minmax(0,1fr);padding:6px 0}.rham-t{height:30px;margin:0 10px}.rham-b{top:3px;height:24px;font-size:0}.rham-b::after{content:"";position:absolute;inset:-10px 0}.rham-b{overflow:visible}.rham-m{font-size:0;padding:0}.rham-l:first-child .rham-n{display:none}.rham-l:first-child .rham-m{font-size:10px;padding:6px 0 0 2px;overflow:hidden;width:7.5%}.rham-b.lim{top:0;height:28px}
+.rhas-p{grid-template-columns:repeat(5,1fr);gap:4px 6px}.rhas-p>:first-child,.rhas-p>:last-child{grid-column:1/-1}.rhas-p>:last-child:empty{display:none}.rhas-p .n{text-align:left}.rhas-p .n::before{content:attr(data-r);display:block;font-size:11px;font-weight:400;color:#667085}.rhas-p.cab{display:none}.rhas-h .rh1-b,.rhar .rh1-b{min-height:44px}.rhar .rha-b{margin-left:0;width:100%}.rhas-aj{margin-left:0!important;max-width:none!important}}
 .rha-r{margin:0;padding:0;list-style:none}.rha-r li{padding:5px 0;border-top:1px solid #F2F4F7}.rha-r li:first-child{border-top:0}
 @media(max-width:700px){.rha-i{grid-template-columns:minmax(0,1fr) auto}.rha-i .per,.rha-b{grid-column:1/-1;justify-content:flex-start}.rha-b .rh1-b{min-height:44px}.rha-g label,.rhe-f label.ck{min-height:40px}}
 </style>
 <script>
 /* RH › Ausências (ProperCare-backlog#666), igual à da Engetap: o cadastro único de férias, folga, atestado ou licença e recesso do estagiário. O atestado
    aprovado nos Pedidos entra sozinho. Nada se apaga: cancelar pede o motivo, e o Registro diz quem fez o quê. A folga desconta do banco de horas, a não
-   ser por conta da empresa. Ninguém lança nem muda a própria: o banco recusa. Quem vê: administrador, RH e Aprova ponto. SQL: RH_ESPELHO (rodar ANTES). */
+   ser por conta da empresa. Ninguém lança nem muda a própria: o banco recusa. Quem vê: administrador, RH e Aprova ponto. SQL: RH_ESPELHO (rodar ANTES).
+   Pedidos do celular, mapa do ano, saldos de férias e quem não sai junto (ProperCare-backlog#820), iguais aos da Engetap: as contas e as regras são do banco de
+   dados; quando uma regra quebra, ele devolve o código RHMOT com a frase e a tela pede o motivo. SQL: RH_FERIAS (rodar ANTES). */
 (function () {
   'use strict';
   var esc = RH.esc, M = document.getElementById('rhMain'), X = RH.ponto, E = window.ESPELHO, br = E.br, hm = E.hm, limpo = X.peca.limpo;
   var TIPO = { ferias: 'Férias', folga: 'Folga', atestado: 'Atestado ou licença', recesso: 'Recesso (estágio)' }, CURTO = { ferias: 'Férias', folga: 'Folga', atestado: 'Atestado', recesso: 'Recesso' };
-  var S = { d: null, ano: '', erro: '', voo: 0, canc: false, fer: false, f: null, bal: null, indo: 0, ver: 0, fotos: {}, reg: null };
+  var S = { d: null, ano: '', erro: '', voo: 0, canc: false, fer: false, f: null, bal: null, indo: 0, ver: 0, fotos: {}, reg: null, aba: 'lista', mapa: 'ano', sel: '', sd: null, sdErro: '', aj: null, rg: null, rx: 0, n: 0 };
   function $(i) { return document.getElementById(i); }
   function aberta() { return RH.atual() === 'ausencias'; }
   function rpc(fn, p, escrita) { return RH.rpc(fn, p, escrita).catch(function (e) { if (e && e.rh === 'acesso') e.message = 'O banco recusou: só o administrador, o RH ou quem aprova o ponto, e nunca a própria ausência' + (escrita ? ' (nada foi gravado).' : '.'); throw e; }); }
   function carregar() {
     var meu = ++S.voo;
-    return rpc('rh_ausencias', S.ano ? { ano: S.ano } : {}).then(function (d) { if (meu !== S.voo) return; S.d = d; S.ano = String(d.ano); S.erro = ''; sumiu(); pintar(); }, function (e) { if (meu !== S.voo) return; S.erro = limpo(e); pintar(); });
+    return rpc('rh_ausencias', S.ano ? { ano: S.ano } : {}).then(function (d) { if (meu !== S.voo) return; S.d = d; S.ano = String(d.ano); S.erro = ''; numero(espera().length); sumiu(); pintar(); }, function (e) { if (meu !== S.voo) return; S.erro = limpo(e); pintar(); });
   }
   function sumiu() {                                                                                    // outra pessoa cancelou (ou mudou de ano) a que se corrigia: fecha e diz, senão a seção fica presa
-    var k = S.f && S.f.id ? S.f : S.bal, x = k && achar(k.id); if (S.indo || !k || (x && (!x.cancelada_em || k.q === 'registro'))) return;
+    var k = S.f && S.f.id ? S.f : S.bal, x = k && (k.ped ? achaP(k.ped) : achar(k.id)); if (S.indo || !k || (x && ((k.ped ? x.situacao === 'aguardando' : !x.cancelada_em) || k.q === 'registro'))) return;
+    if (k.ped) { if (k.q !== 'registro') RH.aviso(k.erro || 'Este pedido já não está esperando decisão.', 'error'); S.bal = null; return; }
     if (k.q !== 'registro') RH.aviso(k.erro || 'Outra pessoa mudou esta ausência: ela não está mais aqui.', 'error'); if (k === S.f) S.f = null; else S.bal = null;
   }
+  function achaP(id) { return ((S.d && S.d.pedidos) || []).filter(function (x) { return x.id === id; })[0]; }
+  function espera() { return ((S.d && S.d.pedidos) || []).filter(function (x) { return x.situacao === 'aguardando'; }); }
+  function numero(n) { if (n !== S.n) { S.n = n; RH.nav(); } }
   function achar(id) { return ((S.d && S.d.itens) || []).filter(function (x) { return x.id === id; })[0]; }
   function pessoa(id) { return ((S.d && S.d.pessoas) || []).filter(function (x) { return x.id === id; })[0]; }
   function periodo(x) { return x.dia_fim > x.dia ? br(x.dia) + ' a ' + br(x.dia_fim) : E.sem(x.dia) + ', ' + br(x.dia); }
-  function quanto(x) { return x.hora_ini ? x.hora_ini + ' às ' + x.hora_fim : x.dias === 1 ? '1 dia' : x.dias + ' dias'; }
+  function nd(n) { return n === 1 ? '1 dia' : n + ' dias'; }
+  function quanto(x) { return x.hora_ini ? x.hora_ini + ' às ' + x.hora_fim : nd(x.dias) + (x.vendidos ? ' · vende ' + x.vendidos : ''); }
 
   // ── a lista ──
   function nota(x) {
@@ -1260,14 +1281,16 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (x.inss_desde) L.push('<span class="rhe-rd">Passa de 15 dias seguidos: a partir de ' + br(x.inss_desde) + ' é com o INSS. Avise o contador.</span>');
     if (x.tipo === 'folga') L.push(x.desconta ? 'Desconta do banco' : 'Por conta da empresa: não desconta do banco'); else if (x.desconta) L.push('Desconta do banco');
     if (x.pedido) L.push('Pedido pelo celular' + ((x.anexos || []).length ? ' · <button type="button" class="rhe-lk" data-rha="foto" data-id="' + Number(x.id) + '">' + (S.ver === x.id ? 'esconder' : 'ver atestado') + '</button>' : ''));
+    else if (x.pedida_em) L.push('Pedida pelo celular em ' + X.quando(x.pedida_em) + ', aprovada por ' + esc(x.criado_nome));
     else if (x.tipo !== 'folga') L.push('Lançada por ' + esc(x.criado_nome) + ' em ' + X.quando(x.criado_em));
     if (x.observacao) L.push(esc(x.observacao));
+    if (x.regra_motivo) L.push('<span class="rha-av">Fora da regra: “' + esc(x.regra_motivo) + '”</span>');
     return L.join(' · ');
   }
   function registro(x) {
-    var A = { lancada: 'lançou', corrigida: 'corrigiu', cancelada: 'cancelou', empresa: 'pôs por conta da empresa', descontar: 'voltou a descontar do banco' }, L = S.reg;
+    var A = { pedida: 'pediu pelo celular', aprovada: 'aprovou', lancada: 'lançou', corrigida: 'corrigiu', cancelada: 'cancelou', empresa: 'pôs por conta da empresa', descontar: 'voltou a descontar do banco' }, L = S.reg;
     return '<div class="rhe-bal"><b>Registro</b>' + (!L ? '<div class="rh1-dica">Lendo…</div>' : L.erro ? '<div class="rh1-erro">' + esc(L.erro) + '</div>' : '<ul class="rha-r">' + L.map(function (v) { var a = v.antes;
-      return '<li><b>' + esc(v.nome) + '</b> ' + (A[v.acao] || esc(v.acao)) + ' em ' + esc(X.quando(v.em)) + (v.motivo ? ': “' + esc(v.motivo) + '”' : '') + (a ? '<br><span class="rh1-dica">antes: ' + (CURTO[a.tipo] || '') + ' ' + periodo(a) + (a.hora_ini ? ', ' + esc(a.hora_ini) + ' às ' + esc(a.hora_fim) : '') + (a.tipo === 'folga' ? (a.desconta ? ', descontando do banco' : ', por conta da empresa') : '') + (a.observacao ? ' · ' + esc(a.observacao) : '') + '</span>' : '') + '</li>'; }).join('') + '</ul>') +
+      return '<li><b>' + esc(v.nome) + '</b> ' + (A[v.acao] || esc(v.acao)) + ' em ' + esc(X.quando(v.em)) + (v.motivo ? ': “' + esc(v.motivo) + '”' : '') + (a ? '<br><span class="rh1-dica">antes: ' + (CURTO[a.tipo] || '') + ' ' + periodo(a) + (a.vendidos ? ', vendendo ' + a.vendidos : '') + (a.hora_ini ? ', ' + esc(a.hora_ini) + ' às ' + esc(a.hora_fim) : '') + (a.tipo === 'folga' ? (a.desconta ? ', descontando do banco' : ', por conta da empresa') : '') + (a.observacao ? ' · ' + esc(a.observacao) : '') + '</span>' : '') + '</li>'; }).join('') + '</ul>') +
       '<div class="rhq-a" style="margin-top:8px"><button type="button" class="rh1-b" data-rha="fecha">Fechar</button></div></div>';
   }
   function cancelar(x) {
@@ -1282,10 +1305,122 @@ window.ESPELHO = window.ESPELHO || (function () {
       (S.ver === x.id ? '<div class="rha-x rhq-f" style="margin:0">' + x.anexos.map(function (a, i) { var f = S.fotos[a]; return f && f.url ? '<img alt="Foto ' + (i + 1) + ' do atestado" src="' + esc(f.url) + '">' : '<span class="rhp-foto">' + (f && f.erro ? 'foto não abriu: só quem aprova o ponto vê' : 'abrindo a foto…') + '</span>'; }).join('') + '</div>' : '') +
       (B ? '<div class="rha-x">' + (B.q === 'registro' ? registro(x) : cancelar(x)) + '</div>' : '') + (S.f && S.f.id === x.id ? '<div class="rha-x">' + formulario() + '</div>' : '') + '</div>';
   }
-  function grupo(t, L) { return L.length ? '<h3 class="rhp-h">' + t + '</h3><div class="rha-l">' + L.map(linha).join('') + '</div>' : ''; }
+  function grupo(t, L) { return L.length ? '<h3 class="rhp-h">' + t + '</h3><div class="rha-l">' + L.map(function (x) { return x.situacao ? pedido(x) : linha(x); }).join('') + '</div>' : ''; }
+
+  // ── os pedidos do celular (#820) ──
+  function hh(m) { return Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0'); }
+  function ultimo(d, n) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+  function conta1(x) {                                                                                  // o que o pedido faz no banco de horas ou no saldo
+    var b = x.banco, p = x.periodo;
+    if (b && b.depois != null) return '<span' + (b.depois < 0 ? ' class="rha-av"' : '') + '>Banco de horas: ' + E.sal(b.hoje) + ' hoje, ' + E.sal(b.depois) + ' depois desta folga' + (b.outras ? ' e das outras já marcadas' : '') + '.</span>';
+    if (p && p.sobra >= 0) return 'Período ' + E.brA(p.ini) + ' a ' + E.brA(p.fim) + ' · ' + (p.sobra === 0 ? 'não sobra nenhum dia' : p.sobra === 1 ? 'sobra 1 dia' : 'sobram ' + p.sobra);
+    return '';
+  }
+  function pedido(x) {
+    var id = ' data-id="' + Number(x.id) + '"', esp = x.situacao === 'aguardando', dis = S.indo ? ' disabled' : '', B = S.bal && S.bal.ped === x.id ? S.bal : null, c = esp ? conta1(x) : '', b = function (a, r, p) { return '<button type="button" class="rh1-b pq' + (p ? ' pri' : '') + '" data-rha="' + a + '"' + id + dis + '>' + r + '</button>'; };
+    return '<div class="rha-i ' + (esp ? 'pede' : 'can') + '" data-ped="' + Number(x.id) + '"><div><b>' + esc(x.nome) + '</b><small>Pedido em ' + esc(X.quando(x.criado_em)) + (x.observacao ? '<br>“' + esc(x.observacao) + '”' : '') + (c ? '<br>' + c : '') + (esp ? '' : '<br>' + (x.situacao === 'recusado' ? 'Recusado por ' + esc(x.decidido_nome) + ': “' + esc(x.resposta) + '”' : 'A pessoa desistiu em ' + esc(X.quando(x.decidido_em)))) + '</small>' +
+      (x.regras || []).map(function (r) { return '<small class="rhe-rd">' + esc(r) + '</small>'; }).join('') + '</div><span class="rha-t ' + (esp ? x.tipo : 'can') + '">' + CURTO[x.tipo] + (esp ? '' : x.situacao === 'recusado' ? ' recusado' : ' desistiu') + '</span><div class="per">' + periodo(x) + '<small>' + esc(quanto(x)) + (x.banco && x.hora_ini ? ' · ' + hh(x.banco.min) : '') + '</small></div><div class="rha-b">' +
+      (!esp ? '' : x.meu ? '<span class="rh1-dica">É o seu: outra pessoa decide.</span>' : b('aprovar', S.indo === 'p' + x.id ? 'Gravando…' : 'Aprovar', 1) + b('recusar', 'Recusar')) + '</div>' + (B ? '<div class="rha-x">' + decisao(x, B) + '</div>' : '') + '</div>';
+  }
+  function decisao(x, b) {
+    var dis = S.indo ? ' disabled' : '', ap = b.q === 'aprovar', p = x.periodo;
+    return '<div class="rhe-bal" role="group" aria-label="' + (ap ? 'Aprovar' : 'Recusar') + '"><b>' + (ap ? 'Aprovar ' : 'Recusar ') + CURTO[x.tipo].toLowerCase() + ' · ' + esc(x.nome) + '</b><div style="margin:4px 0 8px">' + periodo(x) + ' · ' + esc(quanto(x)) + (p ? ' · período ' + E.brA(p.ini) + ' a ' + E.brA(p.fim) + (p.sobra >= 0 ? ' · sobram ' + p.sobra : '') : '') + '</div>' +
+      (ap ? (b.regras || x.regras || []).map(function (r) { return '<div class="rhe-rd" style="margin:0 0 8px">' + esc(r) + '</div>'; }).join('') : '') + '<label for="rhaMot"><b>' + (ap ? 'Motivo para aprovar assim mesmo' : 'Por que está recusando? A pessoa vê o motivo.') + '</b></label><div class="rhe-f" style="margin:4px 0 8px"><input class="td" id="rhaMot" maxlength="300" value="' + esc(b.txt) + '"' + dis + '></div>' +
+      (b.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(b.erro) + '</div>' : '') + '<div class="rhq-a"><button type="button" class="rh1-b" data-rha="fecha"' + dis + '>Voltar</button><button type="button" class="rh1-b pri" data-rha="decidir" data-id="' + Number(x.id) + '"' + dis + '>' + (S.indo ? 'Gravando…' : (ap ? 'Aprovar ' : 'Recusar ') + CURTO[x.tipo].toLowerCase()) + '</button></div></div>';
+  }
+  function decidir(x, a, motivo) {
+    if (!x || S.indo) return; S.indo = 'p' + x.id; S.voo++; pintar();
+    rpc('rh_ferias_decidir', { id: x.id, acao: a, motivo: motivo || '' }, true).then(function () { return gravou(a === 'aprovar' ? CURTO[x.tipo] + (x.tipo === 'ferias' ? ' aprovadas.' : x.tipo === 'folga' ? ' aprovada.' : ' aprovado.') : 'Pedido recusado.'); }, function (e) {
+      S.indo = 0; if (e.rh === 'RHMOT') { S.bal = { ped: x.id, q: 'aprovar', txt: motivo || '', erro: '', regras: [limpo(e).replace(/ ?Escreva o motivo para aprovar assim mesmo\.$/, '')] }; }      // a regra quebrou depois que a tela leu
+      else if (S.bal) S.bal.erro = limpo(e); else RH.aviso(limpo(e), 'error');
+      pintar(); if ($('rhaMot')) $('rhaMot').focus(); carregar(); });
+  }
+
+  // ── o mapa do ano ──
+  var MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  function faixa() {                                                                                     // [primeiro dia, último dia, marcas do cabeçalho]
+    var a = Number(S.d.ano), v = S.mapa, de = 0, ate = 11, i, m = [], d0, d1; if (v.charAt(0) === 't') { de = (Number(v.slice(1)) - 1) * 3; ate = de + 2; } else if (v.charAt(0) === 'm') de = ate = Number(v.slice(1)) - 1;
+    d0 = new Date(Date.UTC(a, de, 1, 12)).toISOString().slice(0, 10); d1 = new Date(Date.UTC(a, ate + 1, 0, 12)).toISOString().slice(0, 10);
+    if (de === ate) for (i = 1; i <= 29; i += 7) { if (ultimo(d0, i - 1) <= d1) m.push([ultimo(d0, i - 1), br(ultimo(d0, i - 1)), i]); } else for (i = de; i <= ate; i++) m.push([new Date(Date.UTC(a, i, 1, 12)).toISOString().slice(0, 10), MES[i], '']);
+    return [d0, d1, m];
+  }
+  function mapa() {
+    var d = S.d, F = faixa(), t0 = Date.parse(F[0]), tot = (Date.parse(F[1]) - t0) / 864e5 + 1, pos = function (x) { return Math.max(0, Math.min(tot, (Date.parse(x) - t0) / 864e5)); }, pc = function (n) { return (n * 100 / tot).toFixed(3) + '%'; }, G = d.pessoas.slice(), sel = '', x,
+      tudo = espera().concat(d.itens.filter(function (z) { return !z.cancelada_em && z.tipo !== 'atestado'; })), marcas = F[2].map(function (m) { return '<span class="rham-m" style="left:' + pc(pos(m[0])) + '">' + esc(m[1]) + '</span>'; }).join('');
+    tudo.forEach(function (z) { if (!G.some(function (p) { return p.id === z.quem; })) G.push({ id: z.quem, nome: z.nome }); });
+    if (S.sel) { x = S.sel.charAt(0) === 'p' ? achaP(Number(S.sel.slice(1))) : achar(Number(S.sel.slice(1))); if (x && (S.sel.charAt(0) === 'p' ? x.situacao === 'aguardando' : !x.cancelada_em)) sel = '<div class="rha-l" id="rhamSel">' + (x.situacao ? pedido(x) : linha(x)) + '</div>'; else S.sel = ''; }
+    return '<div class="rham-lg"><span><i class="rham-b ferias"></i>férias</span><span><i class="rham-b folga"></i>folga</span><span><i class="rham-b recesso"></i>recesso</span><span><i class="rham-b pd"></i>pedido aguardando</span><span><i class="rham-b ferias ch"></i>choque de “não sai junto”</span><span><i class="rham-b lim"></i>data-limite para tirar</span></div>' + sel +
+      '<div class="rham"><div class="rham-l"><div class="rham-n">Pessoa</div><div class="rham-t">' + marcas + '</div></div>' + G.map(function (p) {
+        return '<div class="rham-l"><div class="rham-n">' + esc(p.nome) + '</div><div class="rham-t">' + marcas.replace(/>[^<]*</g, '><') + tudo.filter(function (z) { return z.quem === p.id && z.dia <= F[1] && z.dia_fim >= F[0]; }).map(function (z) {
+          var a = pos(z.dia), w = pos(ultimo(z.dia_fim, 1)) - a, k = (z.situacao ? 'p' : 'a') + z.id, r = CURTO[z.tipo] + ' ' + periodo(z) + (z.situacao ? ', pedido aguardando' : '') + (z.choque ? ', choque de não sai junto' : '');
+          return '<button type="button" class="rham-b ' + z.tipo + (z.situacao ? ' pd' : '') + (z.choque ? ' ch' : '') + '" data-rha="barra" data-k="' + k + '" aria-label="' + esc(p.nome + ': ' + r) + '" title="' + esc(r) + '" aria-pressed="' + (S.sel === k) + '" style="left:' + pc(a) + ';width:' + pc(w) + '">' + (w / tot > 0.05 ? CURTO[z.tipo].toLowerCase() : '') + '</button>'; }).join('') +
+          d.limites.filter(function (z) { return z.quem === p.id && z.dia >= F[0] && z.dia <= F[1]; }).map(function (z) { return '<span class="rham-b lim" role="img" aria-label="' + esc('Tirar ' + nd(z.sobram) + ' até ' + E.brA(z.dia)) + '" title="' + esc('Tirar ' + nd(z.sobram) + ' até ' + E.brA(z.dia)) + '" style="left:' + pc(pos(z.dia)) + '"></span>'; }).join('') + '</div></div>'; }).join('') + '</div>' +
+      '<p class="rh1-dica">Tocar numa barra abre o registro, com Aprovar e Recusar ou Corrigir e Cancelar. Em “Ver” dá para abrir um trimestre ou um mês.</p>';
+  }
+
+  // ── os saldos de férias ──
+  function lerSaldos() { return rpc('rh_ferias_saldos', {}).then(function (d) { S.sd = d; S.sdErro = ''; pintar(); }, function (e) { S.sdErro = limpo(e); pintar(); }); }
+  function faltam(d) { return Math.round((Date.parse(d) - Date.parse(S.sd.hoje)) / 864e5); }
+  function saldos() {
+    var d = S.sd, h = X.peca.falhou('', S.sdErro, true, 'data-rha="relersaldo"'), V, F; if (!d) return S.sdErro ? h : '<div class="rh1-vazio">Carregando…</div>';
+    F = d.pessoas.filter(function (p) { return p.sem_saldo; });
+    if (F.length) h += '<div class="rha-fx" id="rhaFalta"><b>Falta o saldo inicial de ' + (F.length === 1 ? '1 pessoa' : F.length + ' pessoas') + ':</b> ' + esc(F.map(function (p) { return p.nome; }).join(', ')) + '. Até ajustar, a conta considera que o que venceu antes já foi tirado.</div>';
+    V = []; d.pessoas.forEach(function (p) { if (p.vinculo === 'clt' && !p.sem_saldo) p.periodos.forEach(function (z) { if (z.completo && z.sobram > 0 && faltam(z.limite) <= 90) V.push([p, z]); }); });
+    if (V.length) h += '<div class="rha-fx" id="rhaVence"><b>Férias a vencer:</b> ' + V.map(function (v) { var n = faltam(v[1].limite); return esc(v[0].nome) + ' tem ' + nd(v[1].sobram) + ' para tirar até ' + E.brA(v[1].limite) + ' (' + (n < 0 ? 'venceu há ' + nd(-n) : n === 0 ? 'é hoje' : n === 1 ? 'falta 1 dia' : 'faltam ' + n + ' dias') + ').'; }).join(' ') + ' Depois do limite, a lei manda pagar em dobro.</div>';
+    return h + d.pessoas.map(function (p) {
+      var est = p.vinculo === 'estagio', cab = '<div class="rhas-h"><b>' + esc(p.nome) + '</b><span class="rhas-v">' + ({ clt: 'CLT', estagio: 'Estágio', socio: 'Sócio' })[p.vinculo] + '</span><small>' + (p.vinculo === 'socio' ? 'fora do controle de férias' : esc((p.cargo ? p.cargo + ' · ' : '') + (est ? 'início ' : 'admissão ') + E.brA(p.admissao))) + '</small>';
+      if (!p.periodos) return '<div class="rhas">' + cab + '</div></div>';
+      cab += p.meu ? '<span class="rh1-dica dir">O seu saldo outra pessoa ajusta.</span></div>' : '<button type="button" class="rh1-b pq dir" data-rha="ajustar" data-v="' + esc(p.id) + '"' + (S.indo ? ' disabled' : '') + '>Ajustar saldo</button></div>';
+      return '<div class="rhas" data-saldo="' + esc(p.id) + '">' + cab + (p.sem_saldo ? '<div class="rha-av">Falta o saldo inicial: os números abaixo ainda não foram conferidos.</div>' : '') +
+        '<div class="rhas-p cab"><span>Período</span><span class="n">Direito</span><span class="n">Aprovados</span><span class="n">Pedidos</span><span class="n">Vendidos</span><span class="n">Sobram</span><span></span></div>' + p.periodos.map(function (z) {
+          var n = z.limite ? faltam(z.limite) : 0, tag = z.pedidos ? ['am', 'pedido aguardando'] : null; if (!est && !z.completo) tag = tag || ['', 'em formação']; else if (!est && z.sobram > 0 && n < 0) tag = ['ver', 'venceu há ' + nd(-n)]; else if (!est && z.sobram > 0 && n <= 90) tag = ['ver', n === 0 ? 'vence hoje' : 'vence em ' + nd(n)]; if (z.sobram < 0) tag = ['ver', 'passou do saldo'];
+          return '<div class="rhas-p"><div><b>' + E.brA(z.ini) + ' a ' + E.brA(z.fim) + '</b><small>' + (est ? 'recesso do estágio, sem venda' : z.completo ? 'tirar até ' + E.brA(z.limite) : 'dá direito a partir de ' + E.brA(ultimo(z.fim, 1))) + '</small></div>' + [['Direito', z.direito], ['Aprovados', z.tirados], ['Pedidos', z.pedidos], ['Vendidos', z.vendidos], ['Sobram', z.sobram]].map(function (c) { return '<span class="n" data-r="' + c[0] + '">' + (c[0] === 'Sobram' ? '<b' + (c[1] < 0 ? ' class="rhe-rd"' : '') + '>' + String(c[1]).replace('-', '−') + '</b>' : c[1]) + '</span>'; }).join('') + '<div>' + (tag ? '<span class="rhas-v ' + tag[0] + '">' + tag[1] + '</span>' : '') + '</div></div>'; }).join('') +
+        (p.ajuste && !p.sem_saldo ? '<div class="rh1-dica">Saldo ajustado por ' + esc(p.ajuste.nome) + ' em ' + E.brA(p.ajuste.dia) + ': ' + nd(p.ajuste.dias) + ' no período que começa em ' + E.brA(p.ajuste.aq_ini) + '.</div>' : '') + (S.aj && S.aj.id === p.id ? ajuste(p) : '') + '</div>'; }).join('');
+  }
+  function ajuste(p) {
+    var a = S.aj, dis = S.indo ? ' disabled' : '';
+    return '<div class="rhe-bal rhas-aj" role="group" aria-label="Ajustar saldo"><b>Ajustar saldo · ' + esc(p.nome) + '</b><div class="rhe-f"><label>Contar a partir do período que começa em<select id="rhaIni"' + dis + '>' + p.inicios.map(function (d) { return '<option value="' + esc(d) + '"' + (d === a.ini ? ' selected' : '') + '>' + E.brA(d) + '</option>'; }).join('') + '</select></label><label>Dias que sobram nele<input id="rhaSobra" type="number" inputmode="numeric" min="0" max="30" value="' + esc(a.dias) + '"' + dis + '></label></div>' +
+      '<div class="rh1-dica" style="margin-bottom:8px">Conte o que já foi tirado e vendido até hoje. As férias que começam daqui para a frente, lançadas ou pedidas, descontam sozinhas. Os períodos anteriores ficam como quitados.</div>' + (a.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(a.erro) + '</div>' : '') +
+      '<div class="rhq-a"><button type="button" class="rh1-b" data-rha="fechaaj"' + dis + '>Voltar</button><button type="button" class="rh1-b pri" data-rha="salvaaj"' + dis + '>' + (S.indo ? 'Gravando…' : 'Salvar saldo') + '</button></div></div>';
+  }
+  function salvarAjuste() {
+    var a = S.aj, v = String(a.dias).trim(); if (S.indo) return;
+    if (!/^\d{1,2}$/.test(v) || Number(v) > 30) { a.erro = 'Diga quantos dias sobram, de 0 a 30.'; pintar(); $('rhaSobra').focus(); return; }
+    S.indo = 'aj'; a.erro = ''; pintar();
+    rpc('rh_ferias_saldo_salvar', { id: a.id, aq_ini: a.ini, dias: Number(v), visto: a.visto }, true).then(function () { S.indo = 0; S.aj = null; RH.aviso('Saldo ajustado.', 'success'); pintar(); carregar(); return lerSaldos(); }, function (e) { S.indo = 0; a.erro = limpo(e); pintar(); lerSaldos(); });
+  }
+
+  // ── quem não sai junto ──
+  function regras() {
+    var d = S.d, h = '<div class="rh1-filtros"><button type="button" class="rh1-b pri" data-rha="rgnova">Nova regra</button></div>' + (S.rg && !S.rg.id ? regraForm() : ''), dis = S.indo ? ' disabled' : '';
+    h += d.regras.length ? '<div class="rha-l">' + d.regras.map(function (x) {
+      var id = ' data-id="' + Number(x.id) + '"', b = function (n) { return '<b>' + esc(n) + '</b>'; };
+      return '<div class="rhar" data-regra="' + Number(x.id) + '"><div>' + (x.grupo.length === 1 ? b(x.nome) + ' e ' + b(x.nomes[0]) + ' não saem juntos<small>Vale nos dois sentidos</small>' : 'Quando sai ' + b(x.nome) + ', precisa ficar pelo menos ' + Number(x.minimo) + ' de: ' + x.nomes.map(b).join(', ')) +
+        (x.saiu.length ? '<small class="rhe-rd">' + esc(x.saiu.join(', ')) + (x.saiu.length === 1 ? ' saiu' : ' saíram') + ' da empresa: corrija ou exclua a regra.</small>' : '') + '</div><div class="rha-b">' +
+        (S.rx === x.id ? '<span>Excluir esta regra?</span><button type="button" class="rh1-b pq" data-rha="rgnao"' + dis + '>Voltar</button><button type="button" class="rh1-b pq perigo" data-rha="rgsim"' + id + dis + '>' + (S.indo ? 'Excluindo…' : 'Sim, excluir') + '</button>' : '<button type="button" class="rh1-b pq" data-rha="rgcorr"' + id + dis + '>Corrigir</button><button type="button" class="rh1-b pq" data-rha="rgexc"' + id + dis + '>Excluir</button>') + '</div>' +
+        (S.rg && S.rg.id === x.id ? '<div class="rha-x">' + regraForm() + '</div>' : '') + '</div>'; }).join('') + '</div>' : '<div class="rh1-vazio"><b>Nenhuma regra ainda</b>Crie uma para o sistema avisar quando duas férias não podem cair juntas.</div>';
+    return h + '<p class="rh1-dica">Vale para férias e recesso. O funcionário não consegue pedir se a regra quebra; o escritório lança ou aprova assim mesmo, com motivo. Folga e atestado não são barrados.</p>';
+  }
+  function regraForm() {
+    var g = S.rg, dis = S.indo ? ' disabled' : '', G = S.d.pessoas;
+    return '<div class="rhe-bal" role="group" aria-label="Regra" style="max-width:520px;margin:0 0 14px"><b>' + (g.id ? 'Corrigir regra' : 'Nova regra') + '</b><div class="rhe-f"><label class="td">Quando sai<select id="rhaRQ"' + dis + '><option value="">Escolha</option>' + G.map(function (x) { return '<option value="' + esc(x.id) + '"' + (g.quem === x.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select></label>' +
+      '<div class="td" role="group" aria-label="Precisa ficar"><div style="font-weight:700;font-size:12px;margin-bottom:4px">Precisa ficar</div>' + G.filter(function (x) { return x.id !== g.quem; }).map(function (x) { return '<button type="button" class="rh1-chip" data-rha="rgchip" data-v="' + esc(x.id) + '" aria-pressed="' + (g.grupo.indexOf(x.id) >= 0) + '"' + dis + '>' + esc(x.nome) + '</button> '; }).join('') + '</div>' +
+      (g.grupo.length > 1 ? '<label>Pelo menos quantos deles<input id="rhaRM" type="number" inputmode="numeric" min="1" max="' + g.grupo.length + '" value="' + esc(g.min) + '"' + dis + '></label>' : '') + '</div>' + (g.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(g.erro) + '</div>' : '') +
+      '<div class="rhq-a"><button type="button" class="rh1-b" data-rha="rgfecha"' + dis + '>Voltar</button><button type="button" class="rh1-b pri" data-rha="rgsalva"' + dis + '>' + (S.indo ? 'Gravando…' : 'Salvar regra') + '</button></div></div>';
+  }
+  function salvarRegra() {
+    var g = S.rg, n = g.grupo.length, m = n === 1 ? 1 : Number(g.min), er = !g.quem ? 'Escolha quem sai.' : !n ? 'Escolha quem precisa ficar.' : !(m >= 1 && m <= n && Math.floor(m) === m) ? 'Pelo menos quantos: de 1 a ' + n + '.' : ''; if (S.indo) return;
+    if (er) { g.erro = er; pintar(); return; }
+    S.indo = 'rg'; g.erro = ''; S.voo++; pintar(); var q = { quem: g.quem, grupo: g.grupo, minimo: m }; if (g.id) { q.id = g.id; q.versao = g.versao; } else q.uid = g.uid;
+    rpc('rh_junto_salvar', q, true).then(function () { S.indo = 0; S.rg = null; RH.aviso('Regra salva.', 'success'); pintar(); return carregar(); }, function (e) { S.indo = 0; g.erro = limpo(e); pintar(); carregar(); });
+  }
+  function excluirRegra(id) {
+    var x = S.d.regras.filter(function (z) { return z.id === id; })[0]; if (!x || S.indo) return; S.indo = 'rg'; S.voo++; pintar();
+    rpc('rh_junto_salvar', { id: id, versao: x.versao, excluir: true }, true).then(function () { S.indo = 0; S.rx = 0; RH.aviso('Regra excluída.', 'success'); pintar(); return carregar(); }, function (e) { S.indo = 0; S.rx = 0; RH.aviso(limpo(e), 'error'); pintar(); carregar(); });
+  }
 
   // ── o formulário: nova, folga para vários e corrigir ──
-  function novo(o) { S.bal = null; S.f = Object.assign({ modo: 'uma', uid: X.peca.novoUid('au'), id: 0, quem: [], tipo: '', parte: false, dia: '', dia_fim: '', hi: '', hf: '', empresa: false, obs: '', erro: '', mexeu: false }, o); pintar(); }
+  function novo(o) { S.bal = null; S.f = Object.assign({ modo: 'uma', uid: X.peca.novoUid('au'), id: 0, quem: [], tipo: '', parte: false, dia: '', dia_fim: '', hi: '', hf: '', empresa: false, obs: '', ven: '', pede: false, mot: '', erro: '', mexeu: false }, o); S.aba = S.aba === 'mapa' ? 'mapa' : 'lista'; pintar(); }
   function tipos(f) { var p = f.quem.length === 1 ? pessoa(f.quem[0]) : null, a = f.id && achar(f.id); if (a && a.pedido) return ['atestado']; return ['ferias', 'folga', 'atestado', 'recesso'].filter(function (t) { return !p || (p.vinculo === 'estagio' ? t !== 'ferias' : t !== 'recesso'); }); }
   function dias(f) { var a = Date.parse(f.dia + 'T12:00:00Z'), b = Date.parse((f.dia_fim || f.dia) + 'T12:00:00Z'); return a && b ? Math.round((b - a) / 864e5) + 1 : 0; }
   function parte(f) { return f.parte && (f.tipo === 'folga' || f.tipo === 'atestado'); }
@@ -1295,7 +1430,7 @@ window.ESPELHO = window.ESPELHO || (function () {
     else if (n < 1) return 'O último dia vem antes do primeiro.'; else t = (n === 1 ? '1 dia, ' + br(f.dia) : n + ' dias corridos, de ' + br(f.dia) + ' a ' + br(f.dia_fim)) + '. ';
     if (f.tipo === 'folga') return t + (f.empresa ? 'Por conta da empresa: não sai do banco e não conta como falta.' : 'As horas saem do banco e o dia não conta como falta.');
     if (f.tipo === 'atestado') return t + (f.desconta ? 'As horas saem do banco, como foi decidido no pedido.' : 'As horas ficam abonadas.') + (n > 15 && !parte(f) ? ' Passa de 15 dias seguidos: do 16º em diante é com o INSS. Avise o contador.' : '');
-    return t + 'Esses dias não contam falta nem descontam do banco.';
+    return t + (f.tipo === 'ferias' && Number(f.ven) > 0 ? 'Vendendo mais ' + nd(Number(f.ven)) + ': saem ' + (n + Number(f.ven)) + ' do saldo. ' : '') + 'Esses dias não contam falta nem descontam do banco.';
   }
   function formulario() {
     var f = S.f, dis = S.indo ? ' disabled' : '', G = S.d.pessoas.filter(function (x) { return !x.meu; }), T = tipos(f), p = parte(f), h, a = f.id && achar(f.id);
@@ -1308,25 +1443,32 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (f.tipo === 'folga') h += '<label class="td ck"><input type="checkbox" id="rhaEmp"' + (f.empresa ? ' checked' : '') + dis + '> Por conta da empresa (não desconta do banco)</label>';
     h += p ? '<label>Dia<input type="date" id="rhaDia" value="' + esc(f.dia) + '"' + dis + '></label><span></span><label>Das<input type="time" id="rhaHi" value="' + esc(f.hi) + '"' + dis + '></label><label>Até<input type="time" id="rhaHf" value="' + esc(f.hf) + '"' + dis + '></label>'
       : '<label>Do dia<input type="date" id="rhaDia" value="' + esc(f.dia) + '"' + dis + '></label><label>Até o dia<input type="date" id="rhaFim" min="' + esc(f.dia) + '" value="' + esc(f.dia_fim) + '"' + dis + '></label>';
-    return h + '<label class="td">Observação (só o escritório vê)<input id="rhaObs" maxlength="300" value="' + esc(f.obs) + '"' + dis + '></label></div><div class="rh1-dica" id="rhaConta" style="margin-bottom:8px">' + conta(f) + '</div><div class="rh1-erro" role="alert" id="rhaErro" style="margin:0 0 8px' + (f.erro ? '' : ';display:none') + '">' + esc(f.erro) + '</div>' +
+    if (f.tipo === 'ferias') h += '<label class="td">Vender dias (0 a 10)<input type="number" inputmode="numeric" min="0" max="10" id="rhaVen" value="' + esc(f.ven) + '"' + dis + '></label>';
+    return h + '<label class="td">Observação (só o escritório vê)<input id="rhaObs" maxlength="300" value="' + esc(f.obs) + '"' + dis + '></label>' + (f.pede ? '<label class="td">Motivo para lançar assim mesmo<input id="rhaPor" maxlength="300" value="' + esc(f.mot) + '"' + dis + '></label>' : '') + '</div><div class="rh1-dica" id="rhaConta" style="margin-bottom:8px">' + conta(f) + '</div><div class="rh1-erro" role="alert" id="rhaErro" style="margin:0 0 8px' + (f.erro ? '' : ';display:none') + '">' + esc(f.erro) + '</div>' +
       '<div class="rhq-a"><button type="button" class="rh1-b" data-rha="fechaform"' + dis + '>Voltar</button><button type="button" class="rh1-b pri" data-rha="salvar"' + dis + '>' + (S.indo ? 'Gravando…' : a ? 'Salvar' : f.modo === 'varios' && f.quem.length > 1 ? 'Lançar para ' + f.quem.length : 'Lançar') + '</button></div></div>';
   }
   function pintar() {
     if (!aberta()) return; var d = S.d, h = '', f = document.activeElement && document.activeElement.id, e, I, H, n, y;
     if (d) {
       I = d.itens; H = d.hoje; n = I.filter(function (x) { return x.cancelada_em; }).length; y = Number(H.slice(0, 4)); var L = I.filter(function (x) { return !x.cancelada_em; }), anos = []; for (e = y + 1; e >= Math.min(2025, Number(d.ano)); e--) anos.push(e);
+      var P = d.pedidos, W = S.aba === 'mapa', pn = P.filter(function (x) { return x.situacao !== 'aguardando'; });
+      h += '<div class="rhq-sub" role="tablist" aria-label="Ausências">' + [['lista', 'Lista'], ['mapa', 'Mapa do ano'], ['saldos', 'Saldos de férias'], ['regras', 'Quem não sai junto']].map(function (a) { return '<button type="button" role="tab" data-rha="aba" data-v="' + a[0] + '" aria-selected="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div>';
+      if (S.aba === 'saldos' || S.aba === 'regras') { M.innerHTML = h + X.peca.falhou('', S.erro, true, 'data-rha="reler"') + (S.aba === 'saldos' ? saldos() : regras()); if (f && /^rha/.test(f) && (e = $(f))) e.focus({ preventScroll: true }); RH.pintou(); return; }
       h += '<div class="rh1-filtros"><button type="button" class="rh1-b pri" data-rha="nova">Nova ausência</button><button type="button" class="rh1-b" data-rha="varios">Folga para vários</button><label>Ano<select id="rhaAno">' + anos.map(function (a) { return '<option' + (a === Number(d.ano) ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label>' +
-        '<label><input type="checkbox" id="rhaCanc"' + (S.canc ? ' checked' : '') + '> Mostrar canceladas (' + n + ')</label><button type="button" class="rh1-b" data-rha="feriados" aria-expanded="' + S.fer + '">Feriados do ano</button></div>';
+        (W ? '<label>Ver<select id="rhaVer"><option value="ano">o ano</option>' + [1, 2, 3, 4].map(function (i) { return '<option value="t' + i + '"' + (S.mapa === 't' + i ? ' selected' : '') + '>' + i + 'º trimestre</option>'; }).join('') + MES.map(function (m, i) { return '<option value="m' + (i + 1) + '"' + (S.mapa === 'm' + (i + 1) ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label></div>' :
+        '<label><input type="checkbox" id="rhaCanc"' + (S.canc ? ' checked' : '') + '> Mostrar canceladas e recusadas (' + (n + pn.length) + ')</label><button type="button" class="rh1-b" data-rha="feriados" aria-expanded="' + S.fer + '">Feriados do ano</button></div>');
       h += X.peca.falhou('', S.erro, true, 'data-rha="reler"');
-      if (S.fer) h += '<div class="rh1-sec"><h3>Feriados de ' + Number(d.ano) + '</h3><div class="rha-g" style="border:0;padding:0">' + (d.feriados.map(function (x) { return '<span><b>' + br(x.dia) + '</b> ' + E.sem(x.dia) + ' · ' + esc(x.nome) + '</span>'; }).join('') || 'Nenhum feriado cadastrado neste ano.') + '</div></div>';
+      if (S.fer && !W) h += '<div class="rh1-sec"><h3>Feriados de ' + Number(d.ano) + '</h3><div class="rha-g" style="border:0;padding:0">' + (d.feriados.map(function (x) { return '<span><b>' + br(x.dia) + '</b> ' + E.sem(x.dia) + ' · ' + esc(x.nome) + '</span>'; }).join('') || 'Nenhum feriado cadastrado neste ano.') + '</div></div>';
       if (S.f && !S.f.id) h += formulario();
-      h += grupo('Fora hoje', L.filter(function (x) { return x.dia <= H && x.dia_fim >= H; })) + grupo('Próximas', L.filter(function (x) { return x.dia > H; })) + grupo('Anteriores em ' + Number(d.ano), L.filter(function (x) { return x.dia_fim < H; }).reverse()) + (S.canc ? grupo('Canceladas', I.filter(function (x) { return x.cancelada_em; }).reverse()) : '');
-      if (!L.length) h += '<div class="rh1-vazio"><b>Nenhuma ausência em ' + Number(d.ano) + '</b>Férias, folga, atestado e recesso aparecem aqui.</div>';
-      h += '<p class="rh1-dica">Atestado é dado de saúde: só o próprio funcionário e o escritório do RH veem.</p>';
+      if (W) { M.innerHTML = h + mapa(); if (f && /^rha/.test(f) && (e = $(f))) e.focus({ preventScroll: true }); RH.pintou(); return; }
+      h += grupo('Pedidos esperando decisão (' + espera().length + ')', espera());
+      h += grupo('Fora hoje', L.filter(function (x) { return x.dia <= H && x.dia_fim >= H; })) + grupo('Próximas', L.filter(function (x) { return x.dia > H; })) + grupo('Anteriores em ' + Number(d.ano), L.filter(function (x) { return x.dia_fim < H; }).reverse()) + (S.canc ? grupo('Canceladas', I.filter(function (x) { return x.cancelada_em; }).reverse()) + grupo('Pedidos recusados e desistências', pn.slice().reverse()) : '');
+      if (!L.length && !P.length) h += '<div class="rh1-vazio"><b>Nenhuma ausência em ' + Number(d.ano) + '</b>Férias, folga, atestado e recesso aparecem aqui.</div>';
+      h += '<p class="rh1-dica">Quem pediu não decide o próprio pedido. Só o aprovado aparece para a equipe, na Agenda e ao designar. Atestado é dado de saúde: só o próprio funcionário e o escritório do RH veem.</p>';
     } else h = S.erro ? X.peca.falhou('As ausências não abriram', S.erro, false, 'data-rha="reler"') : '<div class="rh1-vazio">Carregando…</div>';
     M.innerHTML = h; if (f && /^rha/.test(f) && (e = $(f))) e.focus({ preventScroll: true }); RH.pintou();
   }
-  function mexeu() { return !!(S.indo || (S.f && S.f.mexeu) || (S.bal && S.bal.q === 'cancelar' && S.bal.txt.trim())); }
+  function mexeu() { return !!(S.indo || (S.f && S.f.mexeu) || (S.bal && S.bal.q !== 'registro' && S.bal.txt.trim()) || (S.aj && S.aj.mexeu) || (S.rg && S.rg.mexeu)); }
   function ocupado() { if (!mexeu()) return false; RH.aviso('Termine ou volte no que está mudando.', 'error'); return true; }
   function erroForm(t, id) { S.f.erro = t; pintar(); if (id && $(id)) $(id).focus(); }
   function gravou(certo) { S.indo = 0; S.f = null; S.bal = null; X.velho(); RH.aviso(certo, 'success'); pintar(); return carregar(); }
@@ -1338,10 +1480,12 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (p && (!f.hi || !f.hf || f.hf <= f.hi)) return erroForm('Diga das que horas até que horas.', 'rhaHi');
     if (!p && dias(f) < 1) return erroForm('O último dia vem antes do primeiro.', 'rhaFim');
     q = { tipo: f.tipo, dia: f.dia, dia_fim: p ? f.dia : f.dia_fim || f.dia, hora_ini: p ? f.hi : '', hora_fim: p ? f.hf : '', observacao: f.obs.trim() }; if (f.tipo === 'folga') q.empresa = !!f.empresa;
+    if (f.tipo === 'ferias') { if (!/^\d{0,2}$/.test(String(f.ven).trim()) || Number(f.ven) > 10) return erroForm('Dá para vender de 0 a 10 dias.', 'rhaVen'); q.vender = Number(f.ven) || 0; }
+    if (f.pede && f.mot.trim().length >= 3) q.motivo = f.mot.trim();
     if (f.id) { q.id = f.id; q.versao = f.versao; } else { q.uid = f.uid; q.quem = f.quem; }
     S.indo = f.id || -1; f.erro = ''; S.voo++; pintar();
     rpc('rh_ausencia_salvar', q, true).then(function (r) { var n = r.itens.length, a = r.itens[0]; if (a && (Number(a.dia.slice(0, 4)) > Number(S.ano) || Number(a.dia_fim.slice(0, 4)) < Number(S.ano))) S.ano = a.dia.slice(0, 4); return gravou(f.id ? 'Ausência corrigida.' : n > 1 ? 'Folga lançada para ' + n + ' pessoas.' : 'Ausência lançada.'); },
-      function (e) { S.indo = 0; f.erro = limpo(e); pintar(); carregar(); });                                   // relê: 'feche e abra de novo' tem de abrir o que está no banco
+      function (e) { S.indo = 0; f.erro = limpo(e); if (e.rh === 'RHMOT') f.pede = true; pintar(); if (f.pede && $('rhaPor')) $('rhaPor').focus(); carregar(); });                                   // relê: 'feche e abra de novo' tem de abrir o que está no banco
   }
   function acao(id, a, motivo) {
     var x = achar(id); if (!x || S.indo) return; S.indo = id; S.voo++; pintar();
@@ -1351,6 +1495,23 @@ window.ESPELHO = window.ESPELHO || (function () {
   M.addEventListener('click', function (ev) {
     if (!aberta()) return; var b = ev.target.closest('[data-rha]'), id, x; if (!b || b.disabled) return; id = Number(b.getAttribute('data-id')); x = achar(id);
     switch (b.getAttribute('data-rha')) {
+      case 'aba': if (ocupado()) break; S.aba = b.getAttribute('data-v'); S.f = S.bal = S.aj = S.rg = null; S.rx = 0; S.sel = ''; pintar(); if (S.aba === 'saldos') lerSaldos(); break;
+      case 'aprovar': if (ocupado()) break; S.f = null; x = achaP(id); if (!x.regras.length) { S.bal = null; decidir(x, 'aprovar'); break; } S.bal = { ped: id, q: 'aprovar', txt: '', erro: '' }; pintar(); $('rhaMot').focus(); break;
+      case 'recusar': if (ocupado()) break; S.f = null; S.bal = { ped: id, q: 'recusar', txt: '', erro: '' }; pintar(); $('rhaMot').focus(); break;
+      case 'decidir': if (S.bal.txt.trim().length < 3) { S.bal.erro = S.bal.q === 'aprovar' ? 'Escreva o motivo para aprovar assim mesmo.' : 'Diga por que está recusando.'; pintar(); $('rhaMot').focus(); } else { S.bal.erro = ''; decidir(achaP(id), S.bal.q, S.bal.txt.trim()); } break;
+      case 'barra': if (ocupado()) break; S.f = S.bal = null; S.sel = S.sel === b.getAttribute('data-k') ? '' : b.getAttribute('data-k'); pintar(); if ($('rhamSel')) $('rhamSel').scrollIntoView({ block: 'nearest' }); break;
+      case 'relersaldo': S.sdErro = ''; pintar(); lerSaldos(); break;
+      case 'ajustar': if (ocupado()) break; x = S.sd.pessoas.filter(function (p) { return p.id === b.getAttribute('data-v'); })[0]; S.aj = { id: x.id, ini: x.ajuste && !x.sem_saldo ? x.ajuste.aq_ini : x.periodos[0].ini, dias: '', visto: x.visto == null ? '' : String(x.visto), erro: '', mexeu: false }; pintar(); $('rhaSobra').focus(); break;
+      case 'fechaaj': S.aj = null; pintar(); break;
+      case 'salvaaj': salvarAjuste(); break;
+      case 'rgnova': if (!ocupado()) { S.rx = 0; S.rg = { id: 0, uid: X.peca.novoUid('rj'), quem: '', grupo: [], min: 1, erro: '', mexeu: false }; pintar(); $('rhaRQ').focus(); } break;
+      case 'rgcorr': if (!ocupado()) { S.rx = 0; x = S.d.regras.filter(function (z) { return z.id === id; })[0]; S.rg = { id: id, versao: x.versao, quem: x.quem, grupo: x.grupo.slice(), min: x.minimo, erro: '', mexeu: false }; pintar(); $('rhaRQ').focus(); } break;
+      case 'rgchip': x = b.getAttribute('data-v'); S.rg.grupo = S.rg.grupo.indexOf(x) >= 0 ? S.rg.grupo.filter(function (z) { return z !== x; }) : S.rg.grupo.concat([x]); S.rg.mexeu = true; S.rg.erro = ''; pintar(); break;
+      case 'rgfecha': S.rg = null; pintar(); break;
+      case 'rgsalva': salvarRegra(); break;
+      case 'rgexc': if (!ocupado()) { S.rg = null; S.rx = id; pintar(); } break;
+      case 'rgnao': S.rx = 0; pintar(); break;
+      case 'rgsim': excluirRegra(id); break;
       case 'reler': S.erro = ''; pintar(); carregar(); break;
       case 'nova': if (!ocupado()) { novo({}); $('rhaQuem').focus(); } break;
       case 'varios': if (!ocupado()) novo({ modo: 'varios', tipo: 'folga' }); break;
@@ -1358,7 +1519,7 @@ window.ESPELHO = window.ESPELHO || (function () {
       case 'tipo': S.f.tipo = b.getAttribute('data-v'); S.f.mexeu = true; S.f.erro = ''; pintar(); break;
       case 'fechaform': S.f = null; pintar(); break;
       case 'salvar': salvar(); break;
-      case 'corrigir': if (!ocupado()) { novo({ modo: 'corrigir', id: id, versao: x.versao, quem: [x.quem], tipo: x.tipo, parte: !!x.hora_ini, dia: x.dia, dia_fim: x.dia_fim, hi: x.hora_ini || '', hf: x.hora_fim || '', empresa: x.tipo === 'folga' && !x.desconta, desconta: x.tipo === 'atestado' && x.desconta, obs: x.observacao || '' }); $('rhaDia').focus(); } break;
+      case 'corrigir': if (!ocupado()) { novo({ modo: 'corrigir', id: id, versao: x.versao, quem: [x.quem], tipo: x.tipo, parte: !!x.hora_ini, dia: x.dia, dia_fim: x.dia_fim, hi: x.hora_ini || '', hf: x.hora_fim || '', empresa: x.tipo === 'folga' && !x.desconta, desconta: x.tipo === 'atestado' && x.desconta, obs: x.observacao || '', ven: x.vendidos || '' }); $('rhaDia').focus(); } break;
       case 'pedecanc': if (!ocupado()) { S.f = null; S.bal = { id: id, q: 'cancelar', txt: '', erro: '' }; pintar(); $('rhaMot').focus(); } break;
       case 'cancelar': if (S.bal.txt.trim().length < 3) { S.bal.erro = 'Diga por que está cancelando.'; pintar(); $('rhaMot').focus(); } else { S.bal.erro = ''; acao(id, 'cancelar', S.bal.txt.trim()); } break;
       case 'empresa': case 'descontar': if (!ocupado()) { S.f = null; S.bal = null; acao(id, b.getAttribute('data-rha')); } break;
@@ -1369,8 +1530,10 @@ window.ESPELHO = window.ESPELHO || (function () {
     }
   });
   function lido(ev) {
-    var t = ev.target, f = S.f, k = { rhaDia: 'dia', rhaFim: 'dia_fim', rhaHi: 'hi', rhaHf: 'hf', rhaObs: 'obs' }[t.id]; if (!aberta()) return;
+    var t = ev.target, f = S.f, k = { rhaDia: 'dia', rhaFim: 'dia_fim', rhaHi: 'hi', rhaHf: 'hf', rhaObs: 'obs', rhaVen: 'ven', rhaPor: 'mot' }[t.id]; if (!aberta()) return;
     if (t.id === 'rhaMot' && S.bal) S.bal.txt = t.value;
+    if (S.aj && (t.id === 'rhaSobra' || t.id === 'rhaIni')) { S.aj[t.id === 'rhaIni' ? 'ini' : 'dias'] = t.value; S.aj.mexeu = true; }
+    if (S.rg && t.id === 'rhaRM') { S.rg.min = t.value; S.rg.mexeu = true; }
     if (!f || !k) return; if (f[k] !== t.value) f.mexeu = true;
     if (k === 'dia' && (!f.dia_fim || f.dia_fim === f.dia || f.dia_fim < t.value)) { f.dia_fim = t.value; if ($('rhaFim')) { $('rhaFim').value = t.value; } }   // o "Até" acompanha o "Do dia" até a pessoa mudar
     f[k] = t.value; f.erro = ''; if ($('rhaErro')) $('rhaErro').style.display = 'none'; if ($('rhaFim')) $('rhaFim').min = f.dia; if ($('rhaConta')) $('rhaConta').innerHTML = conta(f);
@@ -1378,7 +1541,9 @@ window.ESPELHO = window.ESPELHO || (function () {
   M.addEventListener('input', lido);
   M.addEventListener('change', function (ev) {
     if (!aberta()) return; var t = ev.target, f = S.f, q = t.getAttribute('data-rhaq');
-    if (t.id === 'rhaAno') { if (ocupado()) { t.value = S.ano; return; } S.ano = t.value; S.f = null; S.bal = null; carregar(); return; }
+    if (t.id === 'rhaAno') { if (ocupado()) { t.value = S.ano; return; } S.ano = t.value; S.f = null; S.bal = null; S.sel = ''; carregar(); return; }
+    if (t.id === 'rhaVer') { if (ocupado()) { t.value = S.mapa; return; } S.mapa = t.value; S.sel = ''; S.bal = S.f = null; pintar(); return; }
+    if (t.id === 'rhaRQ' && S.rg) { S.rg.quem = t.value; S.rg.grupo = S.rg.grupo.filter(function (z) { return z !== t.value; }); S.rg.mexeu = true; S.rg.erro = ''; pintar(); return; }
     if (t.id === 'rhaCanc') { S.canc = t.checked; pintar(); return; }
     if (!f) return;
     if (t.id === 'rhaQuem') f.quem = t.value ? [t.value] : []; else if (t.id === 'rhaParte') f.parte = t.checked; else if (t.id === 'rhaEmp') f.empresa = t.checked;
@@ -1387,7 +1552,8 @@ window.ESPELHO = window.ESPELHO || (function () {
     else { lido(ev); return; }
     f.mexeu = true; f.erro = ''; var g = M.querySelector('.rha-g'), y = g ? g.scrollTop : 0; pintar(); g = M.querySelector('.rha-g'); if (g) g.scrollTop = y;
   });
-  RH.secao({ k: 'ausencias', rot: 'Ausências', ordem: 25, pode: function (p) { return !!(p.admin || p.rh || p.aprova); }, pintar: pintar, mostrar: carregar, mexeu: mexeu });
+  RH.secao({ k: 'ausencias', rot: 'Ausências', ordem: 25, pode: function (p) { return !!(p.admin || p.rh || p.aprova); }, pintar: pintar, mostrar: function () { if (S.aba === 'saldos') lerSaldos(); return carregar(); }, mexeu: mexeu,
+    conta: function () { return S.n; }, contar: function () { if (!S.d) rpc('rh_ausencias', { conta: true }).then(function (d) { if (!S.d) numero(Number(d.n) || 0); }, function () {}); } });
 })();
 </script>
 <!-- ████ FIM RH AUSENCIAS ████ -->
