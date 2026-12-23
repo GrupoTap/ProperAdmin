@@ -977,6 +977,8 @@ var RH = (function () {
   function gente(v) { return sel('sgQuem', 'quem', [['', 'Escolha…']].concat(((S.d && S.d.pessoas) || []).map(function (x) { return [x.id, x.nome]; })), v); }
   function pe(F, rot) { return (F.erro ? '<div class="rh1-erro" role="alert">' + esc(F.erro) + '</div>' : '') + '<div class="rh1-acoes"><span class="rh1-dir"></span>' + B('Voltar', 'fechar') + B(S.indo ? 'Gravando…' : rot, 'salvar', { pri: 1 }) + '</div>'; }
   function tamPara(q, i) { var p = pessoa(q), t = (p && p.tamanhos) || {}; return (i && i.medida && t[i.medida]) || ''; }
+  function doAso(q) { var p = pessoa(q), f = p && p.funcao; return (f && S.d.aso[f]) || {}; }
+  function asoDica(q) { var a = doAso(q); return a.meses ? 'Pelo PCMSO, ' + esc(pessoa(q).funcao) + ' faz a cada ' + a.meses + ' meses' + (a.exames ? ': ' + esc(a.exames) : '') + '. ' : ''; }
   function linhaNova(q, id) { return { item: id || '', tamanho: tamPara(q, item(id)), quantidade: '1', motivo: 'Primeira entrega' }; }
   function faltam(q) { var f = ((S.d && S.d.falta) || []).filter(function (x) { return x.quem === q; })[0]; return f ? f.itens.filter(function (i) { return i.tipo === 'epi'; }) : []; }
   function novaEntrega(q, ids, ped) { S.bal = null; S.form = { t: 'entrega', uid: uid('se'), quem: q || '', data: hoje(), pedido: ped || null, L: (ids && ids.length ? ids : ['']).map(function (i) { return linhaNova(q, i); }) }; }
@@ -1003,7 +1005,9 @@ var RH = (function () {
         campo(tr ? 'Feito em' : 'Data do exame', 'sgData', inp('sgData', 'data', F.data, 'date', ' max="' + hoje() + '"')) + campo(tr ? 'Validade' : 'Validade (próximo exame)', 'sgVal', inp('sgVal', 'validade', F.validade, 'date')) +
         (tr ? '' : campo('Resultado', 'sgRes', sel('sgRes', 'resultado', [['', 'Escolha…'], ['apto', 'Apto'], ['inapto', 'Inapto']], F.resultado))) + '</div>' +
         '<div class="rhs-f"><div class="dois"><label for="sgArq">' + (tr ? 'Certificado' : 'Arquivo do ASO') + ' (PDF ou foto, opcional)</label><input id="sgArq" type="file" accept="application/pdf,image/jpeg,image/png"></div></div>' + (F.arq ? '<p class="rh1-dica">Anexo: ' + esc(F.arq.name) + '</p>' : '') + pe(F, 'Registrar') +
-        '<p class="rh1-dica" style="margin-bottom:0">' + (tr ? 'Sem validade, o treinamento não vence. O certificado abre para o RH e para a própria pessoa.' : 'Do exame só ficam a data, a validade e o resultado. O arquivo só abre para o RH.') + '</p>';
+        '<p class="rh1-dica" style="margin-bottom:0">' + (tr ? '' : asoDica(F.quem)) + (tr ? 'Sem validade, o treinamento não vence. O certificado abre para o RH e para a própria pessoa.' : 'Do exame só ficam a data, a validade e o resultado. O arquivo só abre para o RH.') + '</p>';
+    } else if (F.t === 'funcao') {
+      h = '<h3>' + esc(F.nome) + '</h3><div class="rhs-f">' + campo('ASO de quanto em quanto tempo (meses)', 'sgAm', inp('sgAm', 'aso_meses', F.aso_meses, 'number', ' min="1" max="60"')) + campo('Exames que o PCMSO pede', 'sgAe', inp('sgAe', 'aso_exames', F.aso_exames, 'text', ' maxlength="300"'), 1) + '</div>' + pe(F, 'Salvar');
     } else if (F.t === 'item') {
       var ep = F.tipo === 'epi';
       h = '<h3>' + (F.id ? 'Mudar ' : 'Novo ') + (ep ? 'EPI' : 'treinamento') + '</h3><div class="rhs-f">' + campo('Nome', 'sgNome', inp('sgNome', 'nome', F.nome, 'text', ' maxlength="120"'), 1) +
@@ -1116,7 +1120,7 @@ var RH = (function () {
         itens(t).map(function (i) { return '<tr><td><b>' + esc(i.nome) + '</b>' + (i.ativo ? '' : ' <span class="rhs-t">fora de uso</span>') + '</td>' + (ep ? '<td>' + (i.ca ? esc(i.ca) : '<span class="rh1-sem">falta o CA</span>') + '</td><td class="rhs-pc">' + (i.ca_validade && i.ca_validade < hoje() ? '<span class="rhs-t v">venceu ' + br(i.ca_validade) + '</span>' : br(i.ca_validade)) + '</td>' : '') + '<td' + (ep ? ' class="rhs-pc"' : '') + '>' + vida(i) + '</td><td class="rhs-pc">' + (i.funcoes.map(esc).join(' · ') || '—') + '</td><td>' + B('Mudar', 'item', { id: i.id, pq: 1 }) + '</td></tr>'; }).join('') + '</table>';
     }
     return tab('epi') + tab('treino') + '<div class="rhs-c" style="margin-top:14px"><h3>PGR e funções</h3><div class="rhs-f"><div><label for="sgPgr">Lista tirada do PGR de</label><input id="sgPgr" type="date" max="' + hoje() + '" value="' + esc(S.d.pgr || '') + '"></div><div>' + B('Salvar data', 'pgr') + '</div><div><label for="sgFnova">Função nova</label><input id="sgFnova" maxlength="80" placeholder="Como está no PGR"></div><div>' + B('Incluir função', 'fnMais') + '</div></div>' +
-      '<div class="rhs-ch">' + S.d.funcoes.map(function (f) { return '<span class="rhs-t">' + esc(f) + '</span>' + B('Tirar', 'fnTira', { x: f, pq: 1 }); }).join('') + '</div><p class="rh1-dica" style="margin-bottom:0">Quando vier um PGR novo: acerte as funções e os itens aqui e troque a data. As fichas já assinadas não mudam.</p></div>';
+      '<table class="rh1-tab" data-cfx="off"><tr><th>Função no PGR</th><th>ASO pelo PCMSO</th><th class="rhs-pc">Exames</th><th></th></tr>' + S.d.funcoes.map(function (f) { var a = S.d.aso[f] || {}; return '<tr><td><b>' + esc(f) + '</b></td><td>' + (a.meses ? 'a cada ' + a.meses + (a.meses === 1 ? ' mês' : ' meses') : 'não informado') + '</td><td class="rhs-pc">' + (esc(a.exames || '') || '—') + '</td><td><span class="rhs-a">' + B('Mudar', 'funcao', { x: f, pq: 1 }) + B('Tirar', 'fnTira', { x: f, pq: 1 }) + '</span></td></tr>'; }).join('') + '</table><p class="rh1-dica" style="margin-bottom:0">Quando vier um PGR novo: acerte as funções e os itens aqui e troque a data. As fichas já assinadas não mudam.</p></div>';
   }
 
   function aberta() { return RH.atual() === 'seguranca'; }
@@ -1150,6 +1154,7 @@ var RH = (function () {
   async function salvar() {
     var F = S.form, r, q, ruim = '';
     if (!F || S.indo) return;
+    if (F.t === 'funcao') { r = await gravar('rh_seg_item_salvar', { funcao: F.nome, aso_meses: String(F.aso_meses), aso_exames: F.aso_exames }, 'Função salva.'); if (r) { fechar(); pintar(); reler(); } return; }
     if (F.t !== 'item' && !F.quem) ruim = 'Escolha o funcionário.';
     else if (F.t !== 'item' && !F.data) ruim = 'Preencha a data.';
     if (!ruim && F.t === 'entrega') {
@@ -1181,9 +1186,10 @@ var RH = (function () {
       case 'novaDe': if (!livre()) return; novaEntrega(id, faltam(id).map(function (y) { return y.item; })); noForm(); break;
       case 'atender': if (!livre()) return; i = S.d.pedidos.concat((S.lista && S.lista.k === 'pedidos' && S.lista.L) || []).filter(function (y) { return y.id === Number(id); })[0]; if (!i) return; novaEntrega(i.quem, [i.item], i.id); if (i.tamanho) S.form.L[0].tamanho = i.tamanho; if (MOT.indexOf(i.motivo) >= 0) S.form.L[0].motivo = i.motivo; noForm(); break;
       case 'treino': if (!livre()) return; S.bal = null; S.form = { t: 'treino', uid: uid('st'), quem: id || '', item: '', data: hoje(), validade: '' }; noForm(); break;
-      case 'aso': if (!livre()) return; S.bal = null; S.form = { t: 'aso', uid: uid('sa'), quem: id || '', data: hoje(), validade: meses(hoje(), 12), resultado: '' }; noForm(); break;
+      case 'aso': if (!livre()) return; S.bal = null; S.form = { t: 'aso', uid: uid('sa'), quem: id || '', data: hoje(), validade: meses(hoje(), doAso(id).meses || 12), resultado: '' }; noForm(); break;
       case 'itemNovo': if (!livre()) return; S.form = { t: 'item', tipo: x, nome: '', funcoes: [], ativo: true }; noForm(); break;
       case 'item': if (!livre()) return; i = item(id); if (!i) return; S.aba = 'catalogo'; S.bal = null; S.form = Object.assign({ t: 'item' }, i, { funcoes: i.funcoes.slice() }); noForm(); break;
+      case 'funcao': if (!livre()) return; i = S.d.aso[x] || {}; S.bal = null; S.form = { t: 'funcao', nome: x, aso_meses: i.meses || '', aso_exames: i.exames || '' }; noForm(); break;
       case 'mais': if (!F) return; i = F.L.length === 1 && !F.L[0].item && id ? 0 : F.L.length; if (i >= 20) return; F.L[i] = linhaNova(F.quem, id); F.mudou = true; pintar(); break;
       case 'menos': F.L.splice(Number(id), 1); F.mudou = true; pintar(); break;
       case 'fechar': fechar(); pintar(); break;
@@ -1219,7 +1225,7 @@ var RH = (function () {
       if (F[k] === c.value) return; F[k] = c.value; F.mudou = true;
       if (k === 'validade') F.valDela = true;
       if (F.t === 'treino' && (k === 'item' || k === 'data') && !F.valDela) { i = item(F.item); F.validade = i && i.vida_max && F.data ? meses(F.data, i.vida_max) : ''; pintar(); }
-      if (F.t === 'aso' && k === 'data' && !F.valDela && F.data) { F.validade = meses(F.data, 12); pintar(); }
+      if (F.t === 'aso' && (k === 'data' || k === 'quem') && F.data) { if (!F.valDela) F.validade = meses(F.data, doAso(F.quem).meses || 12); pintar(); }
       if (F.t === 'entrega' && k === 'quem') { F.L.forEach(function (x) { x.tamanho = tamPara(F.quem, item(x.item)); }); pintar(); }
       return;
     }
