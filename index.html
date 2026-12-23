@@ -146767,6 +146767,7 @@ span.v824-org:hover{background:none}
 
   // ── a pessoa: as telas falam por nome, o banco por id. Nome repetido em dois cadastros não adivinha ninguém ──
   function idDe(quem) {
+    if (quem && quem.id) return S(quem.id);                      // quem já sabe o id não adivinha pelo nome
     var a = S(quem), ids = {}, listas = [];
     if (!a) return '';
     try { listas.push(R3A.dados.env.equipe || []); } catch (e) {}
@@ -146775,7 +146776,7 @@ span.v824-org:hover{background:none}
     listas.forEach(function (l) { l.forEach(function (u) {
       var id = S(u && (u.id || u.id_usuario || u.ID_Usuario)); if (!id || achou) return;
       if (id === a) { achou = id; return; }
-      if (S(u.ativo).toUpperCase() !== 'NÃO' && nk(u.nome) === nk(a)) ids[id] = 1;
+      if (!/^(NÃO|NAO|N|FALSE|0|INATIVO)$/.test(S(u.ativo).toUpperCase()) && nk(u.nome) === nk(a)) ids[id] = 1;
     }); });
     if (achou) return achou;
     var k = Object.keys(ids);
@@ -146809,7 +146810,7 @@ span.v824-org:hover{background:none}
     if (off() || !ehKey(dia)) return '';
     var inteiro = [], parte = [], visto = {};
     nomes.forEach(function (n) {
-      var t = trecho(n, dia), k = nk(n); if (!t || visto[k]) return; visto[k] = 1;
+      var t = trecho(n, dia), k; n = n && n.id ? n.nome : n; k = nk(n); if (!t || visto[k]) return; visto[k] = 1;
       if (!t.hora_ini) { inteiro.push(S(n)); return; }
       var a = min(hora);
       if (a === null || (a < min(t.hora_fim) && a + (Number(dur) || 60) > min(t.hora_ini))) parte.push(S(n) + ' está fora ' + horas(t) + ' em ' + br(dia) + '.');
@@ -146836,7 +146837,7 @@ span.v824-org:hover{background:none}
   function el(id) { return document.getElementById(id); }
   function lista(sel, dia) {                                    // o balão aberto: troca os minutos pelo "fora" sem repintar o que foi digitado
     document.querySelectorAll(sel).forEach(function (p) {
-      var s = p.querySelector('.lv,.livre'), nome = p.getAttribute('data-p') || p.getAttribute('data-r2a-p'), l = s && livre(nome, dia);
+      var s = p.querySelector('.lv,.livre'), nome = p.getAttribute('data-p') || { id: p.getAttribute('data-r2a-p') }, l = s && livre(nome, dia);
       if (l) { s.textContent = l.txt; s.classList.add('v820-lv'); s.classList.remove('nada', 'pouco', 'lot'); }
     });
   }
@@ -146852,7 +146853,7 @@ span.v824-org:hover{background:none}
     var B = window.R2A && R2A.balao; if (!B || B.tipo !== 'designar' || !el('r2aBAviso')) return;
     var dia = S((el('r2aBDia') || {}).value), hora = S((el('r2aBHora') || {}).value), b = document.querySelector('#r2aBalao [data-r2a-b="designar"]');
     lista('#r2aBalao .r2a-pessoa', dia);
-    mostrar('v820AvOf', el('r2aBAviso'), B.erro ? null : el('r2aBAviso'), b, B.pessoa ? frase([nomeDe(B.pessoa)].concat(ajudantes(B)), dia, hora, 0) : '', 'Designar assim mesmo');
+    mostrar('v820AvOf', el('r2aBAviso'), B.erro ? null : el('r2aBAviso'), b, B.pessoa ? frase([{ id: S(B.pessoa), nome: nomeDe(B.pessoa) }].concat(ajudantes(B)), dia, hora, 0) : '', 'Designar assim mesmo');
   }
   function nomeDe(id) { try { var u = (_usuList || []).filter(function (x) { return S(x.id || x.id_usuario) === S(id); })[0]; return u ? S(u.nome) : S(id); } catch (e) { return S(id); } }
   function folhaAntiga() {

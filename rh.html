@@ -1319,7 +1319,7 @@ window.ESPELHO = window.ESPELHO || (function () {
   function pedido(x) {
     var id = ' data-id="' + Number(x.id) + '"', esp = x.situacao === 'aguardando', dis = S.indo ? ' disabled' : '', B = S.bal && S.bal.ped === x.id ? S.bal : null, c = esp ? conta1(x) : '', b = function (a, r, p) { return '<button type="button" class="rh1-b pq' + (p ? ' pri' : '') + '" data-rha="' + a + '"' + id + dis + '>' + r + '</button>'; };
     return '<div class="rha-i ' + (esp ? 'pede' : 'can') + '" data-ped="' + Number(x.id) + '"><div><b>' + esc(x.nome) + '</b><small>Pedido em ' + esc(X.quando(x.criado_em)) + (x.observacao ? '<br>“' + esc(x.observacao) + '”' : '') + (c ? '<br>' + c : '') + (esp ? '' : '<br>' + (x.situacao === 'recusado' ? 'Recusado por ' + esc(x.decidido_nome) + ': “' + esc(x.resposta) + '”' : 'A pessoa desistiu em ' + esc(X.quando(x.decidido_em)))) + '</small>' +
-      (x.regras || []).map(function (r) { return '<small class="rhe-rd">' + esc(r) + '</small>'; }).join('') + '</div><span class="rha-t ' + (esp ? x.tipo : 'can') + '">' + CURTO[x.tipo] + (esp ? '' : x.situacao === 'recusado' ? ' recusado' : ' desistiu') + '</span><div class="per">' + periodo(x) + '<small>' + esc(quanto(x)) + (x.banco && x.hora_ini ? ' · ' + hh(x.banco.min) : '') + '</small></div><div class="rha-b">' +
+      (x.regras || []).map(function (r) { return '<small class="rhe-rd">' + esc(r) + '</small>'; }).join('') + (esp && x.aviso ? '<small class="rha-av">' + esc(x.aviso) + '</small>' : '') + '</div><span class="rha-t ' + (esp ? x.tipo : 'can') + '">' + CURTO[x.tipo] + (esp ? '' : x.situacao === 'recusado' ? ' recusado' : ' desistiu') + '</span><div class="per">' + periodo(x) + '<small>' + esc(quanto(x)) + (x.banco && x.hora_ini ? ' · ' + hh(x.banco.min) : '') + '</small></div><div class="rha-b">' +
       (!esp ? '' : x.meu ? '<span class="rh1-dica">É o seu: outra pessoa decide.</span>' : b('aprovar', S.indo === 'p' + x.id ? 'Gravando…' : 'Aprovar', 1) + b('recusar', 'Recusar')) + '</div>' + (B ? '<div class="rha-x">' + decisao(x, B) + '</div>' : '') + '</div>';
   }
   function decisao(x, b) {
@@ -1373,21 +1373,22 @@ window.ESPELHO = window.ESPELHO || (function () {
       cab += p.meu ? '<span class="rh1-dica dir">O seu saldo outra pessoa ajusta.</span></div>' : '<button type="button" class="rh1-b pq dir" data-rha="ajustar" data-v="' + esc(p.id) + '"' + (S.indo ? ' disabled' : '') + '>Ajustar saldo</button></div>';
       return '<div class="rhas" data-saldo="' + esc(p.id) + '">' + cab + (p.sem_saldo ? '<div class="rha-av">Falta o saldo inicial: os números abaixo ainda não foram conferidos.</div>' : '') +
         '<div class="rhas-p cab"><span>Período</span><span class="n">Direito</span><span class="n">Aprovados</span><span class="n">Pedidos</span><span class="n">Vendidos</span><span class="n">Sobram</span><span></span></div>' + p.periodos.map(function (z) {
-          var n = z.limite ? faltam(z.limite) : 0, tag = z.pedidos ? ['am', 'pedido aguardando'] : null; if (!est && !z.completo) tag = tag || ['', 'em formação']; else if (!est && z.sobram > 0 && n < 0) tag = ['ver', 'venceu há ' + nd(-n)]; else if (!est && z.sobram > 0 && n <= 90) tag = ['ver', n === 0 ? 'vence hoje' : 'vence em ' + nd(n)]; if (z.sobram < 0) tag = ['ver', 'passou do saldo'];
+          var n = z.limite ? faltam(z.limite) : 0, tag = z.pedidos ? ['am', 'pedido aguardando'] : null; if (!est && !z.completo) tag = tag || ['', 'em formação']; else if (!est && z.sobram > 0 && n < 0) tag = ['ver', 'venceu há ' + nd(-n)]; else if (!est && z.sobram > 0 && n <= 90) tag = ['ver', n === 0 ? 'vence hoje' : 'vence em ' + nd(n)]; if (z.passam > 0) tag = ['ver', nd(z.passam) + (z.passam === 1 ? ' marcado' : ' marcados') + ' depois do limite']; if (z.sobram < 0) tag = ['ver', 'passou do saldo'];
           return '<div class="rhas-p"><div><b>' + E.brA(z.ini) + ' a ' + E.brA(z.fim) + '</b><small>' + (est ? 'recesso do estágio, sem venda' : z.completo ? 'tirar até ' + E.brA(z.limite) : 'dá direito a partir de ' + E.brA(ultimo(z.fim, 1))) + '</small></div>' + [['Direito', z.direito], ['Aprovados', z.tirados], ['Pedidos', z.pedidos], ['Vendidos', z.vendidos], ['Sobram', z.sobram]].map(function (c) { return '<span class="n" data-r="' + c[0] + '">' + (c[0] === 'Sobram' ? '<b' + (c[1] < 0 ? ' class="rhe-rd"' : '') + '>' + String(c[1]).replace('-', '−') + '</b>' : c[1]) + '</span>'; }).join('') + '<div>' + (tag ? '<span class="rhas-v ' + tag[0] + '">' + tag[1] + '</span>' : '') + '</div></div>'; }).join('') +
-        (p.ajuste && !p.sem_saldo ? '<div class="rh1-dica">Saldo ajustado por ' + esc(p.ajuste.nome) + ' em ' + E.brA(p.ajuste.dia) + ': ' + nd(p.ajuste.dias) + ' no período que começa em ' + E.brA(p.ajuste.aq_ini) + '.</div>' : '') + (S.aj && S.aj.id === p.id ? ajuste(p) : '') + '</div>'; }).join('');
+        (p.ajuste && !p.sem_saldo ? '<div class="rh1-dica">Saldo ajustado por ' + esc(p.ajuste.nome) + ' em ' + E.brA(p.ajuste.dia) + ': ' + nd(p.ajuste.dias) + (p.ajuste.vendidos ? ' e ' + p.ajuste.vendidos + (p.ajuste.vendidos === 1 ? ' já vendido' : ' já vendidos') : '') + ' no período que começa em ' + E.brA(p.ajuste.aq_ini) + '.</div>' : '') + (S.aj && S.aj.id === p.id ? ajuste(p) : '') + '</div>'; }).join('');
   }
   function ajuste(p) {
     var a = S.aj, dis = S.indo ? ' disabled' : '';
-    return '<div class="rhe-bal rhas-aj" role="group" aria-label="Ajustar saldo"><b>Ajustar saldo · ' + esc(p.nome) + '</b><div class="rhe-f"><label>Contar a partir do período que começa em<select id="rhaIni"' + dis + '>' + p.inicios.map(function (d) { return '<option value="' + esc(d) + '"' + (d === a.ini ? ' selected' : '') + '>' + E.brA(d) + '</option>'; }).join('') + '</select></label><label>Dias que sobram nele<input id="rhaSobra" type="number" inputmode="numeric" min="0" max="30" value="' + esc(a.dias) + '"' + dis + '></label></div>' +
-      '<div class="rh1-dica" style="margin-bottom:8px">Conte o que já foi tirado e vendido até hoje. As férias que começam daqui para a frente, lançadas ou pedidas, descontam sozinhas. Os períodos anteriores ficam como quitados.</div>' + (a.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(a.erro) + '</div>' : '') +
+    return '<div class="rhe-bal rhas-aj" role="group" aria-label="Ajustar saldo"><b>Ajustar saldo · ' + esc(p.nome) + '</b><div class="rhe-f"><label>Contar a partir do período que começa em<select id="rhaIni"' + dis + '>' + p.inicios.map(function (d) { return '<option value="' + esc(d) + '"' + (d === a.ini ? ' selected' : '') + '>' + E.brA(d) + '</option>'; }).join('') + '</select></label><label>Dias que sobram nele<input id="rhaSobra" type="number" inputmode="numeric" min="0" max="30" value="' + esc(a.dias) + '"' + dis + '></label>' + (p.vinculo === 'clt' ? '<label>Dias dele já vendidos (0 a 10)<input id="rhaVend" type="number" inputmode="numeric" min="0" max="10" placeholder="0" value="' + esc(a.vend) + '"' + dis + '></label>' : '') + '</div>' +
+      '<div class="rh1-dica" style="margin-bottom:8px">Conte o que já foi tirado e vendido, e inteiras as férias que já começaram, até as que começam hoje. As que começam depois de hoje, lançadas ou pedidas, descontam sozinhas. Os períodos anteriores ficam como quitados.</div>' + (a.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(a.erro) + '</div>' : '') +
       '<div class="rhq-a"><button type="button" class="rh1-b" data-rha="fechaaj"' + dis + '>Voltar</button><button type="button" class="rh1-b pri" data-rha="salvaaj"' + dis + '>' + (S.indo ? 'Gravando…' : 'Salvar saldo') + '</button></div></div>';
   }
   function salvarAjuste() {
-    var a = S.aj, v = String(a.dias).trim(); if (S.indo) return;
+    var a = S.aj, v = String(a.dias).trim(), w = String(a.vend).trim(); if (S.indo) return;
     if (!/^\d{1,2}$/.test(v) || Number(v) > 30) { a.erro = 'Diga quantos dias sobram, de 0 a 30.'; pintar(); $('rhaSobra').focus(); return; }
+    if (!/^\d{0,2}$/.test(w) || Number(w) > 10) { a.erro = 'Os dias já vendidos vão de 0 a 10.'; pintar(); $('rhaVend').focus(); return; }
     S.indo = 'aj'; a.erro = ''; pintar();
-    rpc('rh_ferias_saldo_salvar', { id: a.id, aq_ini: a.ini, dias: Number(v), visto: a.visto }, true).then(function () { S.indo = 0; S.aj = null; RH.aviso('Saldo ajustado.', 'success'); pintar(); carregar(); return lerSaldos(); }, function (e) { S.indo = 0; a.erro = limpo(e); pintar(); lerSaldos(); });
+    rpc('rh_ferias_saldo_salvar', { id: a.id, aq_ini: a.ini, dias: Number(v), vendidos: Number(w), visto: a.visto }, true).then(function () { S.indo = 0; S.aj = null; RH.aviso('Saldo ajustado.', 'success'); pintar(); carregar(); return lerSaldos(); }, function (e) { S.indo = 0; a.erro = limpo(e); pintar(); lerSaldos(); });
   }
 
   // ── quem não sai junto ──
@@ -1470,6 +1471,7 @@ window.ESPELHO = window.ESPELHO || (function () {
   }
   function mexeu() { return !!(S.indo || (S.f && S.f.mexeu) || (S.bal && S.bal.q !== 'registro' && S.bal.txt.trim()) || (S.aj && S.aj.mexeu) || (S.rg && S.rg.mexeu)); }
   function ocupado() { if (!mexeu()) return false; RH.aviso('Termine ou volte no que está mudando.', 'error'); return true; }
+  function outra(f) { if (!f.pede) return; f.pede = false; f.mot = ''; if ($('rhaPor')) $('rhaPor').parentNode.remove(); }     // mudou a pessoa, o tipo, os dias ou a venda: o motivo era da regra de antes
   function erroForm(t, id) { S.f.erro = t; pintar(); if (id && $(id)) $(id).focus(); }
   function gravou(certo) { S.indo = 0; S.f = null; S.bal = null; X.velho(); RH.aviso(certo, 'success'); pintar(); return carregar(); }
   function salvar() {
@@ -1501,7 +1503,7 @@ window.ESPELHO = window.ESPELHO || (function () {
       case 'decidir': if (S.bal.txt.trim().length < 3) { S.bal.erro = S.bal.q === 'aprovar' ? 'Escreva o motivo para aprovar assim mesmo.' : 'Diga por que está recusando.'; pintar(); $('rhaMot').focus(); } else { S.bal.erro = ''; decidir(achaP(id), S.bal.q, S.bal.txt.trim()); } break;
       case 'barra': if (ocupado()) break; S.f = S.bal = null; S.sel = S.sel === b.getAttribute('data-k') ? '' : b.getAttribute('data-k'); pintar(); if ($('rhamSel')) $('rhamSel').scrollIntoView({ block: 'nearest' }); break;
       case 'relersaldo': S.sdErro = ''; pintar(); lerSaldos(); break;
-      case 'ajustar': if (ocupado()) break; x = S.sd.pessoas.filter(function (p) { return p.id === b.getAttribute('data-v'); })[0]; S.aj = { id: x.id, ini: x.ajuste && !x.sem_saldo ? x.ajuste.aq_ini : x.periodos[0].ini, dias: '', visto: x.visto == null ? '' : String(x.visto), erro: '', mexeu: false }; pintar(); $('rhaSobra').focus(); break;
+      case 'ajustar': if (ocupado()) break; x = S.sd.pessoas.filter(function (p) { return p.id === b.getAttribute('data-v'); })[0]; S.aj = { id: x.id, ini: x.ajuste && !x.sem_saldo ? x.ajuste.aq_ini : x.periodos[0].ini, dias: '', vend: '', visto: x.visto == null ? '' : String(x.visto), erro: '', mexeu: false }; pintar(); $('rhaSobra').focus(); break;
       case 'fechaaj': S.aj = null; pintar(); break;
       case 'salvaaj': salvarAjuste(); break;
       case 'rgnova': if (!ocupado()) { S.rx = 0; S.rg = { id: 0, uid: X.peca.novoUid('rj'), quem: '', grupo: [], min: 1, erro: '', mexeu: false }; pintar(); $('rhaRQ').focus(); } break;
@@ -1516,7 +1518,7 @@ window.ESPELHO = window.ESPELHO || (function () {
       case 'nova': if (!ocupado()) { novo({}); $('rhaQuem').focus(); } break;
       case 'varios': if (!ocupado()) novo({ modo: 'varios', tipo: 'folga' }); break;
       case 'feriados': S.fer = !S.fer; pintar(); break;
-      case 'tipo': S.f.tipo = b.getAttribute('data-v'); S.f.mexeu = true; S.f.erro = ''; pintar(); break;
+      case 'tipo': if (S.f.tipo !== b.getAttribute('data-v')) outra(S.f); S.f.tipo = b.getAttribute('data-v'); S.f.mexeu = true; S.f.erro = ''; pintar(); break;
       case 'fechaform': S.f = null; pintar(); break;
       case 'salvar': salvar(); break;
       case 'corrigir': if (!ocupado()) { novo({ modo: 'corrigir', id: id, versao: x.versao, quem: [x.quem], tipo: x.tipo, parte: !!x.hora_ini, dia: x.dia, dia_fim: x.dia_fim, hi: x.hora_ini || '', hf: x.hora_fim || '', empresa: x.tipo === 'folga' && !x.desconta, desconta: x.tipo === 'atestado' && x.desconta, obs: x.observacao || '', ven: x.vendidos || '' }); $('rhaDia').focus(); } break;
@@ -1532,9 +1534,9 @@ window.ESPELHO = window.ESPELHO || (function () {
   function lido(ev) {
     var t = ev.target, f = S.f, k = { rhaDia: 'dia', rhaFim: 'dia_fim', rhaHi: 'hi', rhaHf: 'hf', rhaObs: 'obs', rhaVen: 'ven', rhaPor: 'mot' }[t.id]; if (!aberta()) return;
     if (t.id === 'rhaMot' && S.bal) S.bal.txt = t.value;
-    if (S.aj && (t.id === 'rhaSobra' || t.id === 'rhaIni')) { S.aj[t.id === 'rhaIni' ? 'ini' : 'dias'] = t.value; S.aj.mexeu = true; }
+    if (S.aj && (t.id === 'rhaSobra' || t.id === 'rhaIni' || t.id === 'rhaVend')) { S.aj[t.id === 'rhaIni' ? 'ini' : t.id === 'rhaVend' ? 'vend' : 'dias'] = t.value; S.aj.mexeu = true; }
     if (S.rg && t.id === 'rhaRM') { S.rg.min = t.value; S.rg.mexeu = true; }
-    if (!f || !k) return; if (f[k] !== t.value) f.mexeu = true;
+    if (!f || !k) return; if (f[k] !== t.value) { f.mexeu = true; if (k === 'dia' || k === 'dia_fim' || k === 'ven') outra(f); }
     if (k === 'dia' && (!f.dia_fim || f.dia_fim === f.dia || f.dia_fim < t.value)) { f.dia_fim = t.value; if ($('rhaFim')) { $('rhaFim').value = t.value; } }   // o "Até" acompanha o "Do dia" até a pessoa mudar
     f[k] = t.value; f.erro = ''; if ($('rhaErro')) $('rhaErro').style.display = 'none'; if ($('rhaFim')) $('rhaFim').min = f.dia; if ($('rhaConta')) $('rhaConta').innerHTML = conta(f);
   }
@@ -1546,7 +1548,7 @@ window.ESPELHO = window.ESPELHO || (function () {
     if (t.id === 'rhaRQ' && S.rg) { S.rg.quem = t.value; S.rg.grupo = S.rg.grupo.filter(function (z) { return z !== t.value; }); S.rg.mexeu = true; S.rg.erro = ''; pintar(); return; }
     if (t.id === 'rhaCanc') { S.canc = t.checked; pintar(); return; }
     if (!f) return;
-    if (t.id === 'rhaQuem') f.quem = t.value ? [t.value] : []; else if (t.id === 'rhaParte') f.parte = t.checked; else if (t.id === 'rhaEmp') f.empresa = t.checked;
+    if (t.id === 'rhaQuem') { f.quem = t.value ? [t.value] : []; outra(f); } else if (t.id === 'rhaParte') f.parte = t.checked; else if (t.id === 'rhaEmp') f.empresa = t.checked;
     else if (t.id === 'rhaTodos') f.quem = t.checked ? S.d.pessoas.filter(function (x) { return !x.meu; }).map(function (x) { return x.id; }) : [];
     else if (q) f.quem = t.checked ? f.quem.concat([q]) : f.quem.filter(function (x) { return x !== q; });
     else { lido(ev); return; }
