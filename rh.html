@@ -814,7 +814,7 @@ var RH = (function () {
 
   function carregar() {
     var meu = ++P.voo, f = P.f;
-    return X.rpc('rh_ponto_pedidos', { situacao: f }).then(function (d) { if (meu !== P.voo) return; P.d = d; P.erro = ''; X.contou(d.aguardando); pintar(); },
+    return X.rpc('rh_ponto_pedidos', { situacao: f }).then(function (d) { if (meu !== P.voo) return; P.d = d; P.erro = ''; X.contou(d.aguardando); if (P.bal && !achar(P.bal)) { limpa(); RH.aviso('O pedido que você respondia já foi respondido ou cancelado.', 'error'); } pintar(); },
       function (e) { if (meu !== P.voo) return; P.erro = (e && e.message) || 'Não deu para abrir.'; pintar(); });
   }
   function pede(x) {
@@ -863,7 +863,10 @@ var RH = (function () {
   function limpa() { P.bal = 0; P.txt = ''; P.falha = ''; }
   function decidir(id, p, certo) {
     if (P.indo) return; P.indo = id; P.falha = ''; pintar(); P.voo++;                                    // a leitura que estava no ar não pode trazer o pedido de volta
+    var antes = achar(id);
     return X.rpc('rh_ponto_pedido_decidir', Object.assign({ id: id }, p), true).then(function (r) {
+      var volta = p.acao === 'aprovar' && antes && antes.tipo === 'engano' ? (r.pedido.batidas || []).filter(function (b) { return b.conta && antes.batidas.some(function (y) { return y.uid === b.uid && !y.conta; }); })[0] : null;
+      if (volta) certo = 'Pedido aprovado. A batida das ' + volta.h + ', que era repetida, passou a contar.';   // toque duplo: sem a primeira, a segunda vale
       P.indo = 0; if (p.acao !== 'categoria' && P.bal === id) limpa();                             // aprovar um não apaga a resposta que se escreve em outro
       if (P.d) P.d.pedidos = P.d.pedidos.map(function (y) { return y.id === id ? r.pedido : y; }).filter(function (y) { return y.situacao === P.d.situacao; });
       if (certo) RH.aviso(certo, 'success'); pintar(); X.velho(); return carregar();
