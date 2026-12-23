@@ -6420,6 +6420,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   no Quadro da Oficina e nos cartoes da oficina da Caixa de entrada; o aviso abre ali as maquinas do cliente e o Cadastrar maquina
   aqui, e grava pelo saveOS de sempre. O menu ⋯ da OS entra no cartao do Quadro (com Registrar a saida nas colunas de saida), em
   Por tecnico e em Servicos externos. Chave de volta: localStorage pcm_v496 = off.
+  PCM VNOVO464 — 23/12/2026 — FROTA FORA DE CASA: A FROTA INTEIRA COM A SITUACAO, ENTREGAR E A MAQUINA NO REGISTRAR ENTREGA
+  (ProperCare-backlog#464). Sem SQL, sem GAS. A tela ganha a linha Situacao (Todas, Na Proper, Com cliente, Na oficina e
+  Posse nao registrada); a maquina livre tem Entregar (a Nova OS de entrega com ela marcada); o Registrar entrega deixa
+  escolher a maquina, liga a maquina a OS e registra a posse; a gaveta da OS lembra o tipo de entrega quando o tipo nao usa
+  maquina da Proper. Chave de volta: localStorage pcm_vNOVO464 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V496)</title>
 <meta name="app-build" content="PCM_V496" data-date="2026-12-22">
@@ -146044,6 +146049,387 @@ body.mob-on button.p711-sem { padding: 10px 12px; }
 })();
 </script>
 <!-- ████ FIM PCM V496 ████ -->
+<!-- ████ INICIO PCM VNOVO464 · FROTA INTEIRA COM A SITUAÇÃO · 🚚 ENTREGAR · ESCOLHER A MÁQUINA NO REGISTRAR ENTREGA (ProperCare-backlog#464) ████ -->
+<style id="p464Css">
+/* a chave off desliga ESTA folha (lição da #676) */
+.p464-sit .p464-rot { font-size: 11.5px; font-weight: 700; color: var(--text-muted, #6B6B6B); text-transform: uppercase; letter-spacing: .04em; margin-right: 2px; }
+.v236.p464-outra > .v236-barra:not(.p464-x), .v236.p464-outra > .v236-mini, .v236.p464-outra > .v236-lista { display: none !important; }
+.p464-s { font-weight: 600; }
+.p464-s.livre { color: #1E7B45; }
+.p464-s.verm { color: #B42318; }
+.p464-s.cinza { color: #6B6B6B; }
+#p464Tab td { vertical-align: middle; }
+#p464EntMaqs { margin-top: 8px; }
+#p464EntMaqs label.p464-m { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; border: 1px solid var(--border, #E6E6E6); border-radius: 8px; margin: 0 0 6px; background: var(--surface, #fff); cursor: pointer; font-size: 12.5px; }
+#p464EntMaqs label.p464-m.ocup { opacity: .55; cursor: default; }
+#p464EntMaqs label.p464-m small { display: block; font-size: 11.5px; color: var(--text-muted, #6B6B6B); }
+#p464EntMaqs label.p464-m small.verm { color: #B42318; font-weight: 600; }
+.p464-dica { grid-column: 1 / -1; font-size: 12px; color: var(--text-muted, #6B6B6B); margin: 2px 0 6px; }
+body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
+</style>
+<script id="p464Js">
+/* PCM VNOVO464 — 23/12/2026 — ProperCare-backlog#464. Sem SQL, sem GAS (usa as actions de hoje: frotaDisponivel, getOS,
+   custodiaRegistrar e vincularMaquinaOS).
+   · Frota fora de casa ganha a linha "Situação": Todas · Na Proper (livre) · Com cliente · Na oficina (+ "⚠ Posse não
+     registrada" quando há). O padrão continua "Com cliente" (a lista do V236, intacta); as outras mostram a frota inteira,
+     cada máquina com a situação, lida do frotaDisponivel (a mesma leitura do seletor da OS e da locação, #244).
+   · "Posse não registrada" (comentário de 07/12): máquina da frota sem posse, ligada a uma OS aberta de cliente (não a da
+     própria Proper Locação, não de recolhimento). Ela deixa de aparecer como livre; na lista "Com cliente" uma faixa avisa
+     e o botão "Registrar entrega agora" abre o Registrar entrega com a OS e a máquina marcadas.
+   · Máquina livre: 🚚 Entregar abre a ＋ Nova OS (a gaveta do V446) com o tipo Entrega em Empréstimo e a máquina marcada;
+     o cliente se escolhe ali (a máquina volta marcada depois de escolher o cliente).
+   · + Registrar entrega (decisão de 08/12: continua) deixa ESCOLHER a máquina da Proper: as livres e as ligadas à OS.
+     Ao gravar, liga a máquina à OS (vincularMaquinaOS) e registra a posse (custodiaRegistrar com maquina_ids).
+   · Na gaveta da OS, tipo que não usa máquina da Proper: uma linha "Máquina da Proper? Use o tipo Entrega em Empréstimo".
+   Chamadas: +2 ao abrir Frota fora de casa (frotaDisponivel e getOS, em paralelo com as do V236; 60 s de cache), pintadas
+   depois da lista de sempre. Embrulha _v178EntregaForm e window._v264AjNovaHtml; observa só os filhos de #viewFrota.
+   Chave de volta: localStorage pcm_vNOVO464 = off (a tela, o formulário e a gaveta de antes). */
+(function () {
+  'use strict';
+  if (window.P464) return;
+  var CHAVE = 'pcm_vNOVO464';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  var X = window.P464 = { sit: 'cliente', q: '', dados: null, em: 0, voo: null, erro: '', pend: null, orig: {}, chave: CHAVE, off: off };
+  try { var st = document.getElementById('p464Css'); if (st) st.disabled = off(); } catch (e) {}
+
+  function S(v) { return String(v == null ? '' : v); }
+  function T(v) { return S(v).trim(); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function norm(s) { return S(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function aviso(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function nota(e, onde) { try { console.warn('[PCM VNOVO464] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function msg(e) { return S((e && e.message) || e || 'erro de conexão'); }
+  function br(s) {
+    s = T(s); var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); if (m) return m[3] + '/' + m[2] + '/' + m[1];
+    var d = new Date(s); if (!s || isNaN(d.getTime())) return '';
+    return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  }
+  function tipos() { try { return Array.isArray(window._tiposOS) ? window._tiposOS : (typeof _tiposOS !== 'undefined' && Array.isArray(_tiposOS) ? _tiposOS : []); } catch (e) { return []; } }
+  function tipoObj(id) { return tipos().filter(function (t) { return T(t.Tipo_ID) === T(id); })[0] || null; }
+  function usaFrota(id) { var t = tipoObj(id); return !!(t && T(t.usa_frota_proper).toUpperCase() === 'SIM'); }
+  // o tipo de entrega da frota: "Entrega em Empréstimo" (o nome manda; sem ele, outra entrega da frota que não seja a técnica)
+  function tipoEntrega() {
+    var fr = tipos().filter(function (t) { return T(t.usa_frota_proper).toUpperCase() === 'SIM' && T(t.Ativo).toUpperCase() !== 'NÃO'; });
+    return fr.filter(function (t) { var n = norm(t.Nome); return n.indexOf('entrega') >= 0 && n.indexOf('emprest') >= 0; })[0] ||
+           fr.filter(function (t) { var n = norm(t.Nome); return n.indexOf('entrega') >= 0 && n.indexOf('tecnic') < 0; })[0] || null;
+  }
+  X.tipoEntrega = tipoEntrega;
+  function maqsDe(o) {
+    var b = o && o.maquinas_vinculadas;
+    if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = b.split(','); } }
+    return (Array.isArray(b) ? b : (b ? [b] : [])).map(T).filter(Boolean);
+  }
+  function tipoNome(o) { var t = tipoObj(o && o.tipo_os); return T(t && t.Nome) || T(o && (o.tipo_nome || o.tipo || o.tipo_os)); }
+  function rotMaq(m) { return [T(m.marca), T(m.modelo)].filter(Boolean).join(' ') || T(m.rotulo) || T(m.id); }
+
+  // ═══ 1 · A LEITURA: a frota inteira (frotaDisponivel) + as OS abertas (getOS), em paralelo ═══════════════════════════
+  var ORDEM = { semposse: 0, livre: 1, cliente: 2, oficina: 3 };
+  function montar(f, osr) {
+    var frotaId = T(f.frota_cliente_id), abertas = [], ligada = {};
+    if (osr && !osr._erro) abertas = (osr.os || osr.data || []).filter(function (o) {
+      var st = T(o.status).toUpperCase();
+      return o && st !== 'CONCLUIDA' && st !== 'CANCELADA' && T(o.Ativo || o.ativo || 'SIM').toUpperCase() !== 'NÃO';
+    });
+    abertas.forEach(function (o) {
+      if (frotaId && T(o.id_cliente) === frotaId) return;                 // OS em nome da própria Proper Locação: a posse não muda
+      if (norm(tipoNome(o)).indexOf('recolh') >= 0) return;               // recolhimento: a máquina está voltando
+      maqsDe(o).forEach(function (mid) { if (!ligada[mid]) ligada[mid] = o; });
+    });
+    var maqs = (f.maquinas || []).filter(function (m) { return m && T(m.id); }).map(function (m) {
+      var id = T(m.id), o = ligada[id] || null, sit;
+      if (m.com_cliente) sit = 'cliente'; else if (m.na_oficina) sit = 'oficina'; else if (o) sit = 'semposse'; else sit = 'livre';
+      return { id: id, rotulo: T(m.rotulo), marca: T(m.marca), modelo: T(m.modelo), serie: T(m.serie), tag: T(m.tag), sit: sit, com: m.com_cliente || null,
+               os: o ? { id: T(o.id_os), num: T(o.numero_os) || T(o.id_os), cli: T(o.cliente) } : null };
+    }).sort(function (a, b) { return (ORDEM[a.sit] - ORDEM[b.sit]) || a.tag.localeCompare(b.tag, 'pt-BR') || rotMaq(a).localeCompare(rotMaq(b), 'pt-BR'); });
+    return { maqs: maqs, frotaId: frotaId, os: abertas, osErro: osr && osr._erro ? osr._erro : '' };
+  }
+  X.montar = montar;
+  function ler(forcar) {
+    if (X.voo) return X.voo;
+    if (!forcar && (X.dados || X.erro) && Date.now() - X.em < 60000) return Promise.resolve(X.dados);
+    if (typeof _v178Post !== 'function') { X.erro = 'Tela indisponível — avise o administrador.'; return Promise.resolve(null); }
+    var pOS = Promise.resolve().then(function () { return gsGet('getOS', { includeClosed: 'false', escopo: 'todas' }); })
+      .then(function (r) { return r && r.status === 'error' ? { _erro: T(r.error) || 'sem resposta' } : r; }, function (e) { return { _erro: msg(e) }; });
+    X.voo = Promise.all([_v178Post('frotaDisponivel', {}), pOS]).then(function (rr) {
+      var f = rr[0] || {};
+      if (f.status === 'error' || !Array.isArray(f.maquinas)) throw new Error(T(f.error) || 'o servidor não mandou a lista da frota');
+      X.dados = montar(f, rr[1]); X.erro = ''; X.em = Date.now();
+    }).catch(function (e) { X.erro = msg(e); X.em = Date.now(); nota(e, 'leitura da frota'); })
+      .then(function () { X.voo = null; decorar(); return X.dados; });
+    return X.voo;
+  }
+  X.ler = ler;
+
+  // ═══ 2 · FROTA FORA DE CASA: a linha "Situação" e a frota inteira ══════════════════════════════════════════════════
+  var SITS = [['todas', 'Todas'], ['livre', 'Na Proper (livre)'], ['cliente', 'Com cliente'], ['oficina', 'Na oficina'], ['semposse', '⚠ Posse não registrada']];
+  function conta() {
+    var n = { todas: 0, livre: 0, cliente: 0, oficina: 0, semposse: 0 }, D = X.dados;
+    if (D) D.maqs.forEach(function (m) { n.todas++; n[m.sit]++; });
+    try { var U = window.V236 && V236.ultimo; if (U && Array.isArray(U.linhas)) n.cliente = U.linhas.length; } catch (e) {}
+    return n;
+  }
+  function barraHtml() {
+    var n = conta(), D = X.dados;
+    return '<span class="p464-rot">Situação</span>' + SITS.filter(function (s) { return s[0] !== 'semposse' || n.semposse > 0 || X.sit === 'semposse'; }).map(function (s) {
+      var num = (D || s[0] === 'cliente') ? ' <b>' + n[s[0]] + '</b>' : '';
+      return '<button type="button" class="v236-chip' + (s[0] === 'semposse' ? ' verm' : '') + '" data-p464-sit="' + s[0] + '" aria-pressed="' + (X.sit === s[0]) + '">' + s[1] + num + '</button>';
+    }).join('');
+  }
+  function situacaoHtml(m) {
+    if (m.sit === 'livre') return '<span class="p464-s livre">Na Proper (livre)</span>';
+    if (m.sit === 'oficina') return '<span class="p464-s cinza">Na oficina</span>';
+    if (m.sit === 'cliente') {
+      var c = m.com || {};
+      return '<span class="p464-s">Com ' + E(T(c.cliente) || 'cliente') + '</span><div class="v236-mini">' + (T(c.tipo) === 'locacao' ? 'Locação' : 'Cessão remunerada') +
+        (br(c.desde) ? ' desde ' + br(c.desde) : '') + '</div>';
+    }
+    return '<span class="p464-s verm">⚠ Posse não registrada</span><div class="v236-mini">Na OS ' + E(m.os.num) + (m.os.cli ? ' de ' + E(m.os.cli) : '') + '</div>';
+  }
+  function linhaHtml(m) {
+    var sub = [m.serie ? 'S/N ' + E(m.serie) : '', m.tag ? '<span class="v236-tag">' + E(m.tag) + '</span>' : ''].filter(Boolean).join(' · ');
+    var acao = m.sit === 'livre' ? '<button type="button" class="btn btn-primary btn-xs" data-p464-entregar="' + E(m.id) + '" title="Abrir a Nova OS de entrega com esta máquina">🚚 Entregar</button>'
+      : m.sit === 'semposse' ? '<button type="button" class="btn btn-primary btn-xs" data-p464-registrar="' + E(m.id) + '" data-p464-os="' + E(m.os.id) + '">Registrar entrega agora</button>' : '';
+    return '<tr data-p464-maq="' + E(m.id) + '"><td data-cfx-val="' + E(rotMaq(m)) + '"><div class="v236-nm">' + E(rotMaq(m)) + '</div>' + (sub ? '<div class="v236-mini">' + sub + '</div>' : '') + '</td>' +
+      '<td data-cfx-val="' + E(SITS.filter(function (s) { return s[0] === m.sit; })[0][1]) + '">' + situacaoHtml(m) + '</td>' +
+      '<td class="v236-acoes">' + acao + '<button type="button" class="btn btn-secondary btn-xs" data-v236-ver="' + E(m.id) + '">Ver</button></td></tr>';
+  }
+  function filtrada() {
+    var q = norm(X.q), D = X.dados; if (!D) return [];
+    return D.maqs.filter(function (m) {
+      if (X.sit !== 'todas' && m.sit !== X.sit) return false;
+      if (!q) return true;
+      var t = norm([rotMaq(m), m.rotulo, m.serie, m.tag, m.com && m.com.cliente, m.os && m.os.num, m.os && m.os.cli].join(' '));
+      return q.split(' ').every(function (p) { return t.indexOf(p) >= 0; });
+    });
+  }
+  function listaHtml() {
+    var D = X.dados;
+    if (!D && X.erro) return '<div class="v236-aviso verm"><b>Não deu para ler a frota agora.</b> ' + E(X.erro) + ' <button class="btn btn-secondary btn-xs" type="button" data-p464-reler="1">↻ Tentar de novo</button></div>';
+    if (!D) return '<div class="v236-lista"><div class="v236-vazio">⏳ Lendo a frota…</div></div>';
+    var l = filtrada(), h = '';
+    if (D.osErro) h += '<div class="v236-aviso amar">Não deu para ler as OS abertas (' + E(D.osErro) + '): a "posse não registrada" não foi conferida.</div>';
+    if (!D.maqs.length) return h + '<div class="v236-lista"><div class="v236-vazio">Nenhuma máquina no cadastro da Proper Locação.</div></div>';
+    if (!l.length) return h + '<div class="v236-lista"><div class="v236-vazio">Nenhuma máquina nesta situação.' + (X.q ? ' <button class="btn btn-secondary btn-xs" type="button" data-p464-limpar="1">Limpar a busca</button>' : '') + '</div></div>';
+    return h + '<div class="v236-mini" style="margin:0 0 6px">' + l.length + ' de ' + D.maqs.length + ' máquina(s) da frota</div>' +
+      '<div class="v236-lista"><table class="v236-tab" id="p464Tab"><thead><tr><th>Máquina</th><th>Situação</th><th></th></tr></thead><tbody>' + l.map(linhaHtml).join('') + '</tbody></table></div>';
+  }
+  function secaoHtml() {
+    return '<div class="v236-barra"><input id="p464Busca" type="text" name="p464busca_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore="true" readonly onfocus="this.removeAttribute(\'readonly\')" placeholder="Buscar máquina, série, TAG, cliente ou OS" value="' + E(X.q) + '"></div>' +
+      '<div id="p464Lista">' + listaHtml() + '</div>';
+  }
+  function faixaHtml() {
+    var n = conta().semposse; if (!n) return '';
+    return '<div class="v236-aviso verm p464-x" id="p464Faixa">⚠ ' + (n === 1 ? '1 máquina da Proper está ligada a uma OS de cliente, mas a posse não foi registrada.' : n + ' máquinas da Proper estão ligadas a OS de clientes, mas a posse não foi registrada.') +
+      ' <button class="btn btn-secondary btn-xs" type="button" data-p464-sit="semposse">Ver e registrar</button></div>';
+  }
+  function decorar() {
+    if (off()) return;
+    var el = document.getElementById('viewFrota'); if (!el) return;
+    var raiz = null; for (var i = 0; i < el.children.length; i++) if (el.children[i].classList.contains('v236')) { raiz = el.children[i]; break; }
+    if (!raiz) return;
+    var foco = document.activeElement && document.activeElement.id === 'p464Busca' ? document.activeElement.selectionStart : null;
+    Array.prototype.slice.call(raiz.querySelectorAll('.p464-x')).forEach(function (n) { n.remove(); });
+    raiz.setAttribute('data-p464', '1');
+    raiz.classList.toggle('p464-outra', X.sit !== 'cliente');
+    var barra = document.createElement('div'); barra.className = 'v236-barra p464-x p464-sit'; barra.id = 'p464Sit'; barra.innerHTML = barraHtml();
+    var antes = null;
+    for (var k = 0; k < raiz.children.length; k++) { var c = raiz.children[k]; if (!c.classList.contains('v236-topo') && !c.classList.contains('v236-aviso')) { antes = c; break; } }
+    raiz.insertBefore(barra, antes);
+    if (X.sit === 'cliente') { var fx = faixaHtml(); if (fx) barra.insertAdjacentHTML('afterend', fx); }
+    else {
+      var sec = document.createElement('div'); sec.className = 'p464-x'; sec.id = 'p464Sec'; sec.innerHTML = secaoHtml();
+      barra.parentNode.insertBefore(sec, barra.nextSibling);
+    }
+    if (foco != null) { var b = document.getElementById('p464Busca'); if (b) { b.removeAttribute('readonly'); b.focus(); try { b.setSelectionRange(foco, foco); } catch (e) {} } }
+  }
+  X.decorar = decorar;
+  function vigiar() {
+    var el = document.getElementById('viewFrota'); if (!el || el.__p464) return;
+    el.__p464 = true;
+    // só os FILHOS do #viewFrota (o V236 troca o innerHTML a cada pintura); o que este bloco põe fica dentro do .v236: não volta aqui
+    new MutationObserver(function () {
+      if (off()) return;
+      var raiz = el.querySelector(':scope > .v236'); if (!raiz || raiz.getAttribute('data-p464')) return;
+      decorar();
+      ler(false);
+    }).observe(el, { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vigiar); else vigiar();
+
+  var tBusca = 0;
+  document.addEventListener('input', function (ev) {
+    var t = ev.target; if (!t || t.id !== 'p464Busca') return;
+    X.q = t.value; clearTimeout(tBusca);
+    tBusca = setTimeout(function () { var l = document.getElementById('p464Lista'); if (l) l.innerHTML = listaHtml(); }, 140);
+  });
+  document.addEventListener('click', function (ev) {
+    if (off()) return;
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-p464-sit],[data-p464-entregar],[data-p464-registrar],[data-p464-reler],[data-p464-limpar],[data-v236-atualizar="frota"]') : null;
+    if (!t || t.disabled) return;
+    if (t.hasAttribute('data-v236-atualizar')) { if (!X.voo) ler(true); return; }      // o ↻ Atualizar do V236 relê a frota também
+    if (t.hasAttribute('data-p464-sit')) { X.sit = t.getAttribute('data-p464-sit'); decorar(); ler(false); return; }
+    if (t.hasAttribute('data-p464-reler')) { X.erro = ''; X.em = 0; ler(true); decorar(); return; }
+    if (t.hasAttribute('data-p464-limpar')) { X.q = ''; decorar(); return; }
+    if (t.hasAttribute('data-p464-entregar')) { entregar(t.getAttribute('data-p464-entregar')); return; }
+    if (t.hasAttribute('data-p464-registrar')) { window._v178EntregaForm({ os_id: t.getAttribute('data-p464-os'), mid: t.getAttribute('data-p464-registrar') }); return; }
+  });
+
+  // ═══ 3 · 🚚 ENTREGAR: a gaveta ＋ Nova OS (V446) com o tipo de entrega e a máquina marcada ═══════════════════════════
+  function acharMaq(id) { var D = X.dados; return (D && D.maqs.filter(function (m) { return m.id === T(id); })[0]) || { id: T(id) }; }
+  function entregar(mid) {
+    var m = acharMaq(mid), rot = rotMaq(m) + (m.tag ? ' (' + m.tag + ')' : ''), V = window.X676, R = window.R2A, te = tipoEntrega();
+    var pode = false; try { pode = !!(V && typeof V.abrir === 'function' && typeof V.podeAbrir === 'function' && V.podeAbrir()); } catch (e) {}
+    if (!pode) {
+      aviso('Abra a Nova OS com o tipo ' + (te ? T(te.Nome) : 'Entrega em Empréstimo') + ' e marque ' + rot + '.', 'warning');
+      try { openModalOS(); } catch (e) { nota(e, 'formulário de OS'); }
+      return false;
+    }
+    X.pend = { mid: m.id, tipo: te ? T(te.Tipo_ID) : '', cli: '', uid: '' };
+    var ok = false;
+    try { ok = V.abrir({ descricao: 'Entrega de ' + rot + ' (máquina da Proper Locação).' }); } catch (e) { nota(e, 'abrir a gaveta'); }
+    var N = R && R.nova;
+    if (!ok || !N) { X.pend = null; aviso('Não consegui abrir a Nova OS. Tente pela ＋ Nova OS.', 'error'); return false; }
+    X.pend.uid = T(N.uid);
+    aplicarPend(N);
+    try { if (typeof R.salvarRascunhoJa === 'function') R.salvarRascunhoJa(); } catch (e) {}
+    try { R.pintarPainel(); } catch (e) { nota(e, 'pintar a gaveta'); }
+    escolherTipo();
+    return true;
+  }
+  X.entregar = entregar;
+  // o tipo pelo MESMO clique do cartão do tipo (o painel acerta o local sugerido); a lista de tipos pode chegar depois
+  function escolherTipo() {
+    var P = X.pend, R = window.R2A, N = R && R.nova; if (!P || !N || T(N.uid) !== P.uid || T(N.tipo)) return;
+    if (!P.tipo) { var te = tipoEntrega(); if (te) P.tipo = T(te.Tipo_ID); }
+    if (!P.tipo) return;
+    var b = document.querySelector('#r2aPainel [data-r2a="tipo"][data-k="' + (window.CSS && CSS.escape ? CSS.escape(P.tipo) : P.tipo) + '"]');
+    if (b) b.click();
+  }
+  // a máquina volta marcada quando o cliente é escolhido (o painel zera as máquinas ao escolher o cliente); só uma vez por cliente
+  function aplicarPend(N) {
+    var P = X.pend; if (!P || !N || T(N.uid) !== P.uid) return false;
+    var cid = N.cli ? T(N.cli.id) : '';
+    if (!cid || cid === P.cli) return false;
+    P.cli = cid;
+    if (!Array.isArray(N.maqs)) N.maqs = [];
+    if (N.maqs.indexOf(P.mid) >= 0) return false;
+    N.maqs.push(P.mid);
+    return true;
+  }
+  X.aplicarPend = aplicarPend;
+  function dicaHtml(N) {
+    if (!N || !N.cli || !T(N.tipo) || usaFrota(N.tipo)) return '';
+    var te = tipoEntrega(); if (!te) return '';
+    return '<div class="r2a-l2 p464-dica" id="p464Dica">🚚 Máquina da Proper? Use o tipo <b>' + E(T(te.Nome)) + '</b>.</div>';
+  }
+  function instalarGaveta() {
+    var o = window._v264AjNovaHtml;
+    if (typeof o !== 'function' || o.__p464) return;
+    // ⚠ SOBRESCREVE _v264AjNovaHtml
+    var n = function (N) {
+      var mudou = false;
+      if (!off()) { try { mudou = aplicarPend(N); } catch (e) { nota(e, 'máquina da entrega'); } }
+      var b = o.apply(this, arguments);
+      if (off()) return b;
+      if (mudou) setTimeout(function () { try { var R = window.R2A; if (R && typeof R.salvarRascunhoJa === 'function') R.salvarRascunhoJa(); } catch (e) {} }, 0);
+      if (X.pend && N && T(N.uid) === X.pend.uid && !T(N.tipo)) setTimeout(escolherTipo, 0);
+      var d = ''; try { d = dicaHtml(N); } catch (e) { nota(e, 'dica do tipo'); }
+      return S(b) + d;
+    };
+    n.__p464 = true; n.__v676 = o.__v676; n.__v676b = o.__v676b;
+    window._v264AjNovaHtml = n;
+  }
+  instalarGaveta();
+
+  // ═══ 4 · + REGISTRAR ENTREGA: escolher a máquina da Proper ═════════════════════════════════════════════════════════
+  function maqsHtml(osId, marcar) {
+    var D = X.dados; if (!D) return '<div class="v236-mini">⏳ Lendo a frota…</div>';
+    var os = D.os.filter(function (o) { return T(o.id_os) === T(osId); })[0] || null, naOS = maqsDe(os), h = '';
+    var l = D.maqs.filter(function (m) { return m.sit !== 'cliente' || naOS.indexOf(m.id) >= 0; });
+    if (!l.length) return '<div class="v236-mini">Nenhuma máquina da Proper livre para entregar.</div>';
+    l.forEach(function (m) {
+      var aqui = naOS.indexOf(m.id) >= 0, ocup = m.sit === 'cliente', marc = !ocup && (aqui || marcar.indexOf(m.id) >= 0);
+      var sub = ocup ? 'já com ' + T(m.com && m.com.cliente) : aqui ? 'já ligada a esta OS' : m.sit === 'semposse' ? '⚠ ligada à OS ' + m.os.num + (m.os.cli ? ' de ' + m.os.cli : '') + ', sem posse'
+        : m.sit === 'oficina' ? 'na oficina' : 'na Proper (livre)';
+      h += '<label class="p464-m' + (ocup ? ' ocup' : '') + '"><input type="checkbox" class="p464-ent-maq" value="' + E(m.id) + '"' + (marc ? ' checked' : '') + (ocup ? ' disabled' : '') + '>' +
+        '<span>' + E(rotMaq(m)) + (m.tag ? ' · <b>' + E(m.tag) + '</b>' : '') + '<small' + (m.sit === 'semposse' && !aqui ? ' class="verm"' : '') + '>' + E(sub) + '</small></span></label>';
+    });
+    return h;
+  }
+  function pintarMaqs(marcar) {
+    var box = document.getElementById('p464EntMaqs'), sel = document.getElementById('v178EntOS'); if (!box || !sel) return;
+    var ja = Array.prototype.slice.call(box.querySelectorAll('.p464-ent-maq:checked')).map(function (c) { return c.value; });
+    box.innerHTML = maqsHtml(sel.value, (marcar || []).concat(ja));
+  }
+  async function formEntrega(pre) {
+    _v178Modal('🚚 Registrar entrega de máquina da Proper', '<div style="padding:16px;color:var(--text-muted)">⏳ Lendo as OS abertas e a frota…</div>');
+    var D = null;
+    try { D = await ler(true); } catch (e) {}
+    var body = _v178ModalBody(); if (!body) return;
+    if (!D || D.osErro) { body.innerHTML = _v178Tarja('erro', 'Não deu para ler ' + (D ? 'as OS abertas: ' + E(D.osErro) : 'a frota: ' + E(X.erro)) + '.') + '<div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="_v178FecharModal()">Fechar</button><button class="btn btn-primary" type="button" onclick="_v178EntregaForm()">↻ Tentar de novo</button></div>'; return; }
+    var os = D.os.filter(function (o) { return !D.frotaId || T(o.id_cliente) !== D.frotaId; })
+      .sort(function (a, b) { return S(b.numero_os).localeCompare(S(a.numero_os)); });
+    var osPre = pre && T(pre.os_id), mPre = pre && T(pre.mid) ? [T(pre.mid)] : [];
+    body.innerHTML =
+      '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Use só quando a entrega <b>não</b> passou pelo termo de cessão remunerada/locação (o termo já registra sozinho).</div>' +
+      '<label class="form-label">OS (no nome do cliente que recebeu)</label><select id="v178EntOS" class="form-select"><option value="">— escolha —</option>' +
+        os.map(function (o) { return '<option value="' + E(o.id_os) + '"' + (osPre && T(o.id_os) === osPre ? ' selected' : '') + '>' + E((o.numero_os || o.id_os) + ' · ' + (o.cliente || '')) + '</option>'; }).join('') + '</select>' +
+      '<label class="form-label" style="margin-top:8px">Máquina da Proper entregue</label><div id="p464EntMaqs"></div>' +
+      '<label class="form-label" style="margin-top:8px">Tipo</label><select id="v178EntTipo" class="form-select"><option value="emprestimo">Cessão remunerada</option><option value="locacao">Locação</option></select>' +
+      '<div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1"><label class="form-label">Entregue em</label><input type="date" id="v178EntData" class="form-input" value="' + _v178Dia() + '"></div>' +
+      '<div style="flex:1"><label class="form-label">Devolução prevista <span>opcional</span></label><input type="date" id="v178EntPrev" class="form-input"></div></div>' +
+      '<div id="v178EntOut"></div><div class="modal-footer"><button class="btn btn-secondary" type="button" onclick="_v178FecharModal()">Cancelar</button>' +
+      '<button class="btn btn-primary" type="button" id="p464EntOk" onclick="P464.gravar(this)">Registrar</button></div>';
+    pintarMaqs(mPre);
+    var sel = document.getElementById('v178EntOS');
+    if (sel) sel.addEventListener('change', function () { pintarMaqs([]); var o = document.getElementById('v178EntOut'); if (o) o.innerHTML = ''; });
+  }
+  X.formEntrega = formEntrega;
+  X.gravar = async function (btn) {
+    if (!btn || btn.getAttribute('data-pcm-enviando')) return;
+    var out = document.getElementById('v178EntOut'), osId = T((document.getElementById('v178EntOS') || {}).value);
+    var ids = Array.prototype.slice.call(document.querySelectorAll('#p464EntMaqs .p464-ent-maq:checked')).map(function (c) { return T(c.value); });
+    if (!osId) { out.innerHTML = _v178Tarja('erro', 'Escolha a OS.'); return; }
+    if (!ids.length) { out.innerHTML = _v178Tarja('erro', 'Marque a máquina da Proper que foi entregue.'); return; }
+    var D = X.dados, os = D ? D.os.filter(function (o) { return T(o.id_os) === osId; })[0] : null, naOS = maqsDe(os), ligadas = [];
+    var txt = btn.textContent;
+    btn.disabled = true; btn.setAttribute('data-pcm-enviando', '1'); btn.textContent = '⏳ Registrando…';
+    function solta() { btn.disabled = false; btn.removeAttribute('data-pcm-enviando'); btn.textContent = txt; }
+    try {
+      for (var i = 0; i < ids.length; i++) {
+        if (naOS.indexOf(ids[i]) >= 0) continue;
+        var v = await _v178Post('vincularMaquinaOS', { id_os: osId, machineKey: ids[i], acao: 'vincular', responsavel: _v178Quem() });
+        if (!v || v.status === 'error') throw new Error(T(v && v.error) || 'a máquina não foi ligada à OS');
+        ligadas.push(ids[i]);
+      }
+      var r = await _v178Post('custodiaRegistrar', { acao: 'entregar', os_id: osId, maquina_ids: ids, tipo: document.getElementById('v178EntTipo').value,
+        data: document.getElementById('v178EntData').value, devolucao_prevista: document.getElementById('v178EntPrev').value, origem: 'PCM' });
+      if (!r || r.status === 'error') throw new Error(T(r && r.error) || 'sem resposta do servidor');
+      X.em = 0;
+      if (r.fila) { aviso(T(r.aviso) || 'Registro guardado no servidor: entra sozinho em alguns minutos.', 'warning'); _v178FecharModal(); _v178RenderFrota(); return; }
+      if (!(r.maquinas || []).length) {
+        var mot = (r.ignoradas_motivo || []).map(function (x) { return T(x && (x.motivo || x.maquina_id)); }).filter(Boolean).join(' · ');
+        out.innerHTML = _v178Tarja('aviso', 'Nada foi registrado: o servidor não aceitou a máquina marcada' + (mot ? ' (' + E(mot) + ')' : '') + '.');
+        solta(); return;
+      }
+      aviso('Entrega registrada: ' + r.maquinas.length + ' máquina(s).', 'success');
+      _v178FecharModal(); _v178RenderFrota();
+    } catch (e) {
+      out.innerHTML = _v178Tarja('erro', 'Não gravou: ' + E(msg(e)) + (ligadas.length ? ' A máquina ficou ligada à OS, mas a posse não foi registrada: toque em Registrar de novo.' : ''));
+      solta();
+    }
+  };
+  if (typeof window._v178EntregaForm === 'function') {
+    X.orig.form = window._v178EntregaForm;
+    // ⚠ SOBRESCREVE _v178EntregaForm
+    window._v178EntregaForm = function (pre) {
+      if (off()) return X.orig.form.apply(this, arguments);
+      return formEntrega(pre && typeof pre === 'object' ? pre : null);
+    };
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO464 ████ -->
 
 </body>
 </html>
