@@ -951,16 +951,16 @@ var RH = (function () {
   // ── ler ──
   function carregar() {
     var meu = ++S.voo;
-    return RH.rpc('rh_seg_painel', {}).then(function (d) { if (meu !== S.voo) return; S.d = d; S.erro = ''; pintar(); }, function (e) { if (meu !== S.voo) return; S.erro = limpo(e); pintar(); });
+    return RH.rpc('rh_seg_painel', {}).then(function (d) { if (meu !== S.voo) return; S.d = d; S.erro = ''; pintar(1); }, function (e) { if (meu !== S.voo) return; S.erro = limpo(e); pintar(1); });
   }
   function lerPessoa(id) {
     var q = id || S.quem, meu; if (!q) return Promise.resolve(); meu = ++S.vooP;
-    return RH.rpc('rh_seg_pessoa', { quem: q }).then(function (d) { if (S.quem !== q || meu !== S.vooP) return; S.p = d; S.pErro = ''; if (!S.prev || !S.prev.mudou) S.prev = null; pintar(); }, function (e) { if (S.quem !== q || meu !== S.vooP) return; S.pErro = limpo(e); pintar(); });
+    return RH.rpc('rh_seg_pessoa', { quem: q }).then(function (d) { if (S.quem !== q || meu !== S.vooP) return; S.p = d; S.pErro = ''; if (!S.prev || !S.prev.mudou) S.prev = null; pintar(1); }, function (e) { if (S.quem !== q || meu !== S.vooP) return; S.pErro = limpo(e); pintar(1); });
   }
   function lerLista() {
     if (S.aba !== 'entregas' && S.aba !== 'pedidos') return Promise.resolve();
     var k = S.aba, m = S.mes || hoje().slice(0, 7);
-    return RH.rpc('rh_seg_lista', { lista: k, mes: m }).then(function (d) { if (S.aba !== k || (S.mes || hoje().slice(0, 7)) !== m) return; S.lista = { k: k, mes: m, L: d[k] }; S.lErro = ''; pintar(); }, function (e) { if (S.aba === k) { S.lErro = limpo(e); pintar(); } });
+    return RH.rpc('rh_seg_lista', { lista: k, mes: m }).then(function (d) { if (S.aba !== k || (S.mes || hoje().slice(0, 7)) !== m) return; S.lista = { k: k, mes: m, L: d[k] }; S.lErro = ''; pintar(1); }, function (e) { if (S.aba === k) { S.lErro = limpo(e); pintar(1); } });
   }
   function reler() { return Promise.all([carregar(), lerPessoa(), lerLista()]); }
 
@@ -968,7 +968,7 @@ var RH = (function () {
   function gravar(fn, p, certo, F) {
     if (S.indo) return Promise.resolve(false); S.indo = true; if (S.form) S.form.erro = ''; if (S.bal) S.bal.erro = ''; S.voo++; S.vooP++; pintar();
     return RH.rpc(fn, p, true).then(function (r) { S.indo = false; if (certo) RH.aviso(certo, 'success'); return r || {}; },
-      function (e) { S.indo = false; if (F) F.duvida = e.tipo === 'rede'; var a = S.form || S.bal; if (a) a.erro = limpo(e); else RH.aviso(limpo(e), 'error'); pintar(); if (e.tipo !== 'rede') carregar(); return false; });
+      function (e) { S.indo = false; if (F) F.duvida = e.rh === 'rede'; var a = S.form || S.bal; if (a) a.erro = limpo(e); else RH.aviso(limpo(e), 'error'); pintar(); if (e.rh !== 'rede') carregar(); return false; });
   }
   function fechar() { S.form = null; S.bal = null; }
   function sujo() { return !!((S.form && S.form.mudou) || (S.bal && S.bal.txt.trim()) || (S.prev && S.prev.mudou) || (S.tam && S.tam.mudou)); }
@@ -1009,7 +1009,7 @@ var RH = (function () {
         (tr ? campo('Treinamento', 'sgItem', sel('sgItem', 'item', [['', 'Escolha…']].concat(itens('treino').filter(function (y) { return y.ativo; }).map(function (y) { return [y.id, y.nome]; })), F.item), 1) : '') +
         campo(tr ? 'Feito em' : 'Data do exame', 'sgData', inp('sgData', 'data', F.data, 'date', ' max="' + hoje() + '"')) + campo(tr ? 'Validade' : 'Validade (próximo exame)', 'sgVal', inp('sgVal', 'validade', F.validade, 'date')) +
         (tr ? '' : campo('Resultado', 'sgRes', sel('sgRes', 'resultado', [['', 'Escolha…'], ['apto', 'Apto'], ['inapto', 'Inapto']], F.resultado))) + '</div>' +
-        '<div class="rhs-f"><div class="dois"><label for="sgArq">' + (tr ? 'Certificado' : 'Arquivo do ASO') + ' (PDF ou foto, opcional)</label><input id="sgArq" type="file" accept="application/pdf,image/jpeg,image/png"></div></div>' + (F.arq ? '<p class="rh1-dica">Anexo: ' + esc(F.arq.name) + '</p>' : '') + pe(F, 'Registrar') +
+        '<div class="rhs-f"><div class="dois"><label for="sgArq">' + (tr ? 'Certificado' : 'Arquivo do ASO') + ' (PDF ou foto, opcional)</label><input id="sgArq" type="file" accept="application/pdf,image/jpeg,image/png"' + (S.indo ? ' disabled' : '') + '></div></div>' + (F.arq ? '<p class="rh1-dica">Anexo: ' + esc(F.arq.name) + '</p>' : '') + pe(F, 'Registrar') +
         '<p class="rh1-dica" style="margin-bottom:0">' + (tr ? '' : asoDica(F.quem)) + (tr ? 'Sem validade, o treinamento não vence. O certificado abre para o RH e para a própria pessoa.' : 'Do exame só ficam a data, a validade e o resultado. O arquivo só abre para o RH.') + '</p>';
     } else if (F.t === 'funcao') {
       h = '<h3>' + esc(F.nome) + '</h3><div class="rhs-f">' + campo('ASO de quanto em quanto tempo (meses)', 'sgAm', inp('sgAm', 'aso_meses', F.aso_meses, 'number', ' min="1" max="60"')) + campo('Exames que o PCMSO pede', 'sgAe', inp('sgAe', 'aso_exames', F.aso_exames, 'text', ' maxlength="300"'), 1) + '</div>' + pe(F, 'Salvar');
@@ -1043,10 +1043,11 @@ var RH = (function () {
     return lin((comNome ? '<b>' + esc(e.nome) + '</b> · ' : '') + e.itens.map(oItem).join(' · '), 'entrega de ' + br(e.data) + (st.charAt(0) === '<' && n > 2 && e.situacao === 'aguardando' ? '' : ' · ') + st, esp ? '<a class="rh1-b" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(zap) + '">WhatsApp</a>' + B('Cancelar', 'balao', { id: e.id, x: 'cancelar_entrega' }) : '', null, balao('cancelar_entrega', e.id));
   }
   var PST = { aguardando: ['aguardando', 'm'], atendido: ['entregue', 'g'], recusado: ['recusado', 'v'], cancelado: ['cancelado pela pessoa', ''] };
+  function pst(x) { return x.situacao !== 'atendido' || x.entrega === 'assinada' ? PST[x.situacao] : x.entrega === 'nao_recebi' ? ['diz que não recebeu', 'v'] : ['entregue, falta confirmar', 'm']; }
   function lPedido(x) {
     var esp = x.situacao === 'aguardando';
-    return lin('<b>' + esc(x.nome) + '</b> · ' + esc(x.epi) + (x.tamanho ? ' (tam. ' + esc(x.tamanho) + ')' : ''), esc(x.motivo.toLowerCase()) + (x.texto ? ' · “' + esc(x.texto) + '”' : '') + ' · pedido em ' + quando(x.pedido_em) + (esp ? '' : ' · <span class="rhs-t ' + PST[x.situacao][1] + '">' + PST[x.situacao][0] + '</span>' + (x.resposta ? ' “' + esc(x.resposta) + '”' : '')),
-      esp ? B('Recusar com motivo', 'balao', { id: x.id, x: 'recusar_pedido' }) + B('Entregar', 'atender', { id: x.id, pri: 1 }) : '', null, balao('recusar_pedido', x.id));
+    return lin('<b>' + esc(x.nome) + '</b> · ' + esc(x.epi) + (x.tamanho ? ' (tam. ' + esc(x.tamanho) + ')' : ''), esc(x.motivo.toLowerCase()) + (x.texto ? ' · “' + esc(x.texto) + '”' : '') + ' · pedido em ' + quando(x.pedido_em) + (esp ? '' : ' · <span class="rhs-t ' + pst(x)[1] + '">' + pst(x)[0] + '</span>' + (x.resposta ? ' “' + esc(x.resposta) + '”' : '')),
+      esp ? B('Recusar com motivo', 'balao', { id: x.id, x: 'recusar_pedido' }) + (x.ativo ? B('Entregar', 'atender', { id: x.id, pri: 1 }) : '') : '', null, balao('recusar_pedido', x.id));
   }
   function cor(p) { return p.vencidos || p.inapto ? 'v' : (p.vencendo || p.faltam || p.aguardam ? 'm' : (p.funcao ? 'g' : '')); }
   function resumo(p) { var L = []; if (!p.ativo) return 'desligado'; if (p.inapto) L.push('ASO inapto'); if (p.vencidos) L.push(p.vencidos + (p.vencidos === 1 ? ' vencido' : ' vencidos')); if (p.vencendo) L.push(p.vencendo + ' vencendo'); if (p.faltam) L.push(p.faltam + (p.faltam === 1 ? ' item faltando' : ' itens faltando')); if (p.aguardam) L.push(p.aguardam + ' a confirmar'); return L.join(' · ') || (p.funcao ? 'em dia' : ''); }
@@ -1132,13 +1133,18 @@ var RH = (function () {
   }
 
   function aberta() { return RH.atual() === 'seguranca'; }
-  function pintar() {
-    if (!aberta()) return;
+  // fundo = a leitura que chegou: o formulário aberto não se refaz (a janela de escolher o arquivo e a data pela metade se perderiam)
+  function pintar(fundo) {
+    if (!aberta()) return; var velho = fundo && S.form && document.getElementById('sgForm');
     var f = document.activeElement, id = f && M.contains(f) ? f.id : '', a = 0, b = 0; try { a = f.selectionStart; b = f.selectionEnd; } catch (e) {}
     var d = S.d, n = d ? { painel: d.vencendo.length + d.ca.length + d.aguardando.length, pedidos: d.pedidos.length } : {}, h = '<div class="rhq-sub" role="tablist">' + ABAS.map(function (x) { return '<button type="button" role="tab" data-sg="aba" data-x="' + x[0] + '" aria-selected="' + (x[0] === S.aba) + '">' + x[1] + (n[x[0]] ? ' <i>' + n[x[0]] + '</i>' : '') + '</button>'; }).join('') + '</div>';
     if (S.erro) h += d ? '<div class="rh1-erro" style="margin:0 0 12px">' + esc(S.erro) + ' O que está na tela é da última leitura. ' + B('Tentar de novo', 'reler', { pq: 1 }) + '</div>' : '<div class="rh1-vazio"><b>A Segurança não abriu</b>' + esc(S.erro) + '<br>' + B('Tentar de novo', 'reler') + '</div>';
-    if (d) h += formHTML() + (S.aba === 'painel' ? painel() : S.aba === 'entregas' ? '<div class="rh1-filtros">' + B('Nova entrega de EPI', 'nova', { pri: 1 }) + '</div>' + listaMes(function (e) { return lEntrega(e, true); }, 'Entregas') : S.aba === 'pedidos' ? listaMes(lPedido, 'Pedidos') : S.aba === 'fichas' ? fichas() : catalogo());
+    if (d) h += (velho ? '<i id="sgLugar"></i>' : formHTML()) + (S.aba === 'painel' ? painel() : S.aba === 'entregas' ? '<div class="rh1-filtros">' + B('Nova entrega de EPI', 'nova', { pri: 1 }) + '</div>' + listaMes(function (e) { return lEntrega(e, true); }, 'Entregas') : S.aba === 'pedidos' ? listaMes(lPedido, 'Pedidos') : S.aba === 'fichas' ? fichas() : catalogo());
     else if (!S.erro) h += '<div class="rh1-vazio">Carregando…</div>';
+    if (velho && d) {
+      var at = document.activeElement, ai = at && M.contains(at) && !velho.contains(at) ? at.id : '', n = document.createElement('div'); n.innerHTML = h; var L = n.querySelector('#sgLugar'), w; while (M.firstChild !== velho) M.removeChild(M.firstChild); while (velho.nextSibling) M.removeChild(velho.nextSibling);
+      while ((w = n.firstChild) !== L) M.insertBefore(w, velho); L.remove(); while (n.firstChild) M.appendChild(n.firstChild); if (ai && (at = document.getElementById(ai))) at.focus({ preventScroll: true }); RH.pintou(); return;                 // o nó do formulário nem sai da tela
+    }
     M.innerHTML = h; var c = id && document.getElementById(id); if (c && c.type !== 'file') { c.focus({ preventScroll: true }); try { c.setSelectionRange(a, b); } catch (e) {} } RH.pintou();
   }
   function noForm() { pintar(); var c = document.getElementById('sgForm'); if (c) { c.scrollIntoView({ block: 'nearest' }); var i = c.querySelector('input,select'); if (i) i.focus({ preventScroll: true }); } }
