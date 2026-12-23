@@ -865,6 +865,7 @@ var RH = (function () {
       var L = await H(), b = new Uint8Array(await arq.arrayBuffer()), P = await L.ler(b), minha = String(S.d.cnpj || '').replace(/\D/g, '');
       if (P.length > 200) throw new Error('O PDF tem mais de 200 páginas. Divida em dois.');
       if (minha && P.some(function (x) { return x.cnpj && x.cnpj.slice(0, 8) !== minha.slice(0, 8); })) throw new Error('Este PDF é de outra empresa: o CNPJ não é o da ficha da empresa. Nada foi gravado.');
+      var mis = P.findIndex(function (x) { return x.mistura; }); if (mis >= 0) throw new Error('A página ' + (mis + 1) + ' traz duas pessoas diferentes, uma em cada via. Nada foi gravado: peça ao contador o PDF certo.');
       var F = await L.partir(b), lote = uid('lo'); total = F.length;
       for (var k = 0; k < F.length; k++) { S.ocupado = 'Conferindo ' + (k + 1) + ' de ' + total + '…'; pintar(); var y = (await L.ler(F[k]))[0]; if (!y || y.nome !== P[k].nome || y.codigo !== P[k].codigo || y.mes !== P[k].mes) throw new Error('A separação das páginas não bateu com o PDF. Nada foi gravado.'); }
       for (var i = 0; i < F.length; i++) {
@@ -888,12 +889,14 @@ var RH = (function () {
   function iguais(x) { return !!x.id_usuario && S.d.conferir.some(function (y) { return y.uid !== x.uid && y.id_usuario === x.id_usuario && y.subtipo === x.subtipo && y.mes === x.mes && y.referencia === x.referencia; }); }
   function visto(x) { return [x.id_usuario, x.subtipo, x.mes, x.referencia].join('|'); }
   function pronta(x) { return !!x.id_usuario && escolhido(x) === x.id_usuario && x.troca !== 'assinado' && !iguais(x); }
+  function certa(x) { return pronta(x) && !x.alerta; }                          // com alerta, só uma por uma
   function pagina(x) {
-    var ok = pronta(x), pe = S.d.pessoas.map(function (p) { return [p.id, p.nome + (p.codigo ? ' · nº ' + p.codigo : '')]; }), nome = (S.d.pessoas.filter(function (p) { return p.id === x.id_usuario; })[0] || {}).nome || '', m = '';
+    var ok = pronta(x), pe = S.d.pessoas.map(function (p) { return [p.id, p.nome + (p.codigo ? ' · nº ' + p.codigo : '') + ' · desde ' + data(p.admissao)]; }), nome = (S.d.pessoas.filter(function (p) { return p.id === x.id_usuario; })[0] || {}).nome || '', m = '';
     if (!x.id_usuario) m = esc(x.aviso || '') + (/inativa/.test(x.aviso || '') ? '' : ' Escolha a pessoa e confirme.' + (x.lido_codigo ? ' Ao liberar, o número ' + esc(x.lido_codigo) + ' fica gravado para ela nos próximos meses.' : ''));
     else if (iguais(x)) m = 'Há duas páginas iguais para ' + esc(nome) + '. Descarte uma, ou escreva a diferença em Referência.';
     else if (x.troca === 'assinado') m = esc(nome) + ' já assinou este holerite. Para trocar, o administrador reabre o assinado antes.';
-    return '<div class="rhd-l' + (ok ? '' : ' x') + '" data-rhdpag="' + esc(x.uid) + '"><button type="button" class="rhd-i" data-rhda="ampliar" data-u="' + esc(x.uid) + '" data-rhdmini="' + esc(x.uid) + '" aria-label="Ampliar a página">' + img(x.uid) + '</button><div class="c"><div>' +
+    else if (x.alerta) m = esc(x.alerta) + ' Só libere se tiver certeza.';
+    return '<div class="rhd-l' + (ok && !x.alerta ? '' : ' x') + '" data-rhdpag="' + esc(x.uid) + '"><button type="button" class="rhd-i" data-rhda="ampliar" data-u="' + esc(x.uid) + '" data-rhdmini="' + esc(x.uid) + '" aria-label="Ampliar a página">' + img(x.uid) + '</button><div class="c"><div>' +
       (x.lido_nome ? 'Lido no PDF: <b>' + esc(x.lido_nome) + '</b>' + (x.lido_codigo ? ' · número ' + esc(x.lido_codigo) : '') : 'Página ' + Number(x.pagina) + ' de ' + esc(x.arquivo)) + (x.lido_titulo ? ' · ' + esc(x.lido_titulo) : '') + ' · ' + nomeMes(x.mes) + '</div>' +
       '<div>Tipo <select data-rhds="subtipo" data-u="' + esc(x.uid) + '" aria-label="Tipo do holerite"' + (S.ocupado ? ' disabled' : '') + '>' + op(Object.keys(TIPO).map(function (k) { return [k, TIPO[k]]; }), x.subtipo) + '</select>' +
       (x.duvida || !x.lido_nome ? ' Mês <input type="month" data-rhds="competencia" data-u="' + esc(x.uid) + '" aria-label="Mês do holerite" value="' + x.mes + '"' + (S.ocupado ? ' disabled' : '') + '>' : '') +
@@ -926,7 +929,7 @@ var RH = (function () {
     var x = D.d, p = function (t, s) { return '<p>' + t + '<small>' + s + '</small></p>'; };
     return '<div class="rhd-d"><span class="rhd-i g" style="cursor:default">' + (D.url ? '<img src="' + D.url + '" alt="O holerite">' : esc(D.semfoto || 'abrindo…')) + '</span><div><h4>Quem abriu e quem baixou</h4>' +
       (x.acessos.map(function (e) { return p(esc(e.nome) + (e.papel === 'dono' ? ' (o funcionário)' : '') + (e.tipo === 'abriu' ? ' abriu' : ' baixou'), esc(quando(e.em) + (e.aparelho ? ' · ' + e.aparelho : ''))); }).join('') || '<span class="rh1-dica">Ninguém abriu ainda.</span>') + '</div><div><h4>Histórico (todas as versões)</h4>' +
-      x.historia.map(function (e) { return p((e.tipo === 'assinou' ? 'Assinado com ' + (e.metodo === 'pin' ? 'o PIN' : 'a digital') : HIST[e.tipo] || esc(e.tipo)) + (Number(x.versao) > 1 || Number(e.versao) !== Number(x.versao) ? ' · v' + Number(e.versao) : '') + (e.detalhe && e.tipo !== 'assinou' ? ': ' + esc(e.detalhe) : ''), esc(quando(e.em) + ' · ' + e.nome + (e.aparelho && e.tipo === 'assinou' ? ' · ' + e.aparelho : ''))); }).join('') + '</div></div>';
+      x.historia.map(function (e) { return p((e.tipo === 'assinou' ? 'Assinado com ' + (e.metodo === 'pin' ? 'o PIN' : 'a digital' + (x.assinatura && x.assinatura.situacao === 'a_conferir' && Number(e.versao) === Number(x.versao) ? ' (falta conferir)' : '')) : HIST[e.tipo] || esc(e.tipo)) + (Number(x.versao) > 1 || Number(e.versao) !== Number(x.versao) ? ' · v' + Number(e.versao) : '') + (e.detalhe && e.tipo !== 'assinou' ? ': ' + esc(e.detalhe) : ''), esc(quando(e.em) + ' · ' + e.nome + (e.aparelho && e.tipo === 'assinou' ? ' · ' + e.aparelho : ''))); }).join('') + '</div></div>';
   }
   function atencao() {
     var A = S.d.atencao; if (!A.length) return '';
@@ -935,7 +938,7 @@ var RH = (function () {
         ' ' + (x.mes !== S.d.mes ? '<button type="button" class="rh1-b pq" data-rhda="irmes" data-m="' + x.mes + '">Ir para o mês</button>' : (x.situacao === 'devolvido' ? '<button type="button" class="rh1-b pq" data-rhda="recolher" data-u="' + esc(x.uid) + '">Já resolvi, recolher</button>' : '')) + '</p>'; }).join('') + '</div>';
   }
   function conferir() {
-    var C = S.d.conferir, sem = C.filter(function (x) { return !x.id_usuario; }).length, ok = C.filter(pronta).length, F = S.d.faltam, a = [];
+    var C = S.d.conferir, sem = C.filter(function (x) { return !x.id_usuario; }).length, ok = C.filter(certa).length, F = S.d.faltam, a = [];
     if (!C.length) return '';
     if (F.length) a.push('Sem holerite em ' + nomeMes(S.d.mes) + ' (deveria receber): ' + F.map(esc).join(', ') + '.');
     if (sem) a.push(n1(sem, 'página', 'páginas') + ' sem dono confirmado.');
@@ -1042,7 +1045,7 @@ var RH = (function () {
       case 'irmes': irMes(b.getAttribute('data-m')); break;
       case 'confirmar': if (await grava('rh_doc_definir', { uid: u, id_usuario: escolhido({ uid: u }) })) { delete S.sel[u]; pintar(); } break;
       case 'liberar': liberar([u]); break;
-      case 'todos': liberar(S.d.conferir.filter(pronta).map(function (x) { return x.uid; })); break;
+      case 'todos': liberar(S.d.conferir.filter(certa).map(function (x) { return x.uid; })); break;
       case 'descartar': grava('rh_doc_encerrar', { acao: 'descartar', uids: [u] }); break;
       case 'todas': S.todas = true; pintar(); break;
       case 'naotodas': S.todas = false; pintar(); break;
