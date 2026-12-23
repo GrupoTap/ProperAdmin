@@ -146104,7 +146104,7 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     var d = new Date(s); if (!s || isNaN(d.getTime())) return '';
     return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
   }
-  function tipos() { try { return Array.isArray(window._tiposOS) ? window._tiposOS : (typeof _tiposOS !== 'undefined' && Array.isArray(_tiposOS) ? _tiposOS : []); } catch (e) { return []; } }
+  function tipos() { try { return typeof _tiposOS !== 'undefined' && Array.isArray(_tiposOS) && _tiposOS.length ? _tiposOS : (Array.isArray(window._tiposOS) ? window._tiposOS : []); } catch (e) { return []; } }
   function tipoObj(id) { return tipos().filter(function (t) { return T(t.Tipo_ID) === T(id); })[0] || null; }
   function usaFrota(id) { var t = tipoObj(id); return !!(t && T(t.usa_frota_proper).toUpperCase() === 'SIM'); }
   // o tipo de entrega da frota: "Entrega em Empréstimo" (o nome manda; sem ele, outra entrega da frota que não seja a técnica)
@@ -146293,6 +146293,13 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
     aplicarPend(N);
     try { if (typeof R.salvarRascunhoJa === 'function') R.salvarRascunhoJa(); } catch (e) {}
     try { R.pintarPainel(); } catch (e) { nota(e, 'pintar a gaveta'); }
+    // a lista de tipos pode chegar depois da gaveta (e repinta só a caixa dos tipos): confere por até 10 s
+    var P = X.pend, k = 0; clearInterval(X.tTipo);
+    X.tTipo = setInterval(function () {
+      var Nn = window.R2A && R2A.nova;
+      if (++k > 40 || X.pend !== P || !Nn || T(Nn.uid) !== P.uid || T(Nn.tipo)) { clearInterval(X.tTipo); return; }
+      escolherTipo();
+    }, 250);
     escolherTipo();
     return true;
   }
@@ -146345,10 +146352,10 @@ body.mob-on #p464EntMaqs label.p464-m { padding: 12px 10px; }
   function maqsHtml(osId, marcar) {
     var D = X.dados; if (!D) return '<div class="v236-mini">⏳ Lendo a frota…</div>';
     var os = D.os.filter(function (o) { return T(o.id_os) === T(osId); })[0] || null, naOS = maqsDe(os), h = '';
-    var l = D.maqs.filter(function (m) { return m.sit !== 'cliente' || naOS.indexOf(m.id) >= 0; });
-    if (!l.length) return '<div class="v236-mini">Nenhuma máquina da Proper livre para entregar.</div>';
+    var l = D.maqs;
+    if (!l.length) return '<div class="v236-mini">Nenhuma máquina no cadastro da Proper Locação.</div>';
     l.forEach(function (m) {
-      var aqui = naOS.indexOf(m.id) >= 0, ocup = m.sit === 'cliente', marc = !ocup && (aqui || marcar.indexOf(m.id) >= 0);
+      var aqui = naOS.indexOf(m.id) >= 0, ocup = m.sit === 'cliente' && !aqui, marc = !ocup && (aqui || marcar.indexOf(m.id) >= 0);
       var sub = ocup ? 'já com ' + T(m.com && m.com.cliente) : aqui ? 'já ligada a esta OS' : m.sit === 'semposse' ? '⚠ ligada à OS ' + m.os.num + (m.os.cli ? ' de ' + m.os.cli : '') + ', sem posse'
         : m.sit === 'oficina' ? 'na oficina' : 'na Proper (livre)';
       h += '<label class="p464-m' + (ocup ? ' ocup' : '') + '"><input type="checkbox" class="p464-ent-maq" value="' + E(m.id) + '"' + (marc ? ' checked' : '') + (ocup ? ' disabled' : '') + '>' +
