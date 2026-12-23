@@ -11093,12 +11093,19 @@ let _pcmJsPDFPromise = null;
 //   local ANTES do CDN e nada mais muda.
 window.PCM_JSPDF_LOCAL = window.PCM_JSPDF_LOCAL || '';
 window.PCM_JSPDF_CDN   = window.PCM_JSPDF_CDN   || 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+// SRI (ProperCare-backlog#362): script de outro endereço só roda se o hash bater.
+// Endereço fora da lista carrega como antes (o caminho local é da mesma origem).
+window.PCM_SRI = window.PCM_SRI || {
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js': 'sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA=='
+};
 
 function _pcmCarregarScript_(src){
   return new Promise(function(resolve, reject){
     const s = document.createElement('script');
     s.src = src;
     s.async = true;
+    const sri = (window.PCM_SRI || {})[src];
+    if (sri) { s.integrity = sri; s.crossOrigin = 'anonymous'; }
     s.onload  = function(){ resolve(src); };
     s.onerror = function(){ reject(new Error('falha ao carregar ' + src)); };
     document.head.appendChild(s);
