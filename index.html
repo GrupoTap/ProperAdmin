@@ -123592,12 +123592,13 @@ html:not(.v376-off) .v365-maq{flex:none}
   }
   // PCM VNOVO659 (ProperCare-backlog#659): a última peça separada abre o fechamento, com o foco no Imprimir. Pergunta ao banco ANTES de abrir:
   // já fechada = reimpressão, não abre sozinha. Se a pessoa já começou outra coisa, não toma a tela (o 🏷 continua laranja).
+  function balAVista() { var e = S.bal && document.querySelector('#viewSeparacao [data-v379="bal"]'); return !!(S.bal && (S.bal.gravando || (e && e.getClientRects().length))); }   // o esquecido noutro filtro não conta
   V379.ultimaPeca = function (chave) {
     var g = grupo(chave);
     if (!on() || !g || g.situacao !== 'pronto' || !(T(g.os_id) || (window.V388 && V388.opoG(g)))) return;
     _v200Rpc('alm_sep_etiquetas', { p: T(g.os_id) ? { os: T(g.os_id) } : { card: T(g.card) } }, false).then(function (r) {
       var a = document.activeElement, g1 = grupo(chave);
-      if (!r || r.fechada || S.bal || V323.S.bal || V323.S.gravando || !g1 || g1.situacao !== 'pronto') return;
+      if (!r || r.fechada || balAVista() || V323.S.bal || V323.S.gravando || !g1 || g1.situacao !== 'pronto') return;
       if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || document.getElementById('v353Jan')) return;
       var b = S.bal = novoBal(g1); b.versao = 0; repintar();
       var bt = document.querySelector('#viewSeparacao [data-v379="imprimir"]');
@@ -123775,11 +123776,11 @@ html:not(.v376-off) .v365-maq{flex:none}
     if (g && r) r.innerHTML = tot ? 'Vão sair <b>' + E(pl(tot, 'etiqueta', 'etiquetas')) + '</b>: ' + E(plano(g).join(' · ')) : 'Nenhuma etiqueta: informe pelo menos 1 caixa ou marque uma peça.';
     var bp = document.querySelector('#viewSeparacao [data-v379="imprimir"]'); if (bp && !S.bal.gravando) bp.textContent = '🖨 Imprimir ' + pl(tot, 'etiqueta', 'etiquetas');
   }, true);
-  document.addEventListener('keydown', function (ev) {   // PCM VNOVO659: Enter do leitor de mão (teclas coladas) ou tecla presa não aperta o Imprimir
+  document.addEventListener('keydown', function (ev) {   // PCM VNOVO659: Enter ou espaço do leitor de mão (teclas coladas) ou tecla presa não aperta o Imprimir
     if (off()) return;
-    if (ev.key && ev.key.length === 1) { V379.teclaEm = Date.now(); return; }
-    var t = ev.target;
-    if (ev.key === 'Enter' && t && t.getAttribute && t.getAttribute('data-v379') === 'imprimir' && (ev.repeat || Date.now() - (V379.teclaEm || 0) < 400)) ev.preventDefault();
+    var t = ev.target, colada = ev.repeat || Date.now() - (V379.teclaEm || 0) < 400;
+    if (ev.key && ev.key.length === 1) V379.teclaEm = Date.now();
+    if ((ev.key === 'Enter' || ev.key === ' ') && colada && t && t.getAttribute && t.getAttribute('data-v379') === 'imprimir') ev.preventDefault();
   }, true);
   document.addEventListener('keydown', function (ev) {
     var t = ev.target; if (off() || ev.key !== 'Enter' || !t || !t.getAttribute || t.getAttribute('data-v379foco') !== 'vol') return;
