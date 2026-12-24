@@ -134149,7 +134149,7 @@ document.addEventListener('focusin', function (ev) {
       var acoes = '';
       if (V.est.pode_escrever) {
         acoes = V.conf[p.id] === 'ultima' && window.P920 && P920.plano(p) ? P920.confirma(p)   // PCM VNOVO920 (#920)
-          : V.conf[p.id]
+          : V.conf[p.id] === true
           ? '<div class="vN95-acoes"><span>A leitura de ' + num(p.valor) + ' h sai da espera e não entra na conta.</span>' +
             '<button type="button" class="h281-mini perigo" data-vn95="enganoSim" data-id="' + id + '">Confirmar: foi engano</button>' +
             '<button type="button" class="h281-mini" data-vn95="enganoNao" data-id="' + id + '">Voltar</button></div>'
@@ -134228,7 +134228,9 @@ document.addEventListener('focusin', function (ev) {
     if (!r || r.ok !== true) throw new Error((r && r.erro) || 'o banco não confirmou');
     var p = (V.est.pendencias || []).find(function (x) { return String(x.id) === String(id); });
     delete V.conf[id];
-    if (plano) { var pl = (r.resultado && r.resultado.plano) || plano; P920.aceita(pu.machine_id, pl); aviso(P920.aviso(pu.valor, pl), 'success'); }
+    var feito = r.resultado || {};
+    if (plano && feito.plano) { P920.aceita(pu.machine_id, feito.plano); aviso(P920.aviso(pu.valor, feito.plano), 'success'); }
+    else if (plano) aviso('Esta pendência já tinha sido resolvida' + (P920.COMO[feito.resolucao] || '') + '. Nada mudou agora.', '');
     else aviso(res === 'engano' ? '✅ Leitura descartada: foi engano, não entra na conta.' : '✅ Painel trocado registrado. A conta recomeça nessa leitura.', 'success');
     await depoisDeGravar(p ? p.machine_id : '');
   }
@@ -134339,7 +134341,10 @@ document.addEventListener('focusin', function (ev) {
     erroBal('');
     if (f.valor === null || isNaN(f.valor)) return erroBal('Digite o horímetro lido (número de horas).');
     if (!f.dia || f.dia > hojeIso()) return erroBal('O dia da leitura não pode ser depois de hoje.');
-    if (!B.previa || Number(B.previa.valor) !== f.valor || B.previa.dia !== f.dia) { clearTimeout(V._tp); await V.previa(); if (V.bal !== B) return; }
+    if (!B.previa || Number(B.previa.valor) !== f.valor || B.previa.dia !== f.dia) {
+      clearTimeout(V._tp); await V.previa(); if (V.bal !== B) return;
+      if (B.ultima && B.previa) return erroBal('Confira o que sai da conta e salve de novo.');   // PCM VNOVO920 (#920): o plano mudou com o número
+    }
     var p = B.previa;
     var falta = 'A leitura é menor que a última: escolha uma das respostas acima.';   // PCM VNOVO920 (#920): agora podem ser três
     if (p && p.menor && !B.painel && !B.ultima) return erroBal(falta);
@@ -134374,6 +134379,7 @@ document.addEventListener('focusin', function (ev) {
       }
       V.fechar();
       aviso(x.aplicado === 'ACEITA' && x.plano ? P920.aviso(f.valor, x.plano)
+        : x.aplicado === 'ACEITA' ? '✅ Esta leitura já tinha sido aceita.'
         : x.aplicado === 'PAINEL' ? '✅ Painel trocado registrado. A conta recomeça em ' + num(f.valor) + ' h.'
         : !x.base_movida ? '✅ Leitura salva no histórico (é de antes da última que conta).'
         : x.auto_aplicou ? '✅ Leitura salva. Fator ajustado para ' + fat(x.fator_correcao) + ' (dentro da banda).'
@@ -147221,6 +147227,7 @@ span.v824-org:hover{background:none}
   // ── o balão (V430, pintarPrevia) ──
   P.balBotao = function (p, ligado) { return P.plano(p) ? '<button type="button" class="h281-mini' + (ligado ? ' is-on' : '') + '" data-vn95="balUltima">A última leitura estava errada</button>' : ''; };
   P.balTexto = function (p) { return '<div style="margin-top:6px">' + P.texto(p) + '</div>'; };
+  P.COMO = { engano: ' como engano', painel: ' como painel trocado', ultima_errada: ', com a última leitura errada' };
   // a cópia local da máquina acompanha a base nova (o Hor.Total do cadastro aberto na sequência)
   P.aceita = function (mid, plano) {
     var b = plano && plano.base_muda && plano.base; if (!b) return;
