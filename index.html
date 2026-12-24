@@ -124813,7 +124813,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     if (A.laudos.length) A.laudos.forEach(function (it, i) { h += htmlArquivo(it, '📄', i === 0 ? htmlSelos(A) : ''); });
     else h += '<div class="v381-vaz">Sem laudo neste atendimento.</div>' + (A.assin.length ? htmlSelos(A) : '');
     var gs = gruposFotos(A);
-    h += '<div class="v381-s">📷 Fotos · ' + A.fotos.length + '<span class="r">' + (A.folder ? '<button type="button" class="btn btn-secondary btn-xs" data-v381="abrir-url" data-u="' + E(A.folder) + '">Abrir pasta</button>' : '') + '</span></div>';
+    h += '<div class="v381-s">📷 Fotos · ' + A.fotos.length + '<span class="r">' + (A.folder ? '<button type="button" class="btn btn-secondary btn-xs" data-v381="abrir-url" data-pw-off="1" data-u="' + E(A.folder) + '">Abrir pasta</button>' : '') + '</span></div>';
     if (!A.fotos.length) h += '<div class="v381-vaz">Nenhuma foto.</div>';
     var idx = 0;
     gs.forEach(function (g) {
@@ -124891,7 +124891,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     var fs = fotosDe(k); if (!fs.length) return;
     fecharVis();
     var ov = document.createElement('div');
-    ov.className = 'v381-vis mob-keep'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Foto');
+    ov.className = 'v381-vis mob-keep'; ov.setAttribute('role', 'dialog'); ov.setAttribute('data-pw-off', '1');   // PCM VNOVO308: nenhum botão daqui vai ao servidor ov.setAttribute('aria-label', 'Foto');
     ov.innerHTML = '<div class="v381-vis-top"><span class="t"></span><span class="n"></span><button type="button" data-v381v="drive">Abrir no Drive</button>' +
       '<button type="button" data-v381v="tirar">🗑 Tirar da lista</button><button type="button" data-v381v="x" title="Fechar (Esc)">✕</button></div>' +
       '<button type="button" class="v381-vis-seta e" data-v381v="ant" title="Anterior (←)">‹</button><img alt="foto"><span class="v381-vis-av" hidden></span><button type="button" class="v381-vis-seta d" data-v381v="prox" title="Próxima (→)">›</button>';
@@ -124915,7 +124915,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   //   V162 —, só as que estão à vista e 3 de cada vez, com ⏳ enquanto carrega. Vale para a gaveta, o selo de assinatura e a foto grande.
   //   Na gaveta fica uma cópia PEQUENA (240 px): a repintura não recoloca a foto inteira no HTML. As inteiras que entram por aqui têm teto.
   var ESPERA_MINI = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#F2F4F7"/><text x="20" y="26" font-size="16" text-anchor="middle">⏳</text></svg>');
-  var MINI = V381.mini = { pronta: {}, falhas: {}, fila: [], voo: 0, max: 3, teto: 40, minhas: [], obs: null };
+  var MINI = V381.mini = { pronta: Object.create(null), falhas: Object.create(null), fila: [], voo: 0, max: 3, teto: 40, minhas: [], obs: null };
   function copiaFoto(fid) { try { return (fid && typeof _V162_CACHE !== 'undefined' && _V162_CACHE.get(fid)) || ''; } catch (e) { return ''; } }
   function falhouHaPouco(fid) { var f = MINI.falhas[fid]; return !!(f && Date.now() - f.em < 60000); }
   // a foto inteira pelo sistema: a cópia e a chamada em voo são as do V162 (a mesma foto não vai duas vezes ao servidor)
@@ -124947,7 +124947,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
           c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s));
           x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
           ok(c.toDataURL('image/jpeg', 0.8));
-        } catch (e) { ok(u); }
+        } catch (e) { erro(e); }
       };
       im.onerror = function () { erro(new Error('o arquivo não abre como imagem')); };
       im.src = u;
@@ -124961,13 +124961,14 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   }
   function ehSelo(img) { return !img.hasAttribute('data-v381-foto'); }
   function carregarMini(img) {
-    var fid = img.getAttribute('data-v381-fid') || '';
+    var fid = img.getAttribute('data-v381-fid') || '', fim = function () { MINI.voo--; andarFila(); };   // a vaga volta SEMPRE
     MINI.voo++;
     fotoPeloSistema(fid).then(function (u) {
       if (ehSelo(img)) return u;
-      return encolher(u).then(function (mi) { MINI.pronta[fid] = mi; return mi; }, function (e) { MINI.falhas[fid] = { em: Date.now(), motivo: e.message }; throw e; });
+      // o arquivo que não abre como imagem (ex.: HEIC) não fica guardado: vira 📷, como o que o servidor recusa
+      return encolher(u).then(function (mi) { MINI.pronta[fid] = mi; return mi; }, function (e) { MINI.falhas[fid] = { em: Date.now(), motivo: (e && e.message) || 'falhou' }; try { _V162_CACHE.delete(fid); } catch (x) {} throw e; });
     }).then(function (u) { if (img.isConnected) estadoMini(img, 'ok', u); }, function () { if (img.isConnected) estadoMini(img, 'sem'); })
-      .then(function () { MINI.voo--; andarFila(); });
+      .then(fim, fim);
   }
   function andarFila() {
     while (MINI.voo < MINI.max && MINI.fila.length) {
@@ -125011,15 +125012,16 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     V.el.querySelectorAll('.v381-vis-seta').forEach(function (b) { b.hidden = unica; });
     img.onerror = null;
     avisoVis('');
-    var cache = copiaFoto(fid);
-    if (cache) { img.src = cache; return; }
     var ger = V, aqui = function () { return V381.vis === ger && ger.fotos[ger.i] === it; };
+    var quebrada = function () { img.onerror = null; if (aqui()) avisoVis('erro'); };   // o arquivo veio, mas o navegador não o abre como imagem
+    var cache = copiaFoto(fid);
+    if (cache) { img.onerror = quebrada; img.src = cache; return; }
     img.onerror = function () {
       img.onerror = null;
       if (!aqui()) return;
       // PCM VNOVO308: a mesma reserva da gaveta (getFotoBase64 + cache do V162), com ⏳; aqui a pessoa pediu, então tenta de novo o que falhou
       avisoVis('espera');
-      fotoPeloSistema(fid, true).then(function (u) { if (aqui()) { avisoVis(''); img.src = u; } }, function () { if (aqui()) avisoVis('erro'); });
+      fotoPeloSistema(fid, true).then(function (u) { if (aqui()) { avisoVis(''); img.onerror = quebrada; img.src = u; } }, function () { if (aqui()) avisoVis('erro'); });
     };
     img.src = _docThumbUrl(it, 1600);
   }
