@@ -6458,6 +6458,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   O botao do grupo aberto na Separacao e no Recebimento dizia "Fechar" e ficava laranja; agora diz "Recolher" e e neutro.
   O Separei que completa a separacao da OS (ou da venda de pecas) abre o "Fechar a separacao" do V379, com o foco no Imprimir.
   Nao abre sozinho se ainda falta peca, se a separacao ja foi fechada antes ou se a pessoa ja comecou outra coisa.
+  PCM VNOVO308 — 24/12/2026 — DOCUMENTOS: A FOTO QUE O DRIVE NAO ENTREGA CARREGA SOZINHA PELO SISTEMA (ProperCare-backlog#308). Sem SQL, sem GAS.
+  Na gaveta do atendimento, a miniatura que o Drive recusa (navegador sem conta Google com acesso a pasta) ficava so com a camera.
+  Agora ela vem pela getFotoBase64 (a reserva do V162, com o mesmo cache): so as que estao a vista, 3 de cada vez, com a ampulheta
+  enquanto carrega. O selo de assinatura e a foto grande usam a mesma reserva. Quem ve o Drive nao gasta nenhuma chamada.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V506)</title>
 <meta name="app-build" content="PCM_V506" data-date="2026-12-24">
@@ -124133,6 +124137,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
 .v381-vis-top button:hover,.v381-vis-seta:hover{background:rgba(255,255,255,.24)}
 .v381-vis-seta{position:absolute;top:50%;transform:translateY(-50%);font-size:28px;line-height:1;padding:10px 14px}
 .v381-vis-seta.e{left:14px}.v381-vis-seta.d{right:14px}
+.v381-vis-av{color:#fff;font-size:14px;text-align:center;padding:0 70px}
 @media (max-width:1180px){
   .v381-p{position:fixed;top:0;right:0;bottom:0;width:min(470px,100%);max-height:none;border-radius:0;z-index:1200}
 }
@@ -124771,8 +124776,9 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   }
   function thumb(it, i, lista) {
     var u = T(it.File_URL);
-    // sem miniatura do Drive (a conta Google do navegador não entra na pasta): fica o 📷 e o clique abre a foto pelo sistema (getFotoBase64)
-    return '<img loading="lazy" src="' + E(_docThumbUrl(it, 240)) + '" alt="foto" title="' + E(T(it.Caption) || T(it.File_Name)) + '" data-v381-foto="' + E(lista) + '" data-i="' + i + '" onerror="V381.semMiniatura(this)">';
+    // PCM VNOVO308: sem miniatura do Drive (a conta Google do navegador não entra na pasta), o V381.semMiniatura busca a foto pelo sistema
+    var fid = _docFileId(it);
+    return '<img loading="lazy" src="' + E(MINI.pronta[fid] || _docThumbUrl(it, 240)) + '" alt="foto" title="' + E(T(it.Caption) || T(it.File_Name)) + '" data-v381-foto="' + E(lista) + '" data-i="' + i + '" data-v381-fid="' + E(fid) + '" onerror="V381.semMiniatura(this)">';
   }
   function gruposFotos(A) {
     var g = new Map();
@@ -124784,7 +124790,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     A.assin.slice().sort(function (a, b) { return _docDateValue(b) - _docDateValue(a); }).forEach(function (a) {
       var pp = papel(a), nm = nomeAssin(a);
       var rot = (pp === 'tecnico' ? 'Técnico' : pp === 'cliente' ? 'Cliente' : 'Assinatura') + (nm ? ' · ' + nm : '');
-      h += '<span class="v381-selo" tabindex="0">✍ ' + E(rot) + '<span class="im"><img loading="lazy" alt="assinatura" src="' + E(_docThumbUrl(a, 400)) + '" onerror="V381.semMiniatura(this)"></span></span>';
+      h += '<span class="v381-selo" tabindex="0">✍ ' + E(rot) + '<span class="im"><img loading="lazy" alt="assinatura" src="' + E(copiaFoto(_docFileId(a)) || _docThumbUrl(a, 400)) + '" data-v381-fid="' + E(_docFileId(a)) + '" onerror="V381.semMiniatura(this)"></span></span>';
     });
     if (A.laudos.length && selo(A) === 'falta' && !A.assin.some(function (a) { return papel(a) === 'cliente'; })) h += '<span class="v381-selo falta">✍ Cliente · falta</span>';
     if (A.laudos.length && A.laudos.some(laudoAssinado) && !A.assin.some(function (a) { return papel(a) === 'cliente'; })) h += '<span class="v381-selo">✍ Cliente · assinado à distância</span>';
@@ -124888,7 +124894,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     ov.className = 'v381-vis mob-keep'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Foto');
     ov.innerHTML = '<div class="v381-vis-top"><span class="t"></span><span class="n"></span><button type="button" data-v381v="drive">Abrir no Drive</button>' +
       '<button type="button" data-v381v="tirar">🗑 Tirar da lista</button><button type="button" data-v381v="x" title="Fechar (Esc)">✕</button></div>' +
-      '<button type="button" class="v381-vis-seta e" data-v381v="ant" title="Anterior (←)">‹</button><img alt="foto"><button type="button" class="v381-vis-seta d" data-v381v="prox" title="Próxima (→)">›</button>';
+      '<button type="button" class="v381-vis-seta e" data-v381v="ant" title="Anterior (←)">‹</button><img alt="foto"><span class="v381-vis-av" hidden></span><button type="button" class="v381-vis-seta d" data-v381v="prox" title="Próxima (→)">›</button>';
     document.body.appendChild(ov);
     V381.vis = { el: ov, k: k, fotos: fs, i: Math.max(0, Math.min(fs.length - 1, i | 0)) };
     ov.addEventListener('click', function (ev) {
@@ -124905,7 +124911,97 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   }
   V381.verFoto = verFoto;
   var SEM_MINI = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#F2F4F7"/><text x="20" y="26" font-size="16" text-anchor="middle">📷</text></svg>');
-  V381.semMiniatura = function (img) { try { img.onerror = null; img.classList.add('v381-semmini'); img.src = SEM_MINI; } catch (e) {} };
+  // PCM VNOVO308 (ProperCare-backlog#308): a miniatura que o Drive não entrega carrega SOZINHA pelo sistema — a getFotoBase64 e o cache do
+  //   V162 —, só as que estão à vista e 3 de cada vez, com ⏳ enquanto carrega. Vale para a gaveta, o selo de assinatura e a foto grande.
+  //   Na gaveta fica uma cópia PEQUENA (240 px): a repintura não recoloca a foto inteira no HTML. As inteiras que entram por aqui têm teto.
+  var ESPERA_MINI = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#F2F4F7"/><text x="20" y="26" font-size="16" text-anchor="middle">⏳</text></svg>');
+  var MINI = V381.mini = { pronta: {}, falhas: {}, fila: [], voo: 0, max: 3, teto: 40, minhas: [], obs: null };
+  function copiaFoto(fid) { try { return (fid && typeof _V162_CACHE !== 'undefined' && _V162_CACHE.get(fid)) || ''; } catch (e) { return ''; } }
+  function falhouHaPouco(fid) { var f = MINI.falhas[fid]; return !!(f && Date.now() - f.em < 60000); }
+  // a foto inteira pelo sistema: a cópia e a chamada em voo são as do V162 (a mesma foto não vai duas vezes ao servidor)
+  function fotoPeloSistema(fid, denovo) {
+    var c = copiaFoto(fid); if (c) return Promise.resolve(c);
+    if (!denovo && falhouHaPouco(fid)) return Promise.reject(new Error(MINI.falhas[fid].motivo));
+    if (!fid || typeof syncToGS !== 'function' || typeof _V162_VOO === 'undefined') return Promise.reject(new Error('foto sem endereço'));
+    if (!_V162_VOO.has(fid)) _V162_VOO.set(fid, syncToGS('getFotoBase64', { file_id: fid }));
+    var p = _V162_VOO.get(fid), solta = function () { if (_V162_VOO.get(fid) === p) _V162_VOO.delete(fid); };
+    return Promise.resolve(p).then(function (r) {
+      solta();
+      if (!r || r.status === 'error' || !r.base64) throw new Error((r && r.error) || 'o servidor não devolveu a imagem');
+      var u = 'data:' + String(r.mimeType || 'image/jpeg') + ';base64,' + r.base64;
+      if (!_V162_CACHE.has(fid)) { MINI.minhas.push(fid); while (MINI.minhas.length > MINI.teto) _V162_CACHE.delete(MINI.minhas.shift()); }
+      _V162_CACHE.set(fid, u); delete MINI.falhas[fid];
+      return u;
+    }, function (e) { solta(); throw e; }).catch(function (e) {
+      MINI.falhas[fid] = { em: Date.now(), motivo: (e && e.message) || 'falhou' };
+      try { console.warn('[V381] foto pelo sistema:', e && e.message); } catch (x) {}
+      throw e;
+    });
+  }
+  function encolher(u) {
+    return new Promise(function (ok, erro) {
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var s = Math.min(1, 240 / Math.max(im.naturalWidth, im.naturalHeight, 1)), c = document.createElement('canvas'), x;
+          c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s));
+          x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+          ok(c.toDataURL('image/jpeg', 0.8));
+        } catch (e) { ok(u); }
+      };
+      im.onerror = function () { erro(new Error('o arquivo não abre como imagem')); };
+      im.src = u;
+    });
+  }
+  function estadoMini(img, qual, src) {   // 'espera' = ⏳ · 'sem' = 📷 · 'ok' = a foto
+    img.setAttribute('data-v381-mini', qual);
+    img.classList.toggle('v381-semmini', qual === 'sem');
+    img.src = qual === 'ok' ? src : qual === 'espera' ? ESPERA_MINI : SEM_MINI;
+    if (qual === 'sem' && img.hasAttribute('data-v381-foto')) img.title = 'Miniatura não carregou. Clique para abrir a foto.';
+  }
+  function ehSelo(img) { return !img.hasAttribute('data-v381-foto'); }
+  function carregarMini(img) {
+    var fid = img.getAttribute('data-v381-fid') || '';
+    MINI.voo++;
+    fotoPeloSistema(fid).then(function (u) {
+      if (ehSelo(img)) return u;
+      return encolher(u).then(function (mi) { MINI.pronta[fid] = mi; return mi; }, function (e) { MINI.falhas[fid] = { em: Date.now(), motivo: e.message }; throw e; });
+    }).then(function (u) { if (img.isConnected) estadoMini(img, 'ok', u); }, function () { if (img.isConnected) estadoMini(img, 'sem'); })
+      .then(function () { MINI.voo--; andarFila(); });
+  }
+  function andarFila() {
+    while (MINI.voo < MINI.max && MINI.fila.length) {
+      var img = MINI.fila.shift();
+      img.v381NaFila = false;
+      if (!img.isConnected || !img.v381AVista) continue;   // saiu da vista ou a gaveta foi repintada: volta à fila quando aparecer de novo
+      if (MINI.obs) MINI.obs.unobserve(img);
+      carregarMini(img);
+    }
+  }
+  function entrarNaFila(img) { if (img.v381NaFila) return; img.v381NaFila = true; MINI.fila.push(img); andarFila(); }
+  function vigiar(img) {
+    if (typeof IntersectionObserver !== 'function') { img.v381AVista = true; entrarNaFila(img); return; }
+    if (!MINI.obs) MINI.obs = new IntersectionObserver(function (es) {
+      es.forEach(function (x) { x.target.v381AVista = x.isIntersecting; if (x.isIntersecting) entrarNaFila(x.target); });
+    }, { rootMargin: '40px' });
+    MINI.obs.observe(img);
+  }
+  V381.semMiniatura = function (img) {
+    try {
+      img.onerror = null;
+      var fid = img.getAttribute('data-v381-fid') || '', pronta = ehSelo(img) ? copiaFoto(fid) : MINI.pronta[fid];
+      if (pronta) { estadoMini(img, 'ok', pronta); return; }
+      if (!fid || falhouHaPouco(fid)) { estadoMini(img, 'sem'); return; }
+      estadoMini(img, 'espera');
+      vigiar(img);
+    } catch (e) {}
+  };
+  function avisoVis(qual) {   // a foto grande: '' = a foto · 'espera' · 'erro'
+    var V = V381.vis; if (!V) return;
+    var av = V.el.querySelector('.v381-vis-av'), img = V.el.querySelector('img');
+    av.textContent = qual === 'espera' ? '⏳ Carregando a foto…' : qual === 'erro' ? 'Não consegui carregar esta foto. Tente de novo ou use Abrir no Drive.' : '';
+    av.hidden = !qual; img.hidden = !!qual;
+  }
   function mostrarVis() {
     var V = V381.vis; if (!V) return;
     var it = V.fotos[V.i], img = V.el.querySelector('img'), fid = _docFileId(it);
@@ -124914,19 +125010,16 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     var unica = V.fotos.length < 2;
     V.el.querySelectorAll('.v381-vis-seta').forEach(function (b) { b.hidden = unica; });
     img.onerror = null;
-    var cache = null; try { cache = (typeof _V162_CACHE !== 'undefined' && fid) ? _V162_CACHE.get(fid) : null; } catch (e) {}
+    avisoVis('');
+    var cache = copiaFoto(fid);
     if (cache) { img.src = cache; return; }
-    var ger = V;
+    var ger = V, aqui = function () { return V381.vis === ger && ger.fotos[ger.i] === it; };
     img.onerror = function () {
       img.onerror = null;
-      if (!fid || typeof syncToGS !== 'function') return;
-      // a mesma ação do V162 (getFotoBase64): quem não entra no Drive vê a foto pelo sistema
-      syncToGS('getFotoBase64', { file_id: fid }).then(function (r) {
-        if (V381.vis !== ger || !r || !r.base64) return;
-        var u = 'data:' + String(r.mimeType || 'image/jpeg') + ';base64,' + r.base64;
-        try { _V162_CACHE.set(fid, u); } catch (e) {}
-        if (V381.vis === ger && ger.fotos[ger.i] === it) img.src = u;
-      }).catch(function () {});
+      if (!aqui()) return;
+      // PCM VNOVO308: a mesma reserva da gaveta (getFotoBase64 + cache do V162), com ⏳; aqui a pessoa pediu, então tenta de novo o que falhou
+      avisoVis('espera');
+      fotoPeloSistema(fid, true).then(function (u) { if (aqui()) { avisoVis(''); img.src = u; } }, function () { if (aqui()) avisoVis('erro'); });
     };
     img.src = _docThumbUrl(it, 1600);
   }
