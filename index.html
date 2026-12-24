@@ -6443,6 +6443,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Mais (celular) abrem a pagina nova rh.html num painel: secoes Pessoas e Empresa, as mesmas telas do V444, que sairam do index.html
   (o bloco V444 e as 2 linhas dele no desenho() do V330 foram removidos). O endereco antigo #rhPessoas leva ao lugar novo; a aba
   Pessoas (RH) saiu da Administracao. Ve quem tem o papel RH e o administrador. Sem SQL e sem GAS. Chave: pcm_v501 = off.
+  PCM VNOVO659 — 24/12/2026 — SEPARACAO: "RECOLHER" E A ULTIMA PECA ABRE O FECHAMENTO (ProperCare-backlog#659). Sem SQL, sem GAS.
+  O botao do grupo aberto na Separacao e no Recebimento dizia "Fechar" e ficava laranja; agora diz "Recolher" e e neutro.
+  O Separei que completa a separacao da OS (ou da venda de pecas) abre o "Fechar a separacao" do V379, com o foco no Imprimir.
+  Nao abre sozinho se ainda falta peca, se a separacao ja foi fechada antes ou se a pessoa ja comecou outra coisa.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V501)</title>
 <meta name="app-build" content="PCM_V501" data-date="2026-12-23">
@@ -103893,7 +103897,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       '<div class="v323-tec v323-c-tec">' + (g.tecnico ? '👷 ' + E(g.tecnico) : (g.os_id ? '<span style="color:#98A2B3">sem técnico</span>' : '')) + '</div>' +
       '<div class="v323-pcs">' + (vo ? '<span class="v351-vol"><b>' + vo.sep + '</b> de ' + vo.tot + ' volume' + (vo.tot === 1 ? '' : 's') + ' separado' + (vo.tot === 1 ? '' : 's') + '</span><span class="v351-it">' + vo.itens + ' ite' + (vo.itens === 1 ? 'm' : 'ns') + '</span>' : N(g.prontas) + ' de ' + N(g.n) + ' separada' + (N(g.n) === 1 ? '' : 's')) + '<div class="v323-bar"><i style="width:' + pct + '%"></i></div></div>' +
       '<div class="v323-sit">' + situacaoHtml(g) + '</div>' +
-      '<div><span class="v323-bt ' + (g.situacao === 'pronto' || (window.V388 && V388.bloq(g)) ? '' : 'pri') + '" aria-hidden="true">' + (ab ? 'Fechar ▴' : (g.situacao === 'pronto' || (window.V388 && V388.bloq(g)) ? 'Ver ▾' : 'Separar ▾')) + '</span></div></button>' + k374;   // PCM V388: o grupo sem OS de serviço não separa
+      '<div><span class="v323-bt ' + (ab || g.situacao === 'pronto' || (window.V388 && V388.bloq(g)) ? '' : 'pri') + '" aria-hidden="true">' + (ab ? 'Recolher ▴' : (g.situacao === 'pronto' || (window.V388 && V388.bloq(g)) ? 'Ver ▾' : 'Separar ▾')) + '</span></div></button>' + k374;   // PCM V388: o grupo sem OS de serviço não separa
     if (ab) h += detalheHtml(g);
     return h + '</div>';
   }
@@ -104238,6 +104242,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (onde && !/^([A-Z]{1,2}-\d{2}-\d{1,2}|[1-9]\d?-[A-D]-[1-9]\d?)$/.test(onde)) { b.erro = 'O endereço é Face-Coluna-Andar (ex. 2-A-3) ou, no antigo, Rua-Estante-Prateleira (ex. B-04-2).'; return pintarOnde(); }
     S.gravando = true; b.erro = ''; if (botao) { botao.disabled = true; botao.setAttribute('data-pcm-enviando', '1'); botao.textContent = '⏳ Conferindo…'; }
     b.uid = b.uid || uid();
+    var g659 = b.ctx === 'v299' ? null : acharLinha(b.g, b.linha).g, faltava659 = !!g659 && g659.situacao !== 'pronto';   // PCM VNOVO659: antes de gravar
     try {
       var p = { card: ctx.card || b.card, linha: b.linha, lido: lido, modo: modo, qtd: q, antes: N(ctx.separado), uid: b.uid };
       if (b.os) p.os = b.os; if (onde) p.endereco = onde;
@@ -104250,6 +104255,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       if (b.ctx === 'v299') { relerSeparar({ txt: txt }); }
       else { S.msg = { txt: txt }; S.gravando = false; await carregar(true); }
       aviso(txt, 'success');
+      if (faltava659 && window.V379 && V379.ultimaPeca) V379.ultimaPeca(b.g);   // PCM VNOVO659: era a última peça ⇒ o "Fechar a separação"
     } catch (e) {
       b.erro = msgErro(e); if (!(e && e.v200 === 'rede')) b.uid = null;   // recusou: o próximo envio é outro (rede: talvez gravou — repete com o MESMO uid)
       if (/NÃO é a peça/.test(b.erro)) { b.lido = ''; if (b.lido1) { b.cont = 0; b.lido1 = ''; b.modo1 = null; b.qtd = null; b.aviso351 = ''; } try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (x) {} }
@@ -105663,7 +105669,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
         '<small>' + cards.length + ' oportunidade' + (cards.length > 1 ? 's' : '') + ' esperando</small>' : '<small>—</small>') + '</div>' +
       '<div class="v325-pcs">' + N(n.conferidos) + ' de ' + N(n.itens) + ' conferido' + (N(n.itens) === 1 ? '' : 's') + '<div class="v325-bar"><i style="width:' + pct + '%"></i></div></div>' +
       '<div><span class="v325-tag ' + s[0] + '">' + E(s[1]) + '</span>' + (N(n.divergencias) ? ' <span class="v325-tag verm">' + N(n.divergencias) + ' ⚠</span>' : '') + '</div>' +
-      '<div><span class="v325-bt ' + (n.situacao === 'conferir' || n.situacao === 'parcial' ? 'pri' : '') + '" aria-hidden="true">' + (ab ? 'Fechar ▴' : (n.situacao === 'conferir' || n.situacao === 'parcial' ? 'Conferir ▾' : 'Ver ▾')) + '</span></div></button>';
+      '<div><span class="v325-bt ' + (!ab && (n.situacao === 'conferir' || n.situacao === 'parcial') ? 'pri' : '') + '" aria-hidden="true">' + (ab ? 'Recolher ▴' : (n.situacao === 'conferir' || n.situacao === 'parcial' ? 'Conferir ▾' : 'Ver ▾')) + '</span></div></button>';
     if (ab) h += detalheHtml(n);
     return h + '</div>';
   }
@@ -123571,16 +123577,34 @@ html:not(.v376-off) .v365-maq{flex:none}
     var tot = total(), pn = tot ? plano(g) : [];
     h += '<div class="v379-res" data-v379="res">' + (tot ? 'Vão sair <b>' + pl(tot, 'etiqueta', 'etiquetas') + '</b>: ' + E(pn.join(' · ')) : 'Nenhuma etiqueta: informe pelo menos 1 caixa ou marque uma peça.') + '</div>';
     if (b.erro) h += '<div class="v323-erro" role="alert">' + E(b.erro) + '</div>';
-    h += '<div class="v323-lin"><button type="button" class="v323-bt pri" data-v379="imprimir"' + (b.gravando ? ' disabled data-pcm-enviando="1"' : b.versao == null ? ' disabled' : '') + '>' +
+    h += '<div class="v323-lin"><button type="button" class="v323-bt pri" data-v379="imprimir" data-v323foco="v379imp"' + (b.gravando ? ' disabled data-pcm-enviando="1"' : b.versao == null ? ' disabled' : '') + '>' +
       (b.gravando ? '⏳ Gravando…' : '🖨 Imprimir ' + pl(tot, 'etiqueta', 'etiquetas')) + '</button><button type="button" class="v323-bt" data-v379="cancelar">Cancelar</button></div>';
     return h + '</div></div>';
   }
   function abrirBal(chave) {
     var g = grupo(chave); if (!g || !(T(g.os_id) || (window.V388 && V388.opoG(g)))) return;   // PCM V388: a venda de peças também
     if (S.bal && S.bal.g === chave) { S.bal = null; return repintar(); }   // o mesmo botão fecha
-    S.bal = { g: chave, os: T(g.os_id), card: T(g.os_id) ? '' : T(g.card), k: T(g.os_id) || T(g.chave), caixas: 1, av: {}, vol: {}, erro: '', gravando: false, lendo: false, versao: null, ger: (S.bal ? S.bal.ger : 0) + 1 };
+    S.bal = novoBal(g);
     lerFechamento(S.bal);
   }
+  function novoBal(g) {
+    return { g: g.chave, os: T(g.os_id), card: T(g.os_id) ? '' : T(g.card), k: T(g.os_id) || T(g.chave), caixas: 1, av: {}, vol: {}, erro: '', gravando: false, lendo: false, versao: null, ger: (S.bal ? S.bal.ger : 0) + 1 };
+  }
+  // PCM VNOVO659 (ProperCare-backlog#659): a última peça separada abre o fechamento, com o foco no Imprimir. Pergunta ao banco ANTES de abrir:
+  // já fechada = reimpressão, não abre sozinha. Se a pessoa já começou outra coisa, não toma a tela (o 🏷 continua laranja).
+  V379.ultimaPeca = function (chave) {
+    var g = grupo(chave);
+    if (!on() || !g || g.situacao !== 'pronto' || !(T(g.os_id) || (window.V388 && V388.opoG(g)))) return;
+    _v200Rpc('alm_sep_etiquetas', { p: T(g.os_id) ? { os: T(g.os_id) } : { card: T(g.card) } }, false).then(function (r) {
+      var a = document.activeElement, g1 = grupo(chave);
+      if (!r || r.fechada || S.bal || V323.S.bal || V323.S.gravando || !g1 || g1.situacao !== 'pronto') return;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || document.getElementById('v353Jan')) return;
+      var b = S.bal = novoBal(g1); b.versao = 0; repintar();
+      var bt = document.querySelector('#viewSeparacao [data-v379="imprimir"]');
+      if (!bt || !bt.getClientRects().length) { S.bal = null; return repintar(); }   // o grupo saiu do filtro, ou a tela mudou
+      try { bt.focus({ preventScroll: true }); bt.closest('[data-v379="bal"]').scrollIntoView({ block: 'center' }); } catch (e) {}
+    }, function (e) { try { console.warn('[V379] última peça:', e && e.message); } catch (x) {} });
+  };
   // o fechamento gravado SEMPRE vem do banco ao abrir (outra pessoa pode ter fechado depois que a fila foi lida — auditoria M3): preenche
   // e guarda a versão lida, que o Imprimir manda (o banco recusa se mudou). Sem a leitura, o Imprimir fica travado.
   function lerFechamento(b, msg) {
@@ -123750,6 +123774,12 @@ html:not(.v376-off) .v365-maq{flex:none}
     var g = grupo(S.bal.g), r = document.querySelector('#viewSeparacao [data-v379="res"]'), tot = total();   // só o resumo muda: o campo em foco não é recriado
     if (g && r) r.innerHTML = tot ? 'Vão sair <b>' + E(pl(tot, 'etiqueta', 'etiquetas')) + '</b>: ' + E(plano(g).join(' · ')) : 'Nenhuma etiqueta: informe pelo menos 1 caixa ou marque uma peça.';
     var bp = document.querySelector('#viewSeparacao [data-v379="imprimir"]'); if (bp && !S.bal.gravando) bp.textContent = '🖨 Imprimir ' + pl(tot, 'etiqueta', 'etiquetas');
+  }, true);
+  document.addEventListener('keydown', function (ev) {   // PCM VNOVO659: Enter do leitor de mão (teclas coladas) ou tecla presa não aperta o Imprimir
+    if (off()) return;
+    if (ev.key && ev.key.length === 1) { V379.teclaEm = Date.now(); return; }
+    var t = ev.target;
+    if (ev.key === 'Enter' && t && t.getAttribute && t.getAttribute('data-v379') === 'imprimir' && (ev.repeat || Date.now() - (V379.teclaEm || 0) < 400)) ev.preventDefault();
   }, true);
   document.addEventListener('keydown', function (ev) {
     var t = ev.target; if (off() || ev.key !== 'Enter' || !t || !t.getAttribute || t.getAttribute('data-v379foco') !== 'vol') return;
