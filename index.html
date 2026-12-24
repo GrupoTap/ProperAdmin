@@ -6454,6 +6454,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM V505 — 24/12/2026 — REVISAR E EMITIR: UM AVISO SO SEM CNPJ/CPF (ProperCare-backlog#793). Sem SQL, sem GAS.
   Com o bloqueio "Cliente sem CNPJ ou CPF" (V456) na lista, o aviso antigo do V262 ("a tela pede ao emitir") nao entra mais:
   ele ficava escondido, mas contava no resumo. Com o V456 desligado (pcm_v456p = off), o aviso continua como antes.
+  PCM VNOVO920 — 24/12/2026 — HORIMETRO: "A ULTIMA LEITURA ESTAVA ERRADA" (ProperCare-backlog#920). SQL HORIM_ULTIMA_ERRADA, sem GAS.
+  Na pendencia da leitura menor e no Lancar leitura, terceira resposta: a leitura menor vira a base, as de cima saem da conta como
+  erradas (listadas antes) e nenhum marco de painel trocado nasce. A pendencia mostra o que o tecnico respondeu no PCF.
+  Chave de volta: localStorage pcm_vNOVO920 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V505)</title>
 <meta name="app-build" content="PCM_V505" data-date="2026-12-24">
@@ -17767,7 +17771,7 @@ async function renderCalibHorim(machineId){
     // V174 (C4) — 'PARADO' é o estado novo do GAS v139: leitura igual à base,
     // que deixou de virar amostra. Sem rótulo próprio ele cairia em "—" e a
     // linha mais importante do histórico seria a mais muda.
-    const apTxt = (h.fator_amostra==='override') ? '✎' : (ap==='SIM' ? 'SIM' : ap==='REPLAY' ? '<span title="leitura mais antiga que a base — ignorada" style="color:#b45309">replay</span>' : ap==='REGRESSAO' ? '<span title="horímetro menor que a base — ignorado" style="color:#b45309">regressão</span>' : ap==='PARADO' ? '<span title="a leitura veio igual à base: a máquina não andou nada no período, ou o horímetro foi lançado errado — não virou amostra" style="color:#b91c1c">parado</span>' : ap==='PAINEL' ? '<span title="painel do horímetro trocado/zerado (com foto): a conta recomeça aqui" style="color:#1d4ed8">painel trocado</span>' : ap==='ENGANO' ? '<span title="leitura menor que a última, descartada: foi engano" style="color:#b45309">foi engano</span>' : ap==='AUTO' ? '<span title="dentro da banda segura: aplicada automaticamente" style="color:#15803d">auto</span>' :   /* PCM V430 (#95): linha mudada — marcas PAINEL e ENGANO */ (ap==='NÃO'||ap==='NAO') ? 'não' : '—');
+    const apTxt = (h.fator_amostra==='override') ? '✎' : (ap==='SIM' ? 'SIM' : ap==='REPLAY' ? '<span title="leitura mais antiga que a base — ignorada" style="color:#b45309">replay</span>' : ap==='REGRESSAO' ? '<span title="horímetro menor que a base — ignorado" style="color:#b45309">regressão</span>' : ap==='PARADO' ? '<span title="a leitura veio igual à base: a máquina não andou nada no período, ou o horímetro foi lançado errado — não virou amostra" style="color:#b91c1c">parado</span>' : ap==='PAINEL' ? '<span title="painel do horímetro trocado/zerado (com foto): a conta recomeça aqui" style="color:#1d4ed8">painel trocado</span>' : ap==='ENGANO' ? '<span title="leitura menor que a última, descartada: foi engano" style="color:#b45309">foi engano</span>' : ap==='ACEITA' ? '<span title="menor que a última, aceita: a última é que estava errada" style="color:#15803d">aceita</span>' : ap==='AUTO' ? '<span title="dentro da banda segura: aplicada automaticamente" style="color:#15803d">auto</span>' :   /* PCM V430 (#95): linha mudada — marcas PAINEL e ENGANO */ (ap==='NÃO'||ap==='NAO') ? 'não' : '—');
     return `<tr>
       <td style="padding:3px 6px;white-space:nowrap">${data}${tipo}</td>
       <td style="padding:3px 6px;text-align:right;font-family:var(--font-mono),monospace">${fmt(h.estimado)}</td>
@@ -133990,6 +133994,7 @@ document.addEventListener('focusin', function (ev) {
 .vN95-alerta{margin:0 0 10px;padding:9px 11px;border:1px solid #F2B8B5;background:#FDF0EF;border-radius:9px;font-size:12.5px;color:#8A1C12;line-height:1.5}
 .vN95-alerta + .vN95-alerta{margin-top:-4px}
 .vN95-acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.vN95-alerta .p920-resp{margin-top:4px}   /* PCM VNOVO920 (#920) */
 .vN95-vazio{font-size:12px;color:var(--text-muted,#6B6B6B);padding:4px 0 2px}
 .vN95-bal{position:fixed;z-index:100060;width:340px;max-width:calc(100vw - 16px);background:#fff;border:1px solid #E0E0E0;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:12px 14px;font-size:13px;color:#262626;box-sizing:border-box}
 .vN95-bcab{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}
@@ -134143,15 +134148,16 @@ document.addEventListener('focusin', function (ev) {
       var id = esc(p.id), pelo = /^pcm:/.test(String(p.origem || '')) ? 'lançada no PCM' : 'pelo técnico';
       var acoes = '';
       if (V.est.pode_escrever) {
-        acoes = V.conf[p.id]
+        acoes = V.conf[p.id] === 'ultima' && window.P920 && P920.plano(p) ? P920.confirma(p)   // PCM VNOVO920 (#920)
+          : V.conf[p.id]
           ? '<div class="vN95-acoes"><span>A leitura de ' + num(p.valor) + ' h sai da espera e não entra na conta.</span>' +
             '<button type="button" class="h281-mini perigo" data-vn95="enganoSim" data-id="' + id + '">Confirmar: foi engano</button>' +
             '<button type="button" class="h281-mini" data-vn95="enganoNao" data-id="' + id + '">Voltar</button></div>'
           : '<div class="vN95-acoes"><button type="button" class="h281-mini perigo" data-vn95="engano" data-id="' + id + '">Foi engano</button>' +
-            '<button type="button" class="h281-mini" data-vn95="painel" data-id="' + id + '" data-mid="' + esc(mid) + '">Painel trocado em ' + esc(dia(p.dia)) + ' (com foto)</button></div>';
+            '<button type="button" class="h281-mini" data-vn95="painel" data-id="' + id + '" data-mid="' + esc(mid) + '">Painel trocado em ' + esc(dia(p.dia)) + ' (com foto)</button>' + (window.P920 ? P920.botao(p) : '') + '</div>';   // PCM VNOVO920 (#920)
       }
       return '<div class="vN95-alerta" data-vn95-pid="' + id + '">⚠ Leitura menor que a última: <b>' + num(p.valor) + ' h</b> em ' + esc(dia(p.dia)) + ', ' + pelo + '. ' +
-        'A última que conta é <b>' + num(p.ultimo_valor) + ' h</b> em ' + esc(dia(p.ultimo_dia)) + '.' + acoes + '</div>';
+        'A última que conta é <b>' + num(p.ultimo_valor) + ' h</b> em ' + esc(dia(p.ultimo_dia)) + '.' + (window.P920 ? P920.resposta(p) : '') + acoes + '</div>';
     }).join('');
   };
   if (typeof _h281Leituras === 'function') {
@@ -134211,12 +134217,19 @@ document.addEventListener('focusin', function (ev) {
       .then(function () { if (b.isConnected) { b.disabled = false; b.removeAttribute('data-pcm-enviando'); b.textContent = txt; } });
   }
   async function resolver(b, id, res, foto) {
-    var r = await rpc('pc_horim_pendencias', { op: 'resolver', id: Number(id), resolucao: res, foto: foto || '' }, true);
+    // PCM VNOVO920 (#920): a "última errada" leva a assinatura do que a pessoa viu; mudou ⇒ relê e mostra o plano novo
+    var pu = res === 'ultima_errada' ? (V.est.pendencias || []).find(function (x) { return String(x.id) === String(id); }) : null, plano = pu && P920.plano(pu);
+    if (res === 'ultima_errada' && !plano) throw new Error('Não consegui conferir as leituras. Atualize a tela.');
+    var corpo = { op: 'resolver', id: Number(id), resolucao: res, foto: foto || '' };
+    if (plano) corpo.viu = plano.assinatura;
+    var r = await rpc('pc_horim_pendencias', corpo, true);
+    if (r && r.mudou) { await V.carregarEst(true); repintarPend(); }
     if (r && r.nao_graduado) throw new Error('A leitura pela tela liga depois da virada do horímetro (avise o administrador).');
     if (!r || r.ok !== true) throw new Error((r && r.erro) || 'o banco não confirmou');
     var p = (V.est.pendencias || []).find(function (x) { return String(x.id) === String(id); });
     delete V.conf[id];
-    aviso(res === 'engano' ? '✅ Leitura descartada: foi engano, não entra na conta.' : '✅ Painel trocado registrado. A conta recomeça nessa leitura.', 'success');
+    if (plano) { var pl = (r.resultado && r.resultado.plano) || plano; P920.aceita(pu.machine_id, pl); aviso(P920.aviso(pu.valor, pl), 'success'); }
+    else aviso(res === 'engano' ? '✅ Leitura descartada: foi engano, não entra na conta.' : '✅ Painel trocado registrado. A conta recomeça nessa leitura.', 'success');
     await depoisDeGravar(p ? p.machine_id : '');
   }
 
@@ -134282,7 +134295,7 @@ document.addEventListener('focusin', function (ev) {
       var r = await rpc('pc_horim_lancar', { modo: 'previa', machine_id: B.mid, dia: f.dia, valor: f.valor, origem: f.origem }, false);
       if (V.bal !== B || seq !== B.seq) return;
       B.previa = (r && r.previa) || null;
-      if (!B.previa || !B.previa.menor) B.painel = false;
+      if (!B.previa || !B.previa.menor) B.painel = B.ultima = false;
       pintarPrevia();
     } catch (e) {
       if (V.bal !== B || seq !== B.seq) return;
@@ -134297,7 +134310,8 @@ document.addEventListener('focusin', function (ev) {
       cls += ' verm';
       h = '⚠ A leitura (' + num(p.valor) + ' h) é menor que a última que conta (' + num(p.ultimo && p.ultimo.valor) + ' h em ' + esc(dia(p.ultimo && p.ultimo.dia)) + ').' +
         '<div class="vN95-acoes"><button type="button" class="h281-mini" data-vn95="balEngano">Foi engano (não salva)</button>' +
-        '<button type="button" class="h281-mini' + (B.painel ? ' is-on' : '') + '" data-vn95="balPainel">Painel trocado/zerado em ' + esc(dia(p.dia)) + '</button></div>' +
+        '<button type="button" class="h281-mini' + (B.painel ? ' is-on' : '') + '" data-vn95="balPainel">Painel trocado/zerado em ' + esc(dia(p.dia)) + '</button>' + (window.P920 ? P920.balBotao(p, B.ultima) : '') + '</div>' +
+        (B.ultima && window.P920 ? P920.balTexto(p) : '') +   /* PCM VNOVO920 (#920) */
         (B.painel ? '<div style="margin-top:6px">A conta recomeça nesta leitura. ' + (B.foto ? 'Foto escolhida.' : '<b>Escolha a foto do painel</b> (obrigatória).') + '</div>' : '');
     } else if (p.antes_da_base) {
       cls += ' amar';
@@ -134327,7 +134341,10 @@ document.addEventListener('focusin', function (ev) {
     if (!f.dia || f.dia > hojeIso()) return erroBal('O dia da leitura não pode ser depois de hoje.');
     if (!B.previa || Number(B.previa.valor) !== f.valor || B.previa.dia !== f.dia) { clearTimeout(V._tp); await V.previa(); if (V.bal !== B) return; }
     var p = B.previa;
-    if (p && p.menor && !B.painel) return erroBal('A leitura é menor que a última: escolha "Foi engano" ou "Painel trocado".');
+    var falta = 'A leitura é menor que a última: escolha uma das respostas acima.';   // PCM VNOVO920 (#920): agora podem ser três
+    if (p && p.menor && !B.painel && !B.ultima) return erroBal(falta);
+    var plano = p && p.menor && B.ultima && window.P920 ? P920.plano(p) : null;
+    if (B.ultima && !plano) return erroBal('Não consegui conferir as leituras. Feche e abra o Lançar leitura de novo.');
     if (B.painel && !B.foto) return erroBal('Painel trocado pede a foto do painel.');
     await ocupar(btn, async function () {
       var foto = '';
@@ -134337,25 +134354,27 @@ document.addEventListener('focusin', function (ev) {
       }
       var r;
       try {
-        r = await rpc('pc_horim_lancar', { modo: 'gravar', machine_id: B.mid, dia: f.dia, valor: f.valor, origem: f.origem, foto: foto, painel: !!B.painel,
-          motivo: B.painel ? 'painel trocado/zerado' : '', chave: B.uid + '-' + f.dia + '-' + f.valor + (B.painel ? '-p' : '') }, true);
+        r = await rpc('pc_horim_lancar', { ultima_errada: !!plano, viu: plano ? plano.assinatura : '', modo: 'gravar', machine_id: B.mid, dia: f.dia, valor: f.valor, origem: f.origem, foto: foto, painel: !!B.painel,
+          motivo: B.painel ? 'painel trocado/zerado' : '', chave: B.uid + '-' + f.dia + '-' + f.valor + (B.painel ? '-p' : plano ? '-u' : '') }, true);
       } catch (e) { erroBal((e && e.message) || 'O banco não respondeu.'); return; }
       if (r && r.nao_graduado) { erroBal('A leitura pela tela liga depois da virada do horímetro (avise o administrador).'); return; }
-      if (r && r.menor) { B.previa = r.previa || B.previa; pintarPrevia(); erroBal('A leitura é menor que a última: escolha "Foi engano" ou "Painel trocado".'); return; }
+      if (r && r.mudou) { B.previa = r.previa || B.previa; pintarPrevia(); erroBal(r.erro); return; }
+      if (r && r.menor) { B.previa = r.previa || B.previa; pintarPrevia(); erroBal(falta); return; }
       if (!r || r.ok !== true) { erroBal('NÃO foi gravado: ' + ((r && r.erro) || 'o banco não confirmou')); return; }
-      var x = r.resultado || {}, mid = B.mid, alvo = B.alvo, eq = maq(mid);
-      if (x.base_movida && x.ultimo_real_at) { V.bases = V.bases || {}; V.bases[String(mid)] = { valor: f.valor, dia: diaLocal(x.ultimo_real_at) || f.dia }; }
+      var x = r.resultado || {}, mid = B.mid, alvo = B.alvo, eq = maq(mid), pb = x.plano && x.plano.base, base = pb ? Number(pb.valor) : f.valor;   // PCM VNOVO920 (#920): a base pode ser outra leitura que esperava
+      if (x.base_movida && x.ultimo_real_at) { V.bases = V.bases || {}; V.bases[String(mid)] = { valor: base, dia: diaLocal(x.ultimo_real_at) || f.dia }; }
       if (x.hor_total && eq) {
-        eq.hourTotal = Math.round(f.valor);
+        eq.hourTotal = Math.round(base);
         var inp = alvo && document.getElementById(alvo);
         if (inp) {
           var limpo = typeof _hasDirtyState === 'function' ? !_hasDirtyState('modalMachine') : false;
-          inp.value = String(Math.round(f.valor));
+          inp.value = String(Math.round(base));
           if (limpo && typeof _captureFormSnapshot === 'function') _captureFormSnapshot('modalMachine');
         }
       }
       V.fechar();
-      aviso(x.aplicado === 'PAINEL' ? '✅ Painel trocado registrado. A conta recomeça em ' + num(f.valor) + ' h.'
+      aviso(x.aplicado === 'ACEITA' && x.plano ? P920.aviso(f.valor, x.plano)
+        : x.aplicado === 'PAINEL' ? '✅ Painel trocado registrado. A conta recomeça em ' + num(f.valor) + ' h.'
         : !x.base_movida ? '✅ Leitura salva no histórico (é de antes da última que conta).'
         : x.auto_aplicou ? '✅ Leitura salva. Fator ajustado para ' + fat(x.fator_correcao) + ' (dentro da banda).'
         : '✅ Leitura salva. O horímetro de hoje passa a contar a partir dela.' + (x.fator_sugerido !== '' && x.fator_sugerido != null ? ' Recomendação: fator ' + fat(x.fator_sugerido) + ', na Calibração.' : ''), 'success');
@@ -134438,8 +134457,11 @@ document.addEventListener('focusin', function (ev) {
         });
       }
       if (a === 'balEngano') { V.fechar(); return aviso('Nada foi gravado.', ''); }
-      if (a === 'balPainel') { if (V.bal) { V.bal.painel = true; V.bal.mexeu = true; erroBal(''); pintarPrevia(); } return; }
+      if (a === 'balPainel') { if (V.bal) { V.bal.painel = true; V.bal.ultima = false; V.bal.mexeu = true; erroBal(''); pintarPrevia(); } return; }
       if (a === 'engano') { V.conf[id] = true; return repintarPend(); }
+      if (a === 'ultima') { V.conf[id] = 'ultima'; return repintarPend(); }   // PCM VNOVO920 (#920)
+      if (a === 'ultimaSim') return ocupar(b, function () { return resolver(b, id, 'ultima_errada', ''); });
+      if (a === 'balUltima') { if (V.bal) { V.bal.ultima = true; V.bal.painel = false; V.bal.mexeu = true; erroBal(''); pintarPrevia(); } return; }
       if (a === 'enganoNao') { delete V.conf[id]; return repintarPend(); }
       if (a === 'enganoSim') return ocupar(b, function () { return resolver(b, id, 'engano', ''); });
       if (a === 'painel') {
@@ -147152,6 +147174,65 @@ span.v824-org:hover{background:none}
 })();
 </script>
 <!-- ████ FIM PCM V502 ████ -->
+<!-- ████ INICIO PCM VNOVO920 · ⏱ HORÍMETRO: "A ÚLTIMA LEITURA ESTAVA ERRADA" NA PENDÊNCIA E NO LANÇAR LEITURA (ProperCare-backlog#920) ████ -->
+<script>
+/* PCM VNOVO920 — 24/12/2026 · ProperCare-backlog#920 (SQL HORIM_ULTIMA_ERRADA, que roda ANTES).
+   O QUE ERA: a leitura menor que a última só era aceita como "painel trocado", e nascia um marco de painel que ninguém trocou.
+   O QUE É: terceira resposta na pendência e no balão do V430. O banco manda o plano (o que sai da conta, o que entra junto, a base que
+     fica); a tela o mostra antes e devolve a assinatura dele: se as leituras mudaram, o banco recusa e a tela mostra o plano novo.
+     A pendência também diz o que o técnico respondeu no cartão do PCF (#599).
+   O V430 chama daqui (window.P920); as linhas mudadas lá dizem "PCM VNOVO920 (#920)". Sem o SQL, o plano não vem e nada disto aparece.
+   Chave de volta: localStorage pcm_vNOVO920 = 'off'. */
+(function () {
+  'use strict';
+  if (window.P920) return;
+  var P = window.P920 = {};
+  P.on = function () { try { return localStorage.getItem('pcm_vNOVO920') !== 'off'; } catch (e) { return true; } };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function num(x) { return Number(x).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); }
+  function dia(s) { var m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? m[2] + '/' + m[1] : '—'; }
+  function lista(l) {
+    var t = l.map(function (x) { return '<b>' + num(x.valor) + ' h</b> (' + esc(dia(x.dia)) + ')'; });
+    return t.length > 1 ? t.slice(0, -1).join(', ') + ' e ' + t[t.length - 1] : t[0] || '';
+  }
+  // o plano do banco, ou null (sem o SQL, chave desligada, leitura que não é menor)
+  P.plano = function (p) { var x = p && p.ultima_errada; return P.on() && x && Array.isArray(x.saem) && x.assinatura ? x : null; };
+  P.texto = function (p) {
+    var x = P.plano(p); if (!x) return '';
+    var b = x.base || {}, junto = x.juntas || [], n = x.saem.length;
+    var h = x.base_muda && Number(b.valor) === Number(p.valor) ? '<b>' + num(p.valor) + ' h</b> vira a base da conta.'
+      : '<b>' + num(p.valor) + ' h</b> é aceita. A base da conta ' + (x.base_muda ? 'passa a ser' : 'continua') + ' <b>' + num(b.valor) + ' h</b> (' + esc(dia(b.dia)) + ').';
+    if (n) h += (n > 1 ? ' Saem da conta, como erradas: ' : ' Sai da conta, como errada: ') + lista(x.saem) + '.';
+    if (junto.length) h += (junto.length > 1 ? ' Também à espera, entram junto: ' : ' Também à espera, entra junto: ') + lista(junto) + '.';
+    return h;
+  };
+  P.resposta = function (p) {
+    var r = P.on() && p && p.resposta; if (!r) return '';
+    var t = r.tipo === 'ultima_errada' ? 'a última leitura está errada' : r.tipo === 'painel' ? 'painel trocado ou zerado' + (r.em ? ' em ' + r.em : '') : '';
+    return t ? '<div class="p920-resp">O técnico respondeu: <b>' + esc(t) + '</b>.</div>' : '';
+  };
+  // ── a pendência (V430.htmlPend) ──
+  P.botao = function (p) { return P.plano(p) ? '<button type="button" class="h281-mini" data-vn95="ultima" data-id="' + esc(p.id) + '">A última leitura estava errada</button>' : ''; };
+  P.confirma = function (p) {
+    return '<div class="vN95-acoes"><span>' + P.texto(p) + '</span>' +
+      '<button type="button" class="h281-mini perigo" data-vn95="ultimaSim" data-id="' + esc(p.id) + '">Confirmar: a última estava errada</button>' +
+      '<button type="button" class="h281-mini" data-vn95="enganoNao" data-id="' + esc(p.id) + '">Voltar</button></div>';
+  };
+  // ── o balão (V430, pintarPrevia) ──
+  P.balBotao = function (p, ligado) { return P.plano(p) ? '<button type="button" class="h281-mini' + (ligado ? ' is-on' : '') + '" data-vn95="balUltima">A última leitura estava errada</button>' : ''; };
+  P.balTexto = function (p) { return '<div style="margin-top:6px">' + P.texto(p) + '</div>'; };
+  // a cópia local da máquina acompanha a base nova (o Hor.Total do cadastro aberto na sequência)
+  P.aceita = function (mid, plano) {
+    var b = plano && plano.base_muda && plano.base; if (!b) return;
+    try { var eq = (db.machines || []).find(function (x) { return String(x.id) === String(mid); }); if (eq) eq.hourTotal = Math.round(Number(b.valor)); } catch (e) { console.warn('[P920] cópia local', e); }
+  };
+  P.aviso = function (valor, plano) {
+    var b = (plano && plano.base) || {}, n = plano ? plano.saem.length : 0;
+    return '✅ Leitura de ' + num(valor) + ' h aceita. A conta segue de ' + num(b.valor) + ' h' + (n ? '; ' + (n > 1 ? n + ' leituras saíram' : '1 leitura saiu') + ' como ' + (n > 1 ? 'erradas' : 'errada') : '') + '.';
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO920 ████ -->
 
 </body>
 </html>
