@@ -1007,6 +1007,7 @@ window.ESPELHO = window.ESPELHO || (function () {
   // ── o mês fechado (#667): a escolha, as horas pagas e as assinaturas ──
   function quando(ts) { return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(ts)).replace(',', ' às'); }
   function escolha(t, min) { return t === 'horas' ? 'em dinheiro, ' + hm(min) : t === 'limite_ir' ? 'em dinheiro até o limite do IR' : t === 'banco' ? 'tudo no banco' : 'sem acordo de banco de horas'; }
+  function antes(j) { var B = j.banco, s = { mais: 0, menos: 0 }; if (B && B.fim != null) j.dias.forEach(function (d) { if (d.dia < B.acordo && d.saldo) s[d.saldo > 0 ? 'mais' : 'menos'] += Math.abs(d.saldo); }); return s; }      // acordo no meio do mês: o que se fez antes dele não entrou no banco
   function assinou(a) { return a ? 'Assinado eletronicamente em ' + quando(a.em) + ' · ' + (a.metodo === 'pin' ? 'PIN' : 'digital') + (a.situacao === 'a_conferir' ? ' (em conferência)' : '') : 'aguardando a assinatura'; }
   function pdf(j) {
     var pg = [], c = '', y = 0, X0 = 36, X1 = 559, t = j.totais, B = j.banco, P = j.pessoa, E = j.empresa, atual = j.mes === String(j.hoje).slice(0, 7), ez = t.dias_ez > 0 && !t.dias_aqui, FE = j.fechamento && j.fechamento.codigo ? j.fechamento : null;
@@ -1040,8 +1041,9 @@ window.ESPELHO = window.ESPELHO || (function () {
       O.forEach(function (s, i) { tx(s, 398, b - i * 9, 7.8); });
       y -= h; traco(y, X0, X1, '0.88 0.9 0.92', 0.5);
     });
-    var R = linhas('* incluída por ajuste · ° batida sem internet: vale a hora do toque · ' + (B ? 'Banco: acumulado até o fim do dia' + (FE && FE.pagas_min ? ', antes das horas pagas (' + sal(B.antes) + ' − ' + hm(FE.pagas_min) + ' = ' + sal(B.fim) + ')' : '') + '. ' : '') + (t.dias_ez ? 'As batidas e as contas dos dias do EzPoint são as de lá. ' : '') + (FE ? '' : 'Espelho para conferência; a assinatura vem com o fechamento do mês.'), 7, X1 - X0);
-    var D = FE ? ['Declaro que conferi o espelho de ' + mes(j.mes).toLowerCase() + ' e que as batidas correspondem à jornada que cumpri' + (B && fim != null ? ', e que a opção abaixo é minha. Opção do mês: ' + escolha(FE.escolha || 'banco', FE.escolha_min) + '. Horas pagas do banco como hora extra de 50%: ' + hm(FE.pagas_min) + (B.venceu ? '. Horas vencidas, pagas a 50%: ' + hm(B.venceu) : '') + '. Banco no fim do mês: ' + sal(fim) + '.' : '. Sem acordo de banco de horas neste mês.')] : [];
+    var A = antes(j), QA = A.mais || A.menos ? 'Antes do acordo, em ' + br(B.acordo) + ': ' + hm(A.mais) + ' a mais (hora extra de 50%) e ' + hm(A.menos) + ' a menos, fora do banco. ' : '';
+    var R = linhas('* incluída por ajuste · ° batida sem internet: vale a hora do toque · ' + (B ? 'Banco: acumulado até o fim do dia' + (FE && FE.pagas_min ? ', antes das horas pagas (' + sal(B.antes) + ' − ' + hm(FE.pagas_min) + ' = ' + sal(B.fim) + ')' : '') + '. ' : '') + (t.dias_ez ? 'As batidas e as contas dos dias do EzPoint são as de lá. ' : '') + (FE ? '' : QA + 'Espelho para conferência; a assinatura vem com o fechamento do mês.'), 7, X1 - X0);
+    var D = FE ? ['Declaro que conferi o espelho de ' + mes(j.mes).toLowerCase() + ' e que as batidas correspondem à jornada que cumpri' + (B && fim != null ? ', e que a opção abaixo é minha. Opção do mês: ' + escolha(FE.escolha || 'banco', FE.escolha_min) + '. ' + QA + 'Horas pagas do banco como hora extra de 50%: ' + hm(FE.pagas_min) + (B.venceu ? '. Horas vencidas, pagas a 50%: ' + hm(B.venceu) : '') + '. Banco no fim do mês: ' + sal(fim) + '.' : '. Sem acordo de banco de horas neste mês.')] : [];
     D = D.length ? linhas(D[0], 8.5, X1 - X0) : D;
     if (y - 12 - R.length * 9 - (FE ? 23 + D.length * 11 + 83 : 62) < (FE ? 22 : 30)) folha();
     y -= 12; R.forEach(function (s) { tx(s, X0, y, 7, { c: CINZA }); y -= 9; });
@@ -1102,7 +1104,7 @@ window.ESPELHO = window.ESPELHO || (function () {
   function semAcento(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
   function arquivo(j) { return 'espelho_' + j.mes + '_' + semAcento(j.pessoa.nome) + (j.fechamento && j.fechamento.funcionario ? '_assinado' : '') + '.pdf'; }
   function arquivoTermo(tipo, d) { return (tipo === 'acordo' ? 'acordo_banco_de_horas_' : 'termo_de_adesao_') + semAcento(d.pessoa.nome) + '.pdf'; }
-  return { hm: hm, sal: sal, br: br, brA: brA, sem: sem, mes: mes, mesMais: mesMais, valem: valem, obs: obs, ausencia: ausencia, pdf: pdf, arquivo: arquivo, quando: quando, escolha: escolha, assinou: assinou, termo: termo, arquivoTermo: arquivoTermo, papel: { txt: txt, risco: risco, cabe: cabe, montar: montar } };
+  return { hm: hm, sal: sal, br: br, brA: brA, sem: sem, mes: mes, mesMais: mesMais, valem: valem, obs: obs, ausencia: ausencia, pdf: pdf, arquivo: arquivo, quando: quando, escolha: escolha, antes: antes, assinou: assinou, termo: termo, arquivoTermo: arquivoTermo, papel: { txt: txt, risco: risco, cabe: cabe, montar: montar } };
 })();
 /* ESPELHO_FOLHA_V1 FIM */
 /* RH › Ponto › Espelhos e Banco de horas (ProperCare-backlog#666), iguais aos da Engetap: o mês de cada pessoa dia a dia, a folha em PDF e o banco de horas.
@@ -1164,7 +1166,7 @@ window.ESPELHO = window.ESPELHO || (function () {
       (ab ? '<tr><td class="bx" colspan="7">' + balao(d) + '</td></tr>' : '');
   }
   function resumo(D) {
-    var t = D.totais, B = D.banco, ag = D.mes === D.hoje.slice(0, 7), so = t.dias_ez > 0 && !t.dias_aqui, h = '', K;
+    var t = D.totais, B = D.banco, A = E.antes(D), ag = D.mes === D.hoje.slice(0, 7), so = t.dias_ez > 0 && !t.dias_aqui, h = '', K;
     if (t.dias_ez) h += '<div class="rhp-fx">' + (so ? 'Este mês veio do EzPoint. É só para consulta: as contas são as de lá.' : 'Uma parte deste mês veio do EzPoint: nesses dias as contas são as de lá e não entram no banco daqui.') + '</div>';
     K = so ? [['Trabalhadas', hm(t.feitas)], ['Banco no mês, no EzPoint', sal(t.saldo), cor(t.saldo)], ['Faltas', t.faltas, t.faltas ? 'A' : '']]
       : [['Trabalhadas', hm(t.feitas)], [ag ? 'Previstas até ontem' : 'Previstas', hm(t.previstas)], ['Saldo do mês', sal(t.saldo), cor(t.saldo)], ['Banco: início → ' + (ag ? 'hoje' : 'fim'), !B ? 'sem acordo' : B.fim == null ? '—' : sal(B.inicio) + ' → ' + sal(B.fim), 'lg'],
@@ -1172,7 +1174,7 @@ window.ESPELHO = window.ESPELHO || (function () {
     h += '<div class="rhe-c">' + K.map(function (k) { return '<div' + (k[2] === 'A' ? ' class="am"' : '') + '><span>' + k[0] + '</span><b class="' + (k[2] === 'A' ? '' : k[2] || '') + '">' + k[1] + '</b></div>'; }).join('') + '</div>';
     if (so) return h;
     if (!B) return h + '<div class="rhe-bk"><b>Banco de horas</b> · sem acordo assinado: o que passar do horário é hora extra (50%).' + (D.meu ? '' : ' <button type="button" class="rhe-lk" data-rhe="banco">Informar o acordo</button>') + '</div>';
-    return h + '<div class="rhe-bk"><b>Banco de horas</b> · acordo assinado em ' + brA(B.acordo) + (B.fim == null ? ', depois deste mês' : '<br>No mês: entrou ' + hm(B.entrou) + ' · saiu ' + hm(B.saiu)) + (B.venceu ? '<br><span class="rhe-rd">Venceram neste mês, a pagar como hora extra (50%): ' + hm(B.venceu) + '</span>' : '') +
+    return h + '<div class="rhe-bk"><b>Banco de horas</b> · acordo assinado em ' + brA(B.acordo) + (B.fim == null ? ', depois deste mês' : '<br>No mês: entrou ' + hm(B.entrou) + ' · saiu ' + hm(B.saiu)) + (A.mais || A.menos ? '<br>Antes do acordo, fora do banco: a mais ' + hm(A.mais) + ' (50%) · a menos ' + hm(A.menos) : '') + (B.venceu ? '<br><span class="rhe-rd">Venceram neste mês, a pagar como hora extra (50%): ' + hm(B.venceu) + '</span>' : '') +
       (ag && (B.a_vencer || []).length ? '<br><span class="rhe-rd">Vence em breve: ' + B.a_vencer.map(function (x) { return hm(x.min) + ' em ' + brA(x.vence); }).join(', ') + '</span>' : '') + '</div>';
   }
   function pintar() {
@@ -1245,7 +1247,7 @@ window.ESPELHO = window.ESPELHO || (function () {
   function bBalao() {
     var f = B.f, dis = B.indo ? ' disabled' : '';
     return '<div class="rhe-bal" role="group" aria-label="Banco de horas" style="margin:12px 0 0"><b>Banco de horas · ' + esc(f.nome) + '</b><div class="rhe-f"><label>Acordo assinado em<input type="date" id="rhbDia" max="' + B.d.hoje + '" value="' + esc(f.acordo) + '"' + dis + '></label><label>Saldo trazido do EzPoint<input id="rhbSaldo" inputmode="text" placeholder="+02:15" value="' + esc(f.saldo) + '"' + dis + '></label></div>' +
-      '<div class="rh1-dica" style="margin-bottom:8px">O banco começa a contar na data do acordo. O saldo do EzPoint entra nesse dia e tem ' + Number(f.acordo && f.acordo === f.a0 ? f.prazo : B.d.prazo_meses) + ' meses para ser usado. Devendo horas, use o sinal de menos: −06:10.</div>' + (f.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(f.erro) + '</div>' : '') +
+      '<div class="rh1-dica" style="margin-bottom:8px">O banco começa a contar na data do acordo. O saldo do EzPoint entra nesse dia e tem ' + Number(f.acordo && f.acordo === f.a0 ? f.prazo : B.d.prazo_meses) + ' meses para ser usado. Devendo horas, use o sinal de menos: −06:10.' + (f.a0 ? ' <b>Mudar a data troca o saldo de hoje pelo que está escrito aqui</b>, e o que se fez antes dela sai do banco.' : '') + '</div>' + (f.erro ? '<div class="rh1-erro" role="alert" style="margin:0 0 8px">' + esc(f.erro) + '</div>' : '') +
       '<div class="rhq-a"><button type="button" class="rh1-b" data-rhb="voltar"' + dis + '>Voltar</button><button type="button" class="rh1-b pri" data-rhb="salvar"' + dis + '>' + (B.indo ? 'Salvando…' : f.conf ? 'Tirar o acordo' : 'Salvar') + '</button></div></div>';
   }
   function bPintar() {
@@ -1334,8 +1336,8 @@ window.ESPELHO = window.ESPELHO || (function () {
   function minutos(p) { var h = String(p[0]).trim(), m = String(p[1]).trim(); if (!h && !m) return null; if (!/^\d{0,3}$/.test(h) || !/^\d{0,2}$/.test(m) || Number(m) > 59) return NaN; return Number(h || 0) * 60 + Number(m || 0); }
   function campo(x) { var p = horas(x), d = S.indo ? ' disabled' : '', n = esc(x.nome); return '<span class="rhf-h"><input inputmode="numeric" maxlength="3" id="rhfH_' + esc(x.id) + '" data-rhfpg="0" data-id="' + esc(x.id) + '" value="' + esc(p[0]) + '" aria-label="Horas pagas a ' + n + '"' + d + '> h <input inputmode="numeric" maxlength="2" id="rhfM_' + esc(x.id) + '" data-rhfpg="1" data-id="' + esc(x.id) + '" value="' + esc(p[1]) + '" aria-label="Minutos pagos a ' + n + '"' + d + '> min</span>'; }
   function linha(x) {
-    var f = x.fechamento, B = x.banco, t = x.totais, ab = f.situacao === 'aberto', st = SIT[f.situacao], lib = podeLiberar(x), h, bc, es, pg, as, ac = '', a = f.funcionario;
-    bc = B ? '<b class="' + cor(B.fim) + '">' + sal(B.fim) + '</b>' : 'sem acordo' + (t.mais ? '<small>a mais ' + hm(t.mais) + ' (50%)</small>' : '');
+    var f = x.fechamento, B = x.banco, t = x.totais, A = x.antes || {}, ab = f.situacao === 'aberto', a = f.funcionario, st = a && a.situacao === 'a_conferir' ? ['am', 'conferindo a digital'] : SIT[f.situacao], lib = podeLiberar(x), h, bc, es, pg, as, ac = '';
+    bc = B ? '<b class="' + cor(B.fim) + '">' + sal(B.fim) + '</b>' + (A.mais || A.menos ? '<small>antes do acordo: ' + (A.mais ? 'a mais ' + hm(A.mais) + ' (50%)' : '') + (A.mais && A.menos ? ', ' : '') + (A.menos ? 'a menos ' + hm(A.menos) : '') + '</small>' : '') : 'sem acordo' + (t.mais ? '<small>a mais ' + hm(t.mais) + ' (50%)</small>' : '');
     if (B && B.venceu) bc += '<small class="rhe-rd">venceram ' + hm(B.venceu) + ': a pagar (50%)</small>'; if (t.extra) bc += '<small>100%: ' + hm(t.extra) + '</small>';
     if (ab && x.falta && x.falta.tipo === 'batida') bc += '<small class="rhe-rd">' + (x.falta.n === 1 ? '1 dia com batida faltando' : Number(x.falta.n) + ' dias com batida faltando') + '</small>';
     es = !B ? '—' : f.escolha ? esc(E.escolha(f.escolha, f.escolha_min)) : 'não escolheu: banco';
@@ -1363,16 +1365,18 @@ window.ESPELHO = window.ESPELHO || (function () {
     return balao('Responder a ' + x.nome, '<label>Resposta (a pessoa vê no celular)<textarea id="rhfTxt" maxlength="600"' + dis + '>' + esc(b.texto) + '</textarea></label><div class="rh1-dica" style="margin:4px 0 8px">Se a pessoa tem razão, reabra o mês, corrija e libere de novo.</div>' + erro(b) + acoes('Enviar a resposta', 'gravaresposta'));
   }
   // ── o contador: o que cada um recebe, sem CPF e sem salário ──
-  function aPagar50(p) { return !p.acordo ? p.mais : (p.situacao !== 'aberto' ? p.pagas : p.escolha === 'limite_ir' ? p.disponivel : p.escolha === 'horas' ? Math.min(p.escolha_min, p.disponivel) : 0) + p.vencido; }
+  function doBanco(p) { return p.situacao !== 'aberto' ? p.pagas : p.escolha === 'limite_ir' ? p.disponivel : p.escolha === 'horas' ? Math.min(p.escolha_min, p.disponivel) : 0; }      // mês aberto: o previsto pela escolha
+  function aPagar50(p) { return (p.acordo ? doBanco(p) + p.vencido : 0) + p.mais; }                    // mais = as horas fora do banco: sem acordo, ou de antes dele
   function mensagem(c) {
     var t = E.mes(c.mes).toUpperCase().replace(' DE ', '/') + '\n\n' + c.pessoas.map(function (p) { var v = aPagar50(p); return p.nome + ' – ' + (v ? hm(v) + 'hs' : p.acordo ? 'Banco de Horas' : 'sem hora extra') + (p.extra ? ' + ' + hm(p.extra) + 'hs a 100%' : ''); }).join('\n');
-    return t + (c.pessoas.some(function (p) { return p.acordo && p.situacao === 'aberto' && p.escolha === 'limite_ir' && p.disponivel > 0; }) ? '\n\nPagar até o limite do Imposto de renda' : '');
+    var ir = c.pessoas.filter(function (p) { return p.acordo && p.situacao === 'aberto' && p.escolha === 'limite_ir' && p.disponivel > 0; }).map(function (p) { return p.nome; });
+    return t + (ir.length ? '\n\nPagar até o limite do Imposto de renda: ' + ir.join(', ') : '');
   }
-  var SITC = { aberto: 'aberto', liberado: 'falta assinar', assinado: 'assinado', discordou: 'discordou' };
+  var SITC = { aberto: 'aberto (previsto)', liberado: 'falta assinar', assinado: 'assinado', discordou: 'discordou' };
   function planilha(c) {
     var q = function (s) { s = String(s == null ? '' : s); if (/^[=+@\t\r-]/.test(s) && !/^[+-]\d+:\d\d$/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    var L = [['Pessoa', 'Situação', 'Horas trabalhadas', 'Horas previstas', 'Entrou no banco', 'Saiu do banco', 'Banco no fim do mês', 'Escolha', 'Pagas do banco (50%)', 'Vencidas a pagar (50%)', 'Extra sem acordo (50%)', 'Menos sem acordo', 'Domingo e feriado (100%)', 'Noturno (relógio)', 'Noturno (hora reduzida)', 'Faltas (dias)', 'Dias com batida faltando']];
-    c.pessoas.forEach(function (p) { var a = p.acordo; L.push([p.nome, SITC[p.situacao], hm(p.feitas), hm(p.previstas), a ? hm(p.entrou) : '', a ? hm(p.saiu) : '', a ? sal(p.fim) : 'sem acordo', a ? E.escolha(p.escolha, p.escolha_min) : '', a ? hm(p.pagas) : '', a ? hm(p.vencido) : '', a ? '' : hm(p.mais), a ? '' : hm(p.menos), hm(p.extra), hm(p.noturno), hm(p.reduzido), p.faltas, p.faltando]); });
+    var L = [['Pessoa', 'Situação', 'Horas trabalhadas', 'Horas previstas', 'Entrou no banco', 'Saiu do banco', 'Banco no fim do mês', 'Escolha', 'Pagas do banco (50%)', 'Vencidas a pagar (50%)', 'Extra fora do banco (50%)', 'Menos fora do banco', 'Domingo e feriado (100%)', 'Noturno (relógio)', 'Noturno (hora reduzida)', 'Faltas (dias)', 'Dias com batida faltando']];
+    c.pessoas.forEach(function (p) { var a = p.acordo; L.push([p.nome, SITC[p.situacao], hm(p.feitas), hm(p.previstas), a ? hm(p.entrou) : '', a ? hm(p.saiu) : '', a ? sal(p.fim) : 'sem acordo', a ? E.escolha(p.escolha, p.escolha_min) : '', a ? hm(doBanco(p)) : '', a ? hm(p.vencido) : '', hm(p.mais), hm(p.menos), hm(p.extra), hm(p.noturno), hm(p.reduzido), p.faltas, p.faltando]); });
     return new Blob(['\ufeff' + L.map(function (l) { return l.map(q).join(';'); }).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
   }
   function folhaContador(c) {
@@ -1382,10 +1386,10 @@ window.ESPELHO = window.ESPELHO || (function () {
     c.pessoas.forEach(function (p) {
       if (y < 90) folha(); var n = P.cabe(p.nome, 9, 7, 172, 1), a = p.acordo;
       s += P.txt(n[0], 30, y, n[1], { n: 1 }) + P.txt(SITC[p.situacao] + (a ? ' · ' + E.escolha(p.escolha, p.escolha_min) : ' · sem acordo de banco'), 30, y - 10, 7, { c: C });
-      [hm(p.feitas), a ? sal(p.fim) : '—', a ? hm(p.pagas + p.vencido) : '—', a ? '—' : hm(p.mais), hm(p.extra), hm(p.reduzido), String(p.faltas), String(p.faltando)].forEach(function (v, i) { s += P.txt(v, K[i][1], y, 8.5, { d: 1 }); });
+      [hm(p.feitas), a ? sal(p.fim) : '—', a ? hm(doBanco(p) + p.vencido) : '—', hm(p.mais), hm(p.extra), hm(p.reduzido), String(p.faltas), String(p.faltando)].forEach(function (v, i) { s += P.txt(v, K[i][1], y, 8.5, { d: 1 }); });
       s += P.risco(y - 16, 30, 565, '0.89 0.91 0.93', 0.6); y -= 28;
     });
-    y -= 4; ['Pagas 50%: as horas do banco pagas no mês, com as que venceram. Extra 50%: de quem não tem acordo de banco. 100%: domingo e feriado.', 'Noturno: das 22h às 5h, com a hora reduzida de 52min30s. Falta bat.: dias com batida faltando, que ainda não entraram na conta.'].forEach(function (t) { s += P.txt(t, 30, y, 7.5, { c: C }); y -= 11; });
+    y -= 4; ['Pagas 50%: as horas do banco pagas no mês, com as que venceram. Extra 50%: fora do banco (sem acordo, ou antes dele).', '100%: domingo e feriado. “Previsto” é o mês ainda não liberado, pela escolha de cada um.', 'Noturno: das 22h às 5h, com a hora reduzida de 52min30s. Falta bat.: dias com batida faltando, que ainda não entraram na conta.'].forEach(function (t) { s += P.txt(t, 30, y, 7.5, { c: C }); y -= 11; });
     pg.push(s); return P.montar(pg);
   }
   function doTopo() {
@@ -1459,18 +1463,20 @@ window.ESPELHO = window.ESPELHO || (function () {
     var b = S.b; b.erro = !b.ini || !b.fim ? 'Diga o começo e o fim do período.' : ''; if (b.erro) { pintar(); return; } S.indo = true; pintar();
     X.rpc('rh_fiscal', { tipo: tipo, ini: b.ini, fim: b.fim }).then(function (r) { S.indo = false; b.mexeu = false; pintar(); baixar(new Blob([Uint8Array.from(r.linhas.join('\r\n') + '\r\n', function (c) { return c.charCodeAt(0) & 255; })], { type: 'text/plain;charset=iso-8859-1' }), r.nome); }, function (e) { S.indo = false; b.erro = limpo(e); pintar(); });
   }
-  function doc(x) { RH.aviso('Montando o PDF…'); X.rpc('rh_fech_doc', { id: x.id, mes: x.mes }).then(function (j) { baixar(E.pdf(j), E.arquivo(j)); }, function (e) { RH.aviso(limpo(e), 'error'); }); }
+  function doc(x) { RH.aviso('Montando o PDF…'); X.rpc('rh_fech_doc', { id: x.id, mes: x.mes }).then(function (j) { if (j.confere === false) { RH.aviso('O espelho guardado não confere com o código. Não use este mês: avise quem cuida do sistema.', 'error'); return; } baixar(E.pdf(j), E.arquivo(j)); }, function (e) { RH.aviso(limpo(e), 'error'); }); }
   function copiar() {
     var t = $('rhfMsg').textContent, ok = function () { RH.aviso('Mensagem copiada.', 'success'); }, mao = function () { var r = document.createRange(), s = getSelection(); r.selectNodeContents($('rhfMsg')); s.removeAllRanges(); s.addRange(r); if (document.execCommand('copy')) ok(); else RH.aviso('Não deu para copiar sozinho: o texto está marcado, use Ctrl+C.', 'error'); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, mao); else mao();
   }
+  function digitadas() { return Object.keys(S.pg).map(achar).filter(function (x) { return x && podeLiberar(x) && (minutos(S.pg[x.id]) !== (x.fechamento.escolha === 'horas' ? Math.min(x.fechamento.escolha_min, x.disponivel) : null)); }); }      // horas pagas escritas e ainda não lançadas
+  function soltas(o) { var L = digitadas(); if (!L.length) return false; RH.aviso('Há horas pagas digitadas e não lançadas: ' + L.map(function (x) { return x.nome; }).join(', ') + '. Clique em Lançar e liberar na linha, ou apague, antes de ' + o + '.', 'error'); var c = $('rhfH_' + L[0].id); if (c) c.focus(); return true; }
   function trocar(m) { S.mes = m; S.d = null; S.b = null; S.pg = {}; S.c = null; S.erro = ''; pintar(); carregar(); }
   M.addEventListener('click', function (ev) {
     if (!aberta()) return; var b = ev.target.closest('[data-rhf]'), id, x, B, v, m; if (!b || b.disabled) return; id = b.getAttribute('data-id'); x = id && achar(id); B = S.b; v = b.getAttribute('data-v');
     switch (b.getAttribute('data-rhf')) {
       case 'reler': S.erro = ''; pintar(); carregar(); break;
       case 'voltar': S.b = null; pintar(); break;
-      case 'mes': if (mexeu()) RH.aviso('Termine ou volte no que está mudando.', 'error'); else trocar(v); break;
+      case 'mes': if (mexeu()) RH.aviso('Termine ou volte no que está mudando.', 'error'); else if (!soltas('trocar de mês')) trocar(v); break;
       case 'pedidos': X.ir('pedidos'); break;
       case 'espelho': if (!mexeu()) X.verEspelho(id, S.mes); else RH.aviso('Termine ou volte no que está mudando.', 'error'); break;
       case 'escolha': m = x.fechamento.escolha_min; abrir({ q: 'escolha', id: id, tipo: x.fechamento.escolha || '', h: m ? String(Math.floor(m / 60)) : '', m: m ? String(m % 60).padStart(2, '0') : '' }); break;
@@ -1482,11 +1488,11 @@ window.ESPELHO = window.ESPELHO || (function () {
       case 'gravareabrir': if (B.texto.trim().length < 3) { B.erro = 'Diga por que está reabrindo.'; pintar(); break; } gravar('rh_fech_reabrir', { id: B.id, mes: S.mes, motivo: B.texto.trim() }, 'Mês reaberto. Corrija e libere de novo.'); break;
       case 'responder': abrir({ q: 'responder', id: id, texto: x.fechamento.resposta || '' }, 'rhfTxt'); break;
       case 'gravaresposta': if (B.texto.trim().length < 3) { B.erro = 'Escreva a resposta.'; pintar(); break; } gravar('rh_fech_responder', { id: B.id, mes: S.mes, texto: B.texto.trim() }, 'Resposta enviada.'); break;
-      case 'todos': abrir({ q: 'todos' }); break;
-      case 'liberatodos': gravar('rh_fech_liberar_todos', { mes: S.mes }, function (r) { return (r.liberados === 1 ? '1 mês liberado.' : r.liberados + ' meses liberados.') + fora(r.fora); }); break;
+      case 'todos': if (!soltas('liberar os outros')) abrir({ q: 'todos' }); break;
+      case 'liberatodos': if (soltas('liberar os outros')) break; gravar('rh_fech_liberar_todos', { mes: S.mes }, function (r) { return (r.liberados === 1 ? '1 mês liberado.' : r.liberados + ' meses liberados.') + fora(r.fora); }); break;
       case 'pin': abrir({ q: 'pin' }, 'rhfPin'); break;
       case 'assina': assinar(); break;
-      case 'contador': abrir({ q: 'contador' }); if (S.b && S.b.q === 'contador') lerContador(); break;
+      case 'contador': if (!presa()) S.c = null; abrir({ q: 'contador' }); if (S.b && S.b.q === 'contador') lerContador(); break;
       case 'csv': baixar(planilha(S.c), 'resumo_ponto_' + S.c.mes + '.csv'); break;
       case 'pdfcont': baixar(folhaContador(S.c), 'resumo_ponto_' + S.c.mes + '.pdf'); break;
       case 'copiar': copiar(); break;
@@ -1504,7 +1510,7 @@ window.ESPELHO = window.ESPELHO || (function () {
   M.addEventListener('change', function (ev) {
     if (!aberta()) return; var t = ev.target;
     if (t.name === 'rhfOp') { S.b.tipo = t.value; S.b.mexeu = true; }
-    if (t.id === 'rhfMes') { if (mexeu()) { RH.aviso('Termine ou volte no que está mudando.', 'error'); t.value = S.mes; } else trocar(t.value); }
+    if (t.id === 'rhfMes') { if (mexeu()) { RH.aviso('Termine ou volte no que está mudando.', 'error'); t.value = S.mes; } else if (soltas('trocar de mês')) t.value = S.mes; else trocar(t.value); }
   });
   M.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.id === 'rhfPin' && !S.indo) { ev.preventDefault(); assinar(); } });
   X.fechamento = { rot: 'Fechamento', pintar: pintar, mostrar: carregar, mexeu: mexeu, parado: function () { return !S.b && !S.indo && !Object.keys(S.pg).length && !/^rhf/.test((document.activeElement || {}).id || ''); } };
@@ -1513,6 +1519,8 @@ window.ESPELHO = window.ESPELHO || (function () {
   var T = { d: null, b: null, indo: false }, TIT = { acordo: 'Acordo de banco de horas', adesao: 'Termo de adesão' };
   function tb(a, rot, id, tipo, p) { return '<button type="button" class="rh1-b pq' + (p ? ' pri' : '') + '" data-rht="' + a + '" data-id="' + esc(id) + '"' + (tipo ? ' data-t="' + tipo + '"' : '') + (T.indo ? ' disabled' : '') + '>' + rot + '</button>'; }
   function repinta() { X.banco.pintar(); }
+  function ouve() { var i = $('rhtArq'), b = T.b; if (i && !i.onchange) i.onchange = function () { if (T.b !== b || !b || T.indo) return; b.arq = i.files[0] || null; b.mexeu = true; b.erro = ''; repinta(); }; }      // no próprio campo: a tela pode se redesenhar com a escolha do arquivo aberta
+  new MutationObserver(ouve).observe(M, { childList: true, subtree: true });
   function ler() { return X.rpc('rh_termos', {}).then(function (d) { T.d = d; T.erro = ''; }, function (e) { T.erro = limpo(e); }); }
   function celula(x, tipo) {                                                                            // '' = ainda não leu
     var p = T.d && T.d.pessoas[x.id], t = p && p[tipo], nome; if (!t) return T.erro ? '<small class="rhe-rd">' + esc(T.erro) + '</small>' : ''; nome = tipo === 'acordo' ? 'o acordo de banco de horas' : 'o termo de adesão';
@@ -1531,9 +1539,10 @@ window.ESPELHO = window.ESPELHO || (function () {
     else h = '<div class="rhf-a"><div>Folha para assinar à mão<small>Imprima, a pessoa e a empresa assinam, com duas testemunhas.</small></div>' + tb('imprimir', 'Baixar para imprimir', b.id, b.tipo) + '</div><label style="font-weight:700;font-size:12px">Foto ou PDF da folha assinada<br><input type="file" id="rhtArq" accept="application/pdf,image/jpeg,image/png"' + dis + ' style="margin-top:4px;max-width:100%"></label>' + (b.arq ? '<div class="rhf-ok">✓ ' + esc(b.arq.name) + '</div>' : '') + campos + erro(b) + '<div class="rhq-a">' + B2('voltar', 'Voltar') + B2('guardar', T.indo ? 'Guardando…' : 'Guardar', 1) + '</div>';
     return '<div id="rhtBal" class="rhe-bal rhf-g" role="group" aria-label="' + tit + '" style="margin:12px 0 0"><b>' + tit + ' · ' + esc(b.nome) + '</b>' + h + '</div>';
   }
+  function prazo() { return window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined; }      // o arquivo não fica pendurado sem resposta
   async function ver(id, tipo) {
     var t = T.d.pessoas[id][tipo], w = window.open('', '_blank'), r;                                    // a janela abre no toque: depois da resposta o navegador bloquearia
-    try { r = await fetch(RH.cfg.url + '/storage/v1/object/authenticated/rh-termos/' + t.caminho, { headers: { apikey: RH.cfg.anon, Authorization: 'Bearer ' + (RH.sessao().supa_token || '') }, cache: 'no-store' }); if (!r.ok) throw 0; r = new Blob([await r.arrayBuffer()], { type: r.headers.get('content-type') || 'application/pdf' }); }
+    try { r = await fetch(RH.cfg.url + '/storage/v1/object/authenticated/rh-termos/' + t.caminho, { headers: { apikey: RH.cfg.anon, Authorization: 'Bearer ' + (RH.sessao().supa_token || '') }, cache: 'no-store', signal: prazo() }); if (!r.ok) throw 0; r = new Blob([await r.arrayBuffer()], { type: r.headers.get('content-type') || 'application/pdf' }); }
     catch (e) { if (w) w.close(); RH.aviso('O documento não abriu agora. Tente de novo.', 'error'); return; }
     if (w) w.location = URL.createObjectURL(r); else baixar(r, tipo + '.' + t.caminho.split('.').pop());
   }
@@ -1548,7 +1557,7 @@ window.ESPELHO = window.ESPELHO || (function () {
       var buf = await f.arrayBuffer(), h = await hashDe(buf), r, j;
       if (b.subiu !== h) {
         b.uid = X.peca.novoUid('tp');
-        try { r = await fetch(RH.cfg.url + '/storage/v1/object/rh-termos/' + T.d.pessoas[b.id].pasta + '/' + b.uid + '.' + ext, { method: 'POST', headers: { apikey: RH.cfg.anon, Authorization: 'Bearer ' + (RH.sessao().supa_token || ''), 'Content-Type': f.type, 'x-upsert': 'false' }, body: new Blob([buf], { type: f.type }) }); } catch (e) { throw new Error('Sem conexão: o arquivo não subiu. Tente de novo.'); }
+        try { r = await fetch(RH.cfg.url + '/storage/v1/object/rh-termos/' + T.d.pessoas[b.id].pasta + '/' + b.uid + '.' + ext, { method: 'POST', headers: { apikey: RH.cfg.anon, Authorization: 'Bearer ' + (RH.sessao().supa_token || ''), 'Content-Type': f.type, 'x-upsert': 'false' }, body: new Blob([buf], { type: f.type }), signal: prazo() }); } catch (e) { throw new Error('Sem conexão: o arquivo não subiu. Tente de novo.'); }
         if (!r.ok) throw new Error('O arquivo não subiu (' + r.status + '). Tente de novo.'); b.subiu = h;
       }
       j = await X.rpc('rh_termo_papel', { uid: b.uid, id: b.id, tipo: b.tipo, ext: ext, hash: h, assinado_em: b.dia, saldo_min: b.vale ? undefined : m, versao: b.versao }, true); if (!j.ok) { b.subiu = ''; throw new Error(j.erro + ' Tente de novo.'); }
@@ -1564,8 +1573,9 @@ window.ESPELHO = window.ESPELHO || (function () {
     switch (a) {
       case 'voltar': T.b = null; repinta(); break;
       case 'ver': ver(id, tipo); break;
-      case 'imprimir': if (tipo === 'acordo' && !p.ez.certo) { T.b.erro = 'Confirme antes o saldo do EzPoint, na coluna ao lado: ele vai escrito no acordo.'; repinta(); break; }
-        X.rpc('rh_termo_dados', { id: id }).then(function (r) { baixar(E.termo(tipo, r.dados), E.arquivoTermo(tipo, r.dados)); }, function (e) { RH.aviso(limpo(e), 'error'); }); break;
+      case 'imprimir': if (tipo === 'acordo' && !T.b.vale && !p.ez.certo) { T.b.erro = 'Confirme antes o saldo do EzPoint, na coluna ao lado: ele vai escrito no acordo.'; repinta(); break; }
+        X.rpc('rh_termo_dados', { id: id }).then(function (r) { if (tipo === 'acordo' && x.acordo) r.dados.ez = { min: x.trazido, certo: true };      // acordo que já vale: o saldo é o que ele levou
+          baixar(E.termo(tipo, r.dados), E.arquivoTermo(tipo, r.dados)); }, function (e) { RH.aviso(limpo(e), 'error'); }); break;
       case 'nao': T.b.nao = true; T.b.erro = ''; repinta(); $('rhtMot').focus(); break;
       case 'recusar': if (T.b.motivo.trim().length < 3) { T.b.erro = 'Diga por que está recusando.'; repinta(); break; } mandar('rh_termo_decidir', { uid: T.b.uid, aceitar: false, motivo: T.b.motivo.trim() }, 'Documento recusado: a pessoa vê o motivo.'); break;
       case 'aceitar': m = daData(T.b); if (T.b.erro) { repinta(); break; } mandar('rh_termo_decidir', { uid: T.b.uid, aceitar: true, assinado_em: T.b.dia, saldo_min: T.b.tipo === 'acordo' ? m : undefined, versao: T.b.versao }, 'Documento aceito e guardado na ficha.'); break;
@@ -1574,7 +1584,6 @@ window.ESPELHO = window.ESPELHO || (function () {
     }
   });
   M.addEventListener('input', function (ev) { var b = T.b, t = ev.target, k = { rhtDia: 'dia', rhtSaldo: 'saldo', rhtMot: 'motivo' }[t.id]; if (b && k) { b[k] = t.value; b.mexeu = true; } });
-  M.addEventListener('change', function (ev) { if (T.b && ev.target.id === 'rhtArq') { T.b.arq = ev.target.files[0] || null; T.b.mexeu = true; T.b.erro = ''; repinta(); } });
   function chegou(x) { var p = T.d && T.d.pessoas[x.id]; return !!p && p.acordo.situacao === 'enviado'; }
   X.termos = { ler: ler, chegou: chegou, celula: celula, ez: ez, balao: bal, mexeu: function () { return !!(T.b && (T.indo || T.b.mexeu)); }, aberto: function () { return !!T.b; }, fecha: function () { T.b = null; } };
 
@@ -1582,11 +1591,12 @@ window.ESPELHO = window.ESPELHO || (function () {
   var G = { d: null, erro: '', indo: false };
   function gBox() {
     var d = G.d, h = '<h3>Quem assina os espelhos do ponto pela empresa</h3>';
-    if (!d) return h + '<div class="rh1-dica">' + (G.erro ? esc(G.erro) : 'Carregando…') + '</div>';
+    if (!d) return h + '<div class="rh1-dica">' + (G.erro ? esc(G.erro) + ' <button type="button" class="rh1-b pq" id="rhgDeNovo">Tentar de novo</button>' : 'Carregando…') + '</div>';
     return h + (d.pode ? '<label class="rh1-dica" for="rhgQuem">Administrador ou quem aprova o ponto</label><br><select id="rhgQuem" style="height:36px;border:1px solid #D0D5DD;border-radius:8px;background:#fff;padding:0 8px;font:inherit;font-size:14px;max-width:100%;margin-top:4px"' + (G.indo ? ' disabled' : '') + '>' + (d.id ? '' : '<option value="">Escolha</option>') + d.opcoes.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === d.id ? ' selected' : '') + '>' + esc(o.nome) + '</option>'; }).join('') + (d.id && !d.opcoes.some(function (o) { return o.id === d.id; }) ? '<option value="' + esc(d.id) + '" selected>' + esc(d.nome) + ' (não pode mais assinar)</option>' : '') + '</select><div class="rh1-dica" style="margin-top:6px">Vale assim que escolher. Assina com o PIN em Ponto › Fechamento.</div>' : '<div>' + esc(d.nome || 'ainda não escolhido') + '</div>');
   }
   function gPoe() { var e = $('rhgBox'); if (e) { e.innerHTML = gBox(); RH.pintou(); } }
   RH.signatario = { html: function () { return '<div class="rh1-sec" id="rhgBox">' + gBox() + '</div>'; }, ler: function () { return RH.rpc('rh_signatario', {}).then(function (d) { G.d = d; G.erro = ''; gPoe(); }, function (e) { G.erro = limpo(e); gPoe(); }); } };
+  M.addEventListener('click', function (ev) { if (ev.target.id === 'rhgDeNovo') { G.erro = ''; gPoe(); RH.signatario.ler(); } });
   M.addEventListener('change', function (ev) {
     if (ev.target.id !== 'rhgQuem' || !ev.target.value) return; G.indo = true; var v = ev.target.value; gPoe();
     RH.rpc('rh_signatario', { id: v }, true).then(function (d) { G.indo = false; G.d = d; S.d = null; gPoe(); RH.aviso('Pela empresa, agora assina ' + d.nome + '.', 'success'); }, function (e) { G.indo = false; gPoe(); RH.aviso(limpo(e), 'error'); });
