@@ -6454,6 +6454,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM V505 — 24/12/2026 — REVISAR E EMITIR: UM AVISO SO SEM CNPJ/CPF (ProperCare-backlog#793). Sem SQL, sem GAS.
   Com o bloqueio "Cliente sem CNPJ ou CPF" (V456) na lista, o aviso antigo do V262 ("a tela pede ao emitir") nao entra mais:
   ele ficava escondido, mas contava no resumo. Com o V456 desligado (pcm_v456p = off), o aviso continua como antes.
+  PCM VNOVO926 — 24/12/2026 — REGISTRAR VISITA / PREVENTIVA ESCOLHE A OS (ProperCare-backlog#926). Sem SQL, sem GAS.
+  Maquinas > maquina > Preventivas: campo "OS desta visita" com as OS que tem a maquina; a escolha confere na OS se ela ainda
+  esta pendente, a visita vai com a OS e o servidor marca a maquina como atendida. Depois de salvar a tela rele a OS e diz o
+  que ficou gravado; a ultima visita da maquina anda na hora. Chave de volta: localStorage pcm_vNOVO926 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V505)</title>
 <meta name="app-build" content="PCM_V505" data-date="2026-12-24">
@@ -18167,6 +18171,7 @@ function renderFormNovaPreventiva(eq){
         </select>
       </div>
     </div>
+    ${window.P926 ? P926.campo(eq) : '' /* PCM VNOVO926 (#926) */}
     <div class="form-group" style="margin-bottom:10px">
       <label class="form-label">Observações gerais</label>
       <textarea class="form-textarea" id="prevObs" rows="2" placeholder="Observações da visita"></textarea>
@@ -18240,6 +18245,7 @@ async function salvarPreventiva() {
 
   if (!dataVal) { toast('Informe a data da visita', 'error'); return; }
   if (!horimetro) { toast('Informe o horímetro atual', 'error'); return; }
+  if (window.P926 && P926.ocupado()) { toast('Aguarde a conferência da OS desta visita', 'error'); return; }   // PCM VNOVO926 (#926)
 
   const parts = {};
   let todasComAcao = true;
@@ -18336,6 +18342,7 @@ async function salvarPreventiva() {
   }
 
   try {
+    if (window.P926) P926.noPayload(eq, payload);   // PCM VNOVO926 (#926): a OS escolhida e conferida
     await syncToGS('savePreventiva', payload);
 
     // V98 F-07: carimbo LWW. Sem updatedAt local, o guard do V97 (syncFromGS →
@@ -18352,6 +18359,7 @@ async function salvarPreventiva() {
       eq.parts[pid].updatedAt   = _prevStampISO;
     });
     if (horimetro > (eq.hourTotal || 0)) eq.hourTotal = horimetro;
+    if (window.P926) P926.salvou(eq, payload, dataVal);   // PCM VNOVO926 (#926)
     save();
 
     const nTrocadas = Object.values(parts).filter(p => p.acao === 'trocada').length;
@@ -147152,6 +147160,133 @@ span.v824-org:hover{background:none}
 })();
 </script>
 <!-- ████ FIM PCM V502 ████ -->
+<!-- ████ INICIO PCM VNOVO926 · 🛠 A VISITA LANÇADA PELO ESCRITÓRIO ESCOLHE A OS E DEIXA A MÁQUINA ATENDIDA NELA (ProperCare-backlog#926) ████ -->
+<script>
+/* PCM VNOVO926 — 24/12/2026 · ProperCare-backlog#926 (o que sobrou da #276). Sem SQL, sem GAS.
+   O QUE ERA: Máquinas › máquina › Preventivas › "Registrar visita / preventiva" gravava a visita sem a OS. Numa preventiva de
+     várias máquinas em que uma não subiu do campo, o escritório lançava a visita e a máquina continuava "pendente" na OS.
+   O QUE É: o formulário ganha o campo "OS desta visita". Ele lista as OS que têm ESTA máquina (lista de OS que o PCM já lê) e,
+     na escolha, confere na própria OS se a máquina ainda está pendente. Só então a visita vai com `os_id`: o servidor
+     (savePreventiva, que já recebe o `os_id` do PCF) marca a máquina como atendida e liga a visita à OS. Depois de salvar, a tela
+     relê a OS e diz o que ficou gravado (prova, não suposição) e a "Últ. visita" da máquina anda na hora.
+   OS em que a máquina já tem visita, observação ou "não atendida" não é aceita: ali o servidor trataria a visita como correção.
+   As 4 linhas mudadas no formulário dizem "PCM VNOVO926 (#926)". Chave de volta: localStorage pcm_vNOVO926 = 'off' (o formulário de antes). */
+(function () {
+  'use strict';
+  if (window.P926) return;
+  var P = window.P926 = { est: { mid: '', eq: null, os: [], ok: '', num: '', voo: 0 } };
+  P.on = function () { try { return localStorage.getItem('pcm_vNOVO926') !== 'off'; } catch (e) { return true; } };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function S(x) { return String(x == null ? '' : x).trim(); }
+  function $(id) { return document.getElementById(id); }
+  var ST = { aberta: 'aberta', em_andamento: 'em andamento', concluida: 'concluída', cancelada: 'cancelada' };
+
+  // a máquina `eq` é a da chave `k` (id, ou a chave derivada das OS antigas)?
+  function ehEsta(eq, k) {
+    k = S(k); if (!k || !eq) return false;
+    if (k === S(eq.id)) return true;
+    try { var ix = _gosMaqIndex(); return !!ix && ix.get(k) === eq; } catch (e) { return false; }
+  }
+  function vinculadas(o) {
+    var b = o && o.maquinas_vinculadas;
+    if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = b ? [b] : []; } }
+    return Array.isArray(b) ? b : [];
+  }
+  function rotulo(o) {
+    var st = S(o.status).toLowerCase();
+    var tp = ''; try { tp = S(_gosTipoNome(o)); } catch (e) { tp = S(o.tipo_os); }
+    return (S(o.numero_os) || S(o.id_os)) + (tp ? ' · ' + tp : '') + ' · ' + (ST[st] || st || 'aberta');
+  }
+
+  // o campo, pintado junto com o formulário (mesma tarefa da pintura: nada pisca)
+  P.campo = function (eq) {
+    if (!P.on() || !eq) return '';
+    P.est = { mid: S(eq.id), eq: eq, os: [], ok: '', num: '', voo: 0 };
+    setTimeout(function () { P.carregar(eq); }, 0);
+    return '<div class="form-group" id="p926Grupo" style="margin-bottom:10px">' +
+      '<label class="form-label" for="p926Os">OS desta visita</label>' +
+      '<select class="form-input" id="p926Os" onchange="P926.escolheu()"><option value="">Sem OS (visita avulsa)</option></select>' +
+      '<div id="p926Nota" style="font-size:12px;color:var(--text3);margin-top:4px;min-height:16px">Procurando as OS desta máquina…</div></div>';
+  };
+  function nota(txt, cor) { var n = $('p926Nota'); if (n) { n.textContent = txt || ''; n.style.color = cor || 'var(--text3)'; } }
+
+  // as OS desta máquina: a lista que o PCM já tem; sem ela, uma leitura (a mesma da tela de OS, guardada por 2 min)
+  P.carregar = async function (eq) {
+    var mid = S(eq && eq.id), E = P.est;
+    if (!mid || E.mid !== mid) return;
+    var lista = null;
+    try {
+      if (typeof _osList !== 'undefined' && Array.isArray(_osList) && _osList.length) lista = _osList;
+      else if (P._os && Date.now() - P._osEm < 120000) lista = P._os;
+      else {
+        var r = await gsGet('getOS', { includeClosed: 'true' });
+        lista = (r && (r.os || r.data)) || null;
+        if (lista) { P._os = lista; P._osEm = Date.now(); }
+      }
+    } catch (e) { lista = null; try { console.warn('[P926] getOS:', e && e.message); } catch (x) {} }
+    if (P.est !== E || !$('p926Os')) return;                      // a pessoa já abriu outra máquina
+    if (!lista) { nota('Não consegui ler as OS agora. A visita pode ser salva sem OS.', '#b45309'); return; }
+    E.os = lista.filter(function (o) { return o && S(o.id_os) && S(o.status).toLowerCase() !== 'cancelada' && vinculadas(o).some(function (k) { return ehEsta(eq, k); }); })
+      .sort(function (a, b) { return S(b.data_abertura || b.created_at).localeCompare(S(a.data_abertura || a.created_at)); }).slice(0, 15);
+    var sel = $('p926Os');
+    sel.innerHTML = '<option value="">Sem OS (visita avulsa)</option>' + E.os.map(function (o) { return '<option value="' + esc(S(o.id_os)) + '">' + esc(rotulo(o)) + '</option>'; }).join('');
+    nota(E.os.length ? '' : 'Nenhuma OS tem esta máquina.');
+  };
+
+  // escolheu a OS: confere, na OS, se a máquina ainda está pendente
+  P.escolheu = async function () {
+    var sel = $('p926Os'), E = P.est; if (!sel) return;
+    var id = S(sel.value), vez = ++E.voo;
+    E.ok = ''; E.num = '';
+    if (!id) { nota(''); return; }
+    var o = E.os.filter(function (x) { return S(x.id_os) === id; })[0], num = o ? (S(o.numero_os) || id) : id;
+    nota('Conferindo a máquina na OS ' + num + '…');
+    var m = null, erro = '';
+    try {
+      var r = await _v173MaqOS(id, true);
+      m = ((r && r.machines) || []).filter(function (x) { return x && ehEsta(E.eq, x.id); })[0] || null;
+      if (!m) erro = 'A OS ' + num + ' não tem esta máquina.';
+      else if (!_v161MaquinaIntocada(m)) erro = 'Na OS ' + num + ' esta máquina ' + _v161MotivoTravado(m) + '. A visita não é ligada a ela.';
+    } catch (e) { erro = 'Não consegui conferir a OS ' + num + '. Tente de novo.'; }
+    if (P.est !== E || vez !== E.voo || !$('p926Os')) return;
+    if (erro) { $('p926Os').value = ''; nota(erro, '#b91c1c'); return; }
+    E.ok = id; E.num = num;
+    nota('Ao salvar, esta máquina fica atendida na OS ' + num + '.', '#15803d');
+  };
+
+  // o Salvar espera a conferência (a escolha ainda sem resposta não pode ir nem ficar para trás calada)
+  P.ocupado = function () {
+    var sel = $('p926Os');
+    return !!(P.on() && sel && S(sel.value) && P.est.ok !== S(sel.value));
+  };
+  P.noPayload = function (eq, payload) {
+    var sel = $('p926Os'), E = P.est;
+    if (!P.on() || !sel || !payload || !eq || E.mid !== S(eq.id)) return;
+    if (S(sel.value) && E.ok === S(sel.value)) { payload.os_id = E.ok; payload.os_numero = E.num; }
+  };
+
+  // depois de salvar: a "Últ. visita" anda na hora e a OS é relida para dizer o que ficou gravado
+  P.salvou = function (eq, payload, dia) {
+    if (!P.on() || !eq) return;
+    try { if (/^\d{4}-\d{2}-\d{2}$/.test(S(dia)) && S(dia) > S(eq.lastVisit).slice(0, 10)) eq.lastVisit = S(dia); } catch (e) {}
+    var os = S(payload && payload.os_id), num = S(payload && payload.os_numero) || os;
+    if (!os) return;
+    try { _v173MaqOSInvalidar(os); } catch (e) {}
+    P.conferindo = (async function () {
+      var certo = false;
+      try {
+        var r = await _v173MaqOS(os, true);
+        var m = ((r && r.machines) || []).filter(function (x) { return x && ehEsta(eq, x.id); })[0];
+        certo = !!m && (S(m.status_atendimento).toLowerCase() === 'atendida' || !!S(m.id_visita_resultado));
+      } catch (e) { certo = false; }
+      if (certo) toast('Máquina atendida na OS ' + num, 'success');
+      else toast('A visita foi salva, mas a OS ' + num + ' ainda mostra a máquina pendente. Abra a OS e confira.', 'error');
+      return certo;
+    })();
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO926 ████ -->
 
 </body>
 </html>
