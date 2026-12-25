@@ -6486,6 +6486,14 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   do calendario das tarefas, o cartao Sobre do modo app, o rodape do PDF de Pecas a Vencer, a legenda e a dica do tempo estimado
   no quadro da Oficina, a nota do relatorio de prazo, o aviso do PDF da preventiva sem assinatura e o texto da tela de local das OS.
   Aviso de servidor antigo diz o que fazer ("avise o administrador"), sem o numero. Nenhuma funcao, id, chave ou condicao mudou.
+  PCM VNOVO617 — 25/12/2026 — ORDENS DE SERVICO: A NOVA OS JA NASCE NO PROJETO POR HORAS (ProperCare-backlog#617). Sem SQL, sem GAS.
+  Nova OS: escolhido um cliente com projeto por horas aberto, a faixa "Esta OS entra no projeto por horas OPO-..." aparece ja
+  marcada, com o link "nao entra"; com dois projetos abertos a pessoa escolhe qual antes de Abrir OS. Ao gravar, a OS e ligada pelo
+  crm_vincular de sempre (as travas sao as do banco); enquanto a OS nao chega ao banco o PCM tenta de novo sozinho e guarda a
+  pendencia no aparelho. Painel da OS: a linha "Projeto por horas" diz o projeto, ou oferece "Por no projeto" para a OS solta de
+  cliente com projeto aberto. O "tirar do projeto" e o selo na lista de OS ficam para outra issue (pedem SQL).
+  Embrulha syncToGS, _v264AjNovaHtml e _v264AjR2APainel; linha pre-existente alterada: nenhuma.
+  Chave de volta do bloco: localStorage pcm_vNOVO617 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V511)</title>
 <meta name="app-build" content="PCM_V511" data-date="2026-12-25">
@@ -147534,6 +147542,325 @@ span.v824-org:hover{background:none}
 })();
 </script>
 <!-- ████ FIM PCM V510 ████ -->
+<!-- ████ INICIO PCM VNOVO617 · ⏱ NOVA OS JÁ NASCE NO PROJETO POR HORAS: FAIXA NA ABERTURA E, NA TELA DA OS, O SELO E O ⏱ PÔR NO PROJETO (ProperCare-backlog#617) ████ -->
+<style id="x617Css">
+/* PCM VNOVO617 — a OS e o ⏱ projeto por horas. Chave de volta: localStorage pcm_vNOVO617 = off (desliga esta folha também). */
+.x617-faixa{order:-1;margin:0}
+.x617-faixa select{max-width:100%;min-height:32px;margin:4px 6px 0 0;padding:4px 8px;border:1px solid #c7d7fb;border-radius:6px;background:#fff;font:inherit;color:inherit}
+.x617-cel b{white-space:normal;overflow-wrap:anywhere}
+.x617-cel .r2a-lnk{display:inline-block;text-align:left;white-space:normal;margin:0 8px 0 0}
+@media (max-width:820px){.x617-faixa select{min-height:44px}.x617-cel .r2a-lnk{min-height:32px}}
+</style>
+<script id="x617Js">
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO617 · ProperCare-backlog#617 (D1 de 23/12: a faixa já vem marcada; D2 de 25/12: sem SQL agora, o "tirar do projeto" fica para
+   outra issue) — a OS entra no ⏱ projeto por horas na hora em que nasce, sem o 🔗 Vincular OS depois.
+   1 · ＋ NOVA OS (a gaveta de Ordens de serviço): escolhido um cliente com ⏱ projeto por horas aberto, a faixa "⏱ Esta OS entra no
+       projeto por horas OPO-… — título" aparece JÁ MARCADA, com o link "não entra". Dois ou mais projetos abertos: a pessoa escolhe
+       qual (ou "não entra") antes de Abrir OS. Ao gravar, a OS é ligada pelo crm_vincular de sempre (as travas são as do banco:
+       ficha de faturamento, cobrança aberta, outra oportunidade aberta). A OS nasce no Apps Script e chega ao banco em segundos:
+       enquanto não chega, o PCM tenta de novo sozinho (4 s, 12 s, 30 s, 90 s) e guarda a pendência neste aparelho (24 h) — fechou
+       antes, a tentativa volta na próxima abertura do PCM; não entrou, o aviso diz e o ⏱ Pôr no projeto da OS resolve.
+       A Nova OS que nasce de uma oportunidade (faixa 🤝) e o Editar OS seguem como estão.
+   2 · A OS ABERTA (painel): a linha "Projeto por horas" diz ⏱ OPO-… quando a OS é de um projeto (o selo do cabeçalho); OS solta de
+       cliente com projeto aberto ganha "⏱ Pôr no projeto" (pergunta junto do botão; a recusa do banco aparece com o motivo).
+   Fora desta entrega (pedem SQL, vão em outra issue): tirar a OS do projeto e o selo ⏱ na LISTA de OS — o banco ainda não tem uma
+   leitura que diga, de uma vez, quais OS são de projeto (aqui a leitura é por cliente, quando a pessoa chega nele).
+   Quem vê: quem usa o Comercial (o banco confere de novo em cada chamada). Chamadas: ao escolher o cliente na Nova OS ou abrir o
+   painel de uma OS, 1 (crm_quadro, guardada 5 min) + 1 por oportunidade aberta DAQUELE cliente (crm_projeto, 5 min), em 2º plano;
+   ao gravar ou pôr no projeto, 1 (crm_vincular) + a releitura do cliente. Ao abrir o PCM: nenhuma (só se ficou pendência).
+   Celular (Abrir OS do app), PCF e Portal: fora desta issue.
+   Linha pré-existente alterada: nenhuma (embrulha syncToGS, window._v264AjNovaHtml e window._v264AjR2APainel).
+   Chave de volta: localStorage pcm_vNOVO617 = off.
+   ═════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X617) return;
+  var X = window.VNOVO617 = { versao: 'PCM VNOVO617', q: { em: 0, cards: [], voo: null }, cli: {}, vista: {}, dentro: {}, pondo: {}, t: {}, n: { lidas: 0, ligadas: 0 },
+                         esperas: [4000, 12000, 30000, 90000] };
+  window.X617 = X;                                    // nome que não muda com o número (bancada e sabotagens; lição #466)
+  var CHAVE = 'pcm_vNOVO617', PEND = 'pcm_x617_pend', VALE = 5 * 60000, DIA = 24 * 3600000;
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  X.off = off; X.chave = CHAVE;
+  function S(v) { return String(v == null ? '' : v); }
+  function T(v) { return S(v).trim(); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function aviso(m, t) { try { if (typeof toast === 'function') toast(m, t || ''); } catch (e) {} }
+  function nota(e, onde) { try { console.warn('[' + X.versao + '] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function msg(e) { return T(e && e.message ? e.message : e).replace(/^NÃO foi gravada:\s*/, ''); }
+  function r2a() { return window.R2A || null; }
+  function pode() { try { return !off() && typeof _v200Rpc === 'function' && typeof _v200Pode === 'function' && !!_v200Pode(); } catch (e) { return false; } }
+  function editando() { try { return !!(window.V458 && V458.ed); } catch (e) { return false; } }
+  function css() { var st = document.getElementById('x617Css'); if (st) st.disabled = off(); }
+
+  // ═══ 1 · A LEITURA, POR CLIENTE: as oportunidades abertas dele (crm_quadro) e, de cada uma, se é ⏱ projeto e as OS (crm_projeto) ═══
+  function est(cli) { cli = T(cli); return X.cli[cli] || (X.cli[cli] = { em: 0, falhouEm: 0, erro: '', voo: null, proj: [] }); }
+  function fresca(cli) { var c = X.cli[T(cli)]; return !!(c && c.em && Date.now() - c.em < VALE); }
+  function precisaLer(cli) { cli = T(cli); if (!cli || !pode()) return false; var c = est(cli); return !c.voo && !fresca(cli) && Date.now() - c.falhouEm > 60000; }
+  function quadro(forcar) {
+    var Q = X.q;
+    if (Q.voo) return Q.voo;
+    if (!forcar && Q.em && Date.now() - Q.em < VALE) return Promise.resolve(Q.cards);
+    Q.voo = _v200Rpc('crm_quadro', {}).then(function (q) { Q.cards = (q && q.cards) || []; Q.em = Date.now(); Q.voo = null; return Q.cards; },
+                                           function (e) { Q.voo = null; throw e; });
+    return Q.voo;
+  }
+  function ler(cli, forcar) {
+    cli = T(cli); if (!cli || !pode()) return Promise.resolve(false);
+    var C = est(cli);
+    if (C.voo) return C.voo;
+    if (!forcar && fresca(cli)) return Promise.resolve(true);
+    C.voo = (async function () {
+      try {
+        var cs = (await quadro(!!forcar)).filter(function (c) { return c && T(c.cliente_id) === cli; });
+        var ds = await Promise.all(cs.map(function (c) { return _v200Rpc('crm_projeto', { p_id: c.id }); }));
+        var proj = [];
+        cs.forEach(function (c, i) {
+          var d = ds[i] || {}; if (d.projeto !== true || d.aberta === false) return;      // quem diz que é ⏱ projeto, e aberto, é o banco
+          proj.push({ id: T(c.id), titulo: T(c.titulo), cliente_id: cli, oses: (d.oses || []).map(function (o) { return T(o.os_id); }).filter(Boolean) });
+        });
+        proj.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+        C.proj = proj; C.em = Date.now(); C.erro = ''; C.falhouEm = 0; X.n.lidas++;
+      } catch (e) { C.erro = msg(e) || 'sem resposta'; C.em = 0; C.falhouEm = Date.now(); nota(e, 'leitura dos projetos do cliente'); }
+      finally { C.voo = null; }
+      repintar();
+      return !C.erro;
+    })();
+    return C.voo;
+  }
+  X.ler = ler;
+  function projs(cli) { var c = X.cli[T(cli)]; return (c && c.proj) || []; }
+  function projDe(cli, id) { id = T(id); return projs(cli).filter(function (p) { return p.id === id; })[0] || null; }
+  function cardDaOS(cli, os) { os = T(os); var P = projs(cli).filter(function (p) { return p.oses.indexOf(os) >= 0; })[0]; return P ? P.id : ''; }
+  X.projs = projs; X.cardDaOS = cardDaOS;
+  function rot(p) { return '<b>' + E(p.id) + '</b>' + (p.titulo ? ' — ' + E(p.titulo) : ''); }
+
+  // ═══ 2 · A PENDÊNCIA (OS gravada que ainda não chegou ao banco): guardada neste aparelho, 24 h ═══════════════════════════
+  function pendLer() { try { var l = JSON.parse(localStorage.getItem(PEND) || '[]'); return Array.isArray(l) ? l.filter(function (x) { return x && x.os && x.card && Date.now() - (x.em || 0) < DIA; }) : []; } catch (e) { return []; } }
+  function pendGravar(l) { try { if (l.length) localStorage.setItem(PEND, JSON.stringify(l)); else localStorage.removeItem(PEND); } catch (e) {} }
+  function pendDe(os) { os = T(os); return pendLer().filter(function (x) { return x.os === os; })[0] || null; }
+  function pendPor(card, os, num, cli) { var l = pendLer().filter(function (x) { return x.os !== os; }); l.push({ card: card, os: os, num: num, cli: cli, em: (pendDe(os) || {}).em || Date.now() }); pendGravar(l); }
+  function pendTirar(os) { pendGravar(pendLer().filter(function (x) { return x.os !== os; })); }
+  X.pendentes = pendLer;
+  function naoChegou(e) { return /não é da conta deste card/i.test(msg(e)); }   // a OS recém-gravada ainda não está no banco (o cliente é o do projeto: foi a tela que escolheu)
+  function entrou(cli, card, os) {
+    var P = projDe(cli, card); if (P && P.oses.indexOf(os) < 0) P.oses.push(os);
+    X.n.ligadas++;
+  }
+  // depois de gravar a Nova OS: liga pelo crm_vincular; "ainda não chegou" ou sem rede ⇒ tenta de novo
+  async function entrar(card, os, num, cli, i) {
+    card = T(card); os = T(os); num = T(num) || os; cli = T(cli); i = i || 0;
+    if (!card || !os || off()) return;
+    clearTimeout(X.t[os]); pendPor(card, os, num, cli);
+    try {
+      await _v200Rpc('crm_vincular', { p_id: card, p_tipo: 'os', p_ref: os }, true);
+      pendTirar(os); entrou(cli, card, os);
+      aviso('A OS ' + num + ' entrou no projeto por horas ' + card + '.', 'success');
+      repintar(); if (cli) ler(cli, true);
+    } catch (e) {
+      if (naoChegou(e) || (e && e.v200 === 'rede')) {
+        if (i < X.esperas.length) {
+          if (i === 0) aviso('A OS ' + num + ' entra no projeto por horas ' + card + ' em instantes (assim que chegar ao banco).', '');
+          X.t[os] = setTimeout(function () { entrar(card, os, num, cli, i + 1); }, X.esperas[i]);
+        } else aviso('A OS ' + num + ' foi aberta, mas ainda NÃO entrou no projeto por horas ' + card + '. O PCM tenta de novo na próxima abertura; se ela continuar fora, abra a OS e use ⏱ Pôr no projeto.', 'warning');
+        repintar(); return;
+      }
+      pendTirar(os);
+      aviso('A OS ' + num + ' foi aberta, mas NÃO entrou no projeto por horas ' + card + ': ' + msg(e), 'warning');
+      repintar();
+    }
+  }
+  X.entrar = entrar;
+
+  // ═══ 3 · ＋ NOVA OS: a faixa ⏱ (já marcada), a escolha entre dois projetos e o "não entra" ═════════════════════════════════
+  // o que vale para ESTA Nova OS: { ps: os projetos abertos do cliente, card: o escolhido, nao: "não entra", falta: tem de escolher }
+  function alvo(N) {
+    if (!N || !N.cli || N.cli.novo || N.card || editando()) return null;
+    var ps = projs(N.cli.id); if (!ps.length) return null;
+    var e = N.x617 && T(N.x617.cli) === T(N.cli.id) ? N.x617 : null, nao = !!(e && e.nao);
+    var card = nao ? '' : (e && e.card && projDe(N.cli.id, e.card) ? T(e.card) : (ps.length === 1 ? ps[0].id : ''));
+    return { ps: ps, card: card, nao: nao, falta: !nao && !card };
+  }
+  X.alvo = alvo;
+  function faixaHtml(N) {
+    if (off() || !pode() || !N || !N.cli || N.cli.novo || N.card || editando()) return '';
+    var R = r2a(); if (!R || !R.painel || R.painel.tipo !== 'nova' || R.nova !== N) return '';
+    var cli = T(N.cli.id), C = est(cli);
+    if (precisaLer(cli)) ler(cli);
+    if (C.erro && !fresca(cli)) return '<div class="r2a-aviso amar x617-faixa" id="x617Faixa" data-x617-estado="erro">⏱ Não consegui ver se este cliente tem projeto por horas. ' +
+      '<button type="button" class="r2a-lnk" data-x617="reler">Tentar de novo</button></div>';
+    var a = alvo(N); if (!a) return '';
+    X.vista[T(N.uid)] = a.card;                         // o que a pessoa VIU marcado nesta Nova OS (só isso é ligado ao gravar)
+    var h = '<div class="r2a-aviso azul x617-faixa" id="x617Faixa" data-x617-estado="' + (a.nao ? 'nao' : a.falta ? 'escolher' : 'entra') + '" data-x617-card="' + E(a.card) + '">';
+    if (a.ps.length === 1) {
+      h += a.nao ? '⏱ Esta OS <b>não</b> entra no projeto por horas ' + rot(a.ps[0]) + '. <button type="button" class="r2a-lnk" data-x617="sim">pôr no projeto</button>'
+                 : '⏱ Esta OS entra no projeto por horas ' + rot(a.ps[0]) + '. <button type="button" class="r2a-lnk" data-x617="nao">não entra</button>';
+    } else if (a.nao) {
+      h += '⏱ Esta OS <b>não</b> entra em projeto por horas (o cliente tem ' + a.ps.length + ' abertos). <button type="button" class="r2a-lnk" data-x617="sim">escolher o projeto</button>';
+    } else {
+      h += '<label for="x617Sel">⏱ Este cliente tem ' + a.ps.length + ' projetos por horas abertos. Esta OS entra em:</label><br>' +
+        '<select id="x617Sel" data-x617="sel" aria-label="Projeto por horas desta OS"><option value="">escolha o projeto…</option>' +
+        a.ps.map(function (p) { return '<option value="' + E(p.id) + '"' + (p.id === a.card ? ' selected' : '') + '>' + E(p.id + (p.titulo ? ' — ' + p.titulo : '')) + '</option>'; }).join('') +
+        '</select><button type="button" class="r2a-lnk" data-x617="nao">não entra</button>';
+    }
+    return h + '</div>';
+  }
+  X.faixaHtml = faixaHtml;
+  function marcar(N, e) {
+    N.x617 = Object.assign({ cli: T(N.cli && N.cli.id) }, e);
+    var R = r2a(); try { if (R && typeof R.salvarRascunhoJa === 'function') R.salvarRascunhoJa(); } catch (x) {}   // F5 não desfaz a escolha
+  }
+  // os dois ganchos da R2A são (re)escritos por outros blocos DEPOIS da carga (telas.md 4.5): o embrulho se confere na hora de usar;
+  // a marca `dentro` impede a seção em dobro quando outro bloco embrulha por fora deste
+  function embrulhar(nome, extra, antes) {
+    var o = window[nome]; if (o && o.__x617) return;
+    var n = function () {
+      if (X.dentro[nome]) return typeof o === 'function' ? o.apply(this, arguments) : '';
+      var b = '', m = '';
+      X.dentro[nome] = true;
+      try { b = typeof o === 'function' ? o.apply(this, arguments) : ''; } catch (e) { nota(e, nome + ' de antes'); } finally { X.dentro[nome] = false; }
+      try { m = extra(arguments[0]); } catch (e) { nota(e, nome); }
+      return antes ? m + S(b) : S(b) + m;
+    };
+    n.__x617 = true; window[nome] = n;
+  }
+  function garantir() {
+    // ⚠ SOBRESCREVE _v264AjNovaHtml
+    embrulhar('_v264AjNovaHtml', faixaHtml, true);
+    // ⚠ SOBRESCREVE _v264AjR2APainel
+    embrulhar('_v264AjR2APainel', celulaHtml, false);
+  }
+  X.garantir = garantir;
+
+  // ═══ 4 · A OS ABERTA: a linha "Projeto por horas" do painel (o selo, a espera e o ⏱ Pôr no projeto) ═══════════════════════
+  function celulaHtml(o) {
+    if (off() || !pode() || !o) return '';
+    var id = T(o.id_os), cli = T(o.id_cliente); if (!id || !cli) return '';
+    if (precisaLer(cli)) ler(cli);
+    var card = cardDaOS(cli, id), pd = card ? null : pendDe(id);
+    if (card) return '<div class="x617-cel" data-x617-cel="no"><small>Projeto por horas</small><b title="As horas desta OS entram na medição do projeto ' + E(card) + ' — ela não tem cobrança própria">⏱ ' + E(card) + '</b></div>';
+    if (pd) return '<div class="x617-cel" data-x617-cel="espera"><small>Projeto por horas</small><b title="A OS entra no projeto assim que chegar ao banco">⏱ entrando em ' + E(pd.card) + '…</b></div>';
+    if (!fresca(cli) || /cancel/i.test(T(o.status))) return '';         // sem a leitura, a tela não afirma nada (C4)
+    var ps = projs(cli); if (!ps.length) return '';
+    return '<div class="x617-cel" data-x617-cel="solta"><small>Projeto por horas</small>' + ps.map(function (p) {
+      return '<button type="button" class="r2a-lnk" data-x617="por" data-os="' + E(id) + '" data-cli="' + E(cli) + '" data-card="' + E(p.id) + '"' + (X.pondo[id] ? ' disabled data-pcm-enviando="1"' : '') +
+        ' title="' + E((p.id + (p.titulo ? ' — ' + p.titulo : '')).slice(0, 88)) + '">⏱ Pôr no projeto' + (ps.length > 1 ? ' ' + E(p.id) : '') + '</button>'; }).join('') + '</div>';
+  }
+  X.celulaHtml = celulaHtml;
+  async function por(os, card, cli) {
+    os = T(os); card = T(card); cli = T(cli); if (!os || !card || X.pondo[os] || !pode()) return;
+    var o = null; try { o = (Array.isArray(_osList) ? _osList : []).filter(function (x) { return T(x.id_os) === os; })[0] || null; } catch (e) {}
+    var num = (o && T(o.numero_os)) || os, P = projDe(cli, card);
+    var ok = true;
+    if (window.CONFIRMA_V1 && typeof CONFIRMA_V1.pergunta === 'function') ok = await CONFIRMA_V1.pergunta({ titulo: 'Pôr a OS ' + num + ' no projeto por horas ' + card + '?',
+      texto: (P && P.titulo ? P.titulo + '. ' : '') + 'As horas dela entram na medição do projeto e a OS deixa de ter cobrança própria.', sim: '⏱ Pôr no projeto', nao: 'Cancelar' });
+    if (!ok || X.pondo[os]) return;
+    X.pondo[os] = true; repintar();
+    try {
+      await _v200Rpc('crm_vincular', { p_id: card, p_tipo: 'os', p_ref: os }, true);
+      pendTirar(os); entrou(cli, card, os);
+      aviso('A OS ' + num + ' entrou no projeto por horas ' + card + '.', 'success');
+    } catch (e) { aviso('A OS ' + num + ' NÃO entrou no projeto por horas ' + card + ': ' + msg(e), 'error'); }
+    delete X.pondo[os];                                 // solta ao gravar; a releitura vem depois (lição #72)
+    repintar(); ler(cli, true);
+  }
+  X.por = por;
+
+  // ═══ 5 · REPINTAR o painel aberto quando a leitura chega (sem tirar o cursor de quem está digitando) ═════════════════════════
+  function repintar() {
+    css(); garantir();
+    var R = r2a(); if (!R || !R.painel || typeof R.pintarPainel !== 'function') return;
+    var p = document.getElementById('r2aPainel'), a = document.activeElement;
+    if (p && a && p.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.id !== 'x617Sel') {
+      // a pessoa está digitando: só a faixa muda (o resto do painel fica como está)
+      if (R.painel.tipo !== 'nova' || !R.nova) return;
+      var f = document.getElementById('x617Faixa'), tmp = document.createElement('div'); tmp.innerHTML = faixaHtml(R.nova);
+      var novo = tmp.firstChild, box = document.getElementById('r2aNAjBox');
+      if (f && novo) f.replaceWith(novo); else if (f) f.remove(); else if (novo && box && !box.contains(a)) box.insertBefore(novo, box.firstChild);
+      return;
+    }
+    R.pintarPainel();
+  }
+  X.repintar = repintar;
+
+  // ═══ 6 · CLIQUES (captura: antes do painel) ════════════════════════════════════════════════════════════════════════════════
+  function novaNaTela() { var R = r2a(); return R && R.painel && R.painel.tipo === 'nova' && R.nova && !editando() ? R.nova : null; }
+  document.addEventListener('click', function (ev) {
+    try { garantir(); } catch (e) {}
+    var t = ev.target; if (!t || !t.closest || off()) return;
+    var b = t.closest('#r2aPainel [data-x617]');
+    if (b) {
+      var k = b.getAttribute('data-x617'), N = novaNaTela();
+      if (k === 'sel') return;
+      ev.preventDefault(); ev.stopPropagation();
+      if (k === 'por') { por(b.getAttribute('data-os'), b.getAttribute('data-card'), b.getAttribute('data-cli')).catch(function (e) { nota(e, 'pôr no projeto'); }); return; }
+      if (k === 'reler') { if (N && N.cli) { var C = est(N.cli.id); C.falhouEm = 0; C.erro = ''; ler(N.cli.id, true); } return; }
+      if (!N || !N.cli) return;
+      if (k === 'nao') marcar(N, { nao: true });
+      else if (k === 'sim') marcar(N, {});
+      N.erro = ''; r2a().pintarPainel();
+      return;
+    }
+    // Abrir OS com dois projetos abertos e nenhum escolhido: a pessoa escolhe antes (a OS não nasce fora do projeto por descuido)
+    var g = t.closest('#r2aPainel [data-r2a="abrirOS"]'); if (!g) return;
+    var N2 = novaNaTela(), a = N2 && pode() ? alvo(N2) : null;
+    if (!a || !a.falta) return;
+    ev.preventDefault(); ev.stopPropagation();
+    N2.erro = 'Escolha em qual projeto por horas esta OS entra — ou clique em "não entra".';
+    r2a().pintarPainel();
+    var s = document.getElementById('x617Sel'); if (s) { try { s.focus(); } catch (e) {} }
+  }, true);
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t || t.id !== 'x617Sel' || off()) return;
+    var N = novaNaTela(); if (!N || !N.cli) return;
+    marcar(N, T(t.value) ? { card: T(t.value) } : {});
+    if (N.erro && /projeto por horas/.test(N.erro)) { N.erro = ''; r2a().pintarPainel(); var s = document.getElementById('x617Sel'); if (s) { try { s.focus(); } catch (e) {} } }
+  }, true);
+
+  // a OS gravada entra no projeto que a pessoa VIU marcado (ou escolheu). A leitura chegou depois do clique: a tela não decide por ela — avisa
+  async function depoisDeGravar(N, cli, leitura, os, num) {
+    try { await Promise.race([leitura, new Promise(function (ok) { setTimeout(ok, 6000); })]); } catch (e) {}
+    var a = alvo(N); if (!a || a.nao) return;
+    var e = N.x617 && T(N.x617.cli) === cli ? N.x617 : null, visto = X.vista[T(N.uid)];
+    if (a.card && ((e && T(e.card) === a.card) || visto === a.card)) { entrar(a.card, os, num, cli, 0); return; }
+    aviso('A OS ' + (num || os) + ' nasceu FORA do projeto por horas: este cliente tem ' + (a.ps.length > 1 ? a.ps.length + ' projetos abertos' : 'o projeto ' + a.ps[0].id + ' aberto') +
+          ' e a faixa não chegou a aparecer. Abra a OS e use ⏱ Pôr no projeto.', 'warning');
+  }
+  // ═══ 7 · A GRAVAÇÃO: o MESMO saveOS da gaveta; depois dele, a OS entra no projeto marcado ═══════════════════════════════════
+  (function () {
+    var o = window.syncToGS; if (typeof o !== 'function' || o.__x617) return;
+    var n = async function (action, payload) {
+      var N = null, cli = '', leitura = null;
+      try {
+        if (action === 'saveOS' && !off() && pode() && payload && !T(payload.id_os)) {
+          var R = r2a(), Nn = R && R.nova, uid = T(payload.client_uid);
+          if (Nn && uid && T(Nn.uid) === uid && Nn.cli && !Nn.cli.novo && !Nn.card && !editando()) { N = Nn; cli = T(N.cli.id); leitura = ler(cli); }
+        }
+      } catch (e) { nota(e, 'antes do saveOS'); }
+      var r = await o.apply(this, arguments);
+      try {
+        var id = N && r && r.status !== 'error' ? T(r.id_os || (r.data && r.data.id_os)) : '';
+        if (id) setTimeout(function () { depoisDeGravar(N, cli, leitura, id, T(r.numero_os)); }, 0);   /* depois de o saveOS sair de todas as camadas */
+      } catch (e) { nota(e, 'depois do saveOS'); }
+      return r;
+    };
+    Object.keys(o).forEach(function (k) { try { n[k] = o[k]; } catch (e) {} });
+    // ⚠ SOBRESCREVE syncToGS
+    n.__x617 = true; window.syncToGS = n;
+  })();
+
+  // ═══ 8 · AO ABRIR O PCM: a folha e as pendências que ficaram neste aparelho ══════════════════════════════
+  css(); garantir();
+  [0, 1500, 5000].forEach(function (ms) { setTimeout(function () { try { garantir(); } catch (e) {} }, ms); });
+  function partida() {
+    try { garantir(); } catch (e) {}
+    if (!pode()) return;
+    pendLer().forEach(function (x, i) { setTimeout(function () { entrar(x.card, x.os, x.num, x.cli, 0); }, 3000 + i * 500); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(partida, 1500); }); else setTimeout(partida, 1500);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO617 ████ -->
 
 </body>
 </html>
