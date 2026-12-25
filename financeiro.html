@@ -6,6 +6,10 @@
 <meta name="robots" content="noindex,nofollow">
 <!--
   ══════════════════════════════════════════════════════════════════════
+  FINANCEIRO_V4 — 21/12/2026 (ProperCare-backlog#684, K7) · lista vazia com o botão do que fazer: Relatório sem nota
+    (Ir para Notas), Notas (Escolher os XML), Categorias, Provisões e Recorrências (o botão de criar dentro do vazio),
+    Conciliação (Escolher o arquivo .ofx; filtro sem linha: Limpar a busca e as datas / Ver todas; Regras: Ver as linhas
+    pendentes; Resolver: Limpar a busca) e o histórico da caixinha (Informar o saldo). Só texto e botão; sem SQL.
   FINANCEIRO_V3 — 12/12/2026 (ProperCare-backlog#546, parte 3 da #273) · a busca manual da conciliação (títulos em aberto e
     baixas livres) dizia nada quando cortava em 30: agora "30 de 112" e "Mostrar mais" (os próximos entram no fim da tabela; o
     que já foi marcado ou digitado fica). Precisa do SQL BUSCA_TOTAL_P3 (sem ele, como antes). Só leitura.
@@ -27,7 +31,7 @@
   Limite conhecido da V1: o crachá vale 12 h e esta página não o renova sozinha — vencido, entre de novo pelo Hub.
   ══════════════════════════════════════════════════════════════════════
 -->
-<title>Proper · Financeiro · FINANCEIRO_V3</title>
+<title>Proper · Financeiro · FINANCEIRO_V4</title>
 <style>
 :root{--bg:#f5f6f8;--card:#fff;--tx:#1d2433;--mut:#5d6779;--bd:#d9dde5;--pri:#1b5fd1;--pri-tx:#fff;--ok:#16794a;--okbg:#e2f4ea;--ruim:#b42318;--ruimbg:#fde8e6;--av:#8a5a00;--avbg:#fff1cf;--cinza:#eef0f4}
 @media (prefers-color-scheme:dark){:root:not([data-tema="claro"]){--bg:#10141c;--card:#181e29;--tx:#e8ecf3;--mut:#9aa5b8;--bd:#2c3546;--pri:#6ea0ff;--pri-tx:#08101f;--ok:#58d49a;--okbg:#12301f;--ruim:#ff8f84;--ruimbg:#3a1714;--av:#f2c15b;--avbg:#3a2c0b;--cinza:#222a38}}
@@ -863,7 +867,7 @@ var PCFIN = (function () {
       var nums = (l.faltam || []).join(', '), corta = (l.faltam || []).length >= 60 ? ' … (lista cortada em 60)' : '';
       return '<li>' + (l.modelo === '55' ? 'NF-e' : 'NFS-e') + (l.serie ? ' série ' + esc(l.serie) : '') + ': faltam os números <b>' + esc(nums) + '</b>' + corta + '</li>'; }).join('');
     el.innerHTML =
-      (!rs.total_notas ? '<div class="aviso">Nenhuma nota de saída encontrada em ' + esc(dMes(r.mes)) + '. Se o mês já fechou, importe os XMLs das notas na aba Notas e volte aqui.</div>' : '') +
+      (!rs.total_notas ? '<div class="aviso">Nenhuma nota de saída encontrada em ' + esc(dMes(r.mes)) + '. Se o mês já fechou, importe os XMLs das notas e volte aqui. <button class="b peq" data-act="aba" data-aba="notas">Ir para Notas</button></div>' : '') +
       (retHtml ? '<div class="aviso"><b>Nota de mês anterior cancelada neste mês.</b> Ela sai da receita do mês da emissão.<ul style="margin:6px 0 0 18px">' + retHtml + '</ul></div>' : '') +
       (avHtml ? '<div class="aviso"><b>Para a contabilidade conferir (' + comAviso.length + ' nota' + (comAviso.length > 1 ? 's' : '') + ').</b> A classificação não sai só do CFOP.<ul style="margin:6px 0 0 18px">' + avHtml + '</ul></div>' : '') +
       (lac ? '<div class="aviso"><b>Atenção: a numeração tem buraco.</b> Pode ser nota que ainda não foi importada (ou inutilizada). Confira antes de mandar à contabilidade.<ul style="margin:6px 0 0 18px">' + lac + '</ul></div>' : '') +
@@ -922,7 +926,7 @@ var PCFIN = (function () {
 
   // ── NOTAS ───────────────────────────────────────────────────────────────────────────
   function notasHtml(lista) {
-    return !lista.length ? '<div class="vazio">Nenhuma nota importada ainda.</div>' :
+    return !lista.length ? '<div class="vazio">Nenhuma nota importada ainda.<div class="mut" style="margin:4px 0 8px">Traga os XML das notas (Omie, SEFAZ ou fornecedor).</div><button class="b pri" data-act="k7clicar" data-alvo="arq">Escolher os XML</button></div>' :
       '<div class="tw"><table><thead><tr><th>Emissão</th><th>Tipo</th><th>Número</th><th>Direção</th><th>Cliente/Fornecedor</th><th class="n">Valor</th><th>Situação</th><th class="n">Títulos</th></tr></thead><tbody>' +
       lista.map(function (n) { return '<tr><td>' + dBR(String(n.emitida_em || '').slice(0, 10)) + '</td><td>' + (n.modelo === '55' ? 'NF-e' : 'NFS-e') + '</td><td>' + esc(n.numero) + '</td><td>' + (n.direcao === 'saida' ? 'Saída' : 'Entrada') + '</td><td>' + esc(n.parte_nome || '') +
         '</td><td class="n">' + brl(n.valor_total) + '</td><td>' + (n.status === 'cancelada' ? '<span class="chip ruim">cancelada</span>' : '<span class="chip ok">autorizada</span>') + '</td><td class="n">' + n.titulos + (n.titulos ? ' (' + n.titulos_pagos + ' pagos)' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
@@ -1031,7 +1035,7 @@ var PCFIN = (function () {
       S.contas.map(function (c) { return '<tr' + (c.ativa ? '' : ' style="opacity:.6"') + '><td>' + esc(c.nome) + (c.ativa ? '' : ' <span class="chip">inativa</span>') + '</td><td>' + esc(c.banco || '') + '</td><td>' + (c.emite_boleto ? 'sim' : '') + '</td><td>' + (c.entra_no_fluxo ? 'sim' : 'não') +
         '</td><td class="n">' + brl(c.saldo_inicial) + (c.saldo_inicial_em ? ' <span class="mut">em ' + dBR(c.saldo_inicial_em) + '</span>' : '') + '</td><td class="n">' + brl(c.saldo_atual) + '</td><td><button class="b peq" data-act="conta" data-id="' + esc(c.id) + '">Editar</button></td></tr>'; }).join('') + '</tbody></table></div>') + '</div>' +
       '<div class="card"><div class="barra"><h2 style="margin:0">Categorias</h2><span style="flex:1"></span><button class="b pri" data-act="cat" data-id="">+ Nova categoria</button></div>' +
-      (!S.cats.length ? '<div class="vazio">Nenhuma categoria ainda (ex.: Venda de peças — receita; Compra de mercadoria — despesa).</div>' :
+      (!S.cats.length ? '<div class="vazio">Nenhuma categoria ainda (ex.: Venda de peças — receita; Compra de mercadoria — despesa).<div style="margin-top:8px"><button class="b pri" data-act="cat" data-id="">+ Nova categoria</button></div></div>' :
       '<div class="tw"><table><thead><tr><th>Categoria</th><th>Tipo</th><th>Dentro de</th>' + (S.grupos ? '<th>No resultado?</th>' : '') + '<th class="n">Títulos</th><th></th></tr></thead><tbody>' +
       S.cats.map(function (c) { return '<tr' + (c.ativa ? '' : ' style="opacity:.6"') + '><td>' + esc(c.nome) + (c.ativa ? '' : ' <span class="chip">inativa</span>') + '</td><td>' + esc(c.tipo) + '</td><td>' + esc(nomeCat[c.pai_id] || '') + '</td>' +
         (S.grupos ? '<td>' + (c.tipo === 'transferencia' ? '<span class="mut">— (transferência)</span>' : '<select class="grdre" data-id="' + esc(c.id) + '">' + ['resultado', 'financiamento', 'investimento'].map(function (g) {
@@ -1162,10 +1166,10 @@ var PCFIN = (function () {
     el.innerHTML =
       '<div class="grid">' + kpi('Pendentes', String(rs.pendentes), rs.pendentes ? 'ruim' : 'ok') + kpi('Entradas pendentes', brl(rs.pendentes_entrada), '') + kpi('Saídas pendentes', brl(rs.pendentes_saida), '') +
       kpi('Conciliadas', String(rs.conciliadas), '') + kpi('Ignoradas', String(rs.ignoradas), '') + '</div>' + cxAudTxt(r.__aud) + sbTxt +
-      (r.ultimo_lote ? '<p class="mut" style="margin:6px 0">Último extrato: ' + esc(r.ultimo_lote.arquivo || '') + ' · ' + esc(dBR(r.ultimo_lote.periodo_de)) + ' a ' + esc(dBR(r.ultimo_lote.periodo_ate)) + ' · enviado em ' + esc(new Date(r.ultimo_lote.importado_em).toLocaleString('pt-BR')) + '</p>' : '<div class="aviso">Nenhum extrato enviado para esta conta ainda. Baixe o OFX no internet banking e solte-o na área acima.</div>') +
+      (r.ultimo_lote ? '<p class="mut" style="margin:6px 0">Último extrato: ' + esc(r.ultimo_lote.arquivo || '') + ' · ' + esc(dBR(r.ultimo_lote.periodo_de)) + ' a ' + esc(dBR(r.ultimo_lote.periodo_ate)) + ' · enviado em ' + esc(new Date(r.ultimo_lote.importado_em).toLocaleString('pt-BR')) + '</p>' : '<div class="aviso">Nenhum extrato enviado para esta conta ainda. Baixe o OFX no internet banking e solte-o na área acima. <button class="b peq" data-act="k7clicar" data-alvo="cxArq">Escolher o arquivo .ofx</button></div>') +
       (rs.suspeitas ? '<div class="aviso"><b>' + rs.suspeitas + ' linha(s) suspeita(s) de repetição:</b> mesmo dia, valor e texto de outra já guardada, mas com outro identificador do banco. Pode ser o mesmo lançamento num arquivo que numera diferente — confira antes de conciliar.</div>' : '') +
       (altas.length ? '<div class="card" style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div><b>' + altas.length + ' sugestão(ões) de confiança ALTA</b><div class="mut" style="font-size:.85rem">Valor, data e nome batem e não há outra linha concorrendo. O servidor confere de novo na hora de confirmar.</div></div><span style="flex:1"></span><button class="b pri" data-act="cxaltas">Confirmar as ' + altas.length + ' altas</button></div>' : '') +
-      (!lin.length ? '<div class="vazio">Nenhuma linha com este filtro.</div>' :
+      (!lin.length ? '<div class="vazio">Nenhuma linha com este filtro.' + cxK7Vazio() + '</div>' :
         '<div class="tw" style="margin-top:12px"><table><thead><tr><th>Data</th><th>No extrato</th><th class="n">Valor</th><th>' + (cxEstado().status === 'pendente' ? 'Sugestão' : 'Situação') + '</th><th></th></tr></thead><tbody>' +
         lin.map(function (l) {
           var v = Number(l.valor), cel;
@@ -1323,7 +1327,7 @@ var PCFIN = (function () {
   async function cxBuscar(f) {
     var l = f.__linha, cxq = f.querySelector('#cxQ').value.trim(), r = await rpcJ('fin_conciliacao_buscar', { linha_id: l.id, q: cxq, limite: CX_PAG });
     f.__tit = r.titulos || []; f.__bx = r.baixas || []; f.__q = cxq; f.__tot = r.totais && typeof r.totais === 'object' ? r.totais : null;   // V3
-    f.querySelector('#cxTit').innerHTML = !f.__tit.length ? '<div class="vazio">Nenhum título em aberto com este filtro.</div>' :
+    f.querySelector('#cxTit').innerHTML = !f.__tit.length ? '<div class="vazio">Nenhum título em aberto com este filtro.' + (f.__q ? ' <button type="button" class="b peq" data-act="cxk7limpar">Limpar a busca</button>' : '') + '</div>' :
       '<table data-cfx-off="tabela de trabalho: o filtro esconderia linha que o botão grava mesmo assim"><thead><tr><th></th><th>Fornecedor/cliente</th><th>Doc.</th><th>Venc.</th><th class="n">Saldo</th><th class="n">Valor a baixar</th><th class="n">Juros</th><th class="n">Desconto</th></tr></thead><tbody>' +
       f.__tit.map(cxLinhaT).join('') + '</tbody></table><div id="cxTitMais">' + cxRod(f, 'titulos') + '</div>';
     f.querySelector('#cxBx').innerHTML = !f.__bx.length ? '<div class="vazio">Nenhuma baixa livre desta conta, nesta direção, a até 31 dias.</div>' :
@@ -1425,9 +1429,16 @@ var PCFIN = (function () {
     if (m.length < 3) { msg.innerHTML = '<div class="erro">Diga o motivo.</div>'; return; }
     return acao(b, async function () { await rpcJ('fin_conciliacao_ignorar', { linha_id: f.__linha.id, motivo: m }, { escrita: true }); await cxFim(f, 'Linha ignorada.'); }, function (x) { msg.innerHTML = '<div class="erro">' + esc(x) + '</div>'; });
   }
+  // V4 (K7): o botão do vazio da lista da conciliação — com busca ou datas, limpa só elas; sem, mostra todas as situações
+  function cxK7Vazio() {
+    var c = cxEstado();
+    if (c.busca || c.de || c.ate) return ' <button class="b peq" data-act="cxk7filtro" data-k="busca">Limpar a busca e as datas</button>';
+    if (c.status !== 'todas') return ' <button class="b peq" data-act="cxk7filtro" data-k="todas">Ver todas</button>';
+    return '';
+  }
   async function cxRegras() {
     var l = await rpc('fin_conciliacao_regras');
-    janela('Regras de conciliação', (!(l || []).length ? '<div class="vazio">Nenhuma regra. Ao lançar uma linha como nova, marque "Lembrar" para criar uma.</div>' :
+    janela('Regras de conciliação', (!(l || []).length ? '<div class="vazio">Nenhuma regra. Ao lançar uma linha como nova, marque "Lembrar" para criar uma.<div style="margin-top:8px"><button class="b pri" data-act="cxk7pendentes">Ver as linhas pendentes</button></div></div>' :
       '<div class="tw"><table><thead><tr><th>Quando o extrato tiver</th><th>Sentido</th><th>Faz</th><th></th></tr></thead><tbody>' + l.map(function (r) {
         return '<tr><td>' + esc(r.padrao) + '</td><td>' + (r.sentido === 'entrada' ? 'entrada' : r.sentido === 'saida' ? 'saída' : 'qualquer') + '</td><td>' + (r.acao === 'lancar' ? 'Lança "' + esc(r.parte_nome) + '" em ' + esc(r.categoria || '') : 'Ignora: ' + esc(r.motivo)) + '</td><td><button class="b peq ruim" data-act="cxregraoff" data-id="' + esc(r.id) + '">Desativar</button></td></tr>'; }).join('') + '</tbody></table></div>') +
       '<p class="mut" style="margin:8px 0 0">Uma regra só vira "alta" quando é a ÚNICA sugestão da linha; se houver título parecido, você decide.</p><div class="rod"><button type="button" class="b" data-act="fechar">Fechar</button></div>');
@@ -1443,7 +1454,7 @@ var PCFIN = (function () {
     var corpo = '';
     if (!d.provisoes.length) {
       corpo = '<div class="card"><div class="barra"><h2 style="margin:0">Provisões</h2><span style="flex:1"></span><button class="b pri" data-act="pvnova">+ Nova caixinha</button></div>' +
-        '<div class="vazio">Nenhuma caixinha cadastrada. Cadastre as caixinhas do Nubank (EPI, Férias e 13º, Impostos anuais…) — cada uma tem só um nome e um saldo.</div></div>';
+        '<div class="vazio">Nenhuma caixinha cadastrada. Cadastre as caixinhas do Nubank (EPI, Férias e 13º, Impostos anuais…) — cada uma tem só um nome e um saldo.<div style="margin-top:8px"><button class="b pri" data-act="pvnova">+ Nova caixinha</button></div></div></div>';
     }
     d.contas.forEach(function (c) {
       var ps = d.provisoes.filter(function (p) { return p.conta_id === c.conta_id; }), ativasC = ps.filter(function (p) { return p.ativa; }), inativas = ps.filter(function (p) { return !p.ativa; });
@@ -1514,7 +1525,7 @@ var PCFIN = (function () {
   }
   async function histProv(id) {
     var p = S.pv.provisoes.filter(function (x) { return x.id === id; })[0], h = await rpc('fin_provisao_historico', { p_provisao: id, p_limite: 200 });
-    janela('Histórico · ' + esc(p ? p.nome : ''), (!h.length ? '<div class="vazio">Nenhum saldo informado.</div>' :
+    janela('Histórico · ' + esc(p ? p.nome : ''), (!h.length ? '<div class="vazio">Nenhum saldo informado.' + (p && p.conta_id ? '<div style="margin-top:8px"><button class="b pri" data-act="k7informar" data-conta="' + esc(p.conta_id) + '">Informar o saldo</button></div>' : '') + '</div>' :
       '<div class="tw"><table><thead><tr><th>Dia do saldo</th><th class="n">Saldo</th><th class="n">Variação</th><th>Observação</th><th>Informado por</th><th>Quando</th></tr></thead><tbody>' +
       h.map(function (x, i) { var ant = h[i + 1], v = ant ? Number(x.saldo) - Number(ant.saldo) : null;
         return '<tr><td>' + dBR(x.data) + '</td><td class="n">' + brl(x.saldo) + '</td><td class="n">' + (v == null ? '' : (v > 0 ? '+' : '') + brl(v)) + '</td><td>' + esc(x.obs || '') + '</td><td>' + esc(x.informado_por || '') + '</td><td>' + esc(String(x.informado_em).slice(0, 16).replace('T', ' ')) + '</td></tr>'; }).join('') + '</tbody></table></div>') +
@@ -1538,7 +1549,7 @@ var PCFIN = (function () {
     await carregarMesRec();
   }
   function tabelaRec() {
-    if (!S.rec.length) return '<div class="vazio">Nenhuma recorrência cadastrada.</div>';
+    if (!S.rec.length) return '<div class="vazio">Nenhuma recorrência cadastrada.<div style="margin-top:8px"><button class="b pri" data-act="rcnova">+ Nova recorrência</button></div></div>';
     return '<div class="tw"><table><thead><tr><th>Descrição</th><th>Tipo</th><th>Quem</th><th>Categoria</th><th>Vence</th><th class="n">Valor de referência</th><th>Vale de</th><th></th></tr></thead><tbody>' +
       S.rec.map(function (x) {
         return '<tr' + (x.ativa ? '' : ' style="opacity:.6"') + '><td>' + esc(x.descricao) + (x.ativa ? '' : ' <span class="chip">desativada</span>') + '</td><td>' + (x.tipo === 'pagar' ? 'a pagar' : 'a receber') + '</td><td>' + esc(x.parte_nome) + '</td><td>' + esc(x.categoria || '') +
@@ -1564,7 +1575,7 @@ var PCFIN = (function () {
     var el = $('rcMesCorpo'); if (!el) return;
     var m = S.recMes, l = await rpc('fin_recorrencia_mes', { p_mes: m + '-01' });
     S.recLinhas = l;
-    if (!l.length) { el.innerHTML = '<div class="vazio">Nenhuma recorrência vale para ' + esc(m.slice(5) + '/' + m.slice(0, 4)) + '.</div>'; return; }
+    if (!l.length) { el.innerHTML = '<div class="vazio">Nenhuma recorrência vale para ' + esc(m.slice(5) + '/' + m.slice(0, 4)) + '.<div style="margin-top:8px"><button class="b pri" data-act="rcnova">+ Nova recorrência</button></div></div>'; return; }
     var geradas = l.filter(function (x) { return x.titulo_id; }).length;
     el.innerHTML = (geradas ? '<div class="aviso" style="background:var(--okbg);color:var(--ok)">' + geradas + ' de ' + l.length + ' já gerada(s) neste mês.</div>' : '') +
       '<div class="tw"><table data-cfx-off="tabela de trabalho: o filtro esconderia linha que o botão grava mesmo assim"><thead><tr><th></th><th>Descrição</th><th>Quem</th><th>Vencimento</th><th class="n">Valor (R$)</th><th></th></tr></thead><tbody>' +
@@ -1722,7 +1733,17 @@ var PCFIN = (function () {
     importar: function (d, b) { return acao(b, function () { return importar(b); }); },
     limparimp: function () { S.imp = []; pintarImp(); },
     conta: function (d) { formConta(d.id); },
-    cat: function (d) { formCat(d.id); }
+    cat: function (d) { formCat(d.id); },
+    // V4 (K7): os botões dos vazios
+    k7clicar: function (d) { var a = $(d.alvo); if (a) a.click(); },
+    cxk7filtro: function (d) { var c = cxEstado(); if (d.k === 'todas') c.status = 'todas'; else { c.busca = ''; c.de = ''; c.ate = ''; }
+      ['cxBusca', 'cxDe', 'cxAte'].forEach(function (k) { var x = $(k); if (x && d.k !== 'todas') x.value = ''; }); var st = $('cxSit'); if (st) st.value = c.status;
+      return acao(null, carregarConciliacao); },
+    cxk7limpar: function (d, b) { var f = b.closest('.fundo'); if (!f) return; f.querySelector('#cxQ').value = ''; return acao(b, function () { return cxBuscar(f); }); },
+    cxk7pendentes: function (d, b) { var f = b.closest('.fundo'); if (f) fechar(f); var c = cxEstado(); c.status = 'pendente'; c.busca = ''; c.de = ''; c.ate = '';
+      if (S.aba !== 'conciliacao') return ir('conciliacao'); ['cxBusca', 'cxDe', 'cxAte'].forEach(function (k) { var x = $(k); if (x) x.value = ''; }); var st = $('cxSit'); if (st) st.value = 'pendente';
+      return acao(null, carregarConciliacao); },
+    k7informar: function (d, b) { var f = b.closest('.fundo'); if (f) fechar(f); formProvInformar(d.conta); }
   };
   async function recarregar() {
     if (S.aba === 'receber' || S.aba === 'pagar') await carregarTitulos(S.aba);
