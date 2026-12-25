@@ -6468,6 +6468,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   tempo: "A conexao com o banco travou - tentei 2 vezes." Quadro ja lido fica na tela com uma faixa e o Tentar de novo. _v200Carregar
   pedido 2x no mesmo instante aproveita a mesma leitura; nunca duas ao mesmo tempo. Gravacao nao repete. Embrulha _v200Rpc, _v200Carregar
   e _v200Pintar; linha pre-existente alterada: nenhuma. Chave de volta: localStorage pcm_v508 = off.
+  PCM VNOVO293 — 24/12/2026 — MAQUINAS: A ABA "TAGs DA FROTA" VOLTA AO MENU (ProperCare-backlog#293). Sem SQL, sem GAS.
+  O menu por area (V330) tratou as duas "TAGs e placas" como uma so e desviava o painel da frota (parqueTags, V236) para o gerador
+  de placas (maqPlacas, V316): ninguem mais padronizava nem editava TAG e tipo da frota pelo PCM. Agora Maquinas tem as duas abas,
+  lado a lado: "TAGs e placas" (o gerador) e "TAGs da frota" (o painel, igual ao de antes). Quem ve e quem escreve: a regua de sempre.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V508)</title>
 <meta name="app-build" content="PCM_V508" data-date="2026-12-25">
@@ -74480,7 +74484,7 @@ table.v236-tab{width:100%;border-collapse:collapse;font-size:13px}
     var ch = function (grupo, k, rot, cls, num) {
       return '<button type="button" class="v236-chip ' + (cls || '') + '" data-v236-ft="' + grupo + ':' + k + '" aria-pressed="' + (V236.ft[grupo] === k) + '">' + rot + ' <b>' + num + '</b></button>';
     };
-    b.innerHTML = topo('TAGs e placas', 'Todas as máquinas da Proper Locação, com a TAG, o tipo e com quem estão. A TAG <b>PL-</b> é definitiva (vai para a placa gravada a laser); as estranhas ou que faltam se acertam aqui.',
+    b.innerHTML = topo(window.V330 && V330.ligado() ? 'TAGs da frota' : 'TAGs e placas', 'Todas as máquinas da Proper Locação, com a TAG, o tipo e com quem estão. A TAG <b>PL-</b> é definitiva (vai para a placa gravada a laser); as estranhas ou que faltam se acertam aqui.',
         (pode && faltam ? '<button class="btn btn-primary" type="button" data-v236-padronizar="1">🏷 Padronizar ' + faltam + ' sem padrão</button> ' : '') +
         '<button class="btn btn-secondary" type="button" data-v236-placas="1" title="Abre o gerador de placas aqui dentro">🏷 Placas (DXF)</button> ' +
         '<button class="btn btn-secondary" type="button" data-v236-atualizar="tags">↻ Atualizar</button>') +
@@ -108124,7 +108128,7 @@ html.v330-on #viewTarefasAdm.v330-inv > #v328Pipe{display:block!important}
   function r2a() { try { return !!(window.R2A && typeof R2A.ativo === 'function' && R2A.ativo()); } catch (e) { return false; } }
   function r3a() { try { return !!(window.R3A && typeof R3A.ativo === 'function' && R3A.ativo()); } catch (e) { return false; } }
   function viewAgenda() { return r3a() ? 'r3aAgenda' : 'saturacao'; }
-  function viewTags() { return visivel('maqPlacas') || !navDe('parqueTags') ? 'maqPlacas' : 'parqueTags'; }
+  function viewTags() { return 'maqPlacas'; }   // PCM VNOVO293 (ProperCare-backlog#293): "TAGs e placas" é sempre o gerador; o painel da frota tem a aba dele
 
   // ═══ 1 · OS PAPÉIS (tabela da seção 5 do estudo #98) ════════════════════════════════════════════════
   var PAPEL_LUGARES = {
@@ -108247,6 +108251,8 @@ html.v330-on #viewTarefasAdm.v330-inv > #v328Pipe{display:block!important}
       { k: 'gestao', rot: 'Gestão', ico: 'chart', abas: [['reunioes', '🗓 Reuniões'], ['v330Resultados', '📊 Resultados comerciais'], [r2a() ? 'osRelatorios' : 'termometro', '📈 Produção, prazos e espera']] },
       { k: 'docs', rot: 'Documentos', ico: 'file', abas: (window.V381 && V381.ligado()) ? V381.abas() : [['docs', 'Documentos']] }   // PCM V381 (ProperCare-backlog#303)
     ];
+    // PCM VNOVO293 (ProperCare-backlog#293): 🏷 TAGs da frota (o painel da frota, parqueTags) volta a Máquinas, logo depois de "TAGs e placas" (o gerador)
+    L.forEach(function (x) { if (x.k !== 'maquinas') return; var i = x.abas.map(function (a) { return a[0]; }).indexOf(viewTags()); x.abas.splice(i < 0 ? x.abas.length : i + 1, 0, ['parqueTags', '🏷 TAGs da frota']); });
     if (window.V391 && V391.ligado()) L.push({ k: 'treinos', rot: 'Treinamentos', ico: 'book', abas: V391.abas() });   // PCM V391 (ProperCare-backlog#256)
     var ok = lugaresDoPapel();
     if (ok) L = L.filter(function (x) { return ok[x.k]; });
@@ -108380,7 +108386,7 @@ html.v330-on #viewTarefasAdm.v330-inv > #v328Pipe{display:block!important}
     var args = Array.prototype.slice.call(arguments);
     v = String(v == null ? '' : v);
     if (v === 'osCalendario') v = viewAgenda();                              // D4: a Agenda é o único calendário
-    else if (v === 'parqueTags' && visivel('maqPlacas')) v = 'maqPlacas';      // a TAGs e placas é uma só
+    // PCM VNOVO293 (ProperCare-backlog#293): 'parqueTags' não é mais desviado para o gerador (maqPlacas) — é a aba 🏷 TAGs da frota
     var r, A = ALIAS[v];
     if (A) {
       if (V330.hosp && V330.hosp.alias !== v) sair();
