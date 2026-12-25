@@ -6491,6 +6491,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   a locacao aceita no CRM entra sozinha, a posse sem contrato pede o Registrar contrato) e Maquinas da frota (a lista de
   sempre). O contrato se registra, completa, edita e encerra num painel lateral. Todas as maquinas ganha Clientes, Frota
   de locacao e Todas (padrao Clientes) e o selo Frota. Chave de volta: localStorage pcm_v512 = off.
+  PCM VNOVO963 — 25/12/2026 — OS DE MAQUINA SOB CONTRATO DA FROTA NASCE SEM COBRANCA (ProperCare-backlog#963, parte 2 da #851).
+  SQL OS_CONTRATO roda ANTES. Na Nova OS, a maquina em contrato com manutencao inclusa troca o Quem paga pelo aviso Sem
+  cobranca - contrato, com Cobrar do cliente (motivo obrigatorio); a OS que mistura maquina do contrato com outra pede a
+  escolha. Na OS aberta, a linha Cobranca diz o contrato e tem o mesmo botao. Chave de volta: localStorage pcm_vNOVO963 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V512)</title>
 <meta name="app-build" content="PCM_V512" data-date="2026-12-25">
@@ -62586,7 +62590,9 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       if (!ms.length && !fl.length && (FE.estado === 'ok' || FE.estado === 'nao')) h += '<div class="r2a-l2" style="white-space:normal;margin-bottom:6px">' + (N.cli.novo ? 'Cliente novo ainda sem máquina.' : 'Nenhuma máquina deste cliente no cadastro.') + '</div>';
       h += '<button type="button" class="r2a-btn sm" data-r2a="addMaq" style="margin-top:6px">＋ Adicionar máquina</button>' +
         ' <button type="button" class="r2a-btn sm" data-r2a="addSub" style="margin-top:6px" title="Peça que chegou solta na oficina: unidade compressora, motor…">＋ Subsistema avulso</button>' + (R2A.levando ? ' <small class="r2a-l2" style="display:inline">levando o cliente para a planilha…</small>' : '') + '</div>';
-      if (frotaMarcada(N)) {
+      var h963 = ''; try { h963 = window.P963 ? P963.novaHtml(N) : ''; } catch (e963) {}   // PCM VNOVO963 (#963): máquina em contrato da frota
+      if (h963) h += h963;
+      else if (frotaMarcada(N)) {
         if (N.cobranca == null && /PREVENTIVA/i.test(S(N.tipo))) N.cobranca = 'proper';     // o mesmo padrão do modal (_v178CobrancaVisivel)
         h += '<div class="r2a-aviso amar" style="margin:0" id="r2aNCobWrap"><label for="r2aNCob">💰 Quem paga esta OS?</label>' +
           '<select id="r2aNCob" data-r2a-n="cobranca"><option value="">— escolha —</option>' +
@@ -148105,6 +148111,290 @@ span.v824-org:hover{background:none}
 })();
 </script>
 <!-- ████ FIM PCM V512 ████ -->
+<!-- ████ INICIO PCM VNOVO963 · OS DE MÁQUINA SOB CONTRATO DA FROTA NASCE SEM COBRANÇA: O AVISO NA NOVA OS E O "COBRAR DO CLIENTE" COM MOTIVO (ProperCare-backlog#963) ████ -->
+<style id="p963Css">
+/* a chave off desliga ESTA folha (lição da #676) */
+.p963-rad{display:grid;gap:6px;margin:8px 0 0}
+#r2aPainel .p963-rad label{display:flex;gap:8px;align-items:center;font-size:12.5px;font-weight:500;color:inherit;margin:0;cursor:pointer}
+#r2aPainel .p963-rad input{width:auto;margin:0;flex:none}
+.p963-q{overflow-wrap:anywhere}
+.p963-linha{overflow-wrap:anywhere}
+@media (max-width:820px){#r2aPainel .p963-rad label{min-height:32px}}
+</style>
+<script id="p963Js">
+/* PCM VNOVO963 — 25/12/2026 — ProperCare-backlog#963 (parte 2 da #851; D1–D4 e a prévia aprovadas em 25/12). SQL: OS_CONTRATO (roda ANTES).
+   · Nova OS (painel): a máquina marcada está num contrato vivo da Frota de locação ⇒ no lugar do "Quem paga esta OS?":
+     - todas no contrato com manutenção inclusa (D1): "Sem cobrança — contrato", com o nº e o "Cobrar do cliente" (D2: pede o motivo);
+     - só parte delas (D3): a tela avisa e a pessoa escolhe com ou sem cobrança antes de Abrir OS.
+     Contrato sem manutenção inclusa, sem contrato, tipo de entrega ou a leitura falhou: o "Quem paga" de sempre.
+   · Quem marca a OS é o banco (gatilho da ordens_servico): vale também para a OS aberta no celular e no formulário completo.
+   · OS aberta › 💰 Cobrança: o nº do contrato e o botão "Cobrar do cliente" (motivo obrigatório); a OS que mistura diz isso.
+   · D4: a OS sem cobrança pelo contrato fica fora do projeto por horas; a faixa dele vem em "não entra" e a pessoa pode pôr.
+   Chamadas: +1 na Nova OS quando o cliente tem máquina da Proper com ele (pc_os_contratos, 60 s de cache); 0 no resto. A decisão
+   escolhida na Nova OS vai numa chamada depois do saveOS (a mesma do V232).
+   Limite: o formulário completo e o celular continuam perguntando "Quem paga" (Cliente ali cobra, sem pedir o motivo).
+   Embrulha _v232Fonte, _v232PintarPainelOS, _v232PendenteDoSave e syncToGS; a Nova OS chama P963.novaHtml (1 linha no R2A).
+   Chave de volta: localStorage pcm_vNOVO963 = off (o "Quem paga" e a linha de cobrança de antes; o banco continua marcando). */
+(function () {
+  'use strict';
+  if (window.P963) return;
+  var CHAVE = 'pcm_vNOVO963';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  var X = window.P963 = { cli: {}, dec: {}, visto: {}, pend: false, chave: CHAVE, off: off };
+  (function () { var css = document.getElementById('p963Css'); if (css && off()) css.disabled = true; })();
+  var VALE = 60000;
+
+  function S(v) { return String(v == null ? '' : v); }
+  function T(v) { return S(v).trim(); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { console.warn('[PCM VNOVO963] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function r2a() { return window.R2A || null; }
+  function novaNaTela() { var R = r2a(); return R && R.painel && R.painel.tipo === 'nova' && R.nova && !R.nova.v676ed ? R.nova : null; }
+  function nums(l) { l = (l || []).map(S); return l.length > 1 ? 'contratos nº ' + l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : 'contrato nº ' + (l[0] || ''); }
+  function Mai(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  // ═══ 1 · OS CONTRATOS VIVOS DO CLIENTE (uma leitura por cliente) ═════════════════════════════════════════════
+  async function rpc(fn, args, escrita) {
+    var antes = V232.semSql;
+    try { return await _v232Rpc(fn, args, escrita); }
+    catch (e) { if (e && e.v232 === 'sem_sql') V232.semSql = antes; throw e; }     // faltar ESTA função não desliga a cobrança da OS (V232)
+  }
+  function ler(cli) {
+    var C = X.cli[cli] || (X.cli[cli] = { em: 0, dados: null, voo: null });
+    if (C.voo || (C.em && Date.now() - C.em < VALE)) return C;
+    if (typeof _v232Rpc !== 'function') return C;
+    C.voo = rpc('pc_os_contratos', { p_cliente: cli }).then(function (r) { C.dados = r && Array.isArray(r.contratos) ? r : null; })
+      .catch(function (e) { nota(e, 'contratos do cliente'); })                       // falhou: vale o "Quem paga" de sempre
+      .then(function () { C.voo = null; C.em = Date.now(); repintar(cli); });
+    return C;
+  }
+  function daProper(cli) { try { var F = r2a().frota; return F && T(F.cli) === cli ? (F.lista || []) : []; } catch (e) { return []; } }
+  // null = nada a dizer · 'lendo' · 'contrato' (todas) · 'mista' (parte) — a MESMA régua do banco (_osct_avaliar)
+  function classe(N) {
+    if (off() || !N || N.v676ed || !N.cli || N.cli.novo) return null;
+    var cli = T(N.cli.id); if (!cli) return null;
+    var fl = daProper(cli); if (!fl.length) return null;
+    var C = ler(cli), sel = (N.maqs || []).map(T).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+    if (!sel.length) return null;
+    if (!C.dados) return C.voo && !C.em && fl.some(function (c) { return sel.indexOf(T(c.maquina_id)) >= 0; }) ? { sit: 'lendo' } : null;
+    if ((C.dados.tipos_fora || []).map(T).indexOf(T(N.tipo)) >= 0 && T(N.tipo)) return null;
+    var de = {}, cts = [];
+    C.dados.contratos.forEach(function (c) { if (c && c.manutencao_inclusa) (c.maquinas || []).forEach(function (m) { de[T(m)] = c.id; }); });
+    var dentro = sel.filter(function (m) { return Object.prototype.hasOwnProperty.call(de, m); });
+    if (!dentro.length) return null;
+    dentro.forEach(function (m) { if (cts.indexOf(de[m]) < 0) cts.push(de[m]); });
+    cts.sort(function (a, b) { return a - b; });
+    return { sit: dentro.length === sel.length ? 'contrato' : 'mista', cts: cts, n: dentro.length, de: sel.length };
+  }
+
+  // ═══ 2 · A NOVA OS ═══════════════════════════════════════════════════════════════════════════
+  // o estado mora no rascunho (N.p963): F5 não desfaz a escolha
+  function aplicar(N) {
+    var c = classe(N), uid = T(N && N.uid), cli = N && N.cli ? T(N.cli.id) : '', P = N && N.p963;
+    if (c && c.sit === 'lendo') return c;
+    if (!c) {
+      if (P) { N.cobranca = null; delete N.p963; }
+      projeto(N, cli, false); delete X.dec[uid];
+      return null;
+    }
+    if (!P || P.cli !== cli || P.sit !== c.sit) P = N.p963 = { cli: cli, sit: c.sit, esc: '', motivo: '' };
+    N.cobranca = P.esc === 'cobrar' || P.esc === 'com' ? 'cliente' : (c.sit === 'contrato' || P.esc === 'sem' ? 'proper' : null);
+    projeto(N, cli, N.cobranca === 'proper');
+    X.dec[uid] = { sit: c.sit, esc: P.esc, motivo: P.motivo };
+    return c;
+  }
+  // D4 (25/12): o contrato vence o projeto por horas — a faixa do projeto nasce em "não entra"; o clique da pessoa nela prevalece
+  function projeto(N, cli, sem) {
+    if (!N) return;
+    var x = N.x617, minha = !!(x && x.por963);
+    if (sem && cli && (!x || T(x.cli) !== cli)) { N.x617 = { cli: cli, nao: true, por963: true }; faixa(); }
+    else if (!sem && minha) { delete N.x617; faixa(); }
+  }
+  function faixa() { setTimeout(function () { try { if (window.X617 && typeof X617.repintar === 'function' && novaNaTela()) X617.repintar(); } catch (e) { nota(e, 'faixa do projeto'); } }, 0); }
+  function assina(c, N) { return c ? [c.sit, (c.cts || []).join(','), c.n, c.de, N.p963 ? N.p963.esc : ''].join('|') : ''; }
+
+  X.novaHtml = function (N) {
+    var c = aplicar(N); X.visto[T(N && N.uid)] = assina(c, N);
+    if (!c) return '';
+    var P = N.p963 || {}, ab = '<div id="r2aNCobWrap" class="r2a-aviso ';             // o mesmo id do "Quem paga": o V232 não põe o campo dele junto
+    if (c.sit === 'lendo') return ab + 'azul" style="margin:0" data-p963-sit="lendo">⏳ Conferindo o contrato desta máquina…</div>';
+    if (c.sit === 'contrato') {
+      if (P.esc === 'cobrar') return ab + 'amar" style="margin:0" data-p963-sit="cobrar">💵 <b>Cobrar do cliente.</b> <span class="p963-q">“' + E(P.motivo) + '”</span> ' +
+        '<button type="button" class="r2a-lnk" data-p963="voltar">Voltar para sem cobrança</button></div>';
+      return ab + 'azul" style="margin:0" data-p963-sit="contrato">📄 <b>Sem cobrança — contrato.</b> ' + E(Mai(nums(c.cts))) + ', com manutenção inclusa. ' +
+        '<button type="button" class="r2a-lnk" data-p963="cobrarNova">Cobrar do cliente</button></div>';
+    }
+    var quantas = c.n === 1 ? 'Só uma das máquinas está' : 'Só ' + c.n + ' das ' + c.de + ' máquinas estão';
+    return ab + 'amar" style="margin:0" data-p963-sit="mista">⚠ <b>' + quantas + ' no ' + E(nums(c.cts)) + '.</b> Como fica a cobrança desta OS?' +
+      '<div class="p963-rad" role="radiogroup" aria-label="Cobrança desta OS">' +
+      '<label><input type="radio" name="p963mista" id="p963Com" value="com"' + (P.esc === 'com' ? ' checked' : '') + '><span>Com cobrança</span></label>' +
+      '<label><input type="radio" name="p963mista" id="p963Sem" value="sem"' + (P.esc === 'sem' ? ' checked' : '') + '><span>Sem cobrança — contrato</span></label></div></div>';
+  };
+  function guardar() { var R = r2a(); try { if (R && typeof R.salvarRascunhoJa === 'function') R.salvarRascunhoJa(); } catch (e) {} }
+  function pintar() { var R = r2a(); if (R && typeof R.pintarPainel === 'function') R.pintarPainel(); }
+  function digitando() {
+    var p = document.getElementById('r2aPainel'), a = document.activeElement;
+    return !!(p && a && p.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'radio');
+  }
+  // a leitura chegou: quem está digitando não perde o cursor (a tela se atualiza quando o campo soltar)
+  function repintar(cli) {
+    var N = novaNaTela(); if (!N || !N.cli || N.gravando || (cli && T(N.cli.id) !== cli)) return;
+    if (!digitando()) { X.pend = false; pintar(); return; }
+    X.pend = true;
+  }
+  document.addEventListener('focusout', function () { if (X.pend) setTimeout(function () { if (X.pend) repintar(); }, 250); });
+
+  function escolher(N, esc, motivo) {
+    if (!N || !N.p963) return;
+    N.p963.esc = esc; N.p963.motivo = motivo || ''; N.erro = '';
+    aplicar(N); guardar(); pintar();
+  }
+
+  // ═══ 3 · O BALÃO DO MOTIVO (o mesmo do V232: ancorado, Esc e clique fora) ═══════════════════════════════════════
+  var RAZ = [['mau', 'Mau uso'], ['fora', 'Peça fora do contrato'], ['outro', 'Outro motivo']];
+  function balao(ancora, op) {
+    if (V232.balao && !_v232FecharBalao(false)) { try { V232.balao.el.querySelector('textarea').focus(); } catch (e) {} return; }
+    var B = V232.balao = { ancora: ancora, os: op.os || '', num: op.num || '', nova: op.nova || null, sujo: false, fim: false, p963: true };
+    var el = document.createElement('div'); el.className = 'v232-balao'; el.id = 'p963Balao'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Cobrar a OS do cliente');
+    el.innerHTML = '<h5>Cobrar ' + (op.nova ? 'esta OS' : 'a OS ' + E(B.num)) + ' do cliente?</h5>' +
+      RAZ.map(function (r) { return '<label class="v232-op"><input type="radio" name="p963raz" value="' + r[0] + '"><span>' + E(r[1]) + '</span></label>'; }).join('') +
+      '<textarea maxlength="240" name="p963_motivo_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore aria-label="Motivo" placeholder="Explique em uma frase (obrigatório)"></textarea>' +
+      '<div class="v232-msg" role="alert"></div><div class="v232-pe"><button type="button" class="btn btn-secondary btn-sm" data-v232="balaoNao">Cancelar</button>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-p963="ok">Cobrar do cliente</button></div>';
+    document.body.appendChild(el); B.el = el;
+    el.addEventListener('input', function () { B.sujo = true; });
+    _v232PosicionarBalao();
+    try { el.querySelector('input[type=radio]').focus(); } catch (e) {}
+  }
+  function erroBalao(B, m) { B.el.querySelector('.v232-msg').innerHTML = '<div class="v232-err">' + E(m) + '</div>'; _v232PosicionarBalao(); }
+  async function confirmar() {
+    var B = V232.balao; if (!B || !B.p963 || !B.el) return;
+    var r0 = B.el.querySelector('input[name=p963raz]:checked'), frase = T(B.el.querySelector('textarea').value).replace(/\s+/g, ' ');
+    if (!r0) { erroBalao(B, 'Escolha o motivo.'); return; }
+    if (frase.length < 3) { erroBalao(B, 'Explique em uma frase: o motivo fica na OS.'); try { B.el.querySelector('textarea').focus(); } catch (e) {} return; }
+    var motivo = r0.value === 'outro' ? frase : RAZ.filter(function (x) { return x[0] === r0.value; })[0][1] + ': ' + frase;
+    if (B.nova) {
+      var N = novaNaTela(); _v232FecharBalao(true);
+      if (N && T(N.uid) === B.nova) escolher(N, 'cobrar', motivo);
+      return;
+    }
+    try {
+      var r = await _v232Rpc('pc_os_cobranca_definir', { p_os: B.os, p_decisao: 'cobrar', p_obs: motivo }, true);
+      _v232DepoisDecidir(B.os, r, false);
+      var av = (r && r.avisos) || [];
+      if (av.length && V232.balao === B) {                                       // o aviso do banco fica na tela, como no V232
+        B.fim = true; B.el.querySelectorAll('.v232-op,textarea').forEach(function (x) { x.style.display = 'none'; });
+        B.el.querySelector('.v232-msg').innerHTML = '<div class="v232-res"><b>Gravado.</b> ' + av.map(E).join('<br>') + '</div>';
+        B.el.querySelector('.v232-pe').innerHTML = '<button type="button" class="btn btn-primary btn-sm" data-v232="balaoNao">Fechar</button>';
+        _v232PosicionarBalao();
+      } else if (V232.balao === B) _v232FecharBalao(true);
+    } catch (e) {
+      if (e && e.message && e.message.indexOf('AUTH_GOOGLE') >= 0) { try { hubLogout(); } catch (e2) {} return; }
+      if (V232.balao === B) erroBalao(B, (e && e.message) || S(e));
+      else toast((e && e.message) || S(e), 'error');
+    }
+  }
+
+  // ═══ 4 · CLIQUES (captura: antes do painel) ═══════════════════════════════════════════════════════════════
+  document.addEventListener('click', function (ev) {
+    var t = ev.target; if (!t || !t.closest || off()) return;
+    var b = t.closest('[data-p963]');
+    if (b) {
+      var k = b.getAttribute('data-p963');
+      ev.preventDefault(); ev.stopPropagation();
+      if (k === 'ok') { _semDuploEnvio_(b, confirmar); return; }
+      if (k === 'cobrarOS') { balao(b, { os: b.getAttribute('data-os'), num: b.getAttribute('data-num') }); return; }
+      var N = novaNaTela(); if (!N || N.gravando) return;
+      if (k === 'cobrarNova') balao(b, { nova: T(N.uid) });
+      else if (k === 'voltar') escolher(N, '', '');
+      return;
+    }
+    var g = t.closest('#r2aPainel [data-r2a="abrirOS"]'); if (!g) return;
+    var N2 = novaNaTela(); if (!N2 || N2.gravando || N2.passou) return;
+    var viu = X.visto[T(N2.uid)] || '', c = aplicar(N2), erro = '', foco = '';
+    if (c && c.sit === 'lendo') erro = 'Ainda estou conferindo o contrato desta máquina. Clique de novo em instantes.';
+    else if (viu !== assina(c, N2)) erro = 'A cobrança desta OS mudou com a leitura do contrato. Confira e clique de novo em Abrir OS.';
+    else if (c && c.sit === 'mista' && !N2.p963.esc) { erro = 'Escolha como fica a cobrança desta OS.'; foco = 'p963Com'; }
+    if (!erro) return;
+    ev.preventDefault(); ev.stopPropagation();
+    N2.erro = erro; X.pend = false; pintar();
+    var f = foco && document.getElementById(foco); if (f) { try { f.focus(); } catch (e) {} }
+  }, true);
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t || off() || !t.getAttribute) return;
+    if (t.name === 'p963mista') { escolher(novaNaTela(), t.value, ''); return; }
+    // marcou ou desmarcou máquina: o painel só se repinta sozinho quando a frota entra ou sai — aqui o aviso muda também
+    if (t.getAttribute('data-r2a-maq') && novaNaTela()) setTimeout(function () {
+      var N = novaNaTela(); if (N && !N.gravando && (X.visto[T(N.uid)] || '') !== assina(aplicar(N), N)) { guardar(); pintar(); }
+    }, 0);
+  });
+
+  // ═══ 5 · A GRAVAÇÃO: depois do saveOS, a escolha da pessoa vai com o motivo ═══════════════════════════════════════
+  (function () {
+    var o = window._v232PendenteDoSave; if (typeof o !== 'function') return;
+    // ⚠ SOBRESCREVE _v232PendenteDoSave
+    window._v232PendenteDoSave = function (payload) {
+      var r = o.apply(this, arguments);
+      try { var N = novaNaTela(); if (r && !off() && N && payload && T(payload.client_uid) === T(N.uid) && X.dec[T(N.uid)]) return null; } catch (e) {}
+      return r;
+    };
+  })();
+  function decisao(payload) {
+    var D = X.dec[T(payload.client_uid)]; if (!D || !D.esc) return null;
+    var quem = Object.prototype.hasOwnProperty.call(payload, 'cobranca') ? T(payload.cobranca).toLowerCase() : null;
+    if (D.esc === 'sem') return quem === null || quem === 'proper' ? { dec: 'contrato', obs: null } : null;
+    return quem === null || quem === 'cliente' ? { dec: 'cobrar', obs: D.motivo || null } : null;
+  }
+  (function () {
+    var o = window.syncToGS; if (typeof o !== 'function' || o.__p963) return;
+    var n = async function (action, payload) {
+      var d = null;
+      try { if (action === 'saveOS' && !off() && payload && !T(payload.id_os) && T(payload.client_uid)) d = decisao(payload); } catch (e) { nota(e, 'antes do saveOS'); }
+      var r = await o.apply(this, arguments);
+      var id = d && r && r.status !== 'error' ? T(r.id_os || (r.data && r.data.id_os)) : '';
+      if (id) {
+        try { var x = await _v232Rpc('pc_os_cobranca_definir', { p_os: id, p_decisao: d.dec, p_obs: d.obs }, true); _v232DepoisDecidir(id, x, true); delete X.dec[T(payload.client_uid)]; }
+        catch (e) {
+          var m = 'A OS foi aberta, mas a cobrança escolhida NÃO foi gravada (' + ((e && e.message) || e) + '). Abra a OS e marque em 💰 Cobrança.';
+          setTimeout(function () { toast(m, 'error'); }, 2800);                   // depois do "OS aberta" (o aviso dura 2,6 s)
+        }
+      }
+      return r;
+    };
+    Object.keys(o).forEach(function (k) { try { n[k] = o[k]; } catch (e) {} });
+    // ⚠ SOBRESCREVE syncToGS
+    n.__p963 = true; window.syncToGS = n;
+  })();
+
+  // ═══ 6 · A OS ABERTA: a linha 💰 Cobrança diz o contrato ═══════════════════════════════════════════════════════
+  (function () {
+    var fo = window._v232Fonte, pp = window._v232PintarPainelOS;
+    // ⚠ SOBRESCREVE _v232Fonte
+    if (typeof fo === 'function') window._v232Fonte = function (f) { return f === 'contrato' ? 'contrato da frota · manutenção inclusa' : fo.apply(this, arguments); };
+    // ⚠ SOBRESCREVE _v232PintarPainelOS
+    if (typeof pp === 'function') window._v232PintarPainelOS = function () {
+      var r = pp.apply(this, arguments);
+      try { linha(); } catch (e) { nota(e, 'linha da cobrança'); }
+      return r;
+    };
+  })();
+  function linha() {
+    if (off()) return;
+    var P = r2a() && R2A.painel, id = P && P.tipo === 'os' ? T(P.id) : '', d = id && V232.dec[id], el = document.getElementById('v232Cob');
+    if (!el || !d || d.erro || el.__p963) return;
+    var co = d.contrato_os, sp = el.querySelector('span'), bt = el.querySelector('[data-v232="mudar"]');
+    if (!co || !sp) return;
+    el.__p963 = true; sp.classList.add('p963-linha');                                // o V232 refaz a linha inteira quando a decisão muda
+    if (d.fonte === 'contrato') {
+      var sm = sp.querySelector('small'); if (sm) sm.textContent = '(' + nums(co.contratos) + ' · manutenção inclusa)';
+      if (bt) { bt.removeAttribute('data-v232'); bt.setAttribute('data-p963', 'cobrarOS'); bt.textContent = 'Cobrar do cliente'; }
+    } else if (co.situacao === 'mista' && d.fonte !== 'os') {
+      sp.insertAdjacentHTML('beforeend', '<br><small id="p963Mista">⚠ Só parte das máquinas está no ' + E(nums(co.contratos)) + '. Confira a cobrança.</small>');
+    }
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO963 ████ -->
 
 </body>
 </html>
