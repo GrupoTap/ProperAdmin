@@ -6469,9 +6469,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   pedido 2x no mesmo instante aproveita a mesma leitura; nunca duas ao mesmo tempo. Gravacao nao repete. Embrulha _v200Rpc, _v200Carregar
   e _v200Pintar; linha pre-existente alterada: nenhuma. Chave de volta: localStorage pcm_v508 = off.
   PCM VNOVO491 — 25/12/2026 — TEXTO SEM NUMERO DE VERSAO ESCRITO A MAO (ProperCare-backlog#491). Sem SQL, sem GAS.
-  So texto, em 6 lugares: a dica de "Aberta por" (OS antiga), 2 avisos do diagnostico da Mesa do ADM, o aviso da lista de pessoas
-  do calendario das tarefas, o cartao Sobre do modo app e o rodape do PDF da estimativa de estoque. Aviso de servidor antigo diz o
-  que fazer ("avise o administrador"), sem o numero. Nenhuma funcao, id, chave ou condicao mudou.
+  So texto, em 11 lugares: a dica de "Aberta por" (OS antiga), 2 avisos do diagnostico da Mesa do ADM, o aviso da lista de pessoas
+  do calendario das tarefas, o cartao Sobre do modo app, o rodape do PDF de Pecas a Vencer, a legenda e a dica do tempo estimado
+  no quadro da Oficina, a nota do relatorio de prazo, o aviso do PDF da preventiva sem assinatura e o texto da tela de local das OS.
+  Aviso de servidor antigo diz o que fazer ("avise o administrador"), sem o numero. Nenhuma funcao, id, chave ou condicao mudou.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V508)</title>
 <meta name="app-build" content="PCM_V508" data-date="2026-12-25">
@@ -24171,7 +24172,7 @@ function _v155ModeloPrazo(linhas, per, hoje){
 
   const notas = [];
   if (semPrazo.length) notas.push('🔴 ' + semPrazo.length + ' OS abertas ou em andamento estão SEM prazo. Elas não aparecem como atrasadas — não porque estejam em dia, mas porque não há contra o que medir. É o número que mais engana num relatório de prazo.');
-  notas.push('🔎 O atraso é medido contra a `data_prevista` (o PRAZO), não contra a data agendada do serviço — são coisas diferentes desde a V154.');
+  notas.push('🔎 O atraso é medido contra a `data_prevista` (o PRAZO), não contra a data agendada do serviço — são coisas diferentes.');
   if (!atrasadas.length) notas.push('✓ Nenhuma OS viva com prazo vencido hoje.');
 
   return {
@@ -25065,7 +25066,7 @@ function _gosOficinaCard(c){
                : (c.situacao_fase === 'risco')    ? '#d97706' : '';
     chips.push(`<span class="gos-chip" style="${corF ? `color:${corF};font-weight:700` : ''}" title="${
       c.dias_na_fase_estimado
-        ? 'Estimado: este roteiro foi instanciado antes do v85 e não tem marco de liberação, então a conta parte da abertura da OS.'
+        ? 'Estimado: roteiro antigo, sem marco de liberação; a conta parte da abertura da OS.'
         : 'Dias desde que esta etapa foi liberada para execução.'}">⏱ ${est}${c.dias_na_fase}d na etapa${metaF}</span>`);
 
     // ⏳ OFICINA — o relógio antigo, agora rotulado (era só "⏳ Nd", sem dizer de quê).
@@ -25134,7 +25135,7 @@ function _gosLegendaOficina(){
     <span class="gos-lgrow"><b>🟢 Em dia</b> (sem cor no card, de propósito) · <b>⚪ Sem meta</b> — tipo de OS sem SLA e tarefa sem Alerta (dias) · <b>✅ Concluída</b> — entregue, fora do semáforo.</span>
     <span class="gos-lgrow"><span class="gos-swbar" style="background:#0d9488"></span>camada de diagnóstico &nbsp; <span class="gos-swbar" style="background:#7c5cff"></span>camada de execução &nbsp; <span class="gos-swbar" style="background:#16a34a"></span>concluídas &nbsp;<span style="opacity:.8">(a cor do topo da coluna é CAMADA, não situação)</span></span>
     <span class="gos-lgrow"><b>⏱</b> dias na <b>ETAPA</b> (desde a liberação da tarefa) &nbsp;·&nbsp; <b>⏳</b> dias na <b>OFICINA</b> (desde a abertura da OS) &nbsp;·&nbsp; <b>📅</b> prazo de saída (passe o mouse para ver a origem).</span>
-    <span class="gos-lgrow"><b>~</b> = roteiro anterior ao v85, sem marco de liberação: o tempo de etapa é estimado a partir da abertura da OS.</span>
+    <span class="gos-lgrow"><b>~</b> = roteiro antigo, sem marco de liberação: o tempo de etapa é estimado a partir da abertura da OS.</span>
     <span class="gos-lgrow gos-lgcta">Sem meta? Cadastre <b>SLA (dias úteis)</b> em <b>Configurações › Tipos de OS</b> e <b>Alerta (dias)</b> na tarefa do <b>roteiro</b>.</span>
   </div>`;
 }
@@ -31425,7 +31426,7 @@ async function pcmGerarPdfPreventiva(visitId) {
       (_pcmYmd(visita.visitDate) || '').replace(/-/g, ''));
     b.doc.save(nome);
     var msg = '✅ Relatório gerado' + (anexos.fotos.length ? (' — ' + anexos.fotos.length + ' foto(s)') : ' — sem fotos no acervo');
-    if (!anexos.assinaturas.length) msg += ' · sem assinatura arquivada (visita anterior à V72 do PCF)';
+    if (!anexos.assinaturas.length) msg += ' · sem assinatura arquivada (visita antiga)';
     if (anexos.truncou) msg += ' · ⚠ ' + anexos.truncou + ' foto(s) além do limite de ' + _PCM_PDF_MAX_FOTOS + ' NÃO entraram';
     anexos.avisos.forEach(function (a) { msg += ' · ' + a; });
     toast(msg, anexos.truncou ? 'warn' : 'success');
@@ -43714,7 +43715,7 @@ async function _v178OsLocalTela(forcar) {
     .sort(function (a, b) { return String(b.numero_os || '').localeCompare(String(a.numero_os || '')); });
   const conta = function (k) { return todas.filter(function (o) { return k === 'todas' || (k === 'sem' ? !locOf(o) : locOf(o) === k); }).length; };
   c.innerHTML =
-    '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Até a V177 toda OS aberta pelo celular nascia <b>Externa</b> (inclusive as de oficina, que por isso não aparecem no quadro da Oficina). Confira aqui e troque com um toque.</div>' +
+    '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Antes, toda OS aberta pelo celular nascia <b>Externa</b> (inclusive as de oficina, que por isso não aparecem no quadro da Oficina). Confira aqui e troque com um toque.</div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + filtros.map(function (f) {
       return '<button class="docs-chip' + (f[0] === _v178OsLocFiltro ? ' active' : '') + '" onclick="_v178OsLocFiltro=\'' + f[0] + '\';_v178OsLocalTela(false)">' + f[1] + ' (' + conta(f[0]) + ')</button>';
     }).join('') + '<button class="docs-chip" onclick="_v178OsLocalTela(true)">↻ Atualizar</button></div>' +
