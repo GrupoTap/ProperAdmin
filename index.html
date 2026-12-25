@@ -6503,6 +6503,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   So o visual do bloco da frota: cada contrato fechado cabe numa linha, com o botao ao lado do vencimento; a caixa Contratos tem
   largura maxima; o fundo amarelo sai do cartao e fica so no aviso "sem contrato" (o atrasado continua vermelho). No celular,
   TAG e valor ficam lado a lado e o botao sobe para a linha do vencimento. Nenhum texto, botao, filtro ou regra mudou.
+  PCM VNOVO438 — A COMPRA NA RUA DO TECNICO APARECE NA OS E NA COMPLEMENTAR (ProperCare-backlog#438). SQL OS_COMPRA_RUA (roda ANTES), sem GAS.
+  O item que o tecnico comprou na rua (PCF) mostra no painel da OS quem autorizou, se ja foi aplicado, a loja, o que foi pago e a foto
+  da nota (privada); a proposta complementar nasce com o preco sugerido (pago + margem), que se muda no editor como qualquer outro. Linhas
+  inseridas no V318, no V319, no V415 e no V243, com a marca. Sem chave de volta: sem o SQL nada muda.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V514)</title>
 <meta name="app-build" content="PCM_V514" data-date="2026-12-25">
@@ -77205,7 +77209,7 @@ function _v239PeHtml() {
   var ED = V204.ed, S = ED.v239s, l = S.l, ref = _v239Ref(l), h = '';
   if (S.confirmar) {
     var C = S.confirmar, it = S.itens[C.n] || {};
-    h += '<div class="v239-conf"><b>Esta linha tem preço ' + _v239E(_v204R(C.antes)) + ' (' + _v239E(C.origem === 'contrato' ? 'preço de contrato' : C.origem === 'colado' ? 'colado do Excel' : 'digitado') + ').</b> ' +
+    h += '<div class="v239-conf"><b>Esta linha tem preço ' + _v239E(_v204R(C.antes)) + ' (' + _v239E(C.origem === 'contrato' ? 'preço de contrato' : C.origem === 'colado' ? 'colado do Excel' : C.origem === 'rua' ? 'compra na rua + margem' : 'digitado') + ').</b> ' +
       'Trocar pelo preço do Omie (' + _v239E(_v204R(C.novo)) + ') junto com o item "' + _v239E(String(it.nome || '').slice(0, 60)) + '"?<br>' +
       '<button type="button" class="btn btn-primary btn-sm" data-v239="precoUsar" data-pw-off="1">Usar ' + _v239E(_v204R(C.novo)) + '</button>' +
       '<button type="button" class="btn btn-secondary btn-sm" data-v239="precoManter" data-pw-off="1">Manter ' + _v239E(_v204R(C.antes)) + '</button>' +
@@ -77251,7 +77255,7 @@ function _v239Escolher(n, decisaoPreco) {
   var it = S.itens[n], l = S.l; if (!it) return;
   if (ED.linhas.indexOf(l) < 0) { _v239FecharBox(); return; }
   var om = _v239Omie(it), novo = om && om.preco != null && isFinite(om.preco) ? _v204Cent(om.preco) : null;
-  var tem = !_v204SemPreco(l), digitado = tem && /^(manual|contrato|colado)$/.test(String(l.preco_origem || ''));
+  var tem = !_v204SemPreco(l), digitado = tem && /^(manual|contrato|colado|rua)$/.test(String(l.preco_origem || ''));
   if (!decisaoPreco && digitado && novo !== null && _v204Cent(l.preco_unit) !== novo) {
     S.confirmar = { n: n, antes: l.preco_unit, novo: novo, origem: l.preco_origem }; S.sel = n; return _v239PintarRes();
   }
@@ -77287,10 +77291,10 @@ function _v239Aplicar(l, it, om, usarPreco) {
     var np = _v204Cent(om.preco);
     // o mesmo valor de um preço de contrato/digitado: a origem fica (não vira "lista do Omie" calada)
     var ctNovo = l.preco_origem === 'contrato' && vr.contrato && String(vr.contrato.codigo || '') === String(om.codigo || '');
-    var fica = np === _v204Cent(l.preco_unit) && (/^(manual|colado)$/.test(String(l.preco_origem || '')) || ctNovo);
+    var fica = np === _v204Cent(l.preco_unit) && (/^(manual|colado|rua)$/.test(String(l.preco_origem || '')) || ctNovo);
     if (!fica) { l.preco_unit = np; l.preco_origem = 'erp'; l.preco_ref_em = om.lido_em || ''; }
     l.incluso = false;
-  } else if (usarPreco === null && !l.incluso && l.preco_unit != null && !/^(manual|colado)?$/.test(String(l.preco_origem || ''))) {
+  } else if (usarPreco === null && !l.incluso && l.preco_unit != null && !/^(manual|colado|rua)?$/.test(String(l.preco_origem || ''))) {   // rua (#438): o que foi pago é desta peça, com ou sem preço no Omie
     l.preco_unit = null; l.preco_origem = ''; l.preco_ref_em = '';   // o preço (lista, contrato, última venda, laudo…) era do item anterior
   }
   if (_v239DescOk(l)) l.v239desc = _v239Desc(l);
@@ -79540,7 +79544,7 @@ function _v243AbaLinha(ED, cx) {
   if (!l) { cx.innerHTML = '<div class="v243-vazio">Clique numa linha da tabela (ou no ⋯ dela) para ver e mudar o detalhe: bloco, máquina, de onde sai, incluso, cortesia, motivo do desconto, fornecedor e observação interna.</div>'; return; }
   var vr = l.veio_ref || {}, tr = document.querySelector('#v204Linhas tr[data-i="' + i + '"]');
   var preco = l.incluso ? 'incluso (zero de propósito)' : (l.preco_unit == null ? 'a pesquisar' : _v204R(l.preco_unit));
-  var origem = { erp: 'lista de referência do ERP', servico: 'serviço do catálogo', faixa: 'faixa de potência', contrato: 'preço de contrato do cliente', manual: 'digitado' }[l.preco_origem] || (l.preco_origem || '');
+  var origem = { erp: 'lista de referência do ERP', servico: 'serviço do catálogo', faixa: 'faixa de potência', contrato: 'preço de contrato do cliente', rua: 'compra na rua + margem', manual: 'digitado' }[l.preco_origem] || (l.preco_origem || '');
   var h = '<div class="v243-tit">' + _v243E(l.descricao || '(sem descrição)') + '</div><div class="v243-kv">';
   if (l.codigo) h += '<span>Referência</span><b>' + _v243E(l.codigo) + '</b>';
   if (vr.erp) h += '<span>No Omie</span><span>' + _v243E(vr.erp.codigo) + ' · ' + _v243E(vr.erp.descricao || '') + '</span>';
@@ -102632,10 +102636,11 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     }
     if (ac.length) {
       h += '<div class="v318-sec">＋ Acrescentado na OS (não está na proposta)</div>' + porMaquina(ac, d, function (a) {
-        var s = a.situacao === 'feito' ? ['tr', '✅ ' + (a.natureza === 'servico' ? 'Já foi feito' : 'Já foi trocada')] : ['ap', '⏳ Precisa aprovar com o cliente'];
+        var s = a.rua && window.VNOVO438 ? VNOVO438.sit(a) : a.situacao === 'feito' ? ['tr', '✅ ' + (a.natureza === 'servico' ? 'Já foi feito' : 'Já foi trocada')] : ['ap', '⏳ Precisa aprovar com o cliente'];
         s[1] += ' <span class="v318-tag' + (a.pelo === 'escritorio' ? ' esc">pelo escritório' : '">no campo') + '</span>' + (a.a_identificar ? ' <span class="v318-tag id">🔎 a identificar</span>' : '') + quem(a) +
                 (a.obs ? ' · “' + E(a.obs) + '”' : '');
         if (a.aditivo && V318.ext && V318.ext.tagAcr) s[1] += V318.ext.tagAcr(a);   /* V319 */
+        if (a.rua && window.VNOVO438) s[1] += VNOVO438.detalhe(a);   /* PCM VNOVO438 (#438): loja, pago e a nota */
         var ret = '';
         if (d.escritorio && !a.aditivo) {   /* V319: o que está num orçamento sai pelo orçamento */
           if (u.retirar === a.id) ret = '<div class="v318-ret"><input type="text" id="v318RetMot" name="v318_mot_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore maxlength="300" placeholder="Motivo (obrigatório — fica no histórico)" data-ini="">' +
@@ -102750,7 +102755,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
         noadt.length ? noadt.length + ' na proposta complementar (entra na ficha quando o cliente aceitar)' : ''].filter(Boolean).join(' · ');   /* V319 */
       var det = falta.map(function (x) { return '<li>Sem resposta: ' + x + '</li>'; }).concat(nao.map(function (x) { return '<li>' + x + '</li>'; }))
         .concat(acr.map(function (a) { return '<li>＋ ' + (a.natureza === 'servico' ? '🛠 ' : '🔩 ') + E(a.descricao) + ' · ' + num(a.qtd) + ' ' + E(a.unidade || 'un') + ' · ' +
-          (a.situacao === 'feito' ? 'já feito' : 'precisa aprovar') + (a.a_identificar ? ' · 🔎 a identificar' : '') + (a.pelo === 'escritorio' ? ' · pelo escritório' : ' · no campo') + (a.por_nome ? ' (' + E(a.por_nome) + ')' : '') + '</li>'; }))
+          (a.rua && window.VNOVO438 ? VNOVO438.curto(a) : a.situacao === 'feito' ? 'já feito' : 'precisa aprovar') + (a.a_identificar ? ' · 🔎 a identificar' : '') + (a.pelo === 'escritorio' ? ' · pelo escritório' : ' · no campo') + (a.por_nome ? ' (' + E(a.por_nome) + ')' : '') + '</li>'; }))
         .concat(noadt.map(function (a) { return '<li>📝 ' + E(a.descricao) + ' · no ' + E(a.aditivo.proposta) + ' (' + (a.aditivo.incluida === false ? 'NÃO cobrado — desmarcado' : a.aditivo.situacao === 'rascunho' ? 'rascunho' : a.aditivo.situacao === 'vencida' ? 'vencido' : 'aguardando o cliente') + ')</li>'; }));   /* V319 */
       linhas.push('<details><summary>' + t + '</summary><ul>' + det.join('') + '</ul></details>');
     });
@@ -102965,7 +102970,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       ls.forEach(function (a) {
         h += '<label><input type="checkbox" data-v319="sel" value="' + E(a.id) + '"' + (sel[a.id] === false ? '' : ' checked') + '> <span>' +
           (a.natureza === 'servico' ? '🛠 ' : '🔩 ') + '<b>' + E(a.descricao) + '</b> · ' + U.num(a.qtd) + ' ' + E(a.unidade || 'un') + ' · ' +
-          (a.situacao === 'feito' ? '✅ já feito' : '⏳ precisa aprovar') + (a.a_identificar ? ' · 🔎 a identificar' : '') + (a.maquina_rotulo ? ' <small>· ' + E(a.maquina_rotulo) + '</small>' : '') + '</span></label>';
+          (a.rua && window.VNOVO438 ? VNOVO438.curto(a) : a.situacao === 'feito' ? '✅ já feito' : '⏳ precisa aprovar') + (a.a_identificar ? ' · 🔎 a identificar' : '') + (a.maquina_rotulo ? ' <small>· ' + E(a.maquina_rotulo) + '</small>' : '') + '</span></label>';
       });
       if (u.adt.msg) h += '<div class="v318-msg er" role="status">' + E(u.adt.msg) + '</div>';
       return h + '<div class="bt"><button type="button" class="v318-b" data-v318="adtNao">Cancelar</button>' +
@@ -131560,6 +131565,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
         : it.situacao === 'a_aprovar' ? 'o técnico não trocou — fica fora do total'
         : it.chave === 'D' ? 'OS em campo'
         : E(origemTxt(it.preco_origem));
+      if (it.rua && window.VNOVO438) sub += (sub ? ' · ' : '') + VNOVO438.urgencia(it);   /* PCM VNOVO438 (#438) */
       if (multi && it.maquina_rotulo) sub += (sub ? ' · ' : '') + E(it.maquina_rotulo);
       h += '<div class="vn552-it' + (!L.incluir ? ' fora' : falta ? ' falta' : '') + '" data-chave="' + E(it.chave) + '">' +
         '<input type="checkbox" data-vn552="inc" data-chave="' + E(it.chave) + '"' + (L.incluir ? ' checked' : '') + ' aria-label="Cobrar ' + E(it.descricao) + '">' +
@@ -132547,7 +132553,7 @@ function _v422Agendar(ED, linhas) {
 //   o preço automático do item anterior (lista do Omie, última venda) sai — fica "pesquisar", como no 🔁
 function _v422Trocar(l, x, c, tipo, ressalva, auto) {
   var om = { codigo: String(c.codigo), descricao: c.descricao || '', preco: c.preco == null || !isFinite(Number(c.preco)) ? null : Number(c.preco), lido_em: c.lido_em || '' };
-  var dig = !_v204SemPreco(l) && /^(manual|contrato|colado|laudo)$/.test(String(l.preco_origem || ''));
+  var dig = !_v204SemPreco(l) && /^(manual|contrato|colado|laudo|rua)$/.test(String(l.preco_origem || ''));
   var usar = (dig || l.incluso || l.desconto_tipo) ? false : (om.preco !== null ? true : (/^(erp|ultima)$/.test(String(l.preco_origem || '')) ? null : false));
   var genuina = (x && x.ref) || _v422Ref(l);
   var it = { fonte: l.fonte, codigo: String(c.ref || '').trim().slice(0, 80), ref_id: l.ref_id || '', nome: l.descricao, erp: om };
@@ -148476,6 +148482,57 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V513 ████ -->
+<!-- ████ INICIO PCM VNOVO438 · 🧾 COMPRA NA RUA: O QUE O TÉCNICO COMPROU, QUEM AUTORIZOU E A NOTA (ProperCare-backlog#438) ████ -->
+<style>
+.vrua-nota{all:unset;cursor:pointer;font-size:12px;color:#175CD3;text-decoration:underline;margin-left:4px;padding:6px 2px}
+.vrua-nota:focus-visible{outline:2px solid #175CD3;border-radius:4px}
+.v318-s small.vrua-d{display:block;color:#475467;font-weight:400;margin-top:2px}
+.v318-tag.vrua-t{border-color:#99D5CF;background:#F0FDFA;color:#0F766E}
+</style>
+<script>
+/* PCM VNOVO438 (ProperCare-backlog#438) · par do SQL OS_COMPRA_RUA e do PCF "Comprei na rua".
+   O item comprado na rua chega como acréscimo da OS com `rua`. Aqui ele diz a verdade em cada lugar: no painel da OS (V318) quem
+   autorizou, se já foi aplicado, a loja, o que foi pago e a foto da nota; na escolha da proposta complementar (V319), na faixa da ficha
+   (V318) e na janela da OS de urgência (V415), a situação e de onde saiu o preço sugerido. O preço quem põe é o banco (pago + margem).
+   A foto é privada: lida com o crachá de quem está no PCM. Linhas inseridas nos quatro blocos com a marca VNOVO438. Sem o SQL, nada
+   muda (a lista não traz `rua`). Sem chave de volta: é só o texto do que já está gravado. */
+(function () {
+  'use strict';
+  var X = window.VNOVO438 = { fotos: {} };
+  function E(v) { return V318.util.E(v); }
+  function reais(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function dia(s) { s = String(s || ''); return s.slice(8, 10) + '/' + s.slice(5, 7); }
+  X.curto = function (a) { return (a.situacao === 'autorizado' ? '👍 autorizado' : '⏳ precisa aprovar') + (a.rua.aplicado ? ' · 🔧 aplicado' : ' · 📦 falta aplicar') + ' · 🧾 rua'; };
+  X.sit = function (a) {      // [classe, texto] da linha do acréscimo no painel da OS
+    var r = a.rua;
+    return [a.situacao === 'autorizado' ? 'tr' : 'ap',
+      (a.situacao === 'autorizado' ? '👍 Autorizado por ' + E(r.autorizada_por) + ' (' + dia(r.data) + ')'
+        : '⏳ Precisa aprovar com o cliente: ' + (r.acima ? 'a nota passa de ' + reais(r.teto) : 'ainda não autorizou')) +
+      (r.aplicado ? ' · 🔧 Aplicado' + (r.aplicado_por_nome ? ' por ' + E(r.aplicado_por_nome) : '') : ' · 📦 Falta aplicar') + ' <span class="v318-tag vrua-t">🧾 rua</span>'];
+  };
+  X.detalhe = function (a) {
+    var r = a.rua;
+    return '<small class="vrua-d">' + E(r.loja) + ' · pago ' + reais(r.pago) + (Number(r.total) !== Number(r.pago) ? ' (nota de ' + reais(r.total) + ')' : '') +
+      (r.foto ? ' <button type="button" class="vrua-nota" data-vrua-foto="' + E(r.foto) + '">🧾 ver a nota</button>' : r.foto_estado === 'reservado' ? ' · ⏳ a foto da nota ainda não chegou do celular' : r.foto_estado === 'devolvido' ? ' · ⚠ o RH devolveu a foto da nota' : '') + '</small>';
+  };
+  X.urgencia = function (it) { return 'compra na rua: ' + (it.situacao === 'a_aprovar' ? 'falta aprovar ou aplicar, fica fora do total' : 'preço sugerido (pago + margem)'); };
+  async function abrir(b) {
+    var p = b.getAttribute('data-vrua-foto'), txt = b.textContent; if (b.disabled) return;
+    b.disabled = true; b.textContent = '⏳ abrindo…';
+    try {
+      if (!X.fotos[p]) {
+        var tok = await _pcTokenTurbo(), r = await fetch(SUPA_URL + '/storage/v1/object/authenticated/rh-canhotos/' + p, { headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok } });
+        if (!r.ok) throw new Error('foto ' + r.status);
+        X.fotos[p] = URL.createObjectURL(await r.blob());
+      }
+      openLightbox(X.fotos[p]); b.textContent = txt;
+    } catch (e) { console.warn('[VNOVO438] nota:', e); b.textContent = '⚠ A nota não abriu. Tentar de novo'; }
+    b.disabled = false;
+  }
+  document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-vrua-foto]'); if (b) { ev.preventDefault(); ev.stopPropagation(); abrir(b); } }, true);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO438 ████ -->
 
 </body>
 </html>
