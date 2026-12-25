@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex,nofollow">
 <!--
   ══════════════════════════════════════════════════════════════════════
+  RH_VNOVO664 — 23/12/2026 (ProperCare-backlog#664) · a seção PONTO: o Hoje (quem bateu, quem falta, foto e local), os alertas de 7 dias
+    e a importação do histórico do EzPoint. Seção pode dizer quem a vê (pode): quem só aprova o ponto entra e vê só o Ponto.
+    Em Pessoas, só CLT aparece com ✓ no Ponto; Estágio e Sócio ficam com "Não" travado. Precisa do SQL RH_PONTO.
   RH_V1 — 22/12/2026 (ProperCare-backlog#817, parte 0 da #816) · o lugar do RH: uma página só, aberta num painel do PCM
     (computador: item RH do menu; celular: botão RH na aba Mais). As telas Pessoas e Empresa vieram do bloco PCM V444 (#663),
     com as mesmas regras e as mesmas funções do banco (rh_*).
@@ -202,6 +205,7 @@ var RH = (function () {
 (function () {
   'use strict';
   var VINC = { clt: 'CLT', estagio: 'Estágio', socio: 'Sócio' };
+  function batePonto(vinculo, marca) { return vinculo === 'clt' && !!marca; }   // só CLT bate ponto (ProperCare-backlog#664)
   var DIAS = [[1, 'seg'], [2, 'ter'], [3, 'qua'], [4, 'qui'], [5, 'sex'], [6, 'sáb'], [7, 'dom']];
   var REGRAS = [['tolerancia_dia_min', 'Tolerância por dia (min)', 0, 10, 'CLT art. 58 §1º'], ['almoco_tolerancia_min', 'Tolerância do almoço (min)', 0, 10, ''],
                 ['repetida_min', 'Batida repetida: até (min)', 1, 15, 'conta uma vez só'], ['lembrete_min', 'Lembrete (min depois)', 5, 60, ''],
@@ -269,7 +273,7 @@ var RH = (function () {
          (!estreito.matches ? '' : '<div class="rh1-cel">' + (f ? '<small>' + esc(f.cargo || '—') + ' · ' + esc(VINC[f.vinculo] || f.vinculo) + '</small><br>' + situacaoHTML(f) + papeisHTML(x) : papeisHTML(x) + semFicha(x)) + '</div>') + '</td>';
     if (f) {
       h += '<td class="rh1-pc">' + esc(f.cargo || '—') + '</td><td class="rh1-pc">' + esc(VINC[f.vinculo] || f.vinculo) + '</td><td class="rh1-larga">' + dataBR(f.admissao) + '</td>' +
-           '<td class="rh1-larga">' + esc(f.cpf || '') + '</td><td class="rh1-larga">' + jornadaCurta(f.jornada) + '</td><td>' + (f.bate_ponto ? '✓' : '—') + '</td>' +
+           '<td class="rh1-larga">' + esc(f.cpf || '') + '</td><td class="rh1-larga">' + jornadaCurta(f.jornada) + '</td><td>' + (batePonto(f.vinculo, f.bate_ponto) ? '✓' : '—') + '</td>' +
            '<td class="rh1-pc">' + (estreito.matches ? '' : situacaoHTML(f) + papeisHTML(x)) + '</td>';
     } else {
       h += '<td class="rh1-pc">—</td><td class="rh1-pc">—</td><td class="rh1-larga">—</td><td class="rh1-larga">—</td><td class="rh1-larga">—</td><td>—</td><td class="rh1-pc">' + (estreito.matches ? '' : papeisHTML(x) + semFicha(x)) + '</td>';
@@ -286,7 +290,7 @@ var RH = (function () {
     var ap = tem('aprova_ponto');
     return { id: x.id, novo: !f, versao: f ? f.versao : null, uid: uid(), cpf: '', pis: '', apagarPis: false,
              admissao: f ? T(f.admissao).slice(0, 10) : '', saida: f && f.saida ? T(f.saida).slice(0, 10) : '', vinculo: f ? f.vinculo : 'clt',
-             cargo: f ? f.cargo || '' : '', bate: f ? !!f.bate_ponto : true, propria: !!j.propria,
+             cargo: f ? f.cargo || '' : '', bate: f ? batePonto(f.vinculo, f.bate_ponto) : true, propria: !!j.propria,
              ent: j.propria ? j.entrada : (emp.entrada || '08:00'), sai: j.propria ? j.saida : (emp.saida || '17:24'),
              alm: j.propria ? j.almoco_min : (emp.almoco_min == null ? 60 : emp.almoco_min), dias: ((j.propria ? j.dias : emp.dias) || [1, 2, 3, 4, 5]).slice(),
              pRh: !!tem('rh'), pAp: !!ap, pSub: !!(ap && ap.substituto), sitData: '', mexeu: false,
@@ -313,7 +317,7 @@ var RH = (function () {
     h += '<div><label for="rh1Vin">Vínculo</label><select id="rh1Vin" data-rh1f="vinculo"' + dis + '>' +
          Object.keys(VINC).map(function (k) { return '<option value="' + k + '"' + (F.vinculo === k ? ' selected' : '') + '>' + VINC[k] + '</option>'; }).join('') + '</select></div>';
     h += '<div class="larga"><label for="rh1Car">Cargo</label><input id="rh1Car" data-rh1f="cargo" maxlength="80" value="' + esc(F.cargo) + '"' + dis + '></div>';
-    h += '<div><label for="rh1Bat">Bate ponto</label><select id="rh1Bat" data-rh1f="bate"' + dis + '><option value="1"' + (F.bate ? ' selected' : '') + '>Sim</option><option value="0"' + (F.bate ? '' : ' selected') + '>Não</option></select></div>';
+    h += '<div><label for="rh1Bat">Bate ponto</label><select id="rh1Bat" data-rh1f="bate"' + (dis || (F.vinculo === 'clt' ? '' : ' disabled title="Só CLT bate ponto"')) + '><option value="1"' + (F.bate ? ' selected' : '') + '>Sim</option><option value="0"' + (F.bate ? '' : ' selected') + '>Não</option></select></div>';
     var c = cargaMin(F), dias = F.dias || [];
     h += '<div class="toda"><span class="rh1-rot">Jornada</span><div class="rh1-jor">' +
          '<label style="display:inline-flex;gap:6px;align-items:center;font-weight:400;margin:0"><input type="radio" name="rh1Jor" data-rh1f="padrao" style="width:auto;height:auto"' + (F.propria ? '' : ' checked') + dis + '> A padrão da empresa (' +
@@ -454,6 +458,7 @@ var RH = (function () {
       if (k === 'sitData') { F.sitData = t.value; F.uidSit = ''; return; }
       F.uid = uid();                                           // mudou o formulário: é outra gravação
       if (k === 'padrao' || k === 'propria') { F.propria = k === 'propria' && t.checked; F.mexeu = true; pintar(); return; }
+      if (k === 'vinculo') { F.vinculo = t.value; F.bate = F.vinculo === 'clt'; F.mexeu = true; if (ev.type === 'change') pintar(); return; }
       if (k === 'bate') F.bate = t.value === '1';
       else if (k === 'apagarPis' || k === 'pRh' || k === 'pAp' || k === 'pSub') { F[k] = !!t.checked; if (k === 'pAp' && !F.pAp) F.pSub = false; if (ev.type === 'change') { F.mexeu = true; pintar(); } return; }
       else F[k] = t.value;
@@ -468,7 +473,7 @@ var RH = (function () {
   async function salvar() {
     var F = S.f; if (!F || S.salvando) return;
     var x = achar(F.id); if (!x) return;
-    var p = { id_usuario: F.id, uid: F.uid, admissao: F.admissao, vinculo: F.vinculo, cargo: T(F.cargo), bate_ponto: !!F.bate, jornada_propria: !!F.propria };
+    var p = { id_usuario: F.id, uid: F.uid, admissao: F.admissao, vinculo: F.vinculo, cargo: T(F.cargo), bate_ponto: batePonto(F.vinculo, F.bate), jornada_propria: !!F.propria };
     if (!F.novo) p.versao = F.versao;
     if (so(F.cpf)) p.cpf = so(F.cpf);                          // vazio = fica o que está (a tela só vê a máscara)
     if (so(F.pis)) p.pis = so(F.pis); else if (F.apagarPis) p.pis = '';
@@ -548,7 +553,7 @@ var RH = (function () {
 </script>
 <!-- ████ FIM RH PESSOAS E EMPRESA ████ -->
 
-<!-- ████ INICIO RH PONTO · o Hoje, os alertas e a importação do EzPoint (ProperCare-backlog#664) ████ -->
+<!-- ████ INICIO RH_VNOVO664 PONTO · o Hoje, os alertas e a importação do EzPoint (ProperCare-backlog#664) ████ -->
 <style>
 .rhp-fx{background:#FFFAEB;border:1px solid #FEDF89;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:13px}
 .rhp-c{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
@@ -779,7 +784,7 @@ var RH = (function () {
   RH.secao({ k: 'ponto', rot: 'Ponto', ordem: 20, pode: function (p) { return !!(p.admin || p.aprova); }, pintar: pintar, mostrar: mostrar, mexeu: function () { return S.ocupado || !!(RH.ponto.pedidos && RH.ponto.pedidos.mexeu()); } });
 })();
 </script>
-<!-- ████ FIM RH PONTO ████ -->
+<!-- ████ FIM RH_VNOVO664 PONTO ████ -->
 
 <!-- ████ INICIO RH PONTO PEDIDOS · aprovar os pedidos e ajustes (ProperCare-backlog#665) ████ -->
 <style>
