@@ -148126,6 +148126,7 @@ span.v824-org:hover{background:none}
    · Nova OS (painel): a máquina marcada está num contrato vivo da Frota de locação ⇒ no lugar do "Quem paga esta OS?":
      - todas no contrato com manutenção inclusa (D1): "Sem cobrança — contrato", com o nº e o "Cobrar do cliente" (D2: pede o motivo);
      - só parte delas (D3): a tela avisa e a pessoa escolhe com ou sem cobrança antes de Abrir OS.
+     A OS aberta de uma oportunidade com proposta aceita não entra: o cliente aceitou pagar.
      Contrato sem manutenção inclusa, sem contrato, tipo de entrega ou a leitura falhou: o "Quem paga" de sempre.
    · Quem marca a OS é o banco (gatilho da ordens_servico): vale também para a OS aberta no celular e no formulário completo.
    · OS aberta › 💰 Cobrança: o nº do contrato e o botão "Cobrar do cliente" (motivo obrigatório); a OS que mistura diz isso.
@@ -148159,24 +148160,35 @@ span.v824-org:hover{background:none}
     try { return await _v232Rpc(fn, args, escrita); }
     catch (e) { if (e && e.v232 === 'sem_sql') V232.semSql = antes; throw e; }     // faltar ESTA função não desliga a cobrança da OS (V232)
   }
-  function ler(cli) {
-    var C = X.cli[cli] || (X.cli[cli] = { em: 0, dados: null, voo: null });
+  function doCard(N) { return N && N.card ? T(N.card.id) : ''; }
+  function ler(cli, card) {
+    var k = cli + '|' + card, C = X.cli[k] || (X.cli[k] = { em: 0, dados: null, voo: null });
     if (C.voo || (C.em && Date.now() - C.em < VALE)) return C;
     if (typeof _v232Rpc !== 'function') return C;
-    C.voo = rpc('pc_os_contratos', { p_cliente: cli }).then(function (r) { C.dados = r && Array.isArray(r.contratos) ? r : null; })
-      .catch(function (e) { nota(e, 'contratos do cliente'); })                       // falhou: vale o "Quem paga" de sempre
+    C.voo = rpc('pc_os_contratos', { p_cliente: cli, p_card: card || null }).then(function (r) { C.dados = r && Array.isArray(r.contratos) ? r : null; })
+      .catch(function (e) { C.dados = null; nota(e, 'contratos do cliente'); })       // falhou: vale o "Quem paga" de sempre
       .then(function () { C.voo = null; C.em = Date.now(); repintar(cli); });
     return C;
   }
-  function daProper(cli) { try { var F = r2a().frota; return F && T(F.cli) === cli ? (F.lista || []) : []; } catch (e) { return []; } }
+  // as máquinas da Proper com este cliente; null = a leitura do painel ainda não terminou
+  function daProper(cli) {
+    try {
+      if (typeof _v178Blocos !== 'undefined' && _v178Blocos && !_v178Bloco('L')) return [];
+      var F = r2a().frota; return F && T(F.cli) === cli && !F.voo && !F.erro ? (F.lista || []) : null;
+    } catch (e) { return []; }
+  }
   // null = nada a dizer · 'lendo' · 'contrato' (todas) · 'mista' (parte) — a MESMA régua do banco (_osct_avaliar)
   function classe(N) {
     if (off() || !N || N.v676ed || !N.cli || N.cli.novo) return null;
     var cli = T(N.cli.id); if (!cli) return null;
-    var fl = daProper(cli); if (!fl.length) return null;
-    var C = ler(cli), sel = (N.maqs || []).map(T).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+    var sel = (N.maqs || []).map(T).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+    var fl = daProper(cli);
+    if (!fl) return sel.length && N.p963 ? { sit: 'lendo' } : null;                 // rascunho recuperado: "ainda não sei" não apaga a escolha
+    if (!fl.length) return null;
+    var C = ler(cli, doCard(N));
     if (!sel.length) return null;
-    if (!C.dados) return C.voo && !C.em && fl.some(function (c) { return sel.indexOf(T(c.maquina_id)) >= 0; }) ? { sit: 'lendo' } : null;
+    if (!C.dados) return C.voo && (N.p963 || fl.some(function (c) { return sel.indexOf(T(c.maquina_id)) >= 0; })) ? { sit: 'lendo' } : null;
+    if (C.dados.card_aceito) return null;                                              // a proposta aceita cobra: quem paga é pergunta, como sempre
     if ((C.dados.tipos_fora || []).map(T).indexOf(T(N.tipo)) >= 0 && T(N.tipo)) return null;
     var de = {}, cts = [];
     C.dados.contratos.forEach(function (c) { if (c && c.manutencao_inclusa) (c.maquinas || []).forEach(function (m) { de[T(m)] = c.id; }); });
@@ -148184,7 +148196,7 @@ span.v824-org:hover{background:none}
     if (!dentro.length) return null;
     dentro.forEach(function (m) { if (cts.indexOf(de[m]) < 0) cts.push(de[m]); });
     cts.sort(function (a, b) { return a - b; });
-    return { sit: dentro.length === sel.length ? 'contrato' : 'mista', cts: cts, n: dentro.length, de: sel.length };
+    return { sit: dentro.length === sel.length ? 'contrato' : 'mista', cts: cts, maqs: dentro, n: dentro.length, de: sel.length };
   }
 
   // ═══ 2 · A NOVA OS ═══════════════════════════════════════════════════════════════════════════
@@ -148200,7 +148212,7 @@ span.v824-org:hover{background:none}
     if (!P || P.cli !== cli || P.sit !== c.sit) P = N.p963 = { cli: cli, sit: c.sit, esc: '', motivo: '' };
     N.cobranca = P.esc === 'cobrar' || P.esc === 'com' ? 'cliente' : (c.sit === 'contrato' || P.esc === 'sem' ? 'proper' : null);
     projeto(N, cli, N.cobranca === 'proper');
-    X.dec[uid] = { sit: c.sit, esc: P.esc, motivo: P.motivo };
+    X.dec[uid] = { sit: c.sit, esc: P.esc, motivo: P.motivo, maqs: c.maqs };
     return c;
   }
   // D4 (25/12): o contrato vence o projeto por horas — a faixa do projeto nasce em "não entra"; o clique da pessoa nela prevalece
@@ -148341,18 +148353,25 @@ span.v824-org:hover{background:none}
   })();
   function decisao(payload) {
     var D = X.dec[T(payload.client_uid)]; if (!D || !D.esc) return null;
-    var quem = Object.prototype.hasOwnProperty.call(payload, 'cobranca') ? T(payload.cobranca).toLowerCase() : null;
+    // o pedido pode ter ido ao formulário completo e mudado lá: a escolha só vale se a OS ainda leva máquina do contrato
+    var lv = payload.maquinas_vinculadas; try { if (typeof lv === 'string') lv = JSON.parse(lv || '[]'); } catch (e) { lv = []; }
+    lv = (Array.isArray(lv) ? lv : []).map(T);
+    if (!(D.maqs || []).some(function (m) { return lv.indexOf(m) >= 0; })) return null;
+    var quem = T(payload.cobranca).toLowerCase() || null;
     if (D.esc === 'sem') return quem === null || quem === 'proper' ? { dec: 'contrato', obs: null } : null;
     return quem === null || quem === 'cliente' ? { dec: 'cobrar', obs: D.motivo || null } : null;
   }
   (function () {
     var o = window.syncToGS; if (typeof o !== 'function' || o.__p963) return;
     var n = async function (action, payload) {
-      var d = null;
+      var d = null, minha = false;
+      try { minha = action === 'saveOS' && !off() && !!payload && !!X.dec[T(payload.client_uid)]; } catch (e) {}
       try { if (action === 'saveOS' && !off() && payload && !T(payload.id_os) && T(payload.client_uid)) d = decisao(payload); } catch (e) { nota(e, 'antes do saveOS'); }
       var r = await o.apply(this, arguments);
-      var id = d && r && r.status !== 'error' ? T(r.id_os || (r.data && r.data.id_os)) : '';
-      if (id) {
+      var id = minha && r && r.status !== 'error' ? T(r.id_os || (r.data && r.data.id_os)) : '';
+      // a linha 💰 lida antes de a OS chegar ao banco diria "provavelmente cobrar" por 1 minuto: lê de novo logo depois
+      if (id) setTimeout(function () { try { if (V232.dec[id] && V232.dec[id].fonte === 'sem_os') { delete V232.dec[id]; delete V232.decEm[id]; _v232Agendar(); } } catch (e) {} }, 6000);
+      if (id && d) {
         try { var x = await _v232Rpc('pc_os_cobranca_definir', { p_os: id, p_decisao: d.dec, p_obs: d.obs }, true); _v232DepoisDecidir(id, x, true); delete X.dec[T(payload.client_uid)]; }
         catch (e) {
           var m = 'A OS foi aberta, mas a cobrança escolhida NÃO foi gravada (' + ((e && e.message) || e) + '). Abra a OS e marque em 💰 Cobrança.';
@@ -148388,6 +148407,8 @@ span.v824-org:hover{background:none}
     if (d.fonte === 'contrato') {
       var sm = sp.querySelector('small'); if (sm) sm.textContent = '(' + nums(co.contratos) + ' · manutenção inclusa)';
       if (bt) { bt.removeAttribute('data-v232'); bt.setAttribute('data-p963', 'cobrarOS'); bt.textContent = 'Cobrar do cliente'; }
+    } else if (co.proposta && d.fonte !== 'os') {
+      sp.insertAdjacentHTML('beforeend', '<br><small id="p963Prop">A máquina está no ' + E(nums(co.contratos)) + ', mas a proposta aceita cobra.</small>');
     } else if (co.situacao === 'mista' && d.fonte !== 'os') {
       sp.insertAdjacentHTML('beforeend', '<br><small id="p963Mista">⚠ Só parte das máquinas está no ' + E(nums(co.contratos)) + '. Confira a cobrança.</small>');
     }
