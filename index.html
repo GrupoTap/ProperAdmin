@@ -147576,7 +147576,7 @@ span.v824-org:hover{background:none}
 (function () {
   'use strict';
   if (window.X617) return;
-  var X = window.VNOVO617 = { versao: 'PCM VNOVO617', q: { em: 0, cards: [], voo: null }, cli: {}, vista: {}, dentro: {}, pondo: {}, t: {}, n: { lidas: 0, ligadas: 0 },
+  var X = window.VNOVO617 = { versao: 'PCM VNOVO617', q: { em: 0, cards: [], voo: null }, cli: {}, vista: {}, dentro: {}, pondo: {}, indo: {}, largou: {}, t: {}, n: { lidas: 0, ligadas: 0 },
                          esperas: [4000, 12000, 30000, 90000] };
   window.X617 = X;                                    // nome que não muda com o número (bancada e sabotagens; lição #466)
   var CHAVE = 'pcm_vNOVO617', PEND = 'pcm_x617_pend', VALE = 5 * 60000, DIA = 24 * 3600000;
@@ -147608,7 +147608,7 @@ span.v824-org:hover{background:none}
   function ler(cli, forcar) {
     cli = T(cli); if (!cli || !pode()) return Promise.resolve(false);
     var C = est(cli);
-    if (C.voo) return C.voo;
+    if (C.voo) return forcar ? C.voo.then(function () { return ler(cli, true); }) : C.voo;   // a que já saiu pode ser de antes da ligação
     if (!forcar && fresca(cli)) return Promise.resolve(true);
     C.voo = (async function () {
       try {
@@ -147636,8 +147636,11 @@ span.v824-org:hover{background:none}
   function rot(p) { return '<b>' + E(p.id) + '</b>' + (p.titulo ? ' — ' + E(p.titulo) : ''); }
 
   // ═══ 2 · A PENDÊNCIA (OS gravada que ainda não chegou ao banco): guardada neste aparelho, 24 h ═══════════════════════════
-  function pendLer() { try { var l = JSON.parse(localStorage.getItem(PEND) || '[]'); return Array.isArray(l) ? l.filter(function (x) { return x && x.os && x.card && Date.now() - (x.em || 0) < DIA; }) : []; } catch (e) { return []; } }
-  function pendGravar(l) { try { if (l.length) localStorage.setItem(PEND, JSON.stringify(l)); else localStorage.removeItem(PEND); } catch (e) {} }
+  function quem() { var u = window.PROPER_SESSION || {}; return T((u.tecnico && u.tecnico.id) || u.id_tecnico || ''); }
+  function pendChave() { return PEND + ':' + (quem() || '-'); }   // a pendência é de quem abriu a OS: outra pessoa no mesmo aparelho não liga em nome dela
+  X.pendChave = pendChave;
+  function pendLer() { try { var l = JSON.parse(localStorage.getItem(pendChave()) || '[]'); return Array.isArray(l) ? l.filter(function (x) { return x && x.os && x.card && Date.now() - (x.em || 0) < DIA; }) : []; } catch (e) { return []; } }
+  function pendGravar(l) { try { if (l.length) localStorage.setItem(pendChave(), JSON.stringify(l)); else localStorage.removeItem(pendChave()); } catch (e) {} }
   function pendDe(os) { os = T(os); return pendLer().filter(function (x) { return x.os === os; })[0] || null; }
   function pendPor(card, os, num, cli) { var l = pendLer().filter(function (x) { return x.os !== os; }); l.push({ card: card, os: os, num: num, cli: cli, em: (pendDe(os) || {}).em || Date.now() }); pendGravar(l); }
   function pendTirar(os) { pendGravar(pendLer().filter(function (x) { return x.os !== os; })); }
@@ -147648,28 +147651,40 @@ span.v824-org:hover{background:none}
     X.n.ligadas++;
   }
   // depois de gravar a Nova OS: liga pelo crm_vincular; "ainda não chegou" ou sem rede ⇒ tenta de novo
+  // o crm_vincular aceita card comum e card fechado: quem garante que ainda é ⏱ projeto ABERTO é esta leitura, feita antes de cada ligação
+  async function ligar(card, os) {
+    var d = await _v200Rpc('crm_projeto', { p_id: card });
+    if (!d || d.projeto !== true || d.aberta === false) throw new Error('a oportunidade não é mais um projeto por horas aberto.');
+    if ((d.oses || []).some(function (o) { return T(o.os_id) === os; })) return;          // já entrou (a resposta anterior se perdeu na rede): não grava de novo
+    await _v200Rpc('crm_vincular', { p_id: card, p_tipo: 'os', p_ref: os }, true);
+  }
+  function parar(os) { clearTimeout(X.t[os]); delete X.t[os]; delete X.indo[os]; }
   async function entrar(card, os, num, cli, i) {
     card = T(card); os = T(os); num = T(num) || os; cli = T(cli); i = i || 0;
     if (!card || !os || off()) return;
-    clearTimeout(X.t[os]); pendPor(card, os, num, cli);
+    var eu = quem();
+    clearTimeout(X.t[os]); pendPor(card, os, num, cli); X.indo[os] = true; if (!i) delete X.largou[os];
     try {
-      await _v200Rpc('crm_vincular', { p_id: card, p_tipo: 'os', p_ref: os }, true);
-      pendTirar(os); entrou(cli, card, os);
+      await ligar(card, os);
+      pendTirar(os); parar(os); entrou(cli, card, os);
       aviso('A OS ' + num + ' entrou no projeto por horas ' + card + '.', 'success');
       repintar(); if (cli) ler(cli, true);
     } catch (e) {
+      if (quem() !== eu || X.largou[os]) { parar(os); repintar(); return; }                 // trocou de pessoa, ou ela desistiu no meio
       if (naoChegou(e) || (e && e.v200 === 'rede')) {
         if (i < X.esperas.length) {
           if (i === 0) aviso('A OS ' + num + ' entra no projeto por horas ' + card + ' em instantes (assim que chegar ao banco).', '');
-          X.t[os] = setTimeout(function () { entrar(card, os, num, cli, i + 1); }, X.esperas[i]);
-        } else aviso('A OS ' + num + ' foi aberta, mas ainda NÃO entrou no projeto por horas ' + card + '. O PCM tenta de novo na próxima abertura; se ela continuar fora, abra a OS e use ⏱ Pôr no projeto.', 'warning');
+          X.t[os] = setTimeout(function () { if (quem() === eu && !X.largou[os]) entrar(card, os, num, cli, i + 1); else parar(os); }, X.esperas[i]);
+        } else { parar(os); aviso('A OS ' + num + ' foi aberta, mas ainda NÃO entrou no projeto por horas ' + card + '. O PCM tenta de novo na próxima abertura; se ela continuar fora, abra a OS e use ⏱ Pôr no projeto.', 'warning'); }
         repintar(); return;
       }
-      pendTirar(os);
+      pendTirar(os); parar(os);
       aviso('A OS ' + num + ' foi aberta, mas NÃO entrou no projeto por horas ' + card + ': ' + msg(e), 'warning');
       repintar();
     }
   }
+  function desistir(os) { os = T(os); var x = pendDe(os); X.largou[os] = true; pendTirar(os); parar(os); if (x) aviso('A OS ' + (x.num || os) + ' fica fora do projeto por horas.', ''); repintar(); }
+  X.desistir = desistir;
   X.entrar = entrar;
 
   // ═══ 3 · ＋ NOVA OS: a faixa ⏱ (já marcada), a escolha entre dois projetos e o "não entra" ═════════════════════════════════
@@ -147690,7 +147705,6 @@ span.v824-org:hover{background:none}
     if (C.erro && !fresca(cli)) return '<div class="r2a-aviso amar x617-faixa" id="x617Faixa" data-x617-estado="erro">⏱ Não consegui ver se este cliente tem projeto por horas. ' +
       '<button type="button" class="r2a-lnk" data-x617="reler">Tentar de novo</button></div>';
     var a = alvo(N); if (!a) return '';
-    X.vista[T(N.uid)] = a.card;                         // o que a pessoa VIU marcado nesta Nova OS (só isso é ligado ao gravar)
     var h = '<div class="r2a-aviso azul x617-faixa" id="x617Faixa" data-x617-estado="' + (a.nao ? 'nao' : a.falta ? 'escolher' : 'entra') + '" data-x617-card="' + E(a.card) + '">';
     if (a.ps.length === 1) {
       h += a.nao ? '⏱ Esta OS <b>não</b> entra no projeto por horas ' + rot(a.ps[0]) + '. <button type="button" class="r2a-lnk" data-x617="sim">pôr no projeto</button>'
@@ -147738,27 +147752,28 @@ span.v824-org:hover{background:none}
     var id = T(o.id_os), cli = T(o.id_cliente); if (!id || !cli) return '';
     if (precisaLer(cli)) ler(cli);
     var card = cardDaOS(cli, id), pd = card ? null : pendDe(id);
-    if (card) return '<div class="x617-cel" data-x617-cel="no"><small>Projeto por horas</small><b title="As horas desta OS entram na medição do projeto ' + E(card) + ' — ela não tem cobrança própria">⏱ ' + E(card) + '</b></div>';
-    if (pd) return '<div class="x617-cel" data-x617-cel="espera"><small>Projeto por horas</small><b title="A OS entra no projeto assim que chegar ao banco">⏱ entrando em ' + E(pd.card) + '…</b></div>';
+    if (card) return '<div class="x617-cel" data-x617-cel="no"><small>Projeto por horas</small><b title="As horas entram na medição do projeto; a OS não tem cobrança própria">⏱ ' + E(card) + '</b></div>';
+var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" data-os="' + E(id) + '">não entra</button>' : '';
+    if (pd && X.indo[id]) return '<div class="x617-cel" data-x617-cel="espera"><small>Projeto por horas</small><b title="A OS entra no projeto assim que chegar ao banco">⏱ entrando em ' + E(pd.card) + '…</b> ' + larga + '</div>';
     if (!fresca(cli) || /cancel/i.test(T(o.status))) return '';         // sem a leitura, a tela não afirma nada (C4)
     var ps = projs(cli); if (!ps.length) return '';
     return '<div class="x617-cel" data-x617-cel="solta"><small>Projeto por horas</small>' + ps.map(function (p) {
       return '<button type="button" class="r2a-lnk" data-x617="por" data-os="' + E(id) + '" data-cli="' + E(cli) + '" data-card="' + E(p.id) + '"' + (X.pondo[id] ? ' disabled data-pcm-enviando="1"' : '') +
-        ' title="' + E((p.id + (p.titulo ? ' — ' + p.titulo : '')).slice(0, 88)) + '">⏱ Pôr no projeto' + (ps.length > 1 ? ' ' + E(p.id) : '') + '</button>'; }).join('') + '</div>';
+        ' title="' + E((p.id + (p.titulo ? ' — ' + p.titulo : '')).slice(0, 88)) + '">⏱ Pôr no projeto' + (ps.length > 1 ? ' ' + E(p.id) : '') + '</button>'; }).join('') + larga + '</div>';
   }
   X.celulaHtml = celulaHtml;
   async function por(os, card, cli) {
     os = T(os); card = T(card); cli = T(cli); if (!os || !card || X.pondo[os] || !pode()) return;
     var o = null; try { o = (Array.isArray(_osList) ? _osList : []).filter(function (x) { return T(x.id_os) === os; })[0] || null; } catch (e) {}
     var num = (o && T(o.numero_os)) || os, P = projDe(cli, card);
-    var ok = true;
-    if (window.CONFIRMA_V1 && typeof CONFIRMA_V1.pergunta === 'function') ok = await CONFIRMA_V1.pergunta({ titulo: 'Pôr a OS ' + num + ' no projeto por horas ' + card + '?',
+    if (!window.CONFIRMA_V1 || typeof CONFIRMA_V1.pergunta !== 'function') { aviso('Não consegui abrir a pergunta de confirmação: nada foi mudado. Recarregue o PCM.', 'error'); return; }
+    var ok = await CONFIRMA_V1.pergunta({ titulo: 'Pôr a OS ' + num + ' no projeto por horas ' + card + '?',
       texto: (P && P.titulo ? P.titulo + '. ' : '') + 'As horas dela entram na medição do projeto e a OS deixa de ter cobrança própria.', sim: '⏱ Pôr no projeto', nao: 'Cancelar' });
     if (!ok || X.pondo[os]) return;
     X.pondo[os] = true; repintar();
     try {
-      await _v200Rpc('crm_vincular', { p_id: card, p_tipo: 'os', p_ref: os }, true);
-      pendTirar(os); entrou(cli, card, os);
+      await ligar(card, os);
+      pendTirar(os); parar(os); entrou(cli, card, os);
       aviso('A OS ' + num + ' entrou no projeto por horas ' + card + '.', 'success');
     } catch (e) { aviso('A OS ' + num + ' NÃO entrou no projeto por horas ' + card + ': ' + msg(e), 'error'); }
     delete X.pondo[os];                                 // solta ao gravar; a releitura vem depois (lição #72)
@@ -147770,12 +147785,14 @@ span.v824-org:hover{background:none}
   function repintar() {
     css(); garantir();
     var R = r2a(); if (!R || !R.painel || typeof R.pintarPainel !== 'function') return;
+    if (R.painel.tipo === 'nova' && R.nova && R.nova.gravando) return;      // gravando, o Abrir OS está travado: repintar o soltaria
     var p = document.getElementById('r2aPainel'), a = document.activeElement;
-    if (p && a && p.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.id !== 'x617Sel') {
+    if (p && a && p.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox') {
       // a pessoa está digitando: só a faixa muda (o resto do painel fica como está)
       if (R.painel.tipo !== 'nova' || !R.nova) return;
       var f = document.getElementById('x617Faixa'), tmp = document.createElement('div'); tmp.innerHTML = faixaHtml(R.nova);
       var novo = tmp.firstChild, box = document.getElementById('r2aNAjBox');
+      if (f && novo && f.outerHTML === novo.outerHTML) return;            // igual: não fecha a lista aberta
       if (f && novo) f.replaceWith(novo); else if (f) f.remove(); else if (novo && box && !box.contains(a)) box.insertBefore(novo, box.firstChild);
       return;
     }
@@ -147794,6 +147811,7 @@ span.v824-org:hover{background:none}
       if (k === 'sel') return;
       ev.preventDefault(); ev.stopPropagation();
       if (k === 'por') { por(b.getAttribute('data-os'), b.getAttribute('data-card'), b.getAttribute('data-cli')).catch(function (e) { nota(e, 'pôr no projeto'); }); return; }
+      if (k === 'desistir') { desistir(b.getAttribute('data-os')); return; }
       if (k === 'reler') { if (N && N.cli) { var C = est(N.cli.id); C.falhouEm = 0; C.erro = ''; ler(N.cli.id, true); } return; }
       if (!N || !N.cli) return;
       if (k === 'nao') marcar(N, { nao: true });
@@ -147804,6 +147822,10 @@ span.v824-org:hover{background:none}
     // Abrir OS com dois projetos abertos e nenhum escolhido: a pessoa escolhe antes (a OS não nasce fora do projeto por descuido)
     var g = t.closest('#r2aPainel [data-r2a="abrirOS"]'); if (!g) return;
     var N2 = novaNaTela(), a = N2 && pode() ? alvo(N2) : null;
+    if (N2 && !N2.gravando) {                           // a foto do clique: só o que a pessoa VIU marcado nesta hora é ligado ao gravar
+      var fx = document.getElementById('x617Faixa');
+      X.vista[T(N2.uid)] = fx && fx.getAttribute('data-x617-estado') === 'entra' ? T(fx.getAttribute('data-x617-card')) : '';
+    }
     if (!a || !a.falta) return;
     ev.preventDefault(); ev.stopPropagation();
     N2.erro = 'Escolha em qual projeto por horas esta OS entra — ou clique em "não entra".';
@@ -147819,8 +147841,10 @@ span.v824-org:hover{background:none}
 
   // a OS gravada entra no projeto que a pessoa VIU marcado (ou escolheu). A leitura chegou depois do clique: a tela não decide por ela — avisa
   async function depoisDeGravar(N, cli, leitura, os, num) {
-    try { await Promise.race([leitura, new Promise(function (ok) { setTimeout(ok, 6000); })]); } catch (e) {}
-    var a = alvo(N); if (!a || a.nao) return;
+    try { await Promise.race([leitura, new Promise(function (ok) { setTimeout(ok, 15000); })]); } catch (e) {}
+    var a = alvo(N);
+    if (!a && !fresca(cli)) { aviso('A OS ' + (num || os) + ' foi aberta sem projeto por horas: não consegui ver se este cliente tem um. Se tiver, abra a OS e use ⏱ Pôr no projeto.', 'warning'); return; }
+    if (!a || a.nao) return;
     var e = N.x617 && T(N.x617.cli) === cli ? N.x617 : null, visto = X.vista[T(N.uid)];
     if (a.card && ((e && T(e.card) === a.card) || visto === a.card)) { entrar(a.card, os, num, cli, 0); return; }
     aviso('A OS ' + (num || os) + ' nasceu FORA do projeto por horas: este cliente tem ' + (a.ps.length > 1 ? a.ps.length + ' projetos abertos' : 'o projeto ' + a.ps[0].id + ' aberto') +
@@ -147834,7 +147858,7 @@ span.v824-org:hover{background:none}
       try {
         if (action === 'saveOS' && !off() && pode() && payload && !T(payload.id_os)) {
           var R = r2a(), Nn = R && R.nova, uid = T(payload.client_uid);
-          if (Nn && uid && T(Nn.uid) === uid && Nn.cli && !Nn.cli.novo && !Nn.card && !editando()) { N = Nn; cli = T(N.cli.id); leitura = ler(cli); }
+          if (Nn && uid && T(Nn.uid) === uid && Nn.cli && !Nn.cli.novo && !Nn.card && !Nn.passou && T(payload.id_cliente) === T(Nn.cli.id) && !editando()) { N = Nn; cli = T(N.cli.id); leitura = ler(cli); }
         }
       } catch (e) { nota(e, 'antes do saveOS'); }
       var r = await o.apply(this, arguments);
@@ -147852,9 +147876,10 @@ span.v824-org:hover{background:none}
   // ═══ 8 · AO ABRIR O PCM: a folha e as pendências que ficaram neste aparelho ══════════════════════════════
   css(); garantir();
   [0, 1500, 5000].forEach(function (ms) { setTimeout(function () { try { garantir(); } catch (e) {} }, ms); });
-  function partida() {
+  function partida(n) {
     try { garantir(); } catch (e) {}
-    if (!pode()) return;
+    if (off()) return;
+    if (!quem() || !pode()) { n = Number(n) || 0; if (n < 20) setTimeout(function () { partida(n + 1); }, 3000); return; }   // a sessão chega depois da carga
     pendLer().forEach(function (x, i) { setTimeout(function () { entrar(x.card, x.os, x.num, x.cli, 0); }, 3000 + i * 500); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(partida, 1500); }); else setTimeout(partida, 1500);
