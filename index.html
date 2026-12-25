@@ -6462,6 +6462,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Na gaveta do atendimento, a miniatura que o Drive recusa (navegador sem conta Google com acesso a pasta) ficava so com a camera.
   Agora ela vem pela getFotoBase64 (a reserva do V162, com o mesmo cache): so as que estao a vista, 3 de cada vez, com a ampulheta
   enquanto carrega. O selo de assinatura e a foto grande usam a mesma reserva. Quem ve o Drive nao gasta nenhuma chamada.
+  PCM VNOVO713 — 24/12/2026 — COMERCIAL: A LEITURA DO QUADRO REPETE 1X SOZINHA E O AVISO DIZ A VERDADE (ProperCare-backlog#713). Sem SQL, sem GAS.
+  "O banco demorou demais" aparecia sem o banco ter demorado: a ida nem chegava (conexao do navegador morta). As leituras do quadro
+  (lista fechada, so funcoes STABLE) repetem 1x sozinhas: na hora se a 1a caiu, aos 12 s em paralelo se ficou pendurada. Duas falhas por
+  tempo: "A conexao com o banco travou - tentei 2 vezes." Quadro ja lido fica na tela com uma faixa e o Tentar de novo. _v200Carregar
+  pedido 2x no mesmo instante aproveita a mesma leitura; nunca duas ao mesmo tempo. Gravacao nao repete. Embrulha _v200Rpc, _v200Carregar
+  e _v200Pintar; linha pre-existente alterada: nenhuma. Chave de volta: localStorage pcm_vNOVO713 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V507)</title>
 <meta name="app-build" content="PCM_V507" data-date="2026-12-24">
@@ -147278,6 +147284,123 @@ span.v824-org:hover{background:none}
 })();
 </script>
 <!-- ████ FIM PCM V502 ████ -->
+<!-- ████ INICIO PCM VNOVO713 · 🤝 COMERCIAL: A LEITURA DO QUADRO REPETE 1× SOZINHA, O AVISO DIZ A VERDADE E O QUADRO LIDO FICA NA TELA (ProperCare-backlog#713) ████ -->
+<script>
+/* PCM VNOVO713 (ProperCare-backlog#713) — "O banco demorou demais para responder" aparecia no Quadro sem o banco ter demorado: a ida
+   nem chegava ao banco (conexão do navegador morta depois de o computador dormir, do Wi-Fi cair ou da aba ficar parada) e o
+   relógio de 30 s estourava. O "Tentar de novo" abria conexão nova e funcionava. Agora:
+   1 · as LEITURAS do quadro (lista X.LEITURAS: só funções que o banco declara STABLE, a bancada confere uma a uma) repetem 1×
+       sozinhas: na hora, se a 1ª caiu; aos 12 s, em paralelo, se a 1ª ficou pendurada (o banco responde em menos de 3 s). Vale a
+       primeira resposta. Gravação e toda função fora da lista seguem com UMA ida só, como antes (muita gravação do Comercial
+       passa pelo _v200Rpc sem a marca de escrita: por isso a lista, e não "tudo o que não é escrita").
+   2 · se as duas falham por tempo, o texto diz o que houve: "A conexão com o banco travou — tentei 2 vezes." (nunca "o banco demorou").
+   3 · quadro já lido continua na tela, com uma faixa e o Tentar de novo, em vez de o aviso vermelho trocar a tela toda.
+   4 · _v200Carregar pedido duas vezes no mesmo instante aproveita a leitura que acabou de sair; pedido que chega com a leitura
+       no ar há mais tempo espera ela acabar e faz UMA leitura nova (pode ter havido gravação no meio): nunca duas ao mesmo tempo.
+   Sem SQL, sem GAS. Chave de volta: localStorage pcm_vNOVO713 = off. */
+(function () {
+  if (typeof _v200Rpc !== 'function' || typeof _v200Carregar !== 'function' || typeof _v200Pintar !== 'function') return;
+  var X = window.VNOVO713 = { orig: {}, prazo1: 12000, prazoTotal: 30000, voo: null, fila: null, falha: null, n: { repetidas: 0, aproveitadas: 0, enfileiradas: 0 } };
+  function off() { try { return localStorage.getItem('pcm_vNOVO713') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  // só o que o banco declara STABLE (não grava): quadro, lista, carteira, perdidas, a gaveta do card, a ficha da conta, ⚙ e pendências
+  X.LEITURAS = ['crm_quadro', 'crm_quadro_contato', 'crm_contas', 'crm_perdidas', 'crm_card', 'crm_card_contatos', 'crm_conta_ficha', 'crm_config_ler', 'crm_pendencias'];
+  var TRAVOU = 'A conexão com o banco travou — tentei 2 vezes.', DE_NOVO = ' Tente de novo.';
+  function nada() {}
+  function ehRede(e) { return !!e && e.v200 === 'rede'; }
+  function ehTempo(e) { return ehRede(e) && /demorou/i.test(String(e.message || '')); }
+  function erroFinal(e1, e2, estourou) {
+    if (estourou || ehTempo(e1) || ehTempo(e2)) return _v200Erro(TRAVOU + DE_NOVO, 'rede');
+    return e2 || e1;
+  }
+
+  // ═══ 1 e 2 · a leitura repete 1× sozinha; duas falhas por tempo = "a conexão travou" ═══════════════════════════════════════
+  X.orig.rpc = _v200Rpc;
+  // ⚠ SOBRESCREVE _v200Rpc
+  _v200Rpc = function (fn, args, escrita, _jaTentou) {
+    var eu = this, a = arguments;
+    if (off() || escrita || _jaTentou || X.LEITURAS.indexOf(fn) < 0) return X.orig.rpc.apply(eu, a);
+    return new Promise(function (ok, erro) {
+      var fim = false, n = 0, vivas = 0, e1 = null, e2 = null, t1 = null, tT = null;
+      function acabar(f, v) { if (fim) return; fim = true; clearTimeout(t1); clearTimeout(tT); f(v); }
+      function ida() {
+        var qual = ++n, p; vivas++;
+        if (qual === 2) X.n.repetidas++;
+        try { p = Promise.resolve(X.orig.rpc.call(eu, fn, args, escrita)); } catch (e) { p = Promise.reject(e); }
+        p.then(function (r) { vivas--; acabar(ok, r); }, function (e) {
+          vivas--;
+          if (fim) return;
+          if (!ehRede(e)) return acabar(erro, e);            // o banco RESPONDEU (recusa, tela indisponível…): não se repete
+          if (qual === 1) e1 = e; else e2 = e;
+          if (n < 2) return ida();                           // a 1ª caiu (ou estourou os 30 s): a 2ª sai na hora
+          if (!vivas) acabar(erro, erroFinal(e1, e2, false));
+        });
+      }
+      t1 = setTimeout(function () { if (!fim && n < 2) ida(); }, X.prazo1);   // a 1ª ficou pendurada: a 2ª sai em paralelo
+      tT = setTimeout(function () { acabar(erro, erroFinal(e1, e2, true)); }, X.prazoTotal);
+      ida();
+    });
+  };
+
+  // ═══ 4 · uma leitura do quadro de cada vez ══════════════════════════════════════════════════════════════════════════════
+  // "no mesmo instante" = antes de o navegador atender outro evento: nenhuma resposta de gravação chega nesse meio
+  function viradaDeTarefa(f) {
+    try { var c = new MessageChannel(); c.port1.onmessage = function () { try { c.port1.close(); } catch (e) {} f(); }; c.port2.postMessage(0); }
+    catch (e) { setTimeout(f, 0); }
+  }
+  X.orig.carregar = _v200Carregar;
+  // ⚠ SOBRESCREVE _v200Carregar
+  _v200Carregar = function () {
+    var eu = this, a = arguments;
+    if (off()) return X.orig.carregar.apply(eu, a);
+    function comecar() {
+      var p;
+      if (X.falha) X.falha.tentando = true;
+      try { p = Promise.resolve(X.orig.carregar.apply(eu, a)); } catch (e) { p = Promise.reject(e); }
+      var v = X.voo = { p: p, turno: true };
+      viradaDeTarefa(function () { v.turno = false; });
+      var solta = function () { if (X.voo === v) X.voo = null; };
+      p.then(solta, solta);
+      return p;
+    }
+    if (!X.voo) return comecar();
+    if (X.voo.turno) { X.n.aproveitadas++; return X.voo.p; }   // pedido repetido no mesmo instante: aproveita a leitura que acabou de sair
+    if (!X.fila) {                                             // leitura no ar há mais tempo: UMA nova quando ela acabar
+      X.n.enfileiradas++;
+      var f = X.fila = X.voo.p.then(nada, nada).then(function () { if (X.fila === f) X.fila = null; return comecar(); });
+    }
+    return X.fila;
+  };
+
+  // ═══ 3 · o quadro já lido fica na tela, com a faixa ═════════════════════════════════════════════════════════════════════
+  function faixa() {
+    var el = document.getElementById('viewComercial'), velha = document.getElementById('v713Faixa');
+    if (velha) velha.remove();
+    if (!el || !X.falha || !_v200.q) return;
+    var d = document.createElement('div'), abas = el.querySelector('.v200-abas');
+    d.id = 'v713Faixa'; d.className = 'v200-aviso amar'; d.setAttribute('role', 'status');
+    d.innerHTML = X.falha.tentando ? '⏳ Lendo o quadro de novo…'
+      : '⚠ <b>Não consegui atualizar o quadro.</b> ' + _v200E(String(X.falha.msg).replace(/\s*Tente de novo\.\s*$/, '')) +
+        ' Na tela, o quadro lido às <b>' + _v200E(_v200Hora(_v200.q.lido_em)) + '</b>. ' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-v200="atualizar">Tentar de novo</button>';
+    if (abas && abas.parentNode) abas.parentNode.insertBefore(d, abas.nextSibling); else el.insertBefore(d, el.firstChild);
+  }
+  X.orig.pintar = _v200Pintar;
+  // ⚠ SOBRESCREVE _v200Pintar
+  _v200Pintar = function () {
+    if (!off()) {
+      try {
+        if (_v200.erro && _v200.errCod === 'rede' && _v200.q) { X.falha = { msg: _v200.erro, tentando: false }; _v200.erro = ''; _v200.errCod = ''; }
+        else if (X.falha && (_v200.erro || (X.falha.tentando && !_v200.carregando))) X.falha = null;   // a leitura nova chegou (ou o banco respondeu outra coisa)
+      } catch (e) {}
+    }
+    var r = X.orig.pintar.apply(this, arguments);
+    if (!off()) { try { faixa(); } catch (e) { console.warn('[#713] faixa', e); } }
+    return r;
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO713 ████ -->
 
 </body>
 </html>
