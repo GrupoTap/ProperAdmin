@@ -147296,7 +147296,7 @@ span.v824-org:hover{background:none}
    2 · se as duas falham por tempo, o texto diz o que houve: "A conexão com o banco travou — tentei 2 vezes." (nunca "o banco demorou").
    3 · quadro já lido continua na tela, com uma faixa e o Tentar de novo, em vez de o aviso vermelho trocar a tela toda.
    4 · _v200Carregar pedido duas vezes no mesmo instante aproveita a leitura que acabou de sair; pedido que chega com a leitura
-       no ar há mais tempo espera ela acabar e faz UMA leitura nova (pode ter havido gravação no meio): nunca duas ao mesmo tempo.
+       no ar há mais tempo espera ela pousar e faz UMA leitura nova (pode ter havido gravação no meio): nunca duas ao mesmo tempo.
    Sem SQL, sem GAS. Chave de volta: localStorage pcm_vNOVO713 = off. */
 (function () {
   if (typeof _v200Rpc !== 'function' || typeof _v200Carregar !== 'function' || typeof _v200Pintar !== 'function') return;
@@ -147336,9 +147336,14 @@ span.v824-org:hover{background:none}
           if (!vivas) acabar(erro, erroFinal(e1, e2, false));
         });
       }
-      t1 = setTimeout(function () { if (!fim && n < 2) ida(); }, X.prazo1);   // a 1ª ficou pendurada: a 2ª sai em paralelo
-      tT = setTimeout(function () { acabar(erro, erroFinal(e1, e2, true)); }, X.prazoTotal);
-      ida();
+      function armar() {
+        if (fim || n) return;
+        t1 = setTimeout(function () { if (!fim && n < 2) ida(); }, X.prazo1);   // a 1ª ficou pendurada: a 2ª sai em paralelo
+        tT = setTimeout(function () { acabar(erro, erroFinal(e1, e2, true)); }, X.prazoTotal);
+        ida();
+      }
+      // os prazos contam da SAÍDA da ida: a espera do crachá (que pode vir do Apps Script) fica de fora, como antes
+      try { Promise.resolve(_v200Token(false)).then(armar, armar); } catch (e) { armar(); }
     });
   };
 
@@ -147348,28 +147353,40 @@ span.v824-org:hover{background:none}
     try { var c = new MessageChannel(); c.port1.onmessage = function () { try { c.port1.close(); } catch (e) {} f(); }; c.port2.postMessage(0); }
     catch (e) { setTimeout(f, 0); }
   }
+  // a leitura "pousa" na 1ª pintura com o carregando já baixado: dali em diante outro pedido sai na hora, mesmo que os
+  //   complementos do quadro (selos, avulsas) ainda estejam vindo — a fila nunca espera por eles
+  function pousar(v) {
+    if (!v || v.pousou) return;
+    v.pousou = true;
+    if (X.voo === v) X.voo = null;
+    v.avisa();
+  }
   X.orig.carregar = _v200Carregar;
   // ⚠ SOBRESCREVE _v200Carregar
   _v200Carregar = function () {
     var eu = this, a = arguments;
     if (off()) return X.orig.carregar.apply(eu, a);
     function comecar() {
-      var p;
+      var v = { p: null, turno: true, armado: false, pousou: false, avisa: nada, pouso: null }, p;
+      v.pouso = new Promise(function (ok) { v.avisa = ok; });
       if (X.falha) X.falha.tentando = true;
       try { p = Promise.resolve(X.orig.carregar.apply(eu, a)); } catch (e) { p = Promise.reject(e); }
-      var v = X.voo = { p: p, turno: true };
+      v.p = p; X.voo = v; v.armado = !!_v200.carregando;
       viradaDeTarefa(function () { v.turno = false; });
-      var solta = function () { if (X.voo === v) X.voo = null; };
-      p.then(solta, solta);
+      var acabou = function () {
+        pousar(v);
+        if (X.falha && X.falha.tentando && !X.voo) { if (v.armado) X.falha.tentando = false; else X.falha = null; try { faixa(); } catch (e) {} }
+      };
+      p.then(acabou, acabou);
       return p;
     }
+    if (X.fila && !(X.voo && X.voo.turno)) return X.fila;      // já há UMA leitura nova marcada: é ela
     if (!X.voo) return comecar();
     if (X.voo.turno) { X.n.aproveitadas++; return X.voo.p; }   // pedido repetido no mesmo instante: aproveita a leitura que acabou de sair
-    if (!X.fila) {                                             // leitura no ar há mais tempo: UMA nova quando ela acabar
-      X.n.enfileiradas++;
-      var f = X.fila = X.voo.p.then(nada, nada).then(function () { if (X.fila === f) X.fila = null; return comecar(); });
-    }
-    return X.fila;
+    X.n.enfileiradas++;                                        // leitura no ar há mais tempo: UMA nova quando ela pousar
+    if (X.falha && !X.falha.tentando) { X.falha.tentando = true; try { faixa(); } catch (e) {} }
+    var f = X.fila = X.voo.pouso.then(function () { if (X.fila === f) X.fila = null; return comecar(); });
+    return f;
   };
 
   // ═══ 3 · o quadro já lido fica na tela, com a faixa ═════════════════════════════════════════════════════════════════════
@@ -147382,22 +147399,30 @@ span.v824-org:hover{background:none}
     d.innerHTML = X.falha.tentando ? '⏳ Lendo o quadro de novo…'
       : '⚠ <b>Não consegui atualizar o quadro.</b> ' + _v200E(String(X.falha.msg).replace(/\s*Tente de novo\.\s*$/, '')) +
         ' Na tela, o quadro lido às <b>' + _v200E(_v200Hora(_v200.q.lido_em)) + '</b>. ' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-v200="atualizar">Tentar de novo</button>';
+        '<button type="button" class="btn btn-secondary btn-sm" data-v713="reler">Tentar de novo</button>';
     if (abas && abas.parentNode) abas.parentNode.insertBefore(d, abas.nextSibling); else el.insertBefore(d, el.firstChild);
   }
   X.orig.pintar = _v200Pintar;
   // ⚠ SOBRESCREVE _v200Pintar
   _v200Pintar = function () {
+    var v = null, pousou = false;
     if (!off()) {
       try {
+        v = X.voo; pousou = !!(v && v.armado && !v.pousou && !_v200.carregando);
         if (_v200.erro && _v200.errCod === 'rede' && _v200.q) { X.falha = { msg: _v200.erro, tentando: false }; _v200.erro = ''; _v200.errCod = ''; }
-        else if (X.falha && (_v200.erro || (X.falha.tentando && !_v200.carregando))) X.falha = null;   // a leitura nova chegou (ou o banco respondeu outra coisa)
+        else if (X.falha && (_v200.erro || pousou)) X.falha = null;   // a leitura nova chegou (ou o banco respondeu outra coisa)
       } catch (e) {}
     }
     var r = X.orig.pintar.apply(this, arguments);
     if (!off()) { try { faixa(); } catch (e) { console.warn('[#713] faixa', e); } }
+    if (pousou) pousar(v);
     return r;
   };
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-v713="reler"]'); if (!b || off()) return;
+    ev.preventDefault();
+    try { var c = _v200Carregar(); if (c && c.catch) c.catch(nada); } catch (e) {}
+  });
 })();
 </script>
 <!-- ████ FIM PCM VNOVO713 ████ -->
