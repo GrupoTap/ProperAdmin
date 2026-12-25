@@ -6491,6 +6491,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   a locacao aceita no CRM entra sozinha, a posse sem contrato pede o Registrar contrato) e Maquinas da frota (a lista de
   sempre). O contrato se registra, completa, edita e encerra num painel lateral. Todas as maquinas ganha Clientes, Frota
   de locacao e Todas (padrao Clientes) e o selo Frota. Chave de volta: localStorage pcm_v512 = off.
+  PCM VNOVO972 — 25/12/2026 — FROTA DE LOCACAO: CONTRATOS EM LINHA COMPACTA (ProperCare-backlog#972). Sem SQL, sem GAS.
+  So o visual do bloco da frota: cada contrato fechado cabe numa linha, com o botao ao lado do vencimento; a caixa Contratos tem
+  largura maxima; o fundo amarelo sai do cartao e fica so no aviso "sem contrato" (o atrasado continua vermelho). No celular,
+  TAG e valor ficam lado a lado e o botao sobe para a linha do vencimento. Nenhum texto, botao, filtro ou regra mudou.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V512)</title>
 <meta name="app-build" content="PCM_V512" data-date="2026-12-25">
@@ -147542,12 +147546,13 @@ span.v824-org:hover{background:none}
 <!-- ████ INICIO PCM V512 · FROTA DE LOCAÇÃO: LOCAÇÃO E CESSÃO COMO CONTRATO · FILTRO DA FROTA EM TODAS AS MÁQUINAS (ProperCare-backlog#851) ████ -->
 <style id="p851Css">
 /* a chave off desliga ESTA folha (lição da #676) */
-.p851-sec{border:1px solid var(--border,#E6E6E6);border-radius:12px;padding:12px 14px;margin:0 0 16px;background:var(--surface,#fff)}
+.p851-sec{border:1px solid var(--border,#E6E6E6);border-radius:12px;padding:12px 14px;margin:0 0 16px;background:var(--surface,#fff);max-width:1110px;box-sizing:border-box}
 .p851-h{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--blue-mid,#1d4ed8);margin:0 0 10px;font-weight:700}
 .p851-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .p851-ct{border:1px solid var(--border,#E6E6E6);border-radius:10px;margin:0 0 8px;overflow:hidden;background:var(--surface,#fff)}
 .p851-ct.atras{border-color:#F5B5AE;background:#FFF7F6}
-.p851-ct.falta{border-style:dashed;border-color:#E5A44B;background:#FFFBEB}
+/* #972: o amarelo fica so no aviso "sem contrato", nao no cartao */
+.p851-est.sem{display:inline-block;white-space:nowrap;background:#FFF4D6;border:1px solid #E5A44B;border-radius:10px;padding:1px 8px}
 .p851-l{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.3fr;gap:10px;padding:10px 12px;align-items:start;font-size:13px}
 .p851-l>div{min-width:0;overflow-wrap:anywhere}
 .p851-l>.p851-acs{grid-column:1/-1;margin-top:-4px}
@@ -147579,7 +147584,21 @@ span.v824-org:hover{background:none}
 #p851Painel .p851-erro{margin:8px 0 0;color:#8A1C12;font-size:12.5px}
 .p851-maqbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
 .p851-selo{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;border-radius:8px;padding:1px 7px;background:#FFF1E6;color:#B4530B;vertical-align:middle}
-@media (max-width:700px){.p851-l{grid-template-columns:1fr}.p851-abre{grid-template-columns:1fr}.p851-acs{justify-content:flex-start}.p851-kv{grid-template-columns:100px 1fr}}
+@media (max-width:700px){.p851-abre{grid-template-columns:1fr}.p851-acs{justify-content:flex-start}.p851-kv{grid-template-columns:100px 1fr}}
+/* #972: uma linha por contrato, com o botao ao lado (computador); no celular, TAG e valor lado a lado e o botao junto do vencimento.
+   Entre 701 e 1199 px as cinco colunas nao cabem: fica o arranjo de antes, com o botao embaixo */
+@media (min-width:1200px){
+.p851-l{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr) minmax(0,.88fr) minmax(0,1.2fr) 192px;gap:14px;padding:8px 12px;align-items:center}
+.p851-l>.p851-acs{grid-column:auto;margin-top:0;flex-wrap:nowrap}
+.p851-l .p851-mini .d{display:inline}
+}
+@media (max-width:700px){
+.p851-l{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:flex-start}
+.p851-l>div:nth-child(1){flex:1 0 100%}
+.p851-l>div:nth-child(2),.p851-l>div:nth-child(3){flex:0 0 calc(50% - 4px)}
+.p851-l>div:nth-child(4){flex:1 1 100px}
+.p851-l>.p851-acs{flex:0 0 auto;margin:0 0 0 auto;align-self:center}
+}
 </style>
 <script id="p851Js">
 /* PCM V512 — 23/12/2026 — ProperCare-backlog#851 (parte 1; D1–D5 e a prévia aprovadas em 23/12). SQL: FROTA_CONTRATO (roda ANTES).
@@ -147709,7 +147728,7 @@ span.v824-org:hover{background:none}
     var f = c.fim_vale ? br(c.fim_vale) : '';
     var dev = c.modalidade === 'mensal' ? 'até ' : 'devolução ';
     var h = f ? '<div>' + dev + E(f) + '</div>' : '<div>—</div>';
-    if (c.origem === 'posse') return h + '<div class="p851-est am">sem contrato</div>';
+    if (c.origem === 'posse') return h + '<div class="p851-est am sem">sem contrato</div>';
     var hoje = (X.dados && X.dados.hoje) || '';
     var dias = f && hoje ? Math.round((Date.parse(c.fim_vale + 'T12:00:00Z') - Date.parse(hoje + 'T12:00:00Z')) / 86400000) : null;
     var reaj = c.reajuste_indice && c.reajuste_indice !== 'nenhum' && c.reajuste_mes ? ' · reajuste ' + E(c.reajuste_indice) + ' em ' + MESES[c.reajuste_mes - 1].slice(0, 3) : '';
