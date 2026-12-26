@@ -148510,6 +148510,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 /* PCM VNOVO961 — tirar a OS do ⏱ projeto por horas. Chave de volta: localStorage pcm_vNOVO961 = off */
 .x961-selo{cursor:help}
 .v397-os .x961-tirar{white-space:nowrap}
+.v397-os.x961-on .r{flex-basis:140px}
 @media (max-width:820px){.v397-os .x961-tirar,.v398-meds .v397-lnk{min-height:32px;line-height:32px}}
 </style>
 <script id="x961Js">
@@ -148620,7 +148621,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (!pode() || row.querySelector('[data-x961]')) return;
     var os = antes.getAttribute('data-os'), b = row.querySelector('b'), t = document.createElement('template');
     t.innerHTML = bt('tirar', 'Tirar do projeto', { card: card, os: os, num: (b && T(b.textContent)) || os }, 'v397-lnk x961-tirar');
-    row.insertBefore(t.content.firstChild, antes);
+    row.insertBefore(t.content.firstChild, antes); row.classList.add('x961-on');
   };
   X.fatHtml = function (card, m) {   // a coluna Faturamento da tabela 📏 Medições do projeto
     if (!pode() || !m || !m.id) return '';
@@ -148654,9 +148655,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (v.situacao === 'fechada') l.push(Number(d.n_os) > 0 ? 'Sai um PDF novo no lugar do atual' : 'A medição fica sem nenhuma OS, com 0 h');
     return l;
   }
-  async function perguntar(v, card, num, ancora, aviso1) {   // null = desistiu; senão o motivo ('' quando não precisa)
+  async function perguntar(v, card, num, ancora, aviso1, antes) {   // null = desistiu; senão o motivo ('' quando não precisa)
     if (v.situacao === 'fora') return (await CONFIRMA_V1.pergunta({ titulo: 'Tirar a OS ' + num + ' do projeto ' + card + '?', texto: 'As horas dela deixam de contar no projeto e a OS volta a ter cobrança própria.', sim: 'Tirar do projeto', nao: 'Cancelar', ancora: ancora })) ? '' : null;
-    var f = v.situacao === 'fechada', m = '', av = aviso1 || '';
+    var f = v.situacao === 'fechada', m = antes || '', av = aviso1 || '';
     for (;;) {
       m = await CONFIRMA_V1.campo({ titulo: 'Tirar a OS ' + num + ' da Medição nº ' + v.medicao + ' e do projeto?', valor: m,
         texto: (av ? av + ' ' : '') + (f ? 'A medição está fechada e ainda não foi marcada como faturada. Se a nota já saiu, cancele aqui e marque antes.' : 'A medição ainda é rascunho e se recalcula sozinha. A OS volta a ter cobrança própria.'),
@@ -148673,26 +148674,35 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       texto: 'Nota ' + v.nota + ', marcada em ' + dia(v.faturada_em) + (v.faturada_por_nome ? ' por ' + v.faturada_por_nome : '') + '. Acerte a cobrança antes: cancele ou corrija a nota, desfaça o “Faturada” na Medição nº ' + v.medicao + ' e tire a OS.' });
     if (ir && window.V398 && V398.abrir) V398.abrir(card, Number(v.medicao), typeof _v200 !== 'undefined' && _v200.modal ? 'card' : '');
   }
+  async function confere(card, os, v) {   // a gravação ficou sem resposta: saiu ⇒ segue como gravada (com os números da pergunta); não saiu ⇒ diz
+    var a; try { a = await rpc('crm_projeto_tirar_ver', { p_card: card, p_os: os }); }
+    catch (e) { throw new Error('não consegui confirmar, a conexão caiu. Confira a OS antes de tentar de novo.'); }
+    if (a.situacao !== 'ja_fora') throw new Error('a conexão caiu antes de gravar. Tente de novo.');
+    return { situacao: v.situacao, medicao: v.medicao, antes: v.antes, depois: v.depois, cobranca: {} };
+  }
   X.tirar = async function (card, os, num, ancora) {
     card = T(card); os = T(os); num = T(num) || os;
     if (!card || !os || X.fazendo[os] || !pode() || !balao()) return;
     X.fazendo[os] = true;
-    var av = '', r = null, v = null;
+    var av = '', r = null, v = null, mot = '';
     try {
       for (var i = 0; i < 4 && !r; i++) {
         v = await rpc('crm_projeto_tirar_ver', { p_card: card, p_os: os });
         num = T(v.numero) || num;
         if (v.situacao === 'ja_fora') { avisar('A OS ' + num + ' já estava fora do projeto ' + card + '.', ''); await depois(card, os); return; }
         if (v.pode === false) { await naoSai(v, card, num, ancora); return; }
-        var mot = v.situacao === 'espera' ? '' : await perguntar(v, card, num, ancora, av);
+        mot = v.situacao === 'espera' ? '' : await perguntar(v, card, num, ancora, av, mot);
         if (mot == null) return;
         try { r = await rpc('crm_projeto_tirar', { p_card: card, p_os: os, p_motivo: mot || null, p_assinatura: v.assinatura || null }, true); }
-        catch (e) { if (!/horas mudaram/.test(msg(e))) throw e; av = 'As horas mudaram agora há pouco: confira os números novos.'; }
+        catch (e) {
+          if (e && e.v200 === 'rede') r = await confere(card, os, v);      // a resposta se perdeu: quem diz se saiu é o banco
+          else if (!/horas mudaram/.test(msg(e))) throw e;
+          else av = 'As horas mudaram agora há pouco: confira os números novos.';
+        }
       }
       if (!r) return;
     } catch (e) {
       avisar(semSql(e) ? 'Tela indisponível — avise o administrador.' : 'A OS ' + num + ' NÃO saiu do projeto ' + card + ': ' + msg(e), 'error');
-      if (e && e.v200 === 'rede') depois(card, os);    // a resposta se perdeu: a tela mostra o que o banco tem
       return;
     } finally { delete X.fazendo[os]; }
     var c = r.cobranca || {}, cob = c.criada || (c.reabertas || []).length ? ' A OS voltou a ser cobrada.' : '';
@@ -148732,7 +148742,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
           av = v ? 'O número da nota passa de 40 letras.' : 'Escreva o número da nota.';
         }
       } else if (!(await CONFIRMA_V1.pergunta({ titulo: 'Desfazer o “Faturada” da Medição nº ' + n + '?', texto: (nf ? 'Nota ' + nf + '. ' : '') + 'As OS dela voltam a poder sair do projeto.', sim: 'Desfazer', nao: 'Cancelar', ancora: ancora }))) return;
-      await rpc('crm_medicao_faturada', { p_id: id, p_faturada: !!marcar, p_nota: v }, true);
+      var arg = { p_id: id, p_faturada: !!marcar, p_nota: marcar ? v : null };
+      try { await rpc('crm_medicao_faturada', arg, true); }
+      catch (e) { if (!e || e.v200 !== 'rede') throw e; await rpc('crm_medicao_faturada', arg, true); }   // sem resposta: repetir não marca duas vezes (o banco devolve "repetido")
       avisar(marcar ? 'Medição nº ' + n + ' marcada como faturada (nota ' + v + ').' : 'Medição nº ' + n + ' voltou a não faturada.', 'success');
     } catch (e) { avisar(semSql(e) ? 'Tela indisponível — avise o administrador.' : 'Não gravei: ' + msg(e), 'error'); }
     finally { delete X.fazendo[id]; }
