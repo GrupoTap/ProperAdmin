@@ -6519,7 +6519,7 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Catalogo, Documentos, Maquinas (Preventivas, Calibracao, Frota...), Financeiro > A faturar, Administracao e a propria Lista de OS (a volta
   reabre a OS do painel ou o rascunho da Nova OS). Pedidos de compra, Produtos e servicos, Resultados e as abas de Documentos voltam a
   propria aba (antes caiam no Quadro). O que sai pelo menu ... da linha, por um balao ou por uma janela tambem volta. Volta de dois passos:
-  Comercial > Lista de OS > Cliente > de volta. Sem SQL e sem GAS. Ganchos nos blocos V452 (8 linhas) e V457 (1). Chave de volta:
+  Comercial > Lista de OS > Cliente > de volta. Sem SQL e sem GAS. Ganchos nos blocos V452 e V457 (1). Chave de volta:
   localStorage pcm_vNOVO86 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V516)</title>
@@ -139264,13 +139264,16 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     var parar = function () { mexeu = true; };
     window.addEventListener('wheel', parar, { once: true, passive: true });
     window.addEventListener('touchstart', parar, { once: true, passive: true });
+    // PCM VNOVO86: a OS (ou a Nova OS) do painel não espera a linha dela aparecer (o filtro da Lista pode escondê-la)
+    var rb = vo.alvo && vo.alvo.reabrir, cedo = !porOutro && !!rb && !!(rb.os || rb.nova);
+    if (cedo) setTimeout(function () { reabrir(rb, vo.de); }, 250);
     (function passo() {
       if (cv() !== vo.de || mexeu) return;
       if (!rolOk) rolOk = aplicarRolagem(vo.de, vo.rol) || Date.now() - t0 > 2500;
       var el = vo.alvo && vo.alvo.sel ? itemDe({ view: vo.de, sel: vo.alvo.sel }) : null;
       if (rolOk && (el || !(vo.alvo && vo.alvo.sel) || Date.now() - t0 > 6000)) {
         if (el) { visivel(el); destacar(vo.de, vo.alvo.sel); focar(el); }
-        if (!porOutro && vo.alvo && vo.alvo.reabrir) setTimeout(function () { reabrir(vo.alvo.reabrir, vo.de); }, 250);
+        if (!porOutro && !cedo && vo.alvo && vo.alvo.reabrir) setTimeout(function () { reabrir(vo.alvo.reabrir, vo.de); }, 250);
         // a tela que ainda se repinta (leitura que chega depois) perde a rolagem: devolve de novo por 2 s
         var t1 = Date.now();
         (function segue() { if (mexeu || cv() !== vo.de || Date.now() - t1 > 2000) return; aplicarRolagem(vo.de, vo.rol); setTimeout(segue, 200); })();
@@ -139283,7 +139286,8 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     X.n.voltas++; X.ultima = vo;
     X.voltando = true;
     try { if (cv() !== vo.de) showView(vo.deV || vo.de); } catch (e) { nota(e, 'voltar'); } finally { X.voltando = false; }
-    if (vo.antes && cv() === vo.de) { X.volta = vo.antes; X.volta.n = -1; }   // PCM VNOVO86: a volta de antes (Comercial → Lista → Cliente) segue valendo
+    if (cv() !== vo.de) { X.volta = vo; vo.n = -1; pintarFaixa(); return; }   // PCM VNOVO86: a tela segurou a troca (Roteiros sem salvar): o botão fica
+    if (vo.antes) { X.volta = vo.antes; X.volta.n = -1; }   // PCM VNOVO86: a volta de antes (Comercial → Lista → Cliente) segue valendo
     pintarFaixa();
     devolver(vo, false);
   }
@@ -139341,7 +139345,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     } else if (H0) novo = { de: H0.de, para: v, alvo: H0.alvo, rol: fotoRolagem(H0.de), token: H0.token, n: Math.max(0, X.pushes - H0.pushes0), em: agora };
     else if (fresco && LUGARES[de] && !X.mesmoLugar(de, v)) novo = { de: de, para: v, alvo: g.alvo, rol: fotoRolagem(de), token: novoToken(), n: 0, em: agora };
     if (novo) {
-      novo.deV = deV; if (X.encadear && vo && vo.para === de) novo.antes = vo;   // PCM VNOVO86
+      novo.deV = deV; if (X.encadear && vo && vo.para === de) { novo.antes = vo; if (vo.antes) vo.antes.antes = null; }   // PCM VNOVO86
       X.gesto = null;
       if (!H0 && !G0) marcarOrigem(novo.token);
       X.volta = novo; X.n.saltos++; X.fechou = 0;
@@ -139349,9 +139353,10 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
     }
     var r = X.orig.showView.apply(this, arguments);
     try {
-      var aqui = X.vista();                                                   // PCM VNOVO86: a aba em que a troca parou de fato
-      if (novo && cv() === de) { X.volta = vo; novo = null; }                 // a troca não aconteceu (a tela segurou, ou a Oficina abriu por cima)
-      if (novo) { novo.para = cv(); novo.paraV = aqui; if (de === 'os' && novo.n === 0) marcarOrigem(novo.token); }   // a R2A apaga o #os/… ao sair
+      // PCM VNOVO86: 'aqui' = a aba em que a troca parou de fato; sem a parte 3 (chave off), o nome pedido, como antes
+      var p3 = !!X.encadear, aqui = p3 ? X.vista() : v;
+      if (p3 && novo && cv() === de) { X.volta = vo; novo = null; }           // a troca não aconteceu (a tela segurou, ou a Oficina abriu por cima)
+      if (p3 && novo) { novo.para = cv(); novo.paraV = aqui; if (de === 'os' && novo.n === 0) marcarOrigem(novo.token); }   // a R2A apaga o #os/… ao sair
       if (novo) {
         // ninguém empilhou um endereço para a tela nova: empilha um (o Alt + ← volta à origem)
         // (este é o único passo que o bloco empilha, e só quando a tela nova não empilhou nenhum: é ele que o Alt + ← volta)
@@ -139361,7 +139366,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
           if (novo.n === 0) { try { history.pushState({ vn86d: novo.token }, '', location.href); } catch (e) {} }
         }, 0);
       } else if (vo && aqui === (vo.deV || vo.de) && !X.voltando) { X.volta = null; devolver(vo, true); }   // voltou pelo menu (ou pelo ↩ da gaveta ＋ Nova OS)
-      else if (vo && aqui !== (vo.paraV || vo.para)) X.volta = null;                           // foi para outro lugar: a volta não vale mais
+      else if (vo && aqui !== (vo.paraV || vo.para) && aqui !== (vo.deV || vo.de)) X.volta = null;                           // foi para outro lugar: a volta não vale mais
       pintarFaixa();
     } catch (e) { nota(e, 'showView'); }
     return r;
@@ -148770,6 +148775,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
    · Lista de OS → outra tela: a volta reabre a OS que estava no painel (ou a Nova OS, com o rascunho).
    · Volta de dois passos: Comercial → Lista de OS → Cliente → "← Voltar às Ordens de serviço" → "← Voltar ao Comercial".
    · A OS abre por cima nas listas novas (o mesmo painel da parte 1, com "Abrir na lista de OS").
+   Fora daqui, de propósito: ir do Quadro do Comercial a uma aba hospedada nele (Pedidos de compra, Produtos) — é a mesma tela, sem salto.
    Nada é gravado e nenhuma leitura é nova. Chave de volta: localStorage pcm_vNOVO86 = off (some só esta parte; as partes 1 e 2 seguem).
    ═══════════════════════════════════════════════════════════════════════════════ */
 (function () {
@@ -148845,6 +148851,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     try { h = window.V330 && V330.hosp; } catch (e) {}
     if (h && h.alias && h.base === v) return h.alias;
     garantir(v);
+    if (ult && ult.view !== v) ult = null;                             // mudou de tela: o último item clicado não vale mais
     return v;
   };
   var mesmoAntes = X.mesmoLugar;
@@ -148852,15 +148859,22 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   X.encadear = true;
 
   // ═══ O GESTO onde a parte 1 não via: a linha certa nas telas novas, as camadas por cima e a Lista de OS ═══════════════════════════
-  var FORA = '.app-header, .nav-sidebar, #m1Nav, #m1Abas, nav, #vn86Fundo';
+  //   (o menu, o cabeçalho e a busca Ctrl K não são "sair da tela": apagam o gesto de antes)
+  var FORA = '.app-header, #m1Busca, .nav-sidebar, #m1Nav, #m1Abas, nav, #vn86Fundo';
   var CAMADA = '#acv1Menu, #cfv1Balao, .overlay, [role="dialog"]';
   var ult = null;                                                      // o último item clicado no corpo da tela (a camada saiu dele)
-  function linha(v, t) { var cx = caixa(v), s = cx && cx.contains(t) ? B2.itemUnico(cx, t) : ''; return s ? { sel: s } : null; }
+  var mem = null;                                                      // o apertar e o soltar do mesmo clique: uma procura só
+  function linha(v, t) {
+    if (mem && mem.t === t && mem.v === v && Date.now() - mem.em < 1500) return mem.r;
+    var r = achar(v, t); mem = { t: t, v: v, em: Date.now(), r: r }; return r;
+  }
+  function achar(v, t) { var cx = caixa(v), s = cx && cx.contains(t) ? B2.itemUnico(cx, t) : ''; return s ? { sel: s } : null; }
   function um(cx, s) { try { return !!s && cx.querySelectorAll(s).length === 1; } catch (e) { return false; } }
   function guardar(v, t, alvo, nova) { X.gesto = { view: v, em: Date.now(), el: t, alvo: alvo, nova: !!nova }; }
   function daOS(t) {                                                    // a Lista de OS: a OS (ou a Nova OS) do painel, ou a linha
     var RR = window.R2A, P = RR && RR.painel, tr = t.closest('#r2aTab [data-r2a-os]');
     if (!t.closest('#viewOs, #r2aBalao, ' + CAMADA)) return;
+    if (t.closest('[data-v676="voltar"], #r2aPainel [data-r2a="fechar"]')) { X.gesto = null; return; }   // o ↩, o ✕ e o Cancelar da Nova OS já são a volta
     var alvo = null, linhaOS = function (id) { return '#r2aTab [data-r2a-os="' + q(id) + '"]'; };
     if (tr) alvo = { sel: linhaOS(tr.getAttribute('data-r2a-os')) };
     else if (P && P.tipo === 'os') alvo = { sel: linhaOS(P.id), reabrir: { os: S(P.id) } };
@@ -148870,14 +148884,16 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function gesto(ev) {
     try {
       var t = ev.target; if (!t || !t.closest || X.gos) return;
-      if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
-      var v = cv(); if (!L[v] || t.closest(FORA)) return;
+      if (ev.type === 'keydown' && ev.key !== 'Enter' && (ev.key !== ' ' || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+      if (t.closest(FORA)) { X.gesto = null; ult = null; return; }
+      var v = cv(); if (!L[v]) return;
       if (v === 'os') return daOS(t);
       var g = X.gesto, cam = t.closest(CAMADA), cx = caixa(v);
       if (g && g.el === t && g.view === v && !(cam && cx && cx.contains(cam))) {   // a parte 1 viu: o item é a linha clicada, nunca a primeira igual a ela
         if (!(g.alvo && g.alvo.reabrir) && !(g.alvo && C.novos.indexOf(v) < 0 && um(cx, g.alvo.sel))) g.alvo = linha(v, t);   // nas antigas, só onde o item dela não é único
         ult = { view: v, alvo: g.alvo }; return;
       }
+      if (v === 'osOficina' && t.closest('#r2aPainel')) { guardar(v, t, ult ? ult.alvo : null, true); return; }   // a gaveta da OS na Oficina (PCM V295)
       if (!cam) return;
       var bt = cam.id === 'acv1Menu' ? document.querySelector('.acv1-mais[aria-expanded="true"]') : null;
       var alvo = bt ? linha(v, bt) : (ult && ult.view === v ? ult.alvo : null), mid = '';
@@ -148885,7 +148901,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       try { if (cam.id === 'modalMachineParts' && typeof _mdetMachineId !== 'undefined') mid = T(_mdetMachineId); } catch (e) {}
       if (mid) alvo = { sel: alvo ? alvo.sel : '', reabrir: { maq: mid } };
       // a OS por cima só a partir do menu ⋯ e do balão (já fechados quando ela abre): por baixo de uma janela ela não apareceria
-      guardar(v, t, alvo, !(bt || cam.id === 'cfv1Balao')); C.n.camadas++;
+      guardar(v, t, alvo, !(bt || cam.id === 'cfv1Balao') || !!document.querySelector('.overlay.open')); C.n.camadas++;
     } catch (e) { nota(e, 'gesto'); }
   }
   document.addEventListener('pointerdown', gesto, true);
