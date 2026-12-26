@@ -149265,7 +149265,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   'use strict';
   if (window.X533) return;
   var IDADE = 60000, LOTE = 600;
-  var X = window.X533 = { c: {}, voo: {}, fila: {}, antes: {}, refs: {}, sem: false, ger: 0, n: { idas: 0 }, orig: {} };
+  var X = window.X533 = { c: {}, voo: {}, fila: {}, antes: {}, refs: {}, sem: false, sujo: {}, n: { idas: 0 }, orig: {} };
   function S(v) { return String(v == null ? '' : v); }
   function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nota(e, onde) { try { console.warn('[X533] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
@@ -149288,26 +149288,33 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     });
   }
   function ida(k, ids) {
-    var ger = X.ger; X.n.idas++;
+    X.n.idas++;
     ids.forEach(function (id) { X.voo[k + ':' + id] = 1; });
     _v200Rpc('pc_proximo_passo', { p: k === 'c' ? { cards: ids } : { oses: ids } }, false).then(function (r) {
       var m = (r && r[k === 'c' ? 'cards' : 'oses']) || {};
-      ids.forEach(function (id) { X.c[k + ':' + id] = { p: m[id] || null, em: ger === X.ger ? Date.now() : 0 }; });   // gravou no meio da leitura: vale, mas já velha
+      ids.forEach(function (id) { X.c[k + ':' + id] = { p: m[id] || null, em: Date.now() }; });
     }, function (e) {
       if (e && e.v200 === 'sem_sql') X.sem = true;
       nota(e, 'leitura');
       ids.forEach(function (id) { var c = X.c[k + ':' + id]; X.c[k + ':' + id] = { p: c && c.p, falha: !(c && c.p), em: Date.now() }; });
     }).then(function () {
-      ids.forEach(function (id) { delete X.voo[k + ':' + id]; });
+      ids.forEach(function (id) {
+        var ch = k + ':' + id; delete X.voo[ch];
+        if (X.sujo[ch]) { delete X.sujo[ch]; X.c[ch].em = 0; pedir(k, id); }   // gravou (ou a tela se releu) no meio desta leitura: outra ida
+      });
       if (k === 'o') naOficina(window.QOF && QOF.d, true);
       pintar();
     });
+  }
+  function velho(quais) {
+    Object.keys(X.c).forEach(function (ch) { if (quais(ch)) X.c[ch].em = 0; });
+    Object.keys(X.voo).forEach(function (ch) { if (quais(ch)) X.sujo[ch] = 1; });
   }
   // a tela releu os dados dela (ref novo): a frase lida antes disso não vale mais
   function novo(k, ref, onde, id) {
     if (!ref || X.refs[onde] === ref) return;
     X.refs[onde] = ref;
-    Object.keys(X.c).forEach(function (ch) { if (id ? ch === k + ':' + id : ch.charAt(0) === k) { if (Date.now() - X.c[ch].em > 3000) X.c[ch].em = 0; } });
+    velho(function (ch) { return id ? ch === k + ':' + id : ch.charAt(0) === k; });
   }
   X.passo = function (k, id) { var c = X.c[k + ':' + id]; return (X.on() && c && c.p) || null; };
   X.texto = function (k, id, antes) {
@@ -149401,8 +149408,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 
   // ═══ 6 · GRAVOU: a frase que está à vista se lê de novo ═════════════════════════════════════════════════════════════════════════
   function mudou() {
-    X.ger++;
-    Object.keys(X.c).forEach(function (ch) { X.c[ch].em = 0; });
+    velho(function () { return true; });
     clearTimeout(tMudou);
     tMudou = setTimeout(function () {                                    // a tela que se relê sozinha já pediu; aqui, a que ficou parada
       Array.prototype.forEach.call(document.querySelectorAll('[data-x533]'), function (el) {
