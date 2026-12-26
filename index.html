@@ -6534,6 +6534,14 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Com mais de uma conta Google no navegador, o Drive escolhia uma sem acesso ao arquivo e o Baixar dava 403. Agora a tela testa as
   contas pela miniatura do proprio arquivo e baixa pela que respondeu (guardada para o proximo). Nenhuma respondeu em 3 s: abre o
   arquivo no Drive e avisa. Vale para o Baixar da linha e o do visualizador.
+  PCM VNOVO533 — 26/12/2026 — UMA FRASE SO: O PROXIMO PASSO, COM QUEM, DESDE QUANDO (ProperCare-backlog#533, Foco 6 #674).
+  Precisa do SQL PROXIMO_PASSO (antes). Sem GAS. O mesmo atendimento passa a dizer a mesma frase em toda tela ("Comprar as pecas · Compras
+  (Ana) · ha 3 dias"): quadro e Lista do Comercial, "Para andar" da oportunidade, painel da OS, Quadro da Oficina, Pedidos em andamento,
+  Caixa de entrada e Mesa do ADM. O nome so aparece quando uma pessoa so tem o papel. Maquina pronta sem aviso: botao "Avisar o cliente"
+  na oportunidade e na Caixa do dono da conta. Pedidos em andamento: o filtro "Adm / PCP" vira "Lider".
+  Linhas pre-existentes alteradas: _v200CardHtml, _v200PintarCard, _v200ListaHtml (V204), _v230TextoCard, V289 decorarCard, V326 FILTROS e
+  linha(), V335 linha(), V355 carregar() e cardHtml(), V357 acao, V358 cardHtml(), V359 htmlFaixa() e o observador.
+  Embrulha _v200Rpc. Chave de volta: localStorage pcm_vNOVO533 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V519)</title>
 <meta name="app-build" content="PCM_V519" data-date="2026-12-26">
@@ -54826,7 +54834,8 @@ function _v200CardHtml(c) {
     '<div>' + _v200E(c.titulo) + '</div>' + _v200Chips(c) +
     '<div class="v200-meta">' + (c.numero_os ? _v200E(c.numero_os) + ' · ' : '') + _v200E(_v200NomeUsu(c.dono_id)) + ' · ' +
       (c.dias ? c.dias + (c.dias === 1 ? ' dia' : ' dias') : 'hoje') + '</div>' +
-    (c.falta && c.coluna !== 7 ? '<div class="v200-meta">→ ' + _v200E(c.falta) + '</div>' : '') +
+    (window.X533 && X533.on() ? '<div class="v200-meta">→ ' + X533.slot('c', c.id, c.coluna !== 7 ? c.falta : '', _v200.q) + '</div>'   // PCM VNOVO533 (#533)
+      : c.falta && c.coluna !== 7 ? '<div class="v200-meta">→ ' + _v200E(c.falta) + '</div>' : '') +
   '</button>';
 }
 function _v200AvulsaHtml(a) {
@@ -54989,7 +54998,7 @@ function _v200PintarCard() {
   if (aberta) h += '<div style="margin:-4px 0 12px"><button type="button" class="btn btn-secondary btn-sm" data-v200="salvarCard">Salvar dono / natureza / cobertura</button></div>';
   if (o.perdida_em) h += '<div class="v200-aviso verm">✖ Perdida em ' + _v200E(_v200Data(o.perdida_em)) + ' — ' + _v200E(o.motivo_perda) + (o.concorrente ? ' (' + _v200E(o.concorrente) + ')' : '') + (o.perda_obs ? ': ' + _v200E(o.perda_obs) : '') + '</div>';
   if (o.fechada_em) h += '<div class="v200-aviso azul">Fechada em ' + _v200E(_v200Data(o.fechada_em)) + ' — ' + _v200E(V200_DESFECHO[o.desfecho] || o.desfecho) + (o.desfecho_obs ? ': ' + _v200E(o.desfecho_obs) : '') + '</div>';
-  if (aberta && e.falta) h += '<div class="v200-falta">Para andar: <b>' + _v200E(e.falta) + '</b>' + (e.alerta ? ' · <span style="color:#dc2626">' + _v200E(e.alerta) + '</span>' : '') + '</div>';
+  if (aberta && (e.falta || (window.X533 && X533.on()))) h += '<div class="v200-falta">Para andar: <b>' + (window.X533 ? X533.slot('c', o.id, e.falta, d, 'gaveta') : _v200E(e.falta)) + '</b>' + (e.alerta ? ' · <span style="color:#dc2626">' + _v200E(e.alerta) + '</span>' : '') + '</div>';
   // ações
   var b = function (k, rot, off, tit) { return '<button type="button" class="btn btn-sm ' + (M.form === k ? 'btn-primary' : 'btn-secondary') + '" data-v200="form" data-k="' + k + '"' + (off ? ' disabled title="' + _v200E(tit || '') + '"' : '') + '>' + rot + '</button>'; };
   if (aberta) {
@@ -56139,7 +56148,7 @@ _v200CardHtml = function (c) {
 _v200ListaHtml = function (cards) {
   if (!cards.length) return '<div class="empty"><div class="empty-title">Nenhuma oportunidade com estes filtros</div><div class="empty-sub">Troque o dono, a etiqueta ou a busca.</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px" data-v200="limpar" data-pw-off="1">Limpar a busca e os filtros</button></div>';   // ProperCare-backlog#684 (K7)
   return '<div style="overflow:auto;max-height:70vh"><table class="v200-tab" id="v200Lista"><thead><tr>' +
-    '<th>Conta</th><th>Título</th><th>Coluna</th><th>Dono</th><th>Origem</th><th>Dias</th><th>Situação</th><th>Sem contato</th><th>Observação</th><th>Proposta</th><th>OS</th><th>O que falta</th></tr></thead><tbody>' +
+    '<th>Conta</th><th>Título</th><th>Coluna</th><th>Dono</th><th>Origem</th><th>Dias</th><th>Situação</th><th>Sem contato</th><th>Observação</th><th>Proposta</th><th>OS</th><th>Próximo passo</th></tr></thead><tbody>' +
     cards.map(function (c) {
       var k = c.v202 || {};
       var dsc = k.conta ? k.dsc : '';
@@ -56151,7 +56160,7 @@ _v200ListaHtml = function (cards) {
         '<td>' + _v200E(c.origem_tipo) + '</td><td data-cfx-val="' + (c.dias || 0) + '">' + (c.dias || 0) + '</td>' +
         '<td><span class="v200-bola ' + _v200E(c.cor) + '"></span>' + _v200E(c.cor) + '</td>' +
         '<td data-cfx-val="' + (dsc === '' ? -1 : dsc) + '">' + (dsc === '' ? '' : '<span class="v200-bola ' + _v200E(k.cor) + '"></span>' + dsc) + '</td>' +
-        '<td>' + _v200E(k.obs || '') + '</td><td data-cfx-val="' + pv + '">' + _v200E(pt) + '</td><td>' + _v200E(c.numero_os || '') + '</td><td>' + _v200E(c.falta || '') + '</td></tr>';
+        '<td>' + _v200E(k.obs || '') + '</td><td data-cfx-val="' + pv + '">' + _v200E(pt) + '</td><td>' + _v200E(c.numero_os || '') + '</td><td>' + (window.X533 ? X533.slot('c', c.id, c.falta, _v200.q) : _v200E(c.falta || '')) + '</td></tr>';   // PCM VNOVO533 (#533)
     }).join('') + '</tbody></table></div>';
 };
 
@@ -70610,6 +70619,7 @@ function _v230TextoCard(c) {
   try { (c.maquina_ids || []).forEach(function (m) { p.push(_v200RotuloMaq(m)); }); } catch (e) {}
   if (c.proposta) { try { p.push(typeof c.proposta === 'object' ? JSON.stringify(c.proposta) : c.proposta); } catch (e) {} }
   if (c.v202 && c.v202.obs) p.push(c.v202.obs);
+  if (window.X533) p.push(X533.texto('c', c.id));                          // PCM VNOVO533 (#533): a frase do cartão também se acha
   return p.filter(function (x) { return x !== null && x !== undefined && x !== ''; }).join(' | ');
 }
 V230.orig.cardsFiltrados = _v200CardsFiltrados;
@@ -93551,8 +93561,10 @@ var V289 = { on: false, escritas: 0, passes: 0, janela: 0, filtro: 'tudo', orig:
     else if (bt.lastElementChild !== pe) { bt.appendChild(pe); V289.escritas++; }   // um bloco acrescentou algo depois: o pé volta para o fim
     var fx = pe.querySelector('.v289-falta');
     var temFalta = !!mFalta;   // o card esconde o "falta" em algumas colunas (regra da pintura de antes): segue a pintura
-    setTxt(fx, temFalta ? '→ ' + faltaCurta(c.falta) : '');
-    setAttr(fx, 'title', temFalta ? S(c.falta) : '');
+    var p533 = window.X533 && X533.on() ? X533.texto('c', c.id, c.coluna !== 7 ? faltaCurta(c.falta) : '') : null;   // PCM VNOVO533 (#533): a frase única, inteira
+    if (p533 !== null) { temFalta = temFalta && !!p533; addCls(fx, 'x533-f'); }
+    setTxt(fx, temFalta ? '→ ' + (p533 !== null ? p533 : faltaCurta(c.falta)) : '');
+    setAttr(fx, 'title', temFalta ? (p533 !== null ? p533 : S(c.falta)) : '');
     setAttr(pe, 'class', 'v289-pe' + (temFalta ? '' : ' vazio'));
     // número da proposta em fonte pequena, sem o R$ (que foi para o canto)
     Array.prototype.forEach.call(bt.querySelectorAll('.v204-chip'), function (ch) {
@@ -106383,7 +106395,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   // ═══ 1 · A ESTEIRA ═════════════════════════════════════════════════════════════════════════════════
   var FILTROS = [['todos', 'Todos', 'total'], ['parados', '⏰ Parados há 5 dias ou mais', 'parados'], ['pecas', '📦 Peças e compra', 'pecas'],
                  ['separacao', '🧺 Separação', 'separacao'], ['execucao', '🛠 Execução', 'execucao'], ['faturamento', '💵 Faturamento', 'faturamento'],
-                 ['cliente', '⏸ Com o cliente', 'cliente'], ['adm', '🗂 Adm / PCP', 'adm'], ['meus', '👤 Só os meus', 'meus']];
+                 ['cliente', '⏸ Com o cliente', 'cliente'], ['adm', '🗂 Líder', 'adm'], ['meus', '👤 Só os meus', 'meus']];
   function passa(c, f) {
     var b = c.bola || {};
     if (f === 'todos') return true;
@@ -106439,7 +106451,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       '<td data-cfx-val="' + E(numCard(c.card) + ' ' + (c.cliente || '')) + '"><span class="v326-num">' + E(numCard(c.card)) + '</span>' + (window.X802 ? X802.mais(c) : '') +
         '<span class="v326-cli v326-sub"><b>' + E(c.cliente || '—') + '</b></span><span class="v326-sub">' + E(c.titulo || '') + '</span>' +
         (c.aguardando ? '<span class="v326-tag" title="' + E(c.aguardando.texto || '') + '">⏸ aguardando</span>' : '') + '</td>' +
-      '<td data-rot="🎯 Com quem" data-cfx-val="' + E(b.rot || '—') + '" class="v326-bola"><b>' + E(b.rot || '—') + '</b><span>' + E(b.motivo || '') + '</span>' +
+      '<td data-rot="🎯 Com quem" data-cfx-val="' + E(b.rot || '—') + '" class="v326-bola"><b>' + E(c.passo ? b.motivo : b.rot || '—') + '</b><span>' + E(c.passo ? b.rot : b.motivo || '') + '</span>' +   // PCM VNOVO533 (#533): a frase e com quem
         '<span class="v326-dias' + (b.parado ? ' parado' : '') + '" title="desde ' + E(hora(b.desde)) + '">' + E(diasRot(b.dias)) + '</span></td>' +
       '<td data-rot="📦 Peças" data-cfx-val="' + E((c.pecas || {}).texto || '') + '">' + etapa('📦', c.pecas, 'compras', '', 'Peças da versão aceita (régua da 🧺 Separação): em estoque, a caminho, a comprar') + '</td>' +
       '<td data-rot="🛒 Compra" data-cfx-val="' + E((c.compra || {}).texto || '') + '">' + etapa('🛒', c.compra, 'compras', '', titCompra || 'Pedidos de compra das peças desta oportunidade') + '</td>' +
@@ -110792,7 +110804,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
   }
   function linha(x) {
     var det = detalhe(x), dv = x.motivo === 'vencendo' && Number(x.dias_para_vencer) < 0;
-    var tit = x.falta ? 'No quadro: ' + x.falta : '';
+    var tit = x.falta && !(window.X533 && X533.on()) ? 'No quadro: ' + x.falta : '';   // PCM VNOVO533 (#533): o quadro já não diz isto
     if (tit.length > 90) tit = tit.slice(0, 89) + '…';         // dica ≤ 90 caracteres (§5.10)
     return '<tr tabindex="0" data-v335-k="' + esc(x.chave) + '" data-v335-op="' + esc(x.oportunidade_id) + '"' + (tit ? ' title="' + esc(tit) + '"' : '') + '>' +
       '<td><span class="v335-mot ' + esc(x.motivo) + '">' + esc(ROT[x.motivo] || x.motivo) + '</span></td>' +
@@ -116290,6 +116302,7 @@ body.v355-on .gos-ribbon-tab[onclick="gosSetTab('fila')"],body.v355-on .gos-ribb
       if (g !== QOF.ger) return;
       if (!r || r.ok !== true || !Array.isArray(r.itens)) throw new Error('o quadro não respondeu');
       QOF.d = r; QOF.erro = ''; QOF.em = Date.now();
+      if (window.X533) X533.naOficina(r);                                      // PCM VNOVO533 (#533)
     } catch (e) {
       if (g !== QOF.ger) return;
       QOF.carregando = false;
@@ -116330,7 +116343,7 @@ body.v355-on .gos-ribbon-tab[onclick="gosSetTab('fila')"],body.v355-on .gos-ribb
     var fal = (it.falta || []).slice(0, 4).map(function (f) {
       return '<li class="' + (f.ok ? 'ok' : 'nao') + '"><span aria-hidden="true">' + (f.ok ? '✓' : '○') + '</span><span title="' + E(f.txt) + '">' + E(f.txt) + '</span></li>';
     }).join('');
-    var b = it.bola || {}, tags = [];
+    var b = it.bola || {}, tags = [], px = window.X533 ? X533.noCartao(it) : null;   // PCM VNOVO533 (#533): a frase única no lugar da lista e do 🎯
     if (it.parada) tags.push('<span class="qof-tag verm" title="' + E('Parada' + (it.parada.motivo ? ': ' + it.parada.motivo : '') + (it.parada.tarefa ? ' (' + it.parada.tarefa + ')' : '')) + '">⛔ parada</span>');
     var pr = T(it.prioridade).toLowerCase();
     if (pr === 'urgente') tags.push('<span class="qof-tag verm">urgente</span>'); else if (pr === 'alta') tags.push('<span class="qof-tag">alta</span>');
@@ -116343,8 +116356,8 @@ body.v355-on .gos-ribbon-tab[onclick="gosSetTab('fila')"],body.v355-on .gos-ribb
       (it.meta != null ? ' / ' + E(String(N(it.meta)).replace('.', ',')) : '') + '</span></span>' +
       '<span class="qof-l">' + E(it.cliente || '—') + '</span>' +
       (mq ? '<span class="qof-l m">' + E(mq) + '</span>' : x ? x.aviso(it) : '') +
-      (fal ? '<ul class="qof-falta">' + fal + '</ul>' : '') +
-      '<span class="qof-bola">🎯 ' + E(b.papel || '—') + (b.nome ? ' · ' + E(b.nome) : '') + '</span>' +
+      (px !== null ? px : (fal ? '<ul class="qof-falta">' + fal + '</ul>' : '') +
+      '<span class="qof-bola">🎯 ' + E(b.papel || '—') + (b.nome ? ' · ' + E(b.nome) : '') + '</span>') +
       (tags.length ? '<span class="qof-tags">' + tags.join('') + '</span>' : '') + (x ? '</div>' : '</button>');
   }
   function metasHtml() {
@@ -116824,6 +116837,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
     if (V357.os) ler(V357.os);
     try { if (window.QOF && typeof QOF.carregar === 'function') QOF.carregar(true); } catch (e) {}
     try { if (window.V328 && typeof V328.carregar === 'function' && document.getElementById('v328Mesa')) V328.carregar(); } catch (e) {}
+    try { if (window.V358 && V358.pedir) V358.pedir(true); } catch (e) {}      // PCM VNOVO533 (#533): avisou, o cartão sai da Caixa
     return r || {};
   }
   function uidDe(k) { return V357.uid[k] || (V357.uid[k] = uidNovo()); }   // o mesmo clique repetido leva o MESMO identificador
@@ -117296,24 +117310,30 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
       (it.numero_os ? '<span>OS ' + E(it.numero_os) + '</span>' : '') + (it.parada ? '<span class="v358-par">⛔ parada</span>' : '') +
       (g === 'ofcli' && f.todas_oportunidades && it.vendedor ? '<span>🎯 ' + E(it.vendedor) + '</span>' : '') + '</div>';
     h += '<div class="v218-tit">' + E([it.cliente, window.P711 ? P711.maquina(it) : it.maquina].filter(Boolean).join(' · ') || 'OS ' + (it.numero_os || it.os_id)) + '</div>' + (window.P711 ? P711.aviso(it) : '');   // PCM V496 (#711)
-    var sub;
+    var sub, px = it.passo && it.motivo !== 'retorno' && window.X533 && X533.on() ? it.passo : null;   // PCM VNOVO533 (#533): a mesma frase das outras telas
+    var proprio = px && (it.motivo === 'avisar' || it.motivo === 'devolucao');
     if (it.motivo === 'retorno') {
       var c = it.contato;
       sub = '📞 Sem contato com o cliente há ' + du(it.sem_contato) +
         (c && c.em ? ' · último: ' + E(CANAL_ROT[c.canal] || c.canal || '') + ' em ' + E(dataBr(c.em)) + (c.por ? ' (' + E(c.por) + ')' : '') : ' · nenhum contato desde a proposta enviada');
-    } else if (it.motivo === 'avisar') sub = '📣 Pronta: avisar o cliente · há ' + du(it.dias);
+    } else if (proprio) sub = '<b>' + E(px.texto) + '</b>' + E(X533.vence(px));
+    else if (it.motivo === 'avisar') sub = '📣 Pronta: avisar o cliente · há ' + du(it.dias);
     else if (it.motivo === 'devolucao') sub = '↩ Devolução sem reparo · há ' + du(it.dias);
     else sub = 'Nesta estação há ' + du(it.dias) + (tem(it.meta) ? ' · meta ' + E(N(it.meta)) : '');
     if (it.atrasada) sub += ' <span class="v358-atr">· passou da meta</span>';
     h += '<div class="v218-sub">' + sub + '</div>';
     var falta = (it.falta || []).slice(0, 4);
-    if (falta.length && it.motivo !== 'retorno') h += '<ul class="v358-falta">' + falta.map(function (x) { return '<li>' + E(x) + '</li>'; }).join('') + '</ul>';
+    if (px) h += proprio ? '' : '<div class="x533-l">→ ' + E(px.texto) + '</div>';
+    else if (falta.length && it.motivo !== 'retorno') h += '<ul class="v358-falta">' + falta.map(function (x) { return '<li>' + E(x) + '</li>'; }).join('') + '</ul>';
     var b = [];
     if (g === 'oforc') b.push(it.card ? botao('card', '📝 Abrir a oportunidade', it, g, true) : botao('os', '🛠 Abrir a OS', it, g, true));
     else if (g === 'ofcli' && it.motivo === 'retorno') {
       if (!V358.form[it.os_id]) b.push(botao('falei', '✔ Falei com o cliente', it, g, true));
       b.push(it.card ? botao('card', '📝 Abrir a oportunidade', it, g) : botao('os', '🛠 Abrir a OS', it, g));
-    } else if (g === 'ofcli') b.push(window.V357 && !(V357.off && V357.off()) ? botao('saida', '🚚 Abrir a Saída', it, g, true) : botao('os', '🛠 Abrir a OS', it, g, true));
+    } else if (g === 'ofcli' && window.V357 && !(V357.off && V357.off())) {
+      b.push(botao('saida', px && px.chave === 'avisar' ? '📣 Avisar o cliente' : '🚚 Abrir a Saída', it, g, true));
+      if (px) b.push(botao('os', '🛠 Abrir a OS', it, g));                      // PCM VNOVO533 (#533)
+    } else if (g === 'ofcli') b.push(botao('os', '🛠 Abrir a OS', it, g, true));
     else if (g === 'ofprep') {
       if (pode('requisicoes')) b.push(botao('req', '📥 Requisições', it, g, true));
       if (pode('separacao')) b.push(botao('sep', '🧺 Separação', it, g, !pode('requisicoes')));
@@ -117370,6 +117390,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
     return lerFilas(forcar).then(function () { if (assinatura() !== antes) repintar(false); });
   }
   embrulhar();
+  V358.pedir = pedir;                                          // PCM VNOVO533 (#533)
   if (cv() === 'inicio') pedir(false);
 
   // ═══ 2 · ✔ FALEI COM O CLIENTE ═════════════════════════════════════════════════════════════════════════════════
@@ -117625,7 +117646,7 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
     h += '</ol>';
     var sub = [];
     if (dev && N((a || {}).n) !== 0) sub.push('↩ ' + E(dev.nome || 'Devolução') + ' em ' + E(dm(dev.entrou)));
-    if (a) {
+    if (a && !(window.X533 && X533.responde(osDoPainel()))) {                  // PCM VNOVO533 (#533): quem diz é a frase única, logo abaixo
       var fa = (Array.isArray(a.falta) ? a.falta : []).filter(function (x) { return x && !x.ok; })[0];
       if (fa) sub.push('Falta: ' + E(fa.txt));
       if (pessoa(a.bola)) sub.push('com ' + E(pessoa(a.bola)));
@@ -117689,7 +117710,8 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
   function ligar() {
     var vo = document.getElementById('viewOs');
     if (!vo) { setTimeout(ligar, 1000); return; }
-    new MutationObserver(function () { if (!off()) { encaixar(); seguirRolagem(); } }).observe(vo, { childList: true, subtree: true });
+    new MutationObserver(function () { if (!off()) encaixar(); if (window.X533) X533.naOS(); if (!off()) seguirRolagem(); }).observe(vo,   // PCM VNOVO533 (#533)
+      { childList: true, subtree: true });
     encaixar();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar); else setTimeout(ligar, 0);
@@ -149272,6 +149294,196 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V518 ████ -->
+<!-- ████ INICIO PCM VNOVO533 · 🎯 UMA FRASE SÓ: O PRÓXIMO PASSO · COM QUEM · DESDE QUANDO (ProperCare-backlog#533) ████ -->
+<style id="x533-css">
+/* PCM VNOVO533 (ProperCare-backlog#533): a frase única do próximo passo. Chave de volta: localStorage pcm_vNOVO533 = off */
+#x533Linha{margin:8px 0 0;font-size:13px;line-height:1.4;color:#475467;overflow-wrap:anywhere}
+#x533Linha b{color:var(--text,#262626)}
+.x533-l{margin:5px 0 0;font-size:12.5px;line-height:1.4;color:var(--text,#262626);overflow-wrap:anywhere}
+.qof-card .x533-l{display:block;font-size:11.5px;line-height:1.35}
+.x533-bt{margin-left:8px}
+.v289-pe .v289-falta.x533-f{-webkit-line-clamp:5}   /* a frase inteira: com quem e há quantos dias não podem sumir no corte de 2 linhas */
+</style>
+<script id="x533Js">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO533 · ProperCare-backlog#533 — a MESMA frase em toda tela: "Comprar as peças · Compras (Ana) · há 3 dias".
+   · Quem monta a frase é o banco (pc_proximo_passo; a tabela aprovada mora em _prox_regua). A tela só lê e escreve: nenhuma regra aqui.
+   · Onde: quadro e Lista do Comercial, "Para andar" da oportunidade, painel da OS e cartão do Quadro da Oficina (por esta leitura);
+     Pedidos em andamento, Mesa do ADM e Caixa de entrada já trazem a frase na leitura deles (com_andamento, pc_mesa_adm, pc_oficina_filas).
+   · slot(tipo, id, antes, ref) devolve o lugar da frase: "…" enquanto lê; "antes" (o texto antigo) só se a leitura falhar.
+   · Chamadas: 1 por tela (até 600 por vez), memória de 60 s; tela relida ou gravação feita ⇒ lê de novo.
+   · Máquina pronta sem aviso: "📣 Avisar o cliente" ao lado do "Para andar" abre a janela 🚚 Saída (V357).
+   Sem o SQL PROXIMO_PASSO, ou com a chave de volta (localStorage pcm_vNOVO533 = off): as telas mostram os textos antigos.
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X533) return;
+  var IDADE = 60000, LOTE = 600;
+  var X = window.X533 = { c: {}, voo: {}, fila: {}, antes: {}, refs: {}, sem: false, sujo: {}, n: { idas: 0 }, orig: {} };
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { console.warn('[X533] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
+  X.on = function () { try { return !X.sem && localStorage.getItem('pcm_vNOVO533') !== 'off'; } catch (e) { return !X.sem; } };
+
+  // ═══ 1 · A LEITURA: junta os pedidos da mesma pintura numa ida só ('c' = oportunidade, 'o' = OS) ═══════════════════════════════
+  var tLer = 0, tPintar = 0, tMudou = 0;
+  function pedir(k, id) {
+    var ch = k + ':' + id, c = X.c[ch];
+    if (!id || !X.on() || X.voo[ch] || (c && Date.now() - c.em < IDADE)) return;
+    X.fila[ch] = 1;
+    if (!tLer) tLer = setTimeout(ler, 30);
+  }
+  function ler() {
+    tLer = 0;
+    var ks = Object.keys(X.fila); X.fila = {};
+    ['c', 'o'].forEach(function (k) {
+      var ids = ks.filter(function (x) { return x.charAt(0) === k; }).map(function (x) { return x.slice(2); });
+      while (ids.length) ida(k, ids.splice(0, LOTE));
+    });
+  }
+  function ida(k, ids) {
+    X.n.idas++;
+    ids.forEach(function (id) { X.voo[k + ':' + id] = 1; });
+    _v200Rpc('pc_proximo_passo', { p: k === 'c' ? { cards: ids } : { oses: ids } }, false).then(function (r) {
+      var m = (r && r[k === 'c' ? 'cards' : 'oses']) || {};
+      ids.forEach(function (id) { X.c[k + ':' + id] = { p: m[id] || null, em: Date.now() }; });
+    }, function (e) {
+      if (e && e.v200 === 'sem_sql') X.sem = true;
+      nota(e, 'leitura');
+      ids.forEach(function (id) { var c = X.c[k + ':' + id]; X.c[k + ':' + id] = { p: c && c.p, falha: !(c && c.p), em: Date.now() }; });
+    }).then(function () {
+      ids.forEach(function (id) {
+        var ch = k + ':' + id; delete X.voo[ch];
+        if (X.sujo[ch]) { delete X.sujo[ch]; X.c[ch].em = 0; pedir(k, id); }   // gravou (ou a tela se releu) no meio desta leitura: outra ida
+      });
+      if (k === 'o') naOficina(window.QOF && QOF.d, true);
+      pintar();
+    });
+  }
+  function velho(quais) {
+    Object.keys(X.c).forEach(function (ch) { if (quais(ch)) X.c[ch].em = 0; });
+    Object.keys(X.voo).forEach(function (ch) { if (quais(ch)) X.sujo[ch] = 1; });
+  }
+  // a tela releu os dados dela (ref novo): a frase lida antes disso não vale mais
+  function novo(k, ref, onde, id) {
+    if (!ref || X.refs[onde] === ref) return;
+    X.refs[onde] = ref;
+    velho(function (ch) { return id ? ch === k + ':' + id : ch.charAt(0) === k; });
+  }
+  X.passo = function (k, id) { var c = X.c[k + ':' + id]; return (X.on() && c && c.p) || null; };
+  X.texto = function (k, id, antes) {
+    if (!X.on()) return S(antes);
+    var c = X.c[k + ':' + id];
+    return !c ? '…' : c.p ? S(c.p.texto) : c.falha ? S(antes) : '';
+  };
+  X.responde = function (id) { var c = X.c['o:' + id]; return X.on() && !(c && c.falha); };
+
+  // ═══ 2 · O LUGAR DA FRASE ═════════════════════════════════════════════════════════════════════════════════════════════════════
+  X.slot = function (k, id, antes, ref, onde) {
+    var ch = k + ':' + id;
+    novo(k, ref, onde || k, onde === 'gaveta' ? id : '');
+    X.antes[ch] = S(antes); pedir(k, id); agendar();
+    return '<span data-x533="' + E(ch) + '">' + E(X.texto(k, id, antes)) + '</span>';
+  };
+  function agendar() { if (!tPintar) tPintar = setTimeout(function () { tPintar = 0; pintar(); }, 0); }
+  function pintar() {
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-x533]'), function (el) {
+        var ch = el.getAttribute('data-x533'), t = X.texto(ch.charAt(0), ch.slice(2), X.antes[ch]);
+        if (el.textContent !== t) el.textContent = t;
+      });
+      naGaveta(); naOS();
+      if (window.V359 && V359.encaixar) V359.encaixar();
+    } catch (e) { nota(e, 'pintar'); }
+  }
+  X.pintar = pintar;
+
+  // ═══ 3 · A GAVETA: a máquina está aqui e o passo se resolve na janela 🚚 Saída ══════════════════════════════════════════════════
+  var SAIDA = { avisar: '📣 Avisar o cliente', saida: '🚚 Registrar a saída', devolver: '🚚 Abrir a Saída' };
+  function naGaveta() {
+    var f = document.querySelector('#v200ModalBody > .v200-falta'); if (!f) return;
+    var M = null; try { M = _v200.modal; } catch (e) {}
+    var p = M && M.d && M.d.card ? X.passo('c', M.d.card.id) : null, bt = f.querySelector('.x533-bt');
+    var os = p && SAIDA[p.chave] && p.os && window.V357 && !(V357.off && V357.off()) ? S(p.os) : '';
+    if (bt && bt.getAttribute('data-x533-saida') === os && bt.textContent === SAIDA[p.chave]) return;
+    if (bt) bt.remove();
+    if (os) f.insertAdjacentHTML('beforeend', '<button type="button" class="btn btn-primary btn-sm x533-bt" data-x533-saida="' + E(os) + '">' + SAIDA[p.chave] + '</button>');
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-x533-saida]'); if (!b) return;
+    ev.preventDefault();
+    var os = b.getAttribute('data-x533-saida'), c = null;
+    try { c = ((_v200.q && _v200.q.cards) || []).filter(function (x) { return S(x.os_id) === os; })[0]; } catch (e) {}
+    V357.abrir(os, c ? S(c.numero_os) : '');
+  });
+
+  // ═══ 4 · O PAINEL DA OS (a da oficina e a de campo): uma linha própria, embaixo da faixa das estações ════════════════════════════════
+  function naOS() {
+    var p = document.getElementById('r2aPainel'), el = document.getElementById('x533Linha'), P = window.R2A && R2A.painel, id = '';
+    if (X.on() && p && !p.hidden && P && P.tipo === 'os') id = S(P.id).trim();
+    if (id) { novo('o', P, 'painel', id); pedir('o', id); }
+    var c = id ? X.c['o:' + id] : null, h = c && c.p ? 'Próximo passo: <b>' + E(c.p.texto) + '</b>' : '';
+    if (!h) { if (el) el.remove(); return; }
+    var ref = p.querySelector('.r2a-tags') || p.querySelector('.r2a-p-maq'), faixa = document.getElementById('v359Linha');
+    if (faixa && faixa.parentNode === p) ref = faixa;
+    if (el && el.parentNode !== p) { el.remove(); el = null; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'x533Linha';
+      p.insertBefore(el, ref && ref.parentNode === p ? ref.nextSibling : p.firstChild && p.firstChild.nextSibling);
+    }
+    if (el.__x533 !== h) { el.innerHTML = h; el.__x533 = h; }
+  }
+  X.naOS = naOS;
+
+  // ═══ 5 · O QUADRO DA OFICINA: a frase entra no item, e com ela a pessoa do filtro e da busca ═════════════════════════════════════════
+  function naOficina(d, chegou) {
+    if (!d || !Array.isArray(d.itens) || !X.on()) return;
+    if (!chegou) novo('o', d, 'oficina');
+    d.itens.forEach(function (it) {
+      var c = X.c['o:' + it.os_id];
+      if (!chegou) pedir('o', S(it.os_id));
+      if (!c) return;
+      it.semPasso = !!c.falha; it.passo = c.p || null;
+      if (c.p) it.bola = { papel: S(c.p.quem).replace(/ \(.*\)$/, ''), nome: c.p.pessoa ? c.p.pessoa.nome : '' };
+    });
+    if (chegou && QOF.pintar) QOF.pintar();
+  }
+  X.naOficina = naOficina;
+  X.noCartao = function (it) {
+    if (!X.on() || it.semPasso) return null;                             // null = o cartão de antes
+    return it.passo === undefined ? '<span class="x533-l">→ …</span>' : it.passo ? '<span class="x533-l">→ ' + E(it.passo.texto) + '</span>' : '';
+  };
+  // a Caixa de entrada: a frase já veio com o item (pc_oficina_filas); aqui só o prazo
+  X.vence = function (p) {
+    var m = /^\d{4}-(\d{2})-(\d{2})$/.exec(S(p && p.vence)); if (!m) return '';
+    var hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    return p.vence === hoje ? ' · vence hoje' : (p.vence < hoje ? ' · venceu em ' : ' · vence em ') + m[2] + '/' + m[1];
+  };
+
+  // ═══ 6 · GRAVOU: a frase que está à vista se lê de novo ═════════════════════════════════════════════════════════════════════════
+  function mudou() {
+    velho(function () { return true; });
+    clearTimeout(tMudou);
+    tMudou = setTimeout(function () {                                    // a tela que se relê sozinha já pediu; aqui, a que ficou parada
+      Array.prototype.forEach.call(document.querySelectorAll('[data-x533]'), function (el) {
+        var ch = el.getAttribute('data-x533'); if (el.getClientRects().length) pedir(ch.charAt(0), ch.slice(2));
+      });
+      naOS();
+    }, 1200);
+  }
+  X.mudou = mudou;
+  if (typeof _v200Rpc === 'function') {
+    X.orig.rpc = _v200Rpc;
+    // ⚠ SOBRESCREVE _v200Rpc
+    _v200Rpc = function (fn, args, escrita) {
+      var r = X.orig.rpc.apply(this, arguments);
+      if (escrita === true && r && r.then) r.then(mudou, function () {});
+      return r;
+    };
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO533 ████ -->
 
 </body>
 </html>
