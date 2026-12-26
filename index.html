@@ -129214,14 +129214,14 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     var m = d.medicao || {};
     var doc = await pdfMedicao(d, false);
     var bytes = doc.output('arraybuffer');
-    var arq = 'MED-' + d.card + '-' + m.numero + '.pdf';
+    var arq = 'MED-' + d.card + '-' + m.numero + (Number(m.refeita_n) ? '-R' + m.refeita_n : '') + '.pdf';
     var s = await _v178Post('salvarPdfDrive', { cliente: S((d.cliente && d.cliente.nome) || ''), os_id: '', os_numero: '', maquina_id: '', maquina_label: '',
       base64: _v204Base64(bytes), fileName: arq, categoria: 'pdf_medicao', caption: 'Medição nº ' + m.numero + ' · ' + hh(m.horas_min) + ' · ' + brl(m.total),
       createdBy: _v178Quem(), pdf_uid: 'med_' + m.id + (Number(m.refeita_n) ? '_r' + m.refeita_n : ''), pasta_comercial: d.card });
     if (!s || s.status !== 'ok' || !s.attachment_id) throw new Error((s && s.error) || 'o Drive não devolveu o anexo');
-    var agora = Number(m.refeita_n) || m.faturada_em !== undefined ? ((await rpc('crm_medicao', { p_card: d.card, p_numero: m.numero }, false)) || {}).medicao || m : m;
-    if (Number(agora.refeita_n || 0) !== Number(m.refeita_n || 0)) throw new Error('a medição mudou enquanto o PDF era gerado');   // o PDF velho não entra na medição recalculada
-    await rpc('crm_medicao_pdf', { p_id: m.id, p_attachment: String(s.attachment_id), p_url: /^https:\/\//.test(S(s.url)) ? s.url : null }, true);
+    var pa = { p_id: m.id, p_attachment: String(s.attachment_id), p_url: /^https:\/\//.test(S(s.url)) ? s.url : null };
+    if (Number(m.refeita_n)) await rpc('crm_medicao_pdf_refeita', Object.assign(pa, { p_refeita: Number(m.refeita_n) }), true);   // diz de qual conta é: se outra OS saiu no meio, o banco recusa
+    else await rpc('crm_medicao_pdf', pa, true);
     return arq;
   }
   V398.refazerPdf = async function (card, n) {
@@ -148596,7 +148596,11 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (i >= X.esperas.length) return;                 // o banco continua esperando sozinho; a tela só deixa de olhar
     setTimeout(async function () {
       if (!X.L.esp[T(os)] || !pode()) return;          // já entrou (outra leitura viu) ou a pessoa desistiu
-      try { await leitura(true); } catch (e) { return X.acompanhar(card, os, num, cli, i + 1); }
+      try {
+        await leitura(true);
+        // a última olhada pede de novo, se o banco ainda espera: repetir não duplica, e a OS que chegou com o projeto ocupado entra agora
+        if (i === X.esperas.length - 1 && X.L.esp[T(os)] && !X.L.esp[T(os)].erro) { await X.por(card, os, num); await leitura(true); }
+      } catch (e) { return X.acompanhar(card, os, num, cli, i + 1); }
       var e2 = X.L.esp[T(os)];
       if (X.L.os[T(os)]) avisar('A OS ' + (num || os) + ' entrou no projeto por horas ' + X.L.os[T(os)].card + '.', 'success');
       else if (e2 && e2.erro) avisar('A OS ' + (num || os) + ' NÃO entrou no projeto por horas ' + card + ': ' + e2.erro, 'warning');
@@ -148625,13 +148629,13 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   };
   X.fatHtml = function (card, m) {   // a coluna Faturamento da tabela 📏 Medições do projeto
     if (!pode() || !m || !m.id) return '';
-    var d = { card: card, id: m.id, n: m.numero, nota: m.faturada_nota || '' };
+    var d = { card: card, id: m.id, n: m.numero, nota: m.faturada_nota || '', ref: Number(m.refeita_n) || 0 };
     if (m.faturada_em) return '<span class="v398-sel ok">💵 faturada ' + E(dia(m.faturada_em).slice(0, 5)) + '</span><small>nota ' + E(m.faturada_nota) + ' · ' + E(m.faturada_por_nome || '') + '</small>' + (admin() ? bt('desfaturar', 'desfazer', d, 'v397-lnk') : '');
     return '<span class="v398-sel">não faturada</span>' + (admin() ? '<br>' + bt('faturar', 'Marcar como faturada', d, 'v397-lnk') : '');
   };
   X.botaoPainel = function (card, m, p) {
     if (!pode() || !m || !m.id || !p || !p.faturar) return '';
-    return bt(m.faturada_em ? 'desfaturar' : 'faturar', m.faturada_em ? 'Desfazer o “Faturada”' : '💵 Marcar como faturada', { card: card, id: m.id, n: m.numero, nota: m.faturada_nota || '' }, 'btn btn-secondary btn-sm');
+    return bt(m.faturada_em ? 'desfaturar' : 'faturar', m.faturada_em ? 'Desfazer o “Faturada”' : '💵 Marcar como faturada', { card: card, id: m.id, n: m.numero, nota: m.faturada_nota || '', ref: Number(m.refeita_n) || 0 }, 'btn btn-secondary btn-sm');
   };
 
   // ═══ 4 · TIRAR ══════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -148652,7 +148656,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function listaDe(v) {
     var a = v.antes || {}, d = v.depois || {}, l = [];
     if (Number(a.horas_min) !== Number(d.horas_min) || v.situacao === 'fechada') l = ['Horas: ' + horas(a.horas_min) + ' → ' + horas(d.horas_min), 'Valor: ' + reais(a.total) + ' → ' + reais(d.total)];
-    if (v.situacao === 'fechada') l.push(Number(d.n_os) > 0 ? 'Sai um PDF novo no lugar do atual' : 'A medição fica sem nenhuma OS, com 0 h');
+    (v.outras || []).forEach(function (o) { l.push('A OS ' + o.numero + ', que fica, passa de ' + horas(o.antes) + ' para ' + horas(o.depois)); });   // o dia que as duas dividiam
+    if (v.situacao === 'fechada') l.push(Number(d.n_os) > 0 ? 'Sai um PDF novo no lugar do atual' : 'A medição fica sem nenhuma OS, com 0 h, e o PDF dela deixa de valer');
+    if ((v.posteriores || []).length) l.push('A Medição nº ' + v.posteriores.join(', nº ') + ', já fechada, continua com o saldo de antes no PDF dela');
     return l;
   }
   async function perguntar(v, card, num, ancora, aviso1, antes) {   // null = desistiu; senão o motivo ('' quando não precisa)
@@ -148707,7 +148713,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     } finally { delete X.fazendo[os]; }
     var c = r.cobranca || {}, cob = c.criada || (c.reabertas || []).length ? ' A OS voltou a ser cobrada.' : '';
     avisar((r.situacao === 'fechada' ? 'A OS ' + num + ' saiu da Medição nº ' + r.medicao + ' (' + horas((r.antes || {}).horas_min) + ' → ' + horas((r.depois || {}).horas_min) + ') e do projeto ' + card + '.' : 'A OS ' + num + ' saiu do projeto ' + card + '.') + cob, 'success');
-    (c.avisos || []).filter(function (a) { return /NÃO/.test(a); }).forEach(function (a) { avisar(a, 'warning'); });
+    (c.avisos || []).forEach(function (a) { avisar(a, 'warning'); });
     if (r.situacao === 'fechada' && Number((r.depois || {}).n_os) > 0 && window.V398 && V398.refazerPdf) {
       try { var arq = await V398.refazerPdf(card, r.medicao); if (arq) avisar('PDF novo da Medição nº ' + r.medicao + ' na pasta da oportunidade (📎 Documentos).', 'success'); }
       catch (e) { avisar('A medição foi recalculada, mas o PDF novo ficou PENDENTE: ' + msg(e) + '. Abra a Medição nº ' + r.medicao + ' e use ↻ Gerar o PDF.', 'warning'); }
@@ -148728,7 +148734,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   }
 
   // ═══ 5 · 💵 FATURADA ════════════════════════════════════════════════════════════════════════════════════════════════════
-  async function faturar(card, id, n, nf, marcar, ancora) {
+  async function faturar(card, id, n, nf, marcar, ancora, ref) {
     if (X.fazendo[id] || !pode() || !balao()) return;
     X.fazendo[id] = true;
     try {
@@ -148742,15 +148748,21 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
           av = v ? 'O número da nota passa de 40 letras.' : 'Escreva o número da nota.';
         }
       } else if (!(await CONFIRMA_V1.pergunta({ titulo: 'Desfazer o “Faturada” da Medição nº ' + n + '?', texto: (nf ? 'Nota ' + nf + '. ' : '') + 'As OS dela voltam a poder sair do projeto.', sim: 'Desfazer', nao: 'Cancelar', ancora: ancora }))) return;
-      var arg = { p_id: id, p_faturada: !!marcar, p_nota: marcar ? v : null };
+      var arg = { p_id: id, p_faturada: !!marcar, p_nota: marcar ? v : null, p_refeita: Number(ref) || 0 };
       try { await rpc('crm_medicao_faturada', arg, true); }
-      catch (e) { if (!e || e.v200 !== 'rede') throw e; await rpc('crm_medicao_faturada', arg, true); }   // sem resposta: repetir não marca duas vezes (o banco devolve "repetido")
+      catch (e) {                                       // sem resposta: repetir não marca duas vezes (o banco devolve "repetido")
+        if (!e || e.v200 !== 'rede') throw e;
+        try { await rpc('crm_medicao_faturada', arg, true); }
+        catch (e2) { if (e2 && e2.v200 === 'rede') throw Object.assign(new Error('a conexão caiu e não consegui confirmar se gravou'), { v200: 'duvida' }); throw e2; }
+      }
       avisar(marcar ? 'Medição nº ' + n + ' marcada como faturada (nota ' + v + ').' : 'Medição nº ' + n + ' voltou a não faturada.', 'success');
-    } catch (e) { avisar(semSql(e) ? 'Tela indisponível — avise o administrador.' : 'Não gravei: ' + msg(e), 'error'); }
+    } catch (e) { avisar(semSql(e) ? 'Tela indisponível — avise o administrador.' : e && e.v200 === 'duvida' ? 'Medição nº ' + n + ': ' + msg(e) + '. Confira quando a conexão voltar.' : 'Não gravei: ' + msg(e), 'error'); }
     finally { delete X.fazendo[id]; }
     X.L.em = 0; await reler(card); leitura(true).catch(function (e) { nota(e, 'releitura'); });
   }
   X.faturar = faturar;
+
+  try { V200_EVENTO.os_tirada = '⏱ OS tirada do projeto'; } catch (e) {}
 
   // ═══ 6 · A TRILHA da oportunidade ═══════════════════════════════════════════════════════════════════════════════════════════
   X.frase = function (tipo, d) {
@@ -148767,7 +148779,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var g = function (k) { return T(t.getAttribute('data-' + k)); }, k = g('x961'), p = null;
     if (k === 'tirar') p = X.tirar(g('card'), g('os'), g('num'), t);
     else if (k === 'largar') p = largar(g('card'), g('os'), g('num'));
-    else if (k === 'faturar' || k === 'desfaturar') p = faturar(g('card'), g('id'), g('n'), g('nota'), k === 'faturar', t);
+    else if (k === 'faturar' || k === 'desfaturar') p = faturar(g('card'), g('id'), g('n'), g('nota'), k === 'faturar', t, g('ref'));
     if (p) p.catch(function (e) { nota(e, k); });
   }, true);
   (function () { var st = document.getElementById('x961Css'); if (st) st.disabled = off(); })();
