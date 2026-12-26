@@ -148533,7 +148533,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 (function () {
   'use strict';
   if (window.X631) return;
-  var X = window.VNOVO631 = { versao: 'PCM VNOVO631', d: null, voo: null, st: null, seq: 0, t: null, gravou: 0, novoPerfil: null, curso: Promise.resolve(), n: 0, esperas: [1500, 3000, 6000] };
+  var X = window.VNOVO631 = { versao: 'PCM VNOVO631', d: null, pedida: 0, lida: 0, st: null, seq: 0, t: null, gravou: 0, salvos: {}, curso: Promise.resolve(), n: 0, esperas: [1500, 3000, 6000] };
   window.X631 = X;                                    // nome que não muda com o número (bancada e sabotagens)
   var CHAVE = 'pcm_vNOVO631';
   function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
@@ -148548,28 +148548,31 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function unir() { var o = {}, r = []; Array.prototype.forEach.call(arguments, function (a) { a.forEach(function (x) { if (!o[x]) { o[x] = 1; r.push(x); } }); }); return r; }
   function menos(a, b) { return a.filter(function (x) { return b.indexOf(x) < 0; }); }
 
+  // (sempre, mesmo com a chave desligada: sem a caixinha, o Salvar de antes apagaria o módulo de quem o tem)
   // o módulo novo entra na lista de Acesso extra e na de módulos do perfil
   try {
-    if (!off() && typeof MODULOS_DISPONIVEIS !== 'undefined' && !MODULOS_DISPONIVEIS.some(function (m) { return m.id === 'pcm_orcamento'; }))
+    if (typeof MODULOS_DISPONIVEIS !== 'undefined' && !MODULOS_DISPONIVEIS.some(function (m) { return m.id === 'pcm_orcamento'; }))
       MODULOS_DISPONIVEIS.push({ id: 'pcm_orcamento', label: 'PCM – Orçamento (papel na Caixa)' });
   } catch (e) {}
 
   // ═══ 1 · A LEITURA (perfis que podem ser "outros" e os outros de cada pessoa) ═══════════════════════════════════
-  function ler(forcar) {
+  // cada leitura leva um número: a que saiu antes e chega depois não apaga a mais nova. Devolve o que ELA leu (null = não carregou)
+  function ler() {
     if (!ligado()) return Promise.resolve(null);
-    if (X.voo && !forcar) return X.voo;
-    var voo = X.voo = _v200Rpc('pc_usuario_perfis', {}).then(function (d) {
-      if (X.voo && X.voo !== voo) return X.voo;                  // chegou depois de uma leitura mais nova
-      X.voo = null;
+    var n = ++X.pedida;
+    return _v200Rpc('pc_usuario_perfis', {}).then(function (d) {
       if (!d || !Array.isArray(d.perfis)) throw new Error('resposta sem perfis');
       // perfil salvo agora há pouco: o banco pode estar segundos atrás
-      var n = X.novoPerfil; if (n && Date.now() - n.em < 120000) d.perfis.forEach(function (p) { if (p.id === n.id) { p.modulos = n.mods.slice(); if (n.abre) p.recusa = p.recusa || 'abre tudo: só como perfil principal'; } });
-      X.d = d; return d;
-    }).catch(function (e) { if (X.voo === voo) X.voo = null; nota(e, 'pc_usuario_perfis'); return null; });
-    return voo;
+      d.perfis.forEach(function (p) {
+        var v = X.salvos[p.id]; if (!v || Date.now() - v.em > 120000) return;
+        p.modulos = v.mods.slice(); if (v.abre) p.recusa = p.recusa || 'abre tudo: só como perfil principal';
+      });
+      if (n > X.lida) { X.lida = n; X.d = d; }
+      return d;
+    }).catch(function (e) { nota(e, 'pc_usuario_perfis'); return null; });
   }
   X.ler = ler;
-  function doBanco(id) { var o = X.d && X.d.outros && X.d.outros[T(id)]; return Array.isArray(o) ? o : []; }
+  function doBanco(id, d) { d = d || X.d; var o = d && d.outros && d.outros[T(id)]; return Array.isArray(o) ? o : []; }
   function perf(id) { return X.d ? X.d.perfis.filter(function (p) { return p.id === T(id); })[0] || null : null; }
   function perfDe(v) { v = T(v); return perf(v) || (X.d && v ? X.d.perfis.filter(function (p) { return p.nome === v; })[0] : null) || null; }
   X.mais = function (id) {                            // a lista de usuários: "+ Almoxarifado"
@@ -148615,7 +148618,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   //   foi marcado à mão é a diferença entre as duas; com uma lista velha, o módulo tirado voltaria como "marcado à mão".
   function carregar(denovo) {
     var st = X.st, seq = X.seq;
-    X.curso.then(function () { return seq === X.seq ? ler(true) : null; }).then(function (d) { if (seq !== X.seq) return; if (d) st.d = d; else st.erro = '1'; juntar(st); });
+    X.curso.then(function () { return seq === X.seq ? ler() : null; }).then(function (d) { if (seq !== X.seq) return; if (d) st.d = d; else st.erro = '1'; juntar(st); });
     if (denovo && st.id) {
       var em = Date.now();
       gsGet('getUsuarios', { incluir_inativos: 'true' }).then(function (g) {
@@ -148626,18 +148629,20 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   // o _v203ContatoUsuario entrega aqui a pessoa que acabou de ler; leitura pedida antes da última gravação não serve
   X.servidor = function (id, u, em) {
     var st = X.st; if (!st || st.pronto || st.id !== T(id)) return;
-    if (em < X.gravou || X.n) { if (!st.refez) { st.refez = true; X.curso.then(function () { if (st === X.st && !st.pronto) carregar(true); }); } return; }
+    if (em < X.gravou || X.n) { X.curso.then(function () { if (st === X.st && !st.pronto) carregar(true); }); return; }
     if (u) st.usu = u; else st.erro = '1';
     juntar(st);
   };
   function juntar(st) {
     if (st !== X.st || st.pronto) return;
     if (!st.d || (st.id && !st.usu)) { if (st.erro) pintarOps(); return; }
-    var bd = st.id ? doBanco(st.id) : [];
+    var bd = st.id ? doBanco(st.id, st.d) : [];
     st.visto = bd; st.outros = bd.map(function (o) { return o.id; });
-    st.manual = menos(st.id ? lista(st.usu.acesso_extra) : marcados(), modsGravados(bd));   // inclui módulo que não tem caixinha na tela
+    st.manual = st.id ? aMao(st.id, lista(st.usu.acesso_extra), bd) : marcados();   // inclui módulo que não tem caixinha na tela
     st.pronto = true; st.erro = ''; travarExtra(false); refazer();
   }
+  // marcado à mão = o que está no servidor, menos o que os outros perfis puseram, menos o que uma gravação sem confirmação tentou pôr
+  function aMao(id, noServidor, bd) { var t = pend()[T(id)]; return menos(menos(noServidor, modsGravados(bd)), t && Array.isArray(t) ? t : []); }
   function modsGravados(bd) { return unir.apply(null, [[]].concat(bd.map(function (o) { return lista(o.modulos); }))); }
   function pintarOps() {
     var el = $('x631Ops'); if (!el) return;
@@ -148697,22 +148702,29 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function dormir(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function mesmos(a, b) { return a.slice().sort().join('|') === b.slice().sort().join('|'); }
   function modsDaTela(o) { var p = perf(o); return p ? p.modulos : []; }
+  // gravação sem confirmação (a rede caiu no meio): fica anotado no aparelho o que ELA punha, até uma gravação confirmar; sem isto o módulo
+  //   do perfil passaria por marcado à mão e ficaria com a pessoa depois de tirar o perfil
+  function pend() { try { var o = JSON.parse(localStorage.getItem(CHAVE + ':pend') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function pendPor(id, mods) {
+    try { var o = pend(); if (mods && mods.length) o[T(id)] = mods; else delete o[T(id)]; localStorage.setItem(CHAVE + ':pend', JSON.stringify(o)); } catch (e) {}
+  }
   // Os outros perfis no banco, sempre com a lista que se viu ("esperado": mudou em outra tela ⇒ o banco recusa). Deu erro ⇒ PERGUNTA ao banco
   //   o que ficou (a resposta pode ter se perdido depois de gravar) e acerta o Acesso extra com isso. Devolve '' ou o motivo.
   async function gravarOutros(id, pr, outros, manual, mods, visto) {
     var quer = outros.map(function (o) { return { id: o, modulos: menos(mods(o), manual) }; });
     var arg = { p: { id: T(id), principal: T(pr), perfis: quer, esperado: visto } }, erro;
+    pendPor(id, unir((pend()[T(id)] || []).filter(function (x) { return manual.indexOf(x) < 0; }), modsGravados(quer)));
     for (var i = 0; ; i++) {
-      try { await _v200Rpc('pc_usuario_perfis_salvar', arg, true); return ''; }
+      try { await _v200Rpc('pc_usuario_perfis_salvar', arg, true); pendPor(id); return ''; }
       catch (e) { erro = e; if (i >= X.esperas.length || !/ainda não chegou ao banco/.test(T(e && e.message))) break; await dormir(X.esperas[i]); }
     }
     nota(erro, 'pc_usuario_perfis_salvar');
-    var d = await ler(true);
+    var d = await ler();
     if (!d) return outros.length || visto.length ? 'Não deu para confirmar os OUTROS PERFIS: abra o usuário, confira o Acesso extra e salve de novo.' : '';
-    var bd = doBanco(id);
-    if (mesmos(bd.map(function (o) { return o.id; }), outros) && quer.every(function (q) { return mesmos(lista(bd.filter(function (o) { return o.id === q.id; })[0].modulos), unir(q.modulos)); })) return '';
+    var bd = doBanco(id, d);
+    if (mesmos(bd.map(function (o) { return o.id; }), outros) && quer.every(function (q) { return mesmos(lista(bd.filter(function (o) { return o.id === q.id; })[0].modulos), unir(q.modulos)); })) { pendPor(id); return ''; }
     var certo = true;
-    try { await _admPost({ action: 'saveUsuario', id: id, acesso_extra: JSON.stringify(unir(manual, modsGravados(bd))) }); } catch (e2) { certo = false; nota(e2, 'acertar o acesso'); }
+    try { await _admPost({ action: 'saveUsuario', id: id, acesso_extra: JSON.stringify(unir(manual, modsGravados(bd))) }); pendPor(id); } catch (e2) { certo = false; nota(e2, 'acertar o acesso'); }
     var m = erro && erro.v200 === 'P0001' ? T(erro.message).replace(/^NÃO foi gravada:\s*/, '').replace(/^Usuários:\s*/, '').replace(/\.$/, '') : '';
     return 'Os OUTROS PERFIS não foram gravados' + (m ? ': ' + m : '') + '. Abra o usuário' + (certo ? '' : ', confira o Acesso extra') + ' e salve de novo.';
   }
@@ -148737,20 +148749,21 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   // Perfis: mudou o perfil ⇒ refaz o Acesso extra de quem o tem em Outros perfis; devolve o aviso ou ''
   X.perfilMudou = emFila(async function (idPerfil, mods, abreTudo) {
     if (!ligado() || !T(idPerfil)) return '';
-    idPerfil = T(idPerfil); X.novoPerfil = { id: idPerfil, mods: mods, abre: abreTudo, em: Date.now() };
-    var faltou = [], d = await ler(true);
+    idPerfil = T(idPerfil); X.salvos[idPerfil] = { mods: mods, abre: abreTudo, em: Date.now() };
+    var faltou = [], d = await ler();
     if (!d) return 'Perfil salvo, mas não deu para conferir quem o tem em Outros perfis. Salve o perfil de novo.';
-    var gente = Object.keys(d.outros || {}).filter(function (u) { return doBanco(u).some(function (o) { return o.id === idPerfil; }); });
+    var gente = Object.keys(d.outros || {}).filter(function (u) { return doBanco(u, d).some(function (o) { return o.id === idPerfil; }); });
     if (!gente.length) return '';
     var us = [];
     try { var g = await gsGet('getUsuarios', { incluir_inativos: 'true' }); us = (g && (g.tecnicos || g.usuarios || g.data)) || []; } catch (e) { nota(e, 'getUsuarios'); }
     for (var i = 0; i < gente.length; i++) {
-      var u = us.filter(function (t) { return T(t.id) === gente[i]; })[0], bd = doBanco(gente[i]);
-      if (!u) { faltou.push(gente[i]); continue; }
-      var antes = lista(u.acesso_extra), manual = menos(antes, modsGravados(bd)), pr = perfDe(u.perfil);
+      var u = us.filter(function (t) { return T(t.id) === gente[i]; })[0], bd = doBanco(gente[i], d);
+      if (!u) { if (!us.length) faltou.push(gente[i]); continue; }   // não existe mais no servidor: nada a refazer
+      var antes = lista(u.acesso_extra), manual = aMao(u.id, antes, bd), pr = perfDe(u.perfil);
       var ids = bd.map(function (o) { return o.id; }).filter(function (o) { return !(abreTudo && o === idPerfil) && !(pr && pr.id === o); });
       var novo = unir.apply(null, [manual].concat(ids.map(modsDaTela)));
       try {
+        pendPor(u.id, menos(modsGravados(ids.map(function (o) { return { modulos: modsDaTela(o) }; })), manual));
         if (!mesmos(novo, antes)) await _admPost({ action: 'saveUsuario', id: u.id, acesso_extra: JSON.stringify(novo) });
         if (await gravarOutros(u.id, u.perfil, ids, manual, modsDaTela, bd)) faltou.push(T(u.nome) || gente[i]);
       } catch (e) { nota(e, 'perfilMudou ' + gente[i]); faltou.push(T(u.nome) || gente[i]); }
@@ -148764,7 +148777,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   openModalUsuario = function (id) { var r = abrirAntes.apply(this, arguments); try { abrir(id); } catch (e) { nota(e, 'abrir'); } return r; };
   // ⚠ SOBRESCREVE renderUsuarios
   renderUsuarios = async function () {
-    var p = ligado() ? ler(true) : null, r = await renderAntes.apply(this, arguments);
+    var p = ligado() ? ler() : null, r = await renderAntes.apply(this, arguments);
     if (p) p.then(function (d) { try { if (d && currentView === 'tecnicos' && _usuList.length && !_usuarioEstaDigitandoEm_($('viewUsuarios'))) _renderUsuariosTable(_usuSearch); } catch (e) { nota(e, 'repintar'); } });
     return r;
   };
