@@ -125527,6 +125527,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
 .v383-pdf-top button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer;transition:background-color .12s}
 .v383-pdf-top button:hover{background:rgba(255,255,255,.24)}
 .v383-pdf iframe{flex:1;border:0;background:#fff;margin:0 14px 14px;border-radius:6px}
+body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity,transform!important}
 @media (max-width:760px){
   .v383-bal{position:fixed;left:8px!important;right:8px;bottom:8px;top:auto!important;width:auto}
   .v381-t tr.v383-maq td:first-child{padding-left:0}
@@ -125689,41 +125690,48 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   // PCM VNOVO433 (ProperCare-backlog#433): com mais de uma conta Google no navegador, o Drive baixava pela conta que ELE escolhia e dava 403.
   //   A miniatura do arquivo só carrega na conta que tem acesso (medido no PCM V162): a tela pergunta a cada uma e baixa pela que respondeu.
   //   A última que serviu vai na frente (1 pedido só). O prazo é curto de propósito: o navegador só deixa abrir a janela até ~5 s do clique.
-  var CONTA = V383.conta = { n: 6, junto: 800, prazo: 3000, chave: 'pcm_drive_conta' };
-  var baixando = {};     // attachment_id → true enquanto procura a conta
+  var CONTA = V383.conta = { n: 6, junto: 800, menor: 300, prazo: 3000, chave: 'pcm_drive_conta' };
+  var baixando = false;  // uma procura por vez: a janela que abre gasta o clique, e a segunda seria barrada pelo navegador
   function acharConta(fid) {   // → o número da conta que tem acesso, ou -1
     return new Promise(function (ok) {
-      var g = parseInt(ls(CONTA.chave), 10), faltam = CONTA.n, fechou = false, outras = false, tPrazo = 0, tJunto = 0;
+      var g = parseInt(ls(CONTA.chave), 10), faltam = CONTA.n, fechou = false, outras = false, tPrazo = 0, tJunto = 0, tMenor = 0, achou = -1, nao = {};
       function fim(c) {
         if (fechou) return; fechou = true;
-        clearTimeout(tPrazo); clearTimeout(tJunto);
+        clearTimeout(tPrazo); clearTimeout(tJunto); clearTimeout(tMenor);
         if (c >= 0) { try { localStorage.setItem(CONTA.chave, String(c)); } catch (e) {} }
         ok(c);
       }
+      // respondeu mais de uma: fica a de MENOR número (número sem conta logada pode responder pela padrão). Espera as de antes só mais um pouco
+      function menor() {
+        if (achou < 0) return;
+        for (var c = 0; c < achou; c++) if (!nao[c]) { if (!tMenor) tMenor = setTimeout(function () { fim(achou); }, CONTA.menor); return; }
+        fim(achou);
+      }
       function testar(c) {
         var im = new Image();
-        im.onload = function () { fim(c); };
-        im.onerror = function () { faltam--; if (!faltam) fim(-1); else asOutras(); };
+        im.onload = function () { if (c === g) { fim(c); return; } if (achou < 0 || c < achou) achou = c; menor(); };
+        im.onerror = function () { nao[c] = true; faltam--; if (!faltam) fim(achou); else { asOutras(); menor(); } };
         im.src = _docThumbUrl({ File_ID: fid }, 100) + '&authuser=' + c + '&t=' + Date.now();   // nunca a cópia do navegador: as contas trocam de número
       }
       function asOutras() {
         if (outras || fechou) return; outras = true;
         for (var c = 0; c < CONTA.n; c++) if (c !== g) testar(c);
       }
-      tPrazo = setTimeout(function () { fim(-1); }, CONTA.prazo);
+      tPrazo = setTimeout(function () { fim(achou); }, CONTA.prazo);
       if (g >= 0 && g < CONTA.n) { testar(g); tJunto = setTimeout(asOutras, CONTA.junto); }
       else { g = -1; asOutras(); }
     });
   }
   function baixar(aid, b) {
-    var L = laudos[aid]; if (!L || baixando[aid]) return;
+    var L = laudos[aid]; if (!L) return;
     if (!L.fid) { if (L.url) _docOpen(L.url); return; }
-    var antes = b ? b.innerHTML : '';
-    baixando[aid] = true;
+    if (baixando) { toast('Um arquivo por vez: espere o outro abrir.', 'info'); return; }
+    var antes = b ? b.innerHTML : '', foco = !!b && document.activeElement === b;
+    baixando = true;
     if (b) { b.disabled = true; b.innerHTML = antes.replace('⬇', '⏳'); }
     acharConta(L.fid).then(function (c) {
-      delete baixando[aid];
-      if (b) { b.disabled = false; b.innerHTML = antes; }
+      baixando = false;
+      if (b) { b.disabled = false; b.innerHTML = antes; if (foco && document.activeElement === document.body) b.focus({ preventScroll: true }); }
       var id = encodeURIComponent(L.fid);
       var w = window.open(c >= 0 ? 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&authuser=' + c
                                  : (L.url || 'https://drive.google.com/file/d/' + id + '/view'), '_blank');
