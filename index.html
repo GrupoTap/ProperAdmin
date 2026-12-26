@@ -6530,6 +6530,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   propria aba (antes caiam no Quadro). O que sai pelo menu ... da linha, por um balao ou por uma janela tambem volta. Volta de dois passos:
   Comercial > Lista de OS > Cliente > de volta. Sem SQL e sem GAS. Ganchos nos blocos V452 e V457 (1). Chave de volta:
   localStorage pcm_v518 = off.
+  PCM VNOVO433 — 26/12/2026 — DOCUMENTOS: O BAIXAR ACHA A CONTA GOOGLE CERTA (ProperCare-backlog#433). Sem SQL, sem GAS.
+  Com mais de uma conta Google no navegador, o Drive escolhia uma sem acesso ao arquivo e o Baixar dava 403. Agora a tela testa as
+  contas pela miniatura do proprio arquivo e baixa pela que respondeu (guardada para o proximo). Nenhuma respondeu em 3 s: abre o
+  arquivo no Drive e avisa. Vale para o Baixar da linha e o do visualizador.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V518)</title>
 <meta name="app-build" content="PCM_V518" data-date="2026-12-26">
@@ -125583,7 +125587,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     if (lau && (lau.fid || lau.url)) {
       laudos[lau.aid] = lau;
       return '<div class="v383-ac"><button type="button" class="btn btn-secondary btn-xs" data-v381="v383-ver" data-aid="' + E(lau.aid) + '" title="Ver o laudo">👁<span class="v383-rot"> Ver</span></button>' +
-             '<button type="button" class="btn btn-secondary btn-xs" data-v381="v383-baixar" data-aid="' + E(lau.aid) + '" title="Baixar o PDF">⬇<span class="v383-rot"> Baixar</span></button></div>';
+             '<button type="button" class="btn btn-secondary btn-xs" data-v381="v383-baixar" data-pw-off="1" data-aid="' + E(lau.aid) + '" title="Baixar o PDF">⬇<span class="v383-rot"> Baixar</span></button></div>';
     }
     return '<div class="v383-ac"><button type="button" class="btn btn-secondary btn-xs" disabled title="sem laudo">👁<span class="v383-rot"> Ver</span></button>' +
            '<button type="button" class="btn btn-secondary btn-xs" disabled title="sem laudo">⬇<span class="v383-rot"> Baixar</span></button></div>';
@@ -125670,7 +125674,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     vis = document.createElement('div');
     vis.className = 'v383-pdf mob-keep'; vis.setAttribute('role', 'dialog'); vis.setAttribute('aria-label', 'Laudo');
     vis.innerHTML = '<div class="v383-pdf-top"><span class="t"></span><button type="button" data-v383v="drive">Abrir no Drive</button>' +
-      '<button type="button" data-v383v="baixar">⬇ Baixar</button><button type="button" data-v383v="x" title="Fechar (Esc)">✕</button></div><iframe title="Laudo"></iframe>';
+      '<button type="button" data-v383v="baixar" data-pw-off="1">⬇ Baixar</button><button type="button" data-v383v="x" title="Fechar (Esc)">✕</button></div><iframe title="Laudo"></iframe>';
     vis.querySelector('.t').textContent = L.nome || 'Laudo';
     vis.querySelector('iframe').src = 'https://drive.google.com/file/d/' + encodeURIComponent(L.fid) + '/preview';
     vis.addEventListener('click', function (ev) {
@@ -125678,13 +125682,55 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       var a = b.getAttribute('data-v383v');
       if (a === 'x') fecharVis();
       else if (a === 'drive') _docOpen(L.url || ('https://drive.google.com/file/d/' + encodeURIComponent(L.fid) + '/view'));
-      else if (a === 'baixar') baixar(aid);
+      else if (a === 'baixar') baixar(aid, b);
     });
     document.body.appendChild(vis);
   }
-  function baixar(aid) {
-    var L = laudos[aid]; if (!L) return;
-    _docOpen(L.fid ? 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(L.fid) : L.url);
+  // PCM VNOVO433 (ProperCare-backlog#433): com mais de uma conta Google no navegador, o Drive baixava pela conta que ELE escolhia e dava 403.
+  //   A miniatura do arquivo só carrega na conta que tem acesso (medido no PCM V162): a tela pergunta a cada uma e baixa pela que respondeu.
+  //   A última que serviu vai na frente (1 pedido só). O prazo é curto de propósito: o navegador só deixa abrir a janela até ~5 s do clique.
+  var CONTA = V383.conta = { n: 6, junto: 800, prazo: 3000, chave: 'pcm_drive_conta' };
+  var baixando = {};     // attachment_id → true enquanto procura a conta
+  function acharConta(fid) {   // → o número da conta que tem acesso, ou -1
+    return new Promise(function (ok) {
+      var g = parseInt(ls(CONTA.chave), 10), faltam = CONTA.n, fechou = false, outras = false, tPrazo = 0, tJunto = 0;
+      function fim(c) {
+        if (fechou) return; fechou = true;
+        clearTimeout(tPrazo); clearTimeout(tJunto);
+        if (c >= 0) { try { localStorage.setItem(CONTA.chave, String(c)); } catch (e) {} }
+        ok(c);
+      }
+      function testar(c) {
+        var im = new Image();
+        im.onload = function () { fim(c); };
+        im.onerror = function () { faltam--; if (!faltam) fim(-1); else asOutras(); };
+        im.src = _docThumbUrl({ File_ID: fid }, 100) + '&authuser=' + c + '&t=' + Date.now();   // nunca a cópia do navegador: as contas trocam de número
+      }
+      function asOutras() {
+        if (outras || fechou) return; outras = true;
+        for (var c = 0; c < CONTA.n; c++) if (c !== g) testar(c);
+      }
+      tPrazo = setTimeout(function () { fim(-1); }, CONTA.prazo);
+      if (g >= 0 && g < CONTA.n) { testar(g); tJunto = setTimeout(asOutras, CONTA.junto); }
+      else { g = -1; asOutras(); }
+    });
+  }
+  function baixar(aid, b) {
+    var L = laudos[aid]; if (!L || baixando[aid]) return;
+    if (!L.fid) { if (L.url) _docOpen(L.url); return; }
+    var antes = b ? b.innerHTML : '';
+    baixando[aid] = true;
+    if (b) { b.disabled = true; b.innerHTML = antes.replace('⬇', '⏳'); }
+    acharConta(L.fid).then(function (c) {
+      delete baixando[aid];
+      if (b) { b.disabled = false; b.innerHTML = antes; }
+      var id = encodeURIComponent(L.fid);
+      var w = window.open(c >= 0 ? 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&authuser=' + c
+                                 : (L.url || 'https://drive.google.com/file/d/' + id + '/view'), '_blank');
+      if (!w) { toast('O navegador bloqueou a janela do Drive. Libere os pop-ups do PCM e tente de novo.', 'error'); return; }
+      try { w.opener = null; } catch (e) {}
+      if (c < 0) toast('Abri o arquivo no Drive. Baixe por lá.', 'info');
+    });
   }
   V383.verLaudo = verLaudo;
 
@@ -125879,7 +125925,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
         function () { toast('Não consegui ler as outras máquinas da OS. Tente de novo.', 'error'); V381.lista(); });
     }
     else if (a === 'v383-ver') verLaudo(b.getAttribute('data-aid') || '');
-    else if (a === 'v383-baixar') baixar(b.getAttribute('data-aid') || '');
+    else if (a === 'v383-baixar') baixar(b.getAttribute('data-aid') || '', b);
     else if (a === 'v383-drive') tentarDeNovo(k ? [k] : (respSemOS().drive_lotes || []));
     else if (a === 'v383-desfazer') { conf = conf === k ? '' : k; V381.h.repintarPainel(); }
     else if (a === 'v383-desf-nao') { conf = ''; V381.h.repintarPainel(); }
