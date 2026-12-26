@@ -129287,6 +129287,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
     txt('Projeto ' + d.card + (d.proposta ? ' · Proposta ' + d.proposta + ' v' + (d.versao || '') : ''), X2, y + 12, { align: 'right' });
     var per = d.periodo || {};
     txt('Período ' + (per.de ? dataBr(per.de) + ' a ' : 'até ') + dataBr(m.corte) + (m.fechada_em ? ' · Emitida em ' + dataBr(S(m.fechada_em).slice(0, 10)) : ''), X2, y + 15.6, { align: 'right' });
+    if (Number(m.refeita_n)) { fonte('bold', 7.8); cor(COR.lar); txt('Refeita em ' + dataBr(S(d.refeita_em).slice(0, 10)) + ' · substitui a emitida antes', X2, y + 19.2, { align: 'right' }); y += 3.6; }   // PCM VNOVO961: o cliente pode ter o PDF anterior
     y += 19.5;
     fill(COR.lar); doc.rect(ML, y, LARG, 0.9, 'F'); y += 4.3;
     var EMP = (typeof V249_EMPRESA !== 'undefined' && V249_EMPRESA) || { razao: 'PROPER COMPRESSORES LTDA', nome: 'Proper Compressores', dados: '', dados2: '' };
@@ -129358,6 +129359,7 @@ textarea.v397-in{min-height:64px;resize:vertical;font-family:inherit}
       if (!cabe(7)) { doc.addPage(); y = 16; cabD(); }
       if (Number(z.dia_fora) > 0 && !z.fora_cobrar) { notas.push('saída ou chegada fora de 7h–17h em ' + dm(z.dia) + ' (' + hm(z.dia_fora) + ' não cobradas)'); mk = '*'; }
       if ((z.rateio || []).length > 1 && z.peso && z.peso !== 'so') notas.push('dia ' + dm(z.dia) + ' de ' + z.tecnico_nome + ' dividido entre ' + z.rateio.map(function (r) { return r.numero || r.os_id; }).join(' e ') + (z.peso === 'formulario' ? ' pelo tempo de cada serviço' : ' pela presença em cada OS'));
+      if (z.teto) notas.push('dia ' + dm(z.dia) + ' de ' + T(z.tecnico_nome) + ' mantido no total já medido antes de refazer a medição');   // PCM VNOVO961
       var ajH = z.ajuste && z.ajuste.hora;
       if (z.ajuste) { aj = true; ajustes.push(dm(z.dia) + ' ' + T(z.tecnico_nome) + ' (' + (L.x.numero || L.x.os_id) + '): ' + T(z.ajuste.motivo)); }
       fonte('normal', 8.2); cor(COR.txt);
@@ -148655,14 +148657,15 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   }
   function listaDe(v) {
     var a = v.antes || {}, d = v.depois || {}, l = [];
-    if (Number(a.horas_min) !== Number(d.horas_min) || v.situacao === 'fechada') l = ['Horas: ' + horas(a.horas_min) + ' → ' + horas(d.horas_min), 'Valor: ' + reais(a.total) + ' → ' + reais(d.total)];
+    if ((v.antes && Number(a.horas_min) !== Number(d.horas_min)) || v.situacao === 'fechada') l = ['Horas: ' + horas(a.horas_min) + ' → ' + horas(d.horas_min), 'Valor: ' + reais(a.total) + ' → ' + reais(d.total)];
     (v.outras || []).forEach(function (o) { l.push('A OS ' + o.numero + ', que fica, passa de ' + horas(o.antes) + ' para ' + horas(o.depois)); });   // o dia que as duas dividiam
     if (v.situacao === 'fechada') l.push(Number(d.n_os) > 0 ? 'Sai um PDF novo no lugar do atual' : 'A medição fica sem nenhuma OS, com 0 h, e o PDF dela deixa de valer');
     if ((v.posteriores || []).length) l.push('A Medição nº ' + v.posteriores.join(', nº ') + ', já fechada, continua com o saldo de antes no PDF dela');
     return l;
   }
   async function perguntar(v, card, num, ancora, aviso1, antes) {   // null = desistiu; senão o motivo ('' quando não precisa)
-    if (v.situacao === 'fora') return (await CONFIRMA_V1.pergunta({ titulo: 'Tirar a OS ' + num + ' do projeto ' + card + '?', texto: 'As horas dela deixam de contar no projeto e a OS volta a ter cobrança própria.', sim: 'Tirar do projeto', nao: 'Cancelar', ancora: ancora })) ? '' : null;
+    if (v.situacao === 'fora') return (await CONFIRMA_V1.pergunta({ titulo: 'Tirar a OS ' + num + ' do projeto ' + card + '?', ancora: ancora, sim: 'Tirar do projeto', nao: 'Cancelar', lista: listaDe(v),
+      texto: 'As horas dela deixam de contar no projeto e a OS volta a ter cobrança própria.' + ((v.outras || []).length ? ' Ela divide o dia com outra OS da Medição nº ' + v.rascunho + ', em rascunho, que se recalcula sozinha:' : '') })) ? '' : null;
     var f = v.situacao === 'fechada', m = antes || '', av = aviso1 || '';
     for (;;) {
       m = await CONFIRMA_V1.campo({ titulo: 'Tirar a OS ' + num + ' da Medição nº ' + v.medicao + ' e do projeto?', valor: m,
@@ -148684,7 +148687,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var a; try { a = await rpc('crm_projeto_tirar_ver', { p_card: card, p_os: os }); }
     catch (e) { throw new Error('não consegui confirmar, a conexão caiu. Confira a OS antes de tentar de novo.'); }
     if (a.situacao !== 'ja_fora') throw new Error('a conexão caiu antes de gravar. Tente de novo.');
-    return { situacao: v.situacao, medicao: v.medicao, antes: v.antes, depois: v.depois, cobranca: {} };
+    return { situacao: v.situacao, medicao: v.medicao, antes: v.antes, depois: v.depois, cobranca: { avisos: ['A conexão caiu na volta da gravação. A OS saiu do projeto, mas confira a cobrança dela na tela da OS.'] } };
   }
   X.tirar = async function (card, os, num, ancora) {
     card = T(card); os = T(os); num = T(num) || os;
@@ -148712,12 +148715,13 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       return;
     } finally { delete X.fazendo[os]; }
     var c = r.cobranca || {}, cob = c.criada || (c.reabertas || []).length ? ' A OS voltou a ser cobrada.' : '';
-    avisar((r.situacao === 'fechada' ? 'A OS ' + num + ' saiu da Medição nº ' + r.medicao + ' (' + horas((r.antes || {}).horas_min) + ' → ' + horas((r.depois || {}).horas_min) + ') e do projeto ' + card + '.' : 'A OS ' + num + ' saiu do projeto ' + card + '.') + cob, 'success');
-    (c.avisos || []).forEach(function (a) { avisar(a, 'warning'); });
+    var dito = (r.situacao === 'fechada' ? 'A OS ' + num + ' saiu da Medição nº ' + r.medicao + ' (' + horas((r.antes || {}).horas_min) + ' → ' + horas((r.depois || {}).horas_min) + ') e do projeto ' + card + '.' : 'A OS ' + num + ' saiu do projeto ' + card + '.') + cob;
+    avisar(dito, 'success');
     if (r.situacao === 'fechada' && Number((r.depois || {}).n_os) > 0 && window.V398 && V398.refazerPdf) {
-      try { var arq = await V398.refazerPdf(card, r.medicao); if (arq) avisar('PDF novo da Medição nº ' + r.medicao + ' na pasta da oportunidade (📎 Documentos).', 'success'); }
+      try { var arq = await V398.refazerPdf(card, r.medicao); if (arq) avisar(dito + ' PDF novo da Medição nº ' + r.medicao + ' na pasta da oportunidade (📎 Documentos).', 'success'); }
       catch (e) { avisar('A medição foi recalculada, mas o PDF novo ficou PENDENTE: ' + msg(e) + '. Abra a Medição nº ' + r.medicao + ' e use ↻ Gerar o PDF.', 'warning'); }
     }
+    if ((c.avisos || []).length) CONFIRMA_V1.aviso({ titulo: 'Confira a cobrança da OS ' + num, texto: c.avisos.join(' ') });   // o aviso de baixo some sozinho: dinheiro fica na tela até alguém ler
     await depois(card, os);
   };
   async function largar(card, os, num) {   // a OS que ainda espera chegar (ou que o banco recusou): sai da espera sem pergunta
