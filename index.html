@@ -145588,10 +145588,10 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
 /* PCM VNOVO782 — 26/12/2026 — ProperCare-backlog#782 (filha da #679; R4 da #674), parte 4: Comercial › 🧮 Orçamentos.
    · Cada trabalho da fila ganha, ao lado do nome da oportunidade, o ⋯ (motor ACOES_V1) com o que o editor da proposta já tem naquele estado:
      📝 Montar: Começar a proposta · 🔁 ➕ ✏️ com rascunho: Revisar e emitir, Pré-visualizar o PDF e, no fim, Descartar o rascunho (ou Desfazer a
-     reabertura) · 📤 Enviar: Reabrir para corrigir · ⏳ Vencendo: Criar nova versão · em todos: Abrir a oportunidade (é nela que se marca o
+     reabertura) · 📤 Enviar: Reabrir para corrigir (com o serviço já aprovado o banco não reabre: Criar nova versão) · ⏳ Vencendo: Criar nova versão · em todos: Abrir a oportunidade (é nela que se marca o
      envio e se registra o aceite).
-   · Uma porta por ação (R1): o ⋯ não grava nada sozinho. Abre o editor da linha e aperta o MESMO botão dele; emitir, descartar, reabrir e
-     criar versão continuam pedindo lá a conferência, o motivo ou o "Sim" de sempre (por isso a destrutiva não pergunta duas vezes).
+   · Uma porta por ação (R1): o ⋯ não grava por outro caminho. Abre o editor da linha e aperta o MESMO botão dele: começar é um toque só,
+     como lá; emitir, descartar, reabrir e criar versão continuam pedindo a conferência, o motivo ou o "Sim" (a destrutiva não pergunta duas vezes).
    · Fechou a oportunidade aberta por aqui, a lista se lê de novo e o foco volta à linha (o editor já fazia isso no V335).
    Linha antiga alterada: uma, a célula da oportunidade no V335 (a pintura dele é interna; chama P782O.celula). Nenhuma leitura nova ao
    abrir a tela. Sem SQL e sem GAS. Chave de volta: localStorage pcm_vNOVO782 = off. */
@@ -145615,9 +145615,15 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
   function montar(x) { return x.motivo === 'montar'; }
   function rascunho(x) { return x.motivo === 'revisao' || x.motivo === 'complementar' || x.motivo === 'rascunho'; }
   function reaberta(x) { return x.motivo === 'revisao' && /^reaberta para correção/.test(String(x.detalhe || '')); }
+  /* reabrir e desfazer são do V272. O banco só reabre com o card até a coluna 5 (_crm_reab_porque): a complementar nasce na 6 e na 7 */
+  function v272() { return !!window.V272 && !V272.off(); }
+  function reabre(x) { return x.motivo === 'enviar' && Number(x.coluna) <= 5; }
 
-  /* o editor da linha (o clique de sempre) e, nele, o controle pedido. Alguns botões nascem depois de uma leitura do próprio editor:
-     5 s com a proposta já à vista; sem o botão, a situação mudou desde a leitura da lista */
+  /* o editor da linha (o clique de sempre) e, nele, o controle pedido. Alguns botões nascem depois de uma leitura do próprio editor
+     (V272: já foi enviada? foi reaberta?) e ela o repinta: os 5 s só contam depois dela, e o motivo da versão nova espera por ela */
+  function lendo(ED) {
+    try { return v272() && (ED.rasc ? V272.rb.vid === ED.rasc.id && V272.rb.lendo : V272.ed.op === ED.op && V272.ed.lendo); } catch (e) { return false; }
+  }
   async function noEditor(x, sel) {
     var viu = false, lida = 0;
     V335.abrir(x.chave);
@@ -145627,22 +145633,28 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
       viu = true;
       if (ED.carregando) return null;
       if (x.proposta_id && ED.prop && ED.prop.id !== x.proposta_id) return { mudou: true };
-      var b = document.querySelector('#v204Ed ' + sel);
-      if (b && !b.disabled) return { b: b };
+      var b = document.querySelector('#v204Ed ' + sel), le = lendo(ED);
+      if (b && !b.disabled && !(le && sel === '#v204Motivo')) return { b: b };
+      if (le) { lida = 0; return null; }
       if (!lida) lida = Date.now();
       return Date.now() - lida > 5000 ? { mudou: true } : null;
     }, 20000);
-    if (r && r.mudou) try { toast('A situação desta proposta mudou. Confira no editor o que dá para fazer.', 'error'); } catch (e) {}
+    if (r ? r.mudou : editor()) naoDeu();
     return r && r.b || null;
   }
+  function naoDeu() { try { toast('O editor não oferece essa ação agora. Veja nele a situação da proposta.', 'error'); } catch (e) {} }
   async function apertar(x, sel) { var b = await noEditor(x, sel); if (b) { b.focus({ preventScroll: true }); b.click(); } }
   /* descartar e desfazer: o botão do editor abre o "Sim, descartar" ao lado dele. O 🗑 mora na aba Versões (V243) e, sem ela à vista, a
      pergunta nasceria escondida; e as leituras que o editor ainda faz ao abrir o repintam e a apagam: ela volta, até a pessoa mexer (4 s) */
   function aVista(sel) { return Array.prototype.filter.call(document.querySelectorAll('#v204Ed ' + sel), function (n) { return n.offsetParent !== null; })[0] || null; }
   async function pedirSim(x, sel) {
+    if (!editor() && window.V272 && V272.rb) V272.rb = { vid: null, d: undefined, lendo: false };   /* o V272 guarda a resposta por versão, e a reabertura mantém a versão: lê de novo */
     var b = await noEditor(x, sel), aba = document.querySelector('#v204Ed [data-v243aba="versoes"]'); if (!b) return;
-    if (!aVista(sel) && aba) aba.click();
-    b = await ate(function () { return aVista(sel); }, 2000); if (!b) return;
+    if (!aVista(sel) && aba) {
+      if (V243.rec) { V243.rec = false; document.getElementById('v204Ed').classList.remove('v243-rec'); }   /* o painel recolhido no "»" abre */
+      aba.click();
+    }
+    b = await ate(function () { return aVista(sel); }, 2000); if (!b) return naoDeu();
     var ED = editor(), mexeu = false, m = function (ev) { if (ev.isTrusted) mexeu = true; };
     b.focus({ preventScroll: true }); b.click();
     if (!document.getElementById('v272Conf')) return;          /* V272 desligado: a pergunta é outra (CONFIRMA_V1), que a repintura não apaga */
@@ -145672,11 +145684,11 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
         { k: 'comecar', rot: '📝 Começar a proposta', quando: montar, fazer: function (x) { return apertar(x, '[data-v204="iniciar"]'); } },
         { k: 'emitir', rot: '📤 Revisar e emitir', quando: rascunho, fazer: function (x) { return apertar(x, '[data-v204="painel"][data-k="emitir"]'); } },
         { k: 'pdf', rot: '👁 Pré-visualizar o PDF', quando: rascunho, fazer: function (x) { return apertar(x, '[data-v204="ver"]'); } },
-        { k: 'reabrir', rot: '↩ Reabrir para corrigir', quando: function (x) { return x.motivo === 'enviar'; }, fazer: function (x) { return apertar(x, '[data-v272="edReabrir"]'); } },
-        { k: 'versao', rot: '✎ Criar nova versão', quando: function (x) { return x.motivo === 'vencendo'; }, fazer: novaVersao },
+        { k: 'reabrir', rot: '↩ Reabrir para corrigir', quando: function (x) { return reabre(x) && v272(); }, fazer: function (x) { return apertar(x, '[data-v272="edReabrir"]'); } },
+        { k: 'versao', rot: '✎ Criar nova versão', quando: function (x) { return x.motivo === 'vencendo' || (x.motivo === 'enviar' && !reabre(x)); }, fazer: novaVersao },
         { k: 'oportunidade', rot: '🗂 Abrir a oportunidade', quando: function () { return typeof _v200AbrirCard === 'function'; }, fazer: oportunidade },
         /* o "Sim, descartar" do editor é a confirmação */
-        { k: 'desfazer', rot: '↩ Desfazer a reabertura', destrutiva: true, quando: reaberta, fazer: function (x) { return pedirSim(x, '[data-v272="desfazer"]'); } },
+        { k: 'desfazer', rot: '↩ Desfazer a reabertura', destrutiva: true, quando: function (x) { return reaberta(x) && v272(); }, fazer: function (x) { return pedirSim(x, '[data-v272="desfazer"]'); } },
         { k: 'descartar', rot: '🗑 Descartar o rascunho', destrutiva: true, quando: function (x) { return rascunho(x) && !reaberta(x) && Number(x.versao) > 1; }, fazer: function (x) { return pedirSim(x, '[data-v204="descartar"]'); } }
       ]
     });
@@ -145694,6 +145706,8 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
       return '<td data-cfx-val="' + E(d.textContent) + '">' + td.slice(4, f) + bt + td.slice(f);
     } catch (e) { console.warn('[782] orçamentos:', e); return td; }
   };
+
+  try { document.getElementById('p782oCss').disabled = off() || !window.ACOES_V1 || ACOES_V1.off(); } catch (e) {}   /* a chave leva a folha junto (#676) */
 
   // ═══ 3 · FECHOU A OPORTUNIDADE ABERTA POR AQUI: A LISTA SE LÊ DE NOVO ══════════════════════════════════════════════
   if (typeof _v200Fechar === 'function') {
