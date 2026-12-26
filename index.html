@@ -6503,6 +6503,14 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   So o visual do bloco da frota: cada contrato fechado cabe numa linha, com o botao ao lado do vencimento; a caixa Contratos tem
   largura maxima; o fundo amarelo sai do cartao e fica so no aviso "sem contrato" (o atrasado continua vermelho). No celular,
   TAG e valor ficam lado a lado e o botao sobe para a linha do vencimento. Nenhum texto, botao, filtro ou regra mudou.
+  PCM VNOVO631 — 26/12/2026 — USUARIOS: MAIS DE UM PERFIL POR PESSOA (ProperCare-backlog#631). Precisa do SQL USUARIO_PERFIS (antes). Sem GAS.
+  Administracao > Usuarios: "Outros perfis" se marca na lista, alem do principal, e a linha embaixo diz o que a pessoa vai ver na Caixa.
+  Os modulos dos outros perfis vao para o Acesso extra no mesmo Salvar (o login e as reguas ja leem dali), marcados e travados.
+  Mudou os modulos de um perfil em Perfis: o acesso de quem o tem em Outros perfis e refeito. Modulo novo PCM - Orcamento.
+  Inicio: quem nao tem papel (tecnico) ve na Caixa so o que e dele; o menu nao muda. O modulo PCM - Comercial nao vira mais o papel
+  Comercial de quem ja tem outro papel.
+  Linhas pre-existentes alteradas: _renderUsuariosTable (celula do perfil), saveUsuarioModal, savePerfilModal, V330 papeis(), V349 ve().
+  Embrulha openModalUsuario e renderUsuarios. Chave de volta do bloco: localStorage pcm_vNOVO631 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V514)</title>
 <meta name="app-build" content="PCM_V514" data-date="2026-12-25">
@@ -22161,7 +22169,7 @@ function _renderUsuariosTable(filter = '') {
             return `<tr>
               <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted)">${t.id||'—'}</span></td>
               <td class="td-name">${t.nome||'—'}</td>
-              <td>${_nomeDoPerfil(t.perfil)}</td>
+              <td>${_nomeDoPerfil(t.perfil)}${window.X631 ? X631.mais(t.id) : '' /* PCM VNOVO631 (#631) */}</td>
               <td>${t.telefone||'—'}</td>
               <td style="font-size:11px;color:var(--text-muted)">${login}</td>
               <td>${ativo
@@ -22272,7 +22280,8 @@ async function saveUsuarioModal() {
   const pin    = document.getElementById('usuarioPin').value.trim();
   const tel    = document.getElementById('usuarioTelefone').value.trim();
   const email  = document.getElementById('usuarioEmail').value.trim();
-  const extra  = Array.from(document.querySelectorAll('#usuarioAcessoExtra input[type=checkbox]:checked'))
+  const _x631  = window.X631 ? X631.foto() : null;   // PCM VNOVO631 (#631): os outros perfis; null = a tela de sempre
+  const extra  = _x631 ? _x631.extra : Array.from(document.querySelectorAll('#usuarioAcessoExtra input[type=checkbox]:checked'))
                    .map(cb => cb.value);
 
   if (!nome) { toast('Preencha o nome do usuário.', 'error'); return; }
@@ -22291,7 +22300,8 @@ async function saveUsuarioModal() {
   }
 
   try {
-    await _admPost(payload);          // V158 (C3) — leva o admin_pin_hash
+    const _gravou = await _admPost(payload);          // V158 (C3) — leva o admin_pin_hash
+    const _avisoOutros = _x631 ? await X631.gravar(_x631, id || (_gravou && _gravou.id), perfil) : '';   // PCM VNOVO631 (#631)
     closeModal('modalUsuario');
     // V145 (B1) — A PROVA. Este é exatamente o defeito que o Fernando viu:
     // o POST voltava `{status:'ok'}` e o acesso extra não tinha sido gravado.
@@ -22299,7 +22309,8 @@ async function saveUsuarioModal() {
     // relê do servidor e COMPARA com o que foi marcado, em vez de confiar.
     await renderUsuarios();
     const _conferido = _conferirAcessoExtraGravado_(id, extra);
-    if (_conferido === false) {
+    if (_avisoOutros) toast(_avisoOutros, 'error');
+    else if (_conferido === false) {
       toast('Usuário salvo, mas o ACESSO EXTRA não foi gravado. '
           + 'Tela indisponível — avise o administrador.', 'error');
     } else {
@@ -22558,7 +22569,8 @@ async function savePerfilModal() {
     // 🔑 V158 (C3) — é POR AQUI que se cria um perfil com `is_admin:'SIM'`.
     //   Metade da escalada de privilégio do SEC-02 sai desta linha.
     await _admPost(payload);
-    toast('Perfil salvo com sucesso.', 'success');
+    const _aviso631 = window.X631 ? await X631.perfilMudou(id, mods, isAdmin || mods.indexOf('pcm_completo') >= 0 || /administ|pcp/i.test(nome)) : '';   // PCM VNOVO631 (#631)
+    toast(_aviso631 || 'Perfil salvo com sucesso.', _aviso631 ? 'error' : 'success');
     closeModal('modalPerfil');
     renderPerfis();
   } catch(e) {
@@ -108180,12 +108192,14 @@ html.v330-on #viewTarefasAdm.v330-inv > #v328Pipe{display:block!important}
     var s = sess(), m = mods(s), p = semAcento(s.nome_perfil);
     if (s.is_admin === true || tem(m, 'pcm_completo') || /(administ|pcp)/.test(p)) return { todos: true, lista: [] };
     var r = [];
-    if ((tem(m, 'pcm_crm') && !(/orcament/.test(p) && ls('pcm_v335') !== 'off')) || /(vend|comerc)/.test(p)) r.push('comercial');   // PCM V335: perfil Orçamento = papel Orçamento só (chave pcm_v335 = off: como antes)
-    if (/orcament/.test(p)) r.push('orcamento');
+    var d1 = ls('pcm_vNOVO631') !== 'off' && ls('pcm_v335') !== 'off';   // PCM VNOVO631 (ProperCare-backlog#631, D1): o módulo pcm_crm só vira Comercial de quem não tem outro papel
+    if (!d1 && ((tem(m, 'pcm_crm') && !(/orcament/.test(p) && ls('pcm_v335') !== 'off')) || /(vend|comerc)/.test(p))) r.push('comercial');   // PCM V335: perfil Orçamento = papel Orçamento só (chave pcm_v335 = off: como antes)
+    if (/orcament/.test(p) || (d1 && tem(m, 'pcm_orcamento'))) r.push('orcamento');
     if (tem(m, 'pcm_compras') || tem(m, 'pcm_suprimentos') || /(compra|suprim)/.test(p)) r.push('compras');
     if (tem(m, 'pcm_estoque') || /(estoq|almox)/.test(p)) r.push('almox');
     if (tem(m, 'pcm_financeiro') || /financ/.test(p)) r.push('financeiro');
     if (tem(m, 'pcm_coord') || /(lider|coord|supervis|encarreg)/.test(p)) r.push('lider');
+    if (d1 && (/(vend|comerc)/.test(p) || (tem(m, 'pcm_crm') && !r.length))) r.unshift('comercial');
     return { todos: !r.length, lista: r };
   }
   V330.papeis = papeis;
@@ -113971,7 +113985,7 @@ body.v349-nadm [data-v200="config"]{display:none!important}
   // grupo fora da grade (Mesa do ADM, Decisões, Chamados, Rotores) e quem vê tudo: sempre à vista. Sem resposta do banco: tudo (como antes).
   function ve(g) {
     if (off()) return true;
-    var c = caixaMinha(); if (!c || c.todos || !c.grupos) return true;
+    var c = caixaMinha(); if (!c || (c.todos && !(c.sem_papel && ls('pcm_vNOVO631') !== 'off')) || !c.grupos) return true;   // PCM VNOVO631 (ProperCare-backlog#631, D2): sem papel = só o que é dele
     return !Object.prototype.hasOwnProperty.call(c.grupos, g) || c.grupos[g] === true;
   }
   V349.ve = ve;
@@ -148476,6 +148490,250 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V513 ████ -->
+<!-- ████ INICIO PCM VNOVO631 · 👥 USUÁRIOS: MAIS DE UM PERFIL POR PESSOA E A CAIXA SÓ COM O QUE É DELA (ProperCare-backlog#631) ████ -->
+<style id="x631Css">
+/* PCM VNOVO631 — Outros perfis em Administração › Usuários. Chave de volta: localStorage pcm_vNOVO631 = off. */
+.x631-mais{display:inline-block;margin:1px 0 1px 4px;padding:1px 6px;border-radius:6px;background:var(--gray-100);color:var(--text2);font-size:11px}
+.x631-ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.x631-ops label{display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:6px;background:var(--gray-100);font-size:12px;cursor:pointer}
+.x631-ve{min-height:18px;margin-top:8px;font-size:12px;color:var(--text2)}
+.x631-ve b{color:var(--text)}
+#usuarioAcessoExtra label.x631-tr{opacity:.75;cursor:default}
+#usuarioAcessoExtra label.x631-tr small{color:var(--text-muted)}
+</style>
+<script id="x631Js">
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO631 · ProperCare-backlog#631 (decisões de 15/12 e rascunho aprovado em 26/12, D1 e D2)
+   1 · ADMINISTRAÇÃO › USUÁRIOS: "Outros perfis" se marca na lista, além do perfil principal; a linha embaixo diz o que a pessoa vai ver
+       na Caixa (quem calcula é o banco, pc_usuario_papeis_previa: a mesma régua da Caixa). Perfil que abre tudo (administrador, PCM
+       completo, PCP) não aparece: só como principal. A lista de usuários mostra "+ Almoxarifado" ao lado do perfil.
+       Os módulos dos outros perfis vão para o Acesso extra no mesmo Salvar (o login e as réguas do banco já leem dali), marcados e
+       travados com "vem do perfil". O que foi marcado à mão continua à mão: tirar o perfil só tira o que ele pôs.
+       Ordem do Salvar: 1º o usuário (saveUsuario, com o PIN do administrador), 2º os outros perfis (pc_usuario_perfis_salvar). O 2º falhou
+       ⇒ o Acesso extra volta ao que era, o aviso diz e é só abrir e salvar de novo (repetir não faz mal). Usuário novo: o banco recebe a pessoa segundos depois; a tela
+       tenta de novo.
+   2 · ADMINISTRAÇÃO › PERFIS: mudou os módulos de um perfil ⇒ o Acesso extra de quem o tem em Outros perfis é refeito.
+   3 · INÍCIO: quem não tem papel (técnico) vê na Caixa só o que é dele (D2: pc_caixa_minha devolve sem_papel). O menu não muda.
+   4 · D1 na régua local do menu (V330), usada só enquanto o banco não respondeu: o módulo PCM – Comercial não vira o papel Comercial de
+       quem já tem outro papel; módulo novo PCM – Orçamento.
+   Linhas pré-existentes alteradas (declaradas): _renderUsuariosTable (a célula do perfil) · saveUsuarioModal (de onde sai o Acesso extra;
+   grava os outros perfis; o aviso) · savePerfilModal (refaz o acesso de quem tem o perfil) · V330 papeis() · V349 ve().
+   Embrulhadas: openModalUsuario, renderUsuarios. Chamadas ao abrir Usuários: +1 (pc_usuario_perfis), em paralelo.
+   Chave de volta: localStorage pcm_vNOVO631 = off.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X631) return;
+  var X = window.VNOVO631 = { versao: 'PCM VNOVO631', d: null, voo: null, erro: '', st: null, seq: 0, t: null, esperas: [1500, 3000, 6000] };
+  window.X631 = X;                                    // nome que não muda com o número (bancada e sabotagens)
+  var CHAVE = 'pcm_vNOVO631';
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  X.off = off; X.chave = CHAVE;
+  function T(v) { return String(v == null ? '' : v).trim(); }
+  function E(v) { return T(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function admin() { try { return (window.PROPER_SESSION || JSON.parse(localStorage.getItem('proper_session') || 'null') || {}).is_admin === true; } catch (e) { return false; } }
+  function ligado() { return !off() && admin() && typeof _v200Rpc === 'function'; }
+  function nota(e, onde) { try { console.warn('[' + X.versao + '] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function lista(v) { if (Array.isArray(v)) return v.map(T).filter(Boolean); try { var j = JSON.parse(T(v) || '[]'); return Array.isArray(j) ? j.map(T).filter(Boolean) : []; } catch (e) { return []; } }
+  function unir() { var o = {}, r = []; Array.prototype.forEach.call(arguments, function (a) { a.forEach(function (x) { if (!o[x]) { o[x] = 1; r.push(x); } }); }); return r; }
+  function menos(a, b) { return a.filter(function (x) { return b.indexOf(x) < 0; }); }
+
+  // o módulo novo entra na lista de Acesso extra e na de módulos do perfil
+  try {
+    if (!off() && typeof MODULOS_DISPONIVEIS !== 'undefined' && !MODULOS_DISPONIVEIS.some(function (m) { return m.id === 'pcm_orcamento'; }))
+      MODULOS_DISPONIVEIS.push({ id: 'pcm_orcamento', label: 'PCM – Orçamento (papel na Caixa)' });
+  } catch (e) {}
+
+  // ═══ 1 · A LEITURA (perfis que podem ser "outros" e os outros de cada pessoa) ═══════════════════════════════════
+  function ler(forcar) {
+    if (!ligado()) return Promise.resolve(null);
+    if (X.voo && !forcar) return X.voo;
+    var voo = X.voo = _v200Rpc('pc_usuario_perfis', {}).then(function (d) {
+      if (X.voo !== voo) return X.d;                  // chegou depois de uma leitura mais nova
+      X.voo = null;
+      if (!d || !Array.isArray(d.perfis)) throw new Error('resposta sem perfis');
+      X.d = d; X.erro = ''; return d;
+    }).catch(function (e) { if (X.voo === voo) X.voo = null; X.erro = 'Outros perfis não carregou.'; nota(e, 'pc_usuario_perfis'); return null; });
+    return voo;
+  }
+  X.ler = ler;
+  function doBanco(id) { var o = X.d && X.d.outros && X.d.outros[T(id)]; return Array.isArray(o) ? o : []; }
+  function perf(id) { return X.d ? X.d.perfis.filter(function (p) { return p.id === T(id); })[0] || null : null; }
+  function perfDe(v) { v = T(v); return perf(v) || (X.d && v ? X.d.perfis.filter(function (p) { return p.nome === v; })[0] : null) || null; }
+  X.mais = function (id) {                            // a lista de usuários: "+ Almoxarifado"
+    if (off()) return '';
+    return doBanco(id).map(function (o) { var p = perf(o.id); return '<span class="x631-mais" data-x631-mais="' + E(o.id) + '">+ ' + E(p ? p.nome : o.id) + '</span>'; }).join('');
+  };
+
+  // ═══ 2 · A JANELA DO USUÁRIO ═════════════════════════════════════════════════════════════════════════════════════
+  function linha() {
+    var l = $('x631Linha'); if (l) return l;
+    var sel = $('usuarioPerfil'), antes = sel && sel.closest('.form-row'); if (!antes) return null;
+    l = document.createElement('div'); l.className = 'form-row'; l.id = 'x631Linha';
+    l.innerHTML = '<label class="form-label">Outros perfis</label><div class="x631-ops" id="x631Ops"></div><div class="x631-ve" id="x631Ve" aria-live="polite"></div>';
+    antes.parentNode.insertBefore(l, antes.nextSibling);
+    l.addEventListener('change', function (ev) {
+      var id = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-x631-op'); if (!id || !X.st || !X.st.pronto) return;
+      X.st.outros = ev.target.checked ? unir(X.st.outros, [id]) : menos(X.st.outros, [id]); refazer();
+    });
+    l.addEventListener('click', function (ev) { if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-x631') === 'ler') { X.erro = ''; pintarOps(); carregarNaJanela(true); } });
+    sel.addEventListener('change', function () { if (X.st && X.st.pronto) refazer(); });
+    $('usuarioAcessoExtra').addEventListener('change', function (ev) {
+      var c = ev.target; if (!X.st || !X.st.pronto || !c || c.type !== 'checkbox') return;
+      X.st.manual = c.checked ? unir(X.st.manual, [c.value]) : menos(X.st.manual, [c.value]); previa();
+    });
+    return l;
+  }
+  function rotuloPerfil(t) { var s = $('usuarioPerfil'), r = s && s.closest('.form-row'), l = r && r.querySelector('.form-label'); if (l && l.textContent !== t) l.textContent = t; }
+  function marcados() { return Array.prototype.map.call(document.querySelectorAll('#usuarioAcessoExtra input[type=checkbox]:checked'), function (c) { return c.value; }); }
+  function principal() { return T(($('usuarioPerfil') || {}).value); }
+  function modsDosOutros() { return unir.apply(null, [[]].concat(X.st.outros.map(function (id) { var p = perf(id); return p ? p.modulos : []; }))); }
+  function abrir(id) {
+    X.seq++; X.st = null;
+    var l = linha(); if (!l) return;
+    var on = ligado(); l.style.display = on ? '' : 'none'; rotuloPerfil(on ? 'Perfil principal *' : 'Perfil *');
+    if (!on) return;
+    X.st = { id: T(id), pronto: false, outros: [], manual: [], fora: [] };
+    pintarOps(); carregarNaJanela(false);
+  }
+  function carregarNaJanela(forcar) {
+    var seq = X.seq;
+    var pronto = function (d) {
+      if (seq !== X.seq || !X.st) return;
+      if (!d) { pintarOps(); return; }
+      if (X.st.pronto) return;
+      var bd = X.st.id ? doBanco(X.st.id) : [];
+      // o que está gravado menos o que os outros perfis puseram = o que foi marcado à mão (inclui módulo que não tem caixinha na tela)
+      var u = X.st.id ? (_usuList || []).filter(function (t) { return T(t.id) === X.st.id; })[0] : null;
+      var semCaixa = menos(lista(u && u.acesso_extra), MODULOS_DISPONIVEIS.map(function (m) { return m.id; }));
+      X.st.manual = menos(unir(marcados(), semCaixa), unir.apply(null, [[]].concat(bd.map(function (o) { return lista(o.modulos); }))));
+      X.st.outros = bd.map(function (o) { return o.id; });
+      X.st.pronto = true; refazer();
+    };
+    if (X.d && !forcar) { pronto(X.d); return; }
+    ler(forcar).then(pronto);
+  }
+  function pintarOps() {
+    var el = $('x631Ops'); if (!el) return;
+    if (!X.st || !X.st.pronto) {
+      el.innerHTML = X.erro && !X.voo ? '<span class="x631-ve" role="alert">' + E(X.erro) + ' O resto se salva normalmente. <button type="button" class="btn btn-secondary btn-sm" data-x631="ler">Tentar de novo</button></span>'
+                              : '<span class="x631-ve">Carregando…</span>';
+      var ve = $('x631Ve'); if (ve) ve.innerHTML = ''; return;
+    }
+    var pr = perfDe(principal());
+    el.innerHTML = X.d.perfis.filter(function (p) { return (!p.recusa || (p.recusa === 'perfil inativo' && X.st.outros.indexOf(p.id) >= 0)) && !(pr && pr.id === p.id); }).map(function (p) {
+      return '<label><input type="checkbox" data-x631-op="' + E(p.id) + '"' + (X.st.outros.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + E(p.nome) + (p.recusa ? ' (perfil inativo)' : '') + '</label>';
+    }).join('');
+  }
+  // o principal, os outros ou o acesso mudou: a lista, as caixinhas travadas e a frase
+  function refazer() {
+    var pr = perfDe(principal());
+    // principal igual a um dos outros, ou outro que passou a abrir tudo: sai da lista
+    X.st.outros = X.st.outros.filter(function (id) { var p = perf(id); return p && !(pr && pr.id === id) && (!p.recusa || p.recusa === 'perfil inativo'); });
+    var foco = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-x631-op');
+    pintarOps();
+    if (foco) { var f = document.querySelector('#x631Ops input[data-x631-op="' + CSS.escape(foco) + '"]'); if (f) f.focus({ preventScroll: true }); }
+    var doPr = pr ? pr.modulos : [], dosO = modsDosOutros();
+    Array.prototype.forEach.call(document.querySelectorAll('#usuarioAcessoExtra input[type=checkbox]'), function (c) {
+      var vem = doPr.indexOf(c.value) >= 0 || dosO.indexOf(c.value) >= 0, l = c.closest('label'), s = l && l.querySelector('small');
+      c.checked = vem || X.st.manual.indexOf(c.value) >= 0; c.disabled = vem;
+      if (l) { l.classList.toggle('x631-tr', vem); if (vem && !s) l.insertAdjacentHTML('beforeend', ' <small>vem do perfil</small>'); else if (!vem && s) s.remove(); }
+    });
+    previa();
+  }
+  function frase(r) {
+    var ns = (r.papeis || []).map(function (n) { return '<b>' + E(n) + '</b>'; });
+    var t = ns.length > 1 ? ns.slice(0, -1).join(', ') + ' e ' + ns[ns.length - 1] : ns.join('');
+    if (r.estado === 'tudo') return 'Vê tudo.' + (t ? ' Também conta como ' + t + '.' : '');
+    if (r.estado === 'papeis') return 'Na Caixa de entrada: ' + t;
+    return 'Na Caixa de entrada: só o que for designado à pessoa';
+  }
+  function previa() {
+    var ve = $('x631Ve'); if (!ve || !X.st || !X.st.pronto) return;
+    if (!principal()) { ve.innerHTML = ''; clearTimeout(X.t); X.pv = (X.pv || 0) + 1; return; }
+    var n = X.pv = (X.pv || 0) + 1, arg = { p: { perfil: principal(), outros: X.st.outros, extra: extra() } };
+    clearTimeout(X.t);
+    X.t = setTimeout(function () {
+      _v200Rpc('pc_usuario_papeis_previa', arg).then(function (r) { if (n === X.pv && r) ve.innerHTML = frase(r); },
+        function (e) { if (n === X.pv) ve.innerHTML = ''; nota(e, 'pc_usuario_papeis_previa'); });
+    }, 200);
+  }
+  function extra() { return unir(X.st.manual, modsDosOutros()); }
+  // o Acesso extra que o Salvar manda; null = a tela de sempre decide (chave desligada ou a leitura não chegou: nada dos outros perfis muda)
+  //   é a FOTO do que está na janela no clique: fechar ou abrir outra pessoa enquanto grava não troca o que vai
+  X.foto = function () { return ligado() && X.st && X.st.pronto ? { extra: extra(), outros: X.st.outros.slice(), manual: X.st.manual.slice() } : null; };
+
+  // ═══ 3 · GRAVAR ══════════════════════════════════════════════════════════════════════════════════════════════════
+  function dormir(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function salvar(id, pr, outros, manual, mods) {
+    var arg = { p: { id: T(id), principal: T(pr), perfis: outros.map(function (o) { return { id: o, modulos: menos(mods(o), manual) }; }) } };
+    for (var i = 0; ; i++) {
+      try { return await _v200Rpc('pc_usuario_perfis_salvar', arg, true); }
+      catch (e) { if (i >= X.esperas.length || !/ainda não chegou ao banco/.test(T(e && e.message))) throw e; await dormir(X.esperas[i]); }
+    }
+  }
+  async function desfazer(id, mods) {
+    try { await _admPost({ action: 'saveUsuario', id: id, acesso_extra: JSON.stringify(mods) }); return true; } catch (e) { nota(e, 'desfazer o acesso'); return false; }
+  }
+  function mesmos(a, b) { return a.slice().sort().join('|') === b.slice().sort().join('|'); }
+  // depois do saveUsuario; devolve '' (certo) ou o aviso que a tela mostra
+  X.gravar = async function (st, id, pr) {
+    if (!st) return '';
+    if (!T(id)) return st.outros.length ? 'Usuário salvo, mas os OUTROS PERFIS não foram gravados. Abra o usuário e salve de novo.' : '';
+    if (!st.outros.length && !doBanco(id).length) return '';
+    try {
+      var r = await salvar(id, pr, st.outros, st.manual, function (o) { var p = perf(o); return p ? p.modulos : []; });
+      if (!r || !Array.isArray(r.perfis) || !mesmos(r.perfis, st.outros)) throw new Error('o banco devolveu outra lista');
+      try { if (window.V349 && typeof V349.lerCaixa === 'function') V349.lerCaixa(true); } catch (e) {}
+      return '';
+    } catch (e) {
+      nota(e, 'pc_usuario_perfis_salvar');
+      // o Acesso extra volta ao que o banco conhece: senão, na próxima vez, o módulo do perfil passaria por marcado à mão e nunca mais sairia
+      var volta = await desfazer(id, unir.apply(null, [st.manual].concat(doBanco(id).map(function (o) { return lista(o.modulos); }))));
+      var m = e && e.v200 === 'P0001' ? T(e.message).replace(/^NÃO foi gravada:\s*/, '').replace(/^Usuários:\s*/, '') : '';
+      return 'Usuário salvo, mas os OUTROS PERFIS não foram gravados' + (m ? ': ' + m : '.') + (volta ? ' Abra o usuário e salve de novo.' : ' Abra o usuário, confira o Acesso extra e salve de novo.');
+    }
+  };
+  // Perfis: mudou o perfil ⇒ refaz o Acesso extra de quem o tem em Outros perfis; devolve o aviso ou ''
+  X.perfilMudou = async function (idPerfil, mods, abreTudo) {
+    if (!ligado() || !T(idPerfil)) return '';
+    idPerfil = T(idPerfil); var faltou = [], d = await ler(true);
+    if (!d) return 'Perfil salvo, mas não deu para conferir quem o tem em Outros perfis. Salve o perfil de novo.';
+    var gente = Object.keys(d.outros || {}).filter(function (u) { return doBanco(u).some(function (o) { return o.id === idPerfil; }); });
+    if (!gente.length) return '';
+    var us = [];
+    try { var g = await gsGet('getUsuarios', { incluir_inativos: 1 }); us = (g && (g.tecnicos || g.usuarios || g.data)) || []; } catch (e) { nota(e, 'getUsuarios'); }
+    var modsDe = function (o) { if (o === idPerfil) return abreTudo ? [] : mods; var p = perf(o); return p ? p.modulos : []; };
+    for (var i = 0; i < gente.length; i++) {
+      var u = us.filter(function (t) { return T(t.id) === gente[i]; })[0], bd = doBanco(gente[i]);
+      if (!u) { faltou.push(gente[i]); continue; }
+      var antes = lista(u.acesso_extra), manual = menos(antes, unir.apply(null, [[]].concat(bd.map(function (o) { return lista(o.modulos); }))));
+      var ids = bd.map(function (o) { return o.id; }).filter(function (o) { return !(abreTudo && o === idPerfil); });
+      var novo = unir.apply(null, [manual].concat(ids.map(modsDe)));
+      try {
+        var mudaAcesso = !mesmos(novo, antes);
+        if (mudaAcesso) await _admPost({ action: 'saveUsuario', id: u.id, acesso_extra: JSON.stringify(novo) });
+        try { await salvar(u.id, u.perfil, ids, manual, modsDe); } catch (e2) { if (mudaAcesso) await desfazer(u.id, antes); throw e2; }
+      } catch (e) { nota(e, 'perfilMudou ' + gente[i]); faltou.push(T(u.nome) || gente[i]); }
+    }
+    ler(true);
+    return faltou.length ? 'Perfil salvo, mas o acesso de ' + faltou.join(', ') + ' não foi atualizado. Abra em Usuários e salve de novo.' : '';
+  };
+
+  // ═══ 4 · OS GANCHOS ══════════════════════════════════════════════════════════════════════════════════════════════
+  var abrirAntes = openModalUsuario, renderAntes = renderUsuarios;
+  // ⚠ SOBRESCREVE openModalUsuario
+  openModalUsuario = function (id) { var r = abrirAntes.apply(this, arguments); try { abrir(id); } catch (e) { nota(e, 'abrir'); } return r; };
+  // ⚠ SOBRESCREVE renderUsuarios
+  renderUsuarios = async function () {
+    var p = ligado() ? ler(true) : null, r = await renderAntes.apply(this, arguments);
+    if (p) p.then(function (d) { try { if (d && currentView === 'tecnicos' && _usuList.length && !_usuarioEstaDigitandoEm_($('viewUsuarios'))) _renderUsuariosTable(_usuSearch); } catch (e) { nota(e, 'repintar'); } });
+    return r;
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO631 ████ -->
 
 </body>
 </html>
