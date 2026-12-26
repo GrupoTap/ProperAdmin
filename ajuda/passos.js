@@ -253,7 +253,7 @@ window.AJUDA_BASE = {
   "ofc-tec-montada": {
    "titulo": "Máquina devolvida: montar",
    "rev": 2,
-   "conferido": "PCM V449",
+   "conferido": "PCM VNOVO533",
    "caminho": [
     "PCM",
     "Ordens de serviço",
@@ -350,8 +350,8 @@ window.AJUDA_BASE = {
   },
   "ofc-adm-pecas": {
    "titulo": "As peças já chegaram?",
-   "rev": 1,
-   "conferido": "PCM V510",
+   "rev": 2,
+   "conferido": "PCM VNOVO533",
    "caminho": [
     "PCM",
     "Compras",
@@ -365,7 +365,7 @@ window.AJUDA_BASE = {
    ],
    "faca": [
     "Uma linha por oportunidade: 📦 peças · 🛒 compra · 🧺 separação · 🛠 execução · 💵 faturamento.",
-    "“Com quem · há” diz quem tem de agir e há quanto tempo.",
+    "“Com quem · há” diz o próximo passo, quem tem de agir e há quantos dias. É a mesma frase da oportunidade e da OS.",
     "Filtros úteis: <b>Parados há 5 dias ou mais</b> e <b>Só os meus</b>."
    ],
    "obs": "No Quadro, a máquina que espera peça fica em 5 · Preparação, com “peças: 3 de 5 separadas”.",
@@ -374,7 +374,8 @@ window.AJUDA_BASE = {
      "src": "img/ofc-adm-pecas-1.jpg",
      "alt": "PCM: Pedidos em andamento"
     }
-   ]
+   ],
+   "mudou": "A frase do próximo passo é a mesma em todas as telas; o filtro “Adm / PCP” agora se chama “Líder”."
   },
   "ofc-adm-trava": {
    "titulo": "Trava por tarefa no roteiro",
@@ -406,8 +407,8 @@ window.AJUDA_BASE = {
   },
   "ofc-adm-designar": {
    "titulo": "Designar o técnico",
-   "rev": 1,
-   "conferido": "PCM V389",
+   "rev": 2,
+   "conferido": "PCM VNOVO533",
    "caminho": [
     "PCM",
     "Ordens de serviço",
@@ -423,7 +424,7 @@ window.AJUDA_BASE = {
     "<ul class=\"qof-falta\">"
    ],
    "faca": [
-    "O cartão mostra o que falta: ✓ proposta aceita · ✓ execução empilhada · ○ técnico designado.",
+    "O cartão mostra o próximo passo, com quem está e há quantos dias: → <b>Designar o técnico · Líder · há 2 dias</b>.",
     "A designação é feita na reunião rápida da manhã — mecânico × elétrico.",
     "Designe no painel da OS ou pela Caixa de entrada.",
     "<b>A designação manda; a fila só sugere.</b>"
@@ -434,12 +435,13 @@ window.AJUDA_BASE = {
      "src": "img/ofc-adm-designar-1.jpg",
      "alt": "PCM: Quadro da Oficina"
     }
-   ]
+   ],
+   "mudou": "O cartão mostra uma frase só (próximo passo, com quem e há quantos dias), a mesma da oportunidade e da OS."
   },
   "ofc-adm-saida": {
    "titulo": "Pronta: avisar, faturar e registrar a saída",
    "rev": 2,
-   "conferido": "PCM V449",
+   "conferido": "PCM VNOVO533",
    "caminho": [
     "PCM",
     "Ordens de serviço",
@@ -471,7 +473,7 @@ window.AJUDA_BASE = {
   "ofc-adm-devolucao": {
    "titulo": "Devolução: o cliente recusou",
    "rev": 2,
-   "conferido": "PCM V449",
+   "conferido": "PCM VNOVO533",
    "caminho": [
     "PCM",
     "Ordens de serviço",
