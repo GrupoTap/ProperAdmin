@@ -6509,6 +6509,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   corrigir; vencendo, Criar nova versao; e, em todos, Abrir a oportunidade. Cada item abre o editor e usa o MESMO botao dele; a
   conferencia, o motivo e a gravacao seguem la. Fechou a oportunidade aberta por ali, a lista se le de novo. Sem SQL e sem GAS.
   Linha antiga alterada: UMA, no V335 (a celula da oportunidade). Chave de volta: localStorage pcm_v515 = off.
+  PCM VNOVO782 — 26/12/2026 — O MENU ⋯ NAS OUTRAS LISTAS, PARTE 5: FINANCEIRO > A FATURAR (ProperCare-backlog#782, filha da #679).
+  Cada ficha ganha, ao lado do numero, o ⋯ com o que a ficha aberta ja tem naquele estado: Enviar ao Omie, Conferir no Omie, Marcar
+  faturada a mao, Faturar so uma OS, Nada a faturar e, para o administrador, Desfazer. Cada item abre a ficha e usa o MESMO botao dela;
+  a conferencia, a nota, a OS e o motivo seguem la. Sem SQL e sem GAS.
+  Linha antiga alterada: UMA, no V333 (a celula do numero da ficha). Chave de volta: localStorage pcm_vNOVO782 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V515)</title>
 <meta name="app-build" content="PCM_V515" data-date="2026-12-26">
@@ -109612,7 +109617,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
     return '<tr tabindex="0" data-v333-id="' + esc(f.id) + '">' +
       '<td><span class="v333-sit ' + esc(f.situacao) + '"' + (tit ? ' title="' + esc(tit) + '"' : '') + '>' + esc(ROT[f.situacao] || f.situacao) +
         (f.situacao !== 'conferir' && tit ? ' ⚠' : '') + '</span></td>' +   // faturada com aviso do retorno (ex.: documento cancelado depois)
-      '<td><span class="v333-id" title="' + esc(TIPO[f.tipo] || f.tipo) + '">' + esc(f.id) + '</span></td>' +
+      (function (td) { return window.P782F ? P782F.celula(f, td) : td; })('<td><span class="v333-id" title="' + esc(TIPO[f.tipo] || f.tipo) + '">' + esc(f.id) + '</span></td>') +   /* PCM VNOVO782 (#782): o ⋯ */
       '<td>' + esc(f.cliente || '—') + '</td>' +
       '<td>' + (os.length ? esc(os.join(', ')) : '—') + '</td>' +
       '<td' + (f.oportunidade_id ? ' title="' + esc(f.oportunidade_id + (f.proposta ? ' · ' + f.proposta : '')) + '"' : '') + '>' + esc(f.oportunidade || (f.proposta || '—')) + '</td>' +
@@ -145727,6 +145732,97 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
 })();
 </script>
 <!-- ████ FIM PCM V515 ████ -->
+<!-- ████ INICIO PCM VNOVO782 · ⋯ AÇÕES NA LINHA: FINANCEIRO › 💵 A FATURAR (ProperCare-backlog#782, filha da #679) ████ -->
+<style id="p782fCss">
+/* o ⋯ ao lado do número da ficha (a regra aprovada em 21/12 na #679); a margem negativa mantém a altura da linha */
+#viewV333AFaturar tr[data-v333-id] > td:nth-child(2) { white-space: nowrap; }
+#viewV333AFaturar tr[data-v333-id] .acv1-mais { min-height: 26px; height: 26px; margin: -6px 0 -6px 6px; position: relative; top: -1px; }
+@media print { #viewV333AFaturar .acv1-mais { display: none; } }
+</style>
+<script>
+/* PCM VNOVO782 — 26/12/2026 — ProperCare-backlog#782 (filha da #679; R4 da #674), parte 5: Financeiro › 💵 A faturar.
+   · Cada ficha ganha, ao lado do número, o ⋯ (motor ACOES_V1) com o que a ficha aberta já tem naquele estado:
+     aguardando: Enviar ao Omie (sem documento dela no Omie), Conferir no Omie (com o documento do 📤), Marcar faturada à mão, Faturar só uma
+     OS (2 ou mais OS da oportunidade), Nada a faturar (ficha de peças sem valor) · faturada ou nada a faturar: Desfazer (administrador).
+   · Uma porta por ação (R1): o ⋯ não grava por outro caminho. Abre a ficha e aperta o MESMO botão dela; a conferência do envio, o número da
+     nota, a OS e o motivo continuam sendo pedidos lá (por isso o Desfazer não pergunta duas vezes).
+   Linha antiga alterada: uma, a célula da ficha no V333 (a pintura dele é interna; chama P782F.celula). Nenhuma leitura nova ao abrir a
+   tela; fechou a ficha, o V333 relê a lista como sempre. Sem SQL e sem GAS. Chave de volta: localStorage pcm_vNOVO782 = off. */
+(function () {
+  'use strict';
+  if (window.P782F) return;
+  var X = window.P782F = {};
+  var OBJ = 'ficha_faturamento';
+  function off() { try { return localStorage.getItem('pcm_vNOVO782') === 'off'; } catch (e) { return false; } }
+  X.off = off;
+  function motor() { return !!window.ACOES_V1 && !ACOES_V1.off(); }
+  try { document.getElementById('p782fCss').disabled = off() || !motor(); } catch (e) {}   /* a chave leva a folha junto (#676) */
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function doId(id) { try { return V333.S.d.fichas.filter(function (f) { return f.id === id; })[0] || null; } catch (e) { return null; } }
+  function admin() { try { return _v235Sessao().is_admin === true; } catch (e) { return false; } }
+
+  /* o estado da ficha, como o banco o deu na lista (a ficha confere de novo ao abrir) */
+  function aguarda(f) { return f.estado === 'aguardando'; }
+  function motivo(f, m) { return (f.motivos || []).indexOf(m) >= 0; }
+  function doPCM(f) { var o = f.omie || {}; return !!(o.pedido || o.os); }                        /* o documento que o 📤 criou, vivo no Omie: a ficha fica travada */
+  function noOmie(f) { return doPCM(f) || !!((f.omie || {}).docs || []).length || motivo(f, 'omie_faturado') || motivo(f, 'provavel'); }   /* já há documento (ou parece haver): enviar criaria outro */
+  function omg() { try { return !!window.V304 && !V304.semSql && localStorage.getItem('pcm_v304') !== 'off'; } catch (e) { return false; } }
+
+  /* a ficha da linha (o clique de sempre) e, nela, o botão pedido. A parte do Omie (V304) nasce depois de uma leitura própria: os 5 s só
+     contam depois dela; sem o botão, a situação mudou desde a leitura da lista e a pessoa vê a ficha */
+  function lendo(f) { var e = omg() && V304.est[f.id]; return omg() && !(e && (e.d || e.erro)); }
+  async function apertar(f, sel) {
+    if (window.V235 && V235.ov) return;                       /* o 2º clique do duplo clique */
+    V333.abrir(f.id);
+    var O = window.V235 && V235.ov, t0 = Date.now(), lida = 0; if (!O) return;
+    (function v() {
+      if (V235.ov !== O) return;                              /* fechou, ou já é outra ficha: nada a apertar */
+      if (O.erro || (O.d && !O.d.ficha)) return;              /* a própria ficha diz o que houve */
+      if (O.d && !O.carregando) {
+        if (O.d.ficha.id !== f.id || Object.keys(O.ui || {}).some(function (k) { return O.ui[k]; })) return;   /* a pessoa já abriu uma caixa */
+        var b = document.querySelector('#v235Jan ' + sel), le = /v304/.test(sel) && lendo(f);
+        if (b && !b.disabled && !le) { b.focus({ preventScroll: true }); b.click(); return; }
+        if (le) lida = 0; else if (!lida) lida = Date.now();
+      }
+      if (lida ? Date.now() - lida > 5000 : Date.now() - t0 > 20000) {
+        try { toast('A ficha não oferece essa ação agora. Veja nela a situação.', 'error'); } catch (e) {}
+        return;
+      }
+      setTimeout(v, 60);
+    })();
+  }
+
+  // ═══ 1 · O CATÁLOGO DA FICHA ══════════════════════════════════════════════════════════════════════════════════════
+  function registrar() {
+    if (X.registrado) return;
+    X.registrado = ACOES_V1.registrar(OBJ, {
+      nome: function (f, id) { return '💵 ' + id + (f && f.cliente ? ' · ' + String(f.cliente).slice(0, 40) : ''); },
+      ler: doId,
+      acoes: [
+        { k: 'enviar', rot: '📤 Enviar ao Omie…', quando: function (f) { return omg() && aguarda(f) && !noOmie(f); }, fazer: function (f) { return apertar(f, '[data-v304="enviar"]'); } },
+        { k: 'conferir', rot: '↻ Conferir no Omie', quando: function (f) { return omg() && aguarda(f) && doPCM(f); }, fazer: function (f) { return apertar(f, '[data-v304="conferirOmie"]'); } },
+        { k: 'mao', rot: '🧾 Marcar faturada à mão…', quando: aguarda, fazer: function (f) { return apertar(f, '[data-v235="mao"]'); } },
+        { k: 'separar', rot: '✂ Faturar só uma OS…', quando: function (f) { return aguarda(f) && !doPCM(f) && (f.os || []).length > 1 && !!f.oportunidade_id && (f.tipo === 'proposta' || f.tipo === 'cabecalho'); },
+          fazer: function (f) { return apertar(f, '[data-v235="separar"]'); } },
+        { k: 'dispensar', rot: '🚫 Nada a faturar…', quando: function (f) { return aguarda(f) && !doPCM(f) && f.tipo === 'pecas' && !(Number(f.total) > 0); }, fazer: function (f) { return apertar(f, '[data-v235="dispensar"]'); } },
+        /* o motivo pedido na ficha é a confirmação */
+        { k: 'desfazer', rot: '↩ Desfazer…', destrutiva: true, quando: function (f) { return admin() && (f.estado === 'faturada' || f.estado === 'dispensada'); }, fazer: function (f) { return apertar(f, '[data-v235="desfazer"]'); } }
+      ]
+    });
+  }
+
+  // ═══ 2 · A LISTA: o ⋯ depois do número (chamado pela linha() do V333); o filtro do título segue lendo a célula sem o "⋯" ═══
+  X.celula = function (f, td) {
+    try {
+      if (off() || !motor()) return td;
+      registrar();
+      var bt = ACOES_V1.botao(OBJ, f.id, f.id), i = td.lastIndexOf('</td>');
+      return bt && i > 0 ? '<td data-cfx-val="' + E(f.id) + '">' + td.slice(4, i) + bt + '</td>' : td;
+    } catch (e) { console.warn('[782] a faturar:', e); return td; }
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO782 ████ -->
 <!-- ████ INICIO PCM V495 · 👥 A EQUIPE E O HORÁRIO DA DEMANDA CHEGAM À OS · 📅 OS SEM HORÁRIO NA AGENDA COMO "DIA INTEIRO" (ProperCare-backlog#823) ████ -->
 <script>
 /* PCM V495 (ProperCare-backlog#823, parte 1 do foco 8 da #632).
