@@ -150471,10 +150471,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 (function () {
   'use strict';
   if (window.X1004) return;
-  var CFG = { bucket: 'doc-copia', validade: 300000, pergunta: 5000, leitura: 15000, envio: 60000, filaMax: 10, teto: 2097152,
+  var CFG = { bucket: 'doc-copia', validade: 300000, pergunta: 5000, leitura: { p: 5000, g: 12000 }, envio: 60000, filaMax: 10, teto: 2097152,
               p: { lado: 240, q: 0.8 }, g: { lado: 1600, q: 0.82 } };
   var X = window.X1004 = { versao: 'PCM VNOVO1004', chave: 'pcm_vNOVO1004', cfg: CFG, sabe: Object.create(null), ruim: Object.create(null),
-                           fila: [], pausa: 0, semGuardar: 0, falhas: 0, n: { leu: 0, guardou: 0 } };
+                           fila: [], pausa: 0, semGuardar: 0, falhas: 0, lentas: 0, n: { leu: 0, guardou: 0 } };
   var pend = Object.create(null), voo = null, lendo = Object.create(null), andando = false;
   function agora() { return Date.now(); }
   function nota(e, onde) { try { console.warn('[X1004] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
@@ -150492,7 +150492,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   // ═══ 1 · O QUE HÁ DE CÓPIA — uma pergunta só para todas as fotos da tela ═══
   // sabe[arquivo].t: 'pg' | 'p' | 'g' | '' (pode guardar) | null (não é foto dos Documentos: não se guarda)
   function conhecido(fid) { var s = X.sabe[fid]; return !!(s && (s.t === 'pg' || agora() - s.em < CFG.validade)); }
-  function tem(fid, q) { var s = X.sabe[fid]; return !!(s && s.t && s.t.indexOf(q) >= 0 && !X.ruim[q + '/' + fid]); }
+  function tem(fid, q) { var s = X.sabe[fid]; return !!(s && s.t && s.t.indexOf(q) >= 0 && !(X.ruim[q + '/' + fid] > agora())); }
   X.tem = tem;
   X.talvez = function (fid, q) { return !!fid && ligado() && (!conhecido(fid) || tem(fid, q)); };
   function perguntar(l) {
@@ -150534,16 +150534,20 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (lendo[nome]) return lendo[nome];
     var p = Promise.resolve(_v200Token(false)).then(function (tok) {
       return calado(function () {
-        return window.fetch(SUPA_URL + '/storage/v1/object/authenticated/' + CFG.bucket + '/' + nome + '.jpg', { headers: cabecalho(tok), signal: sinal(CFG.leitura) });
+        return window.fetch(SUPA_URL + '/storage/v1/object/authenticated/' + CFG.bucket + '/' + nome + '.jpg', { headers: cabecalho(tok), signal: sinal(CFG.leitura[q]) });
       });
     }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) { var e = new Error('HTTP ' + r.status); e.dela = r.status < 500; throw e; }
       return r.blob();
     }).then(function (b) { return emTexto(new Blob([b], { type: 'image/jpeg' })); }).then(function (u) {
-      return abrir(u).then(function () { X.n.leu++; return u; });
+      return abrir(u).then(function () { X.n.leu++; return u; }, function (e) { e.dela = true; throw e; });
     });
-    p = prazo(p, CFG.leitura + 2000).then(function (u) { delete lendo[nome]; return u; },
-      function (e) { delete lendo[nome]; X.ruim[nome] = 1; nota(e, 'cópia ' + q); throw e; });   // cópia que não abre: nesta sessão, o caminho de antes
+    p = prazo(p, CFG.leitura[q]).then(function (u) { delete lendo[nome]; X.lentas = 0; return u; }, function (e) {
+      delete lendo[nome]; nota(e, 'cópia ' + q);
+      if (e && e.dela) X.ruim[nome] = Infinity;                         // esta cópia não abre: nesta sessão, o caminho de antes
+      else { X.ruim[nome] = agora() + 60000; if (++X.lentas >= 2) { X.lentas = 0; X.pausa = agora() + 60000; } }   // rede ou Storage lento: 2 seguidas e tudo segue como antes por 1 min
+      throw e;
+    });
     lendo[nome] = p;
     return p;
   }
@@ -150592,6 +150596,16 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       setTimeout(andar, 50);
     });
   }
+  // a 1ª cópia vale para todos: navegador com proteção contra rastreio devolve o desenho trocado (branco ou ruído) e não pode guardar
+  function fiel() {
+    if (X.fiel !== undefined) return X.fiel;
+    try {
+      var c = document.createElement('canvas'), x, d; c.width = c.height = 8;
+      x = c.getContext('2d'); x.fillStyle = '#2878c8'; x.fillRect(0, 0, 8, 8); d = x.getImageData(4, 4, 1, 1).data;
+      X.fiel = Math.abs(d[0] - 40) < 6 && Math.abs(d[1] - 120) < 6 && Math.abs(d[2] - 200) < 6;
+    } catch (e) { X.fiel = false; }
+    return X.fiel;
+  }
   function reduzir(im, q, qual) {
     return new Promise(function (ok, erro) {
       var s = Math.min(1, CFG[q].lado / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'), x;
@@ -150601,14 +150615,15 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     });
   }
   function subir(fid, q, im) {
+    if (!fiel()) { X.semGuardar = Infinity; return Promise.reject(new Error('este navegador altera a imagem')); }
     return reduzir(im, q, CFG[q].q).then(function (b) { return b.size > CFG.teto ? reduzir(im, q, 0.5) : b; }).then(function (b) {
       if (b.size > CFG.teto) return;   // foto fora do comum: segue sem cópia
-      return Promise.resolve(_v200Token(false)).then(function (tok) {
+      return prazo(Promise.resolve(_v200Token(false)).then(function (tok) {
         return calado(function () {
           return window.fetch(SUPA_URL + '/storage/v1/object/' + CFG.bucket + '/' + q + '/' + fid + '.jpg', { method: 'POST', signal: sinal(CFG.envio), body: b,
             headers: cabecalho(tok, { 'Content-Type': 'image/jpeg', 'x-upsert': 'false', 'cache-control': 'private, max-age=604800' }) });
         });
-      }).then(function (r) {
+      }), CFG.envio + 2000).then(function (r) {
         return r.text().then(function (txt) {
           var ja = r.status === 409 || (r.status === 400 && /"409"|duplicate|already exists/i.test(txt));   // outra pessoa guardou antes
           if (!r.ok && !ja) throw new Error('o banco não guardou (HTTP ' + r.status + ')');
