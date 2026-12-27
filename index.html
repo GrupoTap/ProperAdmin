@@ -6565,6 +6565,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   numa linha separada, e Valor sem desconto / Descontos contam so o resto. Cortesia em outra linha continua contando. Versao emitida
   antes continua com o PDF de antes. Linhas antigas alteradas: V237 (totais, rodape, painel de emitir, previa), V249 (_v249Linha,
   _v249FolhaHtml, _v249Pdf, Ver vN), V204 (_v204GerarPdf, o gerador antigo) e V262 (o Corrigir do teto). Sem chave de volta.
+  PCM VNOVO1004 — 27/12/2026 — DOCUMENTOS: A FOTO ABRE PELA COPIA NO SUPABASE (ProperCare-backlog#1004, M5).
+  Precisa do SQL DOC_COPIA_FOTOS (antes). Sem GAS. A miniatura que o Drive nao entrega vinha inteira pelo Apps Script (uns 4 s) e de
+  novo a cada F5. Agora a primeira pessoa que abre a foto guarda uma copia pequena e uma grande num bucket privado; as proximas
+  abrem por ela. Ordem: copia, Drive, Apps Script. Sem o SQL ou com erro, tudo como antes. Linhas antigas alteradas: no V381, a
+  miniatura (thumb), a fotoPeloSistema e a foto grande (mostrarVis). Chave de volta: pcm_vNOVO1004 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V530)</title>
 <meta name="app-build" content="PCM_V530" data-date="2026-12-27">
@@ -124993,8 +124998,9 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   function thumb(it, i, lista) {
     var u = T(it.File_URL);
     // PCM V507: sem miniatura do Drive (a conta Google do navegador não entra na pasta), o V381.semMiniatura busca a foto pelo sistema
-    var fid = _docFileId(it);
-    return '<img loading="lazy" src="' + E(MINI.pronta[fid] || _docThumbUrl(it, 240)) + '" alt="foto" title="' + E(T(it.Caption) || T(it.File_Name)) + '" data-v381-foto="' + E(lista) + '" data-i="' + i + '" data-v381-fid="' + E(fid) + '" onerror="V381.semMiniatura(this)">';
+    var fid = _docFileId(it), drive = _docThumbUrl(it, 240);
+    var copia = !MINI.pronta[fid] && window.X1004 && X1004.talvez(fid, 'p');   // PCM VNOVO1004 (ProperCare-backlog#1004): antes do Drive, a cópia
+    return '<img loading="lazy" src="' + E(MINI.pronta[fid] || (copia ? ESPERA_MINI : drive)) + '"' + (copia ? ' data-x1004="1" data-x1004-drive="' + E(drive) + '" onload="X1004.mini(this)"' : '') + ' alt="foto" title="' + E(T(it.Caption) || T(it.File_Name)) + '" data-v381-foto="' + E(lista) + '" data-i="' + i + '" data-v381-fid="' + E(fid) + '" onerror="V381.semMiniatura(this)">';
   }
   function gruposFotos(A) {
     var g = new Map();
@@ -125134,20 +125140,24 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   var MINI = V381.mini = { pronta: Object.create(null), falhas: Object.create(null), fila: [], voo: 0, max: 3, teto: 40, minhas: [], obs: null };
   function copiaFoto(fid) { try { return (fid && typeof _V162_CACHE !== 'undefined' && _V162_CACHE.get(fid)) || ''; } catch (e) { return ''; } }
   function falhouHaPouco(fid) { var f = MINI.falhas[fid]; return !!(f && Date.now() - f.em < 60000); }
+  function ficarInteira(fid, u) {
+    if (!_V162_CACHE.has(fid)) { MINI.minhas.push(fid); while (MINI.minhas.length > MINI.teto) _V162_CACHE.delete(MINI.minhas.shift()); }
+    _V162_CACHE.set(fid, u); delete MINI.falhas[fid];
+    return u;
+  }
   // a foto inteira pelo sistema: a cópia e a chamada em voo são as do V162 (a mesma foto não vai duas vezes ao servidor)
   function fotoPeloSistema(fid, denovo) {
     var c = copiaFoto(fid); if (c) return Promise.resolve(c);
     if (!denovo && falhouHaPouco(fid)) return Promise.reject(new Error(MINI.falhas[fid].motivo));
     if (!fid || typeof syncToGS !== 'function' || typeof _V162_VOO === 'undefined') return Promise.reject(new Error('foto sem endereço'));
-    if (!_V162_VOO.has(fid)) _V162_VOO.set(fid, syncToGS('getFotoBase64', { file_id: fid }));
+    var ida = function () { return syncToGS('getFotoBase64', { file_id: fid }); };
+    if (!_V162_VOO.has(fid)) _V162_VOO.set(fid, window.X1004 ? X1004.buscar(fid, ida) : ida());   // PCM VNOVO1004: a cópia grande antes; e guarda a que veio
     var p = _V162_VOO.get(fid), solta = function () { if (_V162_VOO.get(fid) === p) _V162_VOO.delete(fid); };
     return Promise.resolve(p).then(function (r) {
       solta();
       if (!r || r.status === 'error' || !r.base64) throw new Error((r && r.error) || 'o servidor não devolveu a imagem');
       var u = 'data:' + String(r.mimeType || 'image/jpeg') + ';base64,' + r.base64;
-      if (!_V162_CACHE.has(fid)) { MINI.minhas.push(fid); while (MINI.minhas.length > MINI.teto) _V162_CACHE.delete(MINI.minhas.shift()); }
-      _V162_CACHE.set(fid, u); delete MINI.falhas[fid];
-      return u;
+      return ficarInteira(fid, u);
     }, function (e) { solta(); throw e; }).catch(function (e) {
       MINI.falhas[fid] = { em: Date.now(), motivo: (e && e.message) || 'falhou' };
       try { console.warn('[V381] foto pelo sistema:', e && e.message); } catch (x) {}
@@ -125232,6 +125242,13 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     var quebrada = function () { img.onerror = null; if (aqui()) avisoVis('erro'); };   // o arquivo veio, mas o navegador não o abre como imagem
     var cache = copiaFoto(fid);
     if (cache) { img.onerror = quebrada; img.src = cache; return; }
+    if (window.X1004 && X1004.talvez(fid, 'g')) {   // PCM VNOVO1004: a cópia grande antes do Drive; sem ela, o caminho de antes
+      avisoVis('espera');
+      X1004.grande(fid).then(function (u) { ficarInteira(fid, u); if (aqui()) { avisoVis(''); img.onerror = quebrada; img.src = u; } }, function () { if (aqui()) { avisoVis(''); peloDrive(); } });
+      return;
+    }
+    peloDrive();
+    function peloDrive() {
     img.onerror = function () {
       img.onerror = null;
       if (!aqui()) return;
@@ -125240,6 +125257,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       fotoPeloSistema(fid, true).then(function (u) { if (aqui()) { avisoVis(''); img.onerror = quebrada; img.src = u; } }, function () { if (aqui()) avisoVis('erro'); });
     };
     img.src = _docThumbUrl(it, 1600);
+    }
   }
   function rolarConf() { setTimeout(function () { var c = document.querySelector('#v381Painel .v381-conf'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest' }); }, 0); }
 
@@ -150440,6 +150458,169 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V523 ████ -->
+<!-- ████ INICIO PCM VNOVO1004 · 🖼 DOCUMENTOS: A CÓPIA DA FOTO NO SUPABASE (ProperCare-backlog#1004) ████ -->
+<script>
+/* ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1004 · 27/12/2026 — DOCUMENTOS: A MINIATURA E A FOTO GRANDE ABREM PELA CÓPIA NO SUPABASE (ProperCare-backlog#1004, M5).
+   Quando o Drive não entrega a miniatura, o V381 busca a foto INTEIRA pelo Apps Script (~4 s cada, e de novo a cada F5). Agora a
+   primeira pessoa que abre a foto guarda, em 2º plano, uma cópia pequena (240 px) e uma grande (até 1600 px) no bucket privado
+   doc-copia; as próximas abrem por ela. Ordem: cópia → Drive → Apps Script. Quem lê e quem grava decide o BANCO (políticas do bucket).
+   Só foto dos Documentos: assinatura segue pelo caminho de antes. Baixar, PDF e "Abrir no Drive" usam o original.
+   Falhou qualquer coisa aqui (sem o SQL, sem rede, banco lento) ⇒ o caminho de antes. Chave de volta: X1004.chave = off (localStorage).
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X1004) return;
+  var CFG = { bucket: 'doc-copia', validade: 300000, pergunta: 5000, leitura: 15000, envio: 60000, filaMax: 10, teto: 2097152,
+              p: { lado: 240, q: 0.8 }, g: { lado: 1600, q: 0.82 } };
+  var X = window.X1004 = { versao: 'PCM VNOVO1004', chave: 'pcm_vNOVO1004', cfg: CFG, sabe: Object.create(null), ruim: Object.create(null),
+                           fila: [], pausa: 0, semGuardar: 0, falhas: 0, n: { leu: 0, guardou: 0 } };
+  var pend = Object.create(null), voo = null, lendo = Object.create(null), andando = false;
+  function agora() { return Date.now(); }
+  function nota(e, onde) { try { console.warn('[X1004] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
+  function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
+  function ligado() { return !off() && agora() >= X.pausa && typeof SUPA_URL !== 'undefined' && typeof _v200Token === 'function' && typeof _v200Rpc === 'function'; }
+  X.ligado = ligado;
+  function prazo(p, ms) {
+    return new Promise(function (ok, erro) {
+      var t = setTimeout(function () { erro(new Error('demorou demais')); }, ms);
+      Promise.resolve(p).then(function (r) { clearTimeout(t); ok(r); }, function (e) { clearTimeout(t); erro(e); });
+    });
+  }
+  function calado(fn) { return (window.PWAIT && typeof PWAIT.silencioso === 'function') ? PWAIT.silencioso(fn) : fn(); }   // a ampulheta da foto já avisa
+
+  // ═══ 1 · O QUE HÁ DE CÓPIA — uma pergunta só para todas as fotos da tela ═══
+  // sabe[arquivo].t: 'pg' | 'p' | 'g' | '' (pode guardar) | null (não é foto dos Documentos: não se guarda)
+  function conhecido(fid) { var s = X.sabe[fid]; return !!(s && (s.t === 'pg' || agora() - s.em < CFG.validade)); }
+  function tem(fid, q) { var s = X.sabe[fid]; return !!(s && s.t && s.t.indexOf(q) >= 0 && !X.ruim[q + '/' + fid]); }
+  X.tem = tem;
+  X.talvez = function (fid, q) { return !!fid && ligado() && (!conhecido(fid) || tem(fid, q)); };
+  function perguntar(l) {
+    var partes = [];
+    for (var i = 0; i < l.length; i += 200) partes.push(l.slice(i, i + 200));
+    return Promise.all(partes.map(function (ids) {
+      return prazo(_v200Rpc('pc_doc_copia_quais', { p: { ids: ids } }), CFG.pergunta).then(function (r) {
+        if (!r || r.ok !== true || !r.itens) throw new Error('a pergunta não teve resposta');
+        ids.forEach(function (f) { X.sabe[f] = { t: typeof r.itens[f] === 'string' ? r.itens[f] : null, em: agora() }; });
+      });
+    })).catch(function (e) {
+      X.pausa = agora() + (e && e.v200 === 'sem_sql' ? 3600000 : 60000);   // sem o SQL no ar: não insiste nesta hora
+      nota(e, 'pergunta'); throw e;
+    });
+  }
+  function saber(fid) {
+    if (conhecido(fid)) return Promise.resolve();
+    pend[fid] = 1;
+    if (!voo) voo = new Promise(function (ok) { setTimeout(ok, 20); }).then(function () { var l = Object.keys(pend); pend = Object.create(null); voo = null; return perguntar(l); });
+    return voo;
+  }
+
+  // ═══ 2 · LER A CÓPIA ═══
+  function cabecalho(tok, mais) { var h = { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok }; Object.keys(mais || {}).forEach(function (k) { h[k] = mais[k]; }); return h; }
+  function sinal(ms) { return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined; }
+  function abrir(u) {
+    return new Promise(function (ok, erro) {
+      var im = new Image();
+      im.onload = function () { if (im.naturalWidth > 0) ok(im); else erro(new Error('imagem vazia')); };
+      im.onerror = function () { erro(new Error('o arquivo não abre como imagem')); };
+      im.src = u;
+    });
+  }
+  function emTexto(b) {
+    return new Promise(function (ok, erro) { var f = new FileReader(); f.onload = function () { ok(String(f.result)); }; f.onerror = function () { erro(f.error || new Error('leitura')); }; f.readAsDataURL(b); });
+  }
+  function ler(fid, q) {
+    var nome = q + '/' + fid;
+    if (lendo[nome]) return lendo[nome];
+    var p = Promise.resolve(_v200Token(false)).then(function (tok) {
+      return calado(function () {
+        return window.fetch(SUPA_URL + '/storage/v1/object/authenticated/' + CFG.bucket + '/' + nome + '.jpg', { headers: cabecalho(tok), signal: sinal(CFG.leitura) });
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    }).then(function (b) { return emTexto(new Blob([b], { type: 'image/jpeg' })); }).then(function (u) {
+      return abrir(u).then(function () { X.n.leu++; return u; });
+    });
+    p = prazo(p, CFG.leitura + 2000).then(function (u) { delete lendo[nome]; return u; },
+      function (e) { delete lendo[nome]; X.ruim[nome] = 1; nota(e, 'cópia ' + q); throw e; });   // cópia que não abre: nesta sessão, o caminho de antes
+    lendo[nome] = p;
+    return p;
+  }
+  function copia(fid, q) {
+    if (!ligado()) return Promise.reject(new Error('desligado'));
+    return saber(fid).then(function () { if (!tem(fid, q)) throw new Error('sem cópia'); return ler(fid, q); });
+  }
+  X.grande = function (fid) { return copia(fid, 'g'); };
+  // a miniatura da gaveta nasceu com a ampulheta (data-x1004): cópia, ou o Drive como antes (e dele, se recusar, o V381.semMiniatura)
+  X.mini = function (img) {
+    if (!img.hasAttribute('data-x1004')) return;
+    img.removeAttribute('data-x1004');
+    var fid = img.getAttribute('data-v381-fid') || '';
+    copia(fid, 'p').then(function (u) {
+      V381.mini.pronta[fid] = u;
+      if (img.isConnected) { img.setAttribute('data-v381-mini', 'ok'); img.src = u; }
+    }).catch(function () { if (img.isConnected) img.src = img.getAttribute('data-x1004-drive') || ''; });
+  };
+
+  // ═══ 3 · A FOTO QUE IA AO APPS SCRIPT: antes, a cópia grande; e a que veio de lá deixa cópia para os próximos ═══
+  X.buscar = function (fid, ida) {
+    function peloGas() { return Promise.resolve(ida()).then(function (r) { try { guardar(fid, r); } catch (e) { nota(e, 'guardar'); } return r; }); }
+    if (!ligado() || !tem(fid, 'g')) return peloGas();
+    return ler(fid, 'g').then(function (u) {
+      var r = { status: 'ok', mimeType: 'image/jpeg', base64: u.slice(u.indexOf(',') + 1) };
+      try { guardar(fid, r); } catch (e) { nota(e, 'guardar'); }   // só a pequena, se era a que faltava
+      return r;
+    }, peloGas);
+  };
+  function falta(fid) { var s = X.sabe[fid]; return s && typeof s.t === 'string' ? ['p', 'g'].filter(function (q) { return s.t.indexOf(q) < 0; }) : []; }
+  function guardar(fid, r) {
+    if (!r || r.status === 'error' || !r.base64 || !ligado() || agora() < X.semGuardar || !falta(fid).length) return;
+    if (X.fila.length >= CFG.filaMax || X.fila.some(function (x) { return x.fid === fid; })) return;   // fica para a próxima vez que alguém abrir
+    X.fila.push({ fid: fid, u: 'data:' + String(r.mimeType || 'image/jpeg') + ';base64,' + r.base64 });
+    andar();
+  }
+  function andar() {
+    if (andando) return;
+    var x = X.fila[0]; if (!x) return;
+    andando = true;
+    abrir(x.u).then(function (im) {
+      return falta(x.fid).reduce(function (antes, q) { return antes.then(function () { return subir(x.fid, q, im); }); }, Promise.resolve());
+    }).catch(function (e) { nota(e, 'guardar'); }).then(function () {
+      X.fila.shift(); andando = false;
+      if (!ligado() || agora() < X.semGuardar) X.fila.length = 0;
+      setTimeout(andar, 50);
+    });
+  }
+  function reduzir(im, q, qual) {
+    return new Promise(function (ok, erro) {
+      var s = Math.min(1, CFG[q].lado / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'), x;
+      c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s));
+      x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      c.toBlob(function (b) { if (b && b.type === 'image/jpeg') ok(b); else erro(new Error('a cópia não saiu')); }, 'image/jpeg', qual);
+    });
+  }
+  function subir(fid, q, im) {
+    return reduzir(im, q, CFG[q].q).then(function (b) { return b.size > CFG.teto ? reduzir(im, q, 0.5) : b; }).then(function (b) {
+      if (b.size > CFG.teto) return;   // foto fora do comum: segue sem cópia
+      return Promise.resolve(_v200Token(false)).then(function (tok) {
+        return calado(function () {
+          return window.fetch(SUPA_URL + '/storage/v1/object/' + CFG.bucket + '/' + q + '/' + fid + '.jpg', { method: 'POST', signal: sinal(CFG.envio), body: b,
+            headers: cabecalho(tok, { 'Content-Type': 'image/jpeg', 'x-upsert': 'false', 'cache-control': 'private, max-age=604800' }) });
+        });
+      }).then(function (r) {
+        return r.text().then(function (txt) {
+          var ja = r.status === 409 || (r.status === 400 && /"409"|duplicate|already exists/i.test(txt));   // outra pessoa guardou antes
+          if (!r.ok && !ja) throw new Error('o banco não guardou (HTTP ' + r.status + ')');
+          var s = X.sabe[fid]; X.sabe[fid] = { t: ((s && s.t) || '') + q, em: agora() };
+          X.falhas = 0; if (!ja) X.n.guardou++;
+        });
+      }).catch(function (e) { if (++X.falhas >= 3) { X.falhas = 0; X.semGuardar = agora() + 600000; } throw e; });   // 3 seguidas: 10 min sem tentar guardar
+    });
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1004 ████ -->
 
 </body>
 </html>
