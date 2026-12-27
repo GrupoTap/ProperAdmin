@@ -153224,7 +153224,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (!m || !m.f535 || !X.ifr || ev.source !== X.ifr.contentWindow || ev.origin !== X.ifr.__origem || !q || !q.form) return;
     var p = m.id && q.form.pedidos[m.id];
     if (m.f535 === 'pronto') {
-      q.form.pronto = true; q.form.andamento = !!m.andamento;
+      q.form.pronto = true; q.form.andamento = !!m.andamento; q.form.falta = ''; if (!EM_CURSO[q.fase]) q.erro = '';   // demorou, mas respondeu
       if (m.semOs) q.form.falta = 'Não consegui ler os dados da OS para montar o termo.';
       else if ((m.falta || []).length) q.form.falta = 'A OS está sem ' + m.falta.join(' e ') + '. O termo precisa disso.';
       q.form.chegou(); pintar();
@@ -153250,7 +153250,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (!d || !d.ok) throw new Error((d && d.erro) || 'Não consegui ler a OS agora.');
     q.d = d; novo = precisa(d);
     if (jaFoi(d) && !(q.troca && estadoDe(d) === 'aguardando' && idDe(d) === era)) { q.fase = 'ja'; X.mudou(); pintar(); return false; }
-    if (q.novo && !novo && idDe(d) !== era) { q.novo = false; throw new Error('Outra pessoa acabou de gerar um termo para esta OS. Confira e toque em Enviar ao cliente.'); }
+    if (q.novo && !novo && !q.troca && idDe(d) !== era) { q.novo = false; throw new Error('Outra pessoa acabou de gerar um termo para esta OS. Confira e toque em Enviar ao cliente.'); }
     if (!q.novo && novo) { q.novo = true; throw new Error(estadoDe(d) === 'recusado' ? 'O cliente acabou de recusar este termo. Preencha os campos e envie outro.' : 'Este termo não vale mais para a etapa. Preencha os campos e envie outro.'); }
     return true;
   }
@@ -153301,6 +153301,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   }
   // o prazo que ficou valendo: um pedido que já existia é aproveitado com o prazo dele
   function ateDe(q, r) { var v = dataDe(r.expira_em || (r.pendencia && r.pendencia.expira_em) || ''); return !v || v === dia(q.d.prazo) ? q.d.prazo_txt : v; }
+  // com "Enviar o termo" ainda aberta, a assinatura não responde a decisão sozinha: quem enviou precisa saber
+  function pendente(q) { var t = q.d.tarefa; return t && t.aberta ? ' A etapa "' + S(t.nome) + '" continua aberta: conclua na OS, senão a assinatura não fecha "Termo aprovado?".' : ''; }
   async function pedirAssinatura(q) {
     var aid = q.d.termo.attachment_id, r = null;
     if (q.via === 'portal') {
@@ -153309,15 +153311,15 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       var txt = 'Termo enviado. O cliente tem até ' + ateDe(q, r) + ' para assinar no Portal.';
       depois(q); fechar(); encaixar();
       if (r.sem_signatario) aviso('O pedido foi criado, mas nenhum login deste cliente assina pelo Portal. Envie o link pelo WhatsApp.', 'warn');
-      else if (r.erro_email) aviso(txt + ' O e-mail não saiu: avise o cliente.', 'warn');
-      else aviso(txt, 'success');
+      else if (r.erro_email) aviso(txt + ' O e-mail não saiu: avise o cliente.' + pendente(q), 'warn');
+      else aviso(txt + pendente(q), pendente(q) ? 'warn' : 'success');
       return;
     }
     r = await syncToGS('assinaturaRemotaCriar', { attachment_id: aid, criado_por: eu().nome, expira_dia: q.d.prazo });
     if (!r || r.status !== 'ok' || !r.url) throw new Error((r && r.error) || 'O link não foi criado.');
     q.link = { url: S(r.url), ate: ateDe(q, r), msg: 'Olá! Para desmontar a sua máquina e fazer o diagnóstico' + (q.d.numero_os ? ' (OS ' + q.d.numero_os + ')' : '') + ', a Proper Compressores precisa da sua assinatura no termo de desmontagem.\n\n' +
       'Para ler e assinar pelo celular, toque no link:\n' + r.url + '\n\nO link vale até ' + ateDe(q, r) + '.' };
-    q.fase = 'link'; pintar(); depois(q);
+    q.fase = 'link'; pintar(); depois(q); if (pendente(q)) aviso('Link pronto.' + pendente(q), 'warn');
     if (!naTela()) aviso('O link do termo' + (q.cliente ? ' de ' + q.cliente : '') + ' está pronto. Volte à oportunidade para mandar pelo WhatsApp.', 'success');
   }
   // do quadro "Pedido de assinatura": o link do mesmo termo (o que já existe volta igual; sem link, nasce um)
@@ -153383,9 +153385,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       (t.estado === 'aguardando' ? bt('relink', t.canal === 'link' ? '📲 Mandar o link de novo' : '📲 Mandar o link pelo WhatsApp') + bt('outro', 'Gerar outro termo') + (d.decisao && d.decisao.nao ? bt('devolver', '↩ Não aprovou: devolver sem desmontar') : '') : '') + bt('fechar', 'Fechar', true) + '</div>';
     if (q.fase === 'link') return h + '<div class="x535-p" role="status">✅ Link pronto. O cliente tem até <b>' + E(q.link.ate) + '</b>. Mande a mensagem:</div>' +
       '<textarea rows="6" readonly aria-label="Mensagem para o cliente">' + E(q.link.msg) + '</textarea><div class="x535-b">' + bt('zap', '📲 Abrir o WhatsApp', true) + bt('copiar', '📋 Copiar a mensagem') + bt('fechar', 'Fechar') + '</div>';
-    var curso = !!EM_CURSO[q.fase], falta = q.novo && q.form && q.form.falta, dis = curso ? ' disabled' : '';
+    var curso = !!EM_CURSO[q.fase], falta = q.novo && q.form && q.form.falta, dis = curso || q.gerado ? ' disabled' : '';
     if (t.estado === 'recusado' && !d.refazer) h += '<div class="x535-p">O cliente recusou o termo em <b>' + E(dataDe(t.recusado_em)) + '</b>' + (t.motivo ? ': “' + E(t.motivo) + '”' : ', sem dizer o motivo') + '.</div>';
-    if (q.troca) h += '<div class="x535-p">O pedido de assinatura de antes é cancelado quando este sair.</div>';
+    if (q.gerado && !curso) h += '<div class="x535-p">O termo já foi gerado com estes valores. Para mudar algum, toque em Gerar outro termo.</div>';
+    if (q.troca && !q.gerado) h += '<div class="x535-p">O pedido de assinatura de antes é cancelado quando este sair.</div>';
     if (q.novo) h += '<div class="x535-c">' + campo('dias', 'Entrega após a aprovação (dias úteis)', false, ' inputmode="numeric" maxlength="3" placeholder="ex.: 15"' + dis) +
       campo('valor', 'Valor do diagnóstico (R$)', false, ' inputmode="decimal" maxlength="12"' + dis) + campo('resp', 'Quem recebeu a máquina na Proper', true, ' maxlength="80"' + dis) + '</div>';
     else h += '<div class="x535-p">O termo foi gerado em <b>' + E(dataDe(t.documento_em)) + '</b> e está na pasta da OS.</div>';
@@ -153395,7 +153398,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (curso) h += '<div class="x535-p" role="status">⏳ ' + { conferindo: 'Conferindo a OS…', gerando: 'Montando o termo…', subindo: 'Guardando o termo na pasta da OS (até 1 minuto)…', pedindo: 'Pedindo a assinatura…' }[q.fase] + '</div>';
     else if (falta || q.erro) h += '<div class="x535-e" role="alert">' + E(q.erro || falta) + '</div>';
     return h + '<div class="x535-b">' + bt('enviar', curso ? 'Enviando…' : 'Enviar ao cliente', true, curso || falta || q.vendo) + bt('ver', q.vendo ? 'Montando…' : '👁 Ver o termo', false, curso || falta || q.vendo || (!q.novo && !d.url)) +
-      (falta || (q.form && q.form.travados) ? (urlForm(q) ? bt('form', '📄 Abrir formulário') : '') : '') + (q.novo || curso ? '' : bt('outro', 'Gerar outro termo')) + (/^(recusado|vencido)$/.test(S(t.estado)) && !curso && d.decisao && d.decisao.nao && !d.refazer ? bt('devolver', '↩ Devolver sem desmontar') : '') + bt('fechar', 'Cancelar', false, curso) + '</div>';
+      (falta || (q.form && q.form.travados) ? (urlForm(q) ? bt('form', '📄 Abrir formulário') : '') : '') + (q.novo && !q.gerado || curso ? '' : bt('outro', 'Gerar outro termo')) + (/^(recusado|vencido)$/.test(S(t.estado)) && !curso && d.decisao && d.decisao.nao && !d.refazer ? bt('devolver', '↩ Devolver sem desmontar') : '') + bt('fechar', 'Cancelar', false, curso) + '</div>';
   }
   function pintar(foco) {
     var q = X.q; if (!q) return;
@@ -153476,7 +153479,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (a === 'reler') return preparar(q);
     if (a === 'enviar') return enviar(q);
     if (a === 'ver') return verTermo(q);
-    if (a === 'outro') { q.troca = q.fase === 'ja'; q.novo = true; q.gerado = ''; q.erro = ''; q.fase = 'pronto'; abrirForm(q); return pintar(); }
+    if (a === 'outro') { q.troca = q.fase === 'ja' || !!q.gerado; q.novo = true; q.gerado = ''; q.erro = ''; q.fase = 'pronto'; abrirForm(q); return pintar(); }
     if (a === 'relink') return mandarLink(q);
     if (a === 'devolver') return devolver({ os: q.os, livre: true }, b);
     if (a === 'form') { var w = G.open(urlForm(q) + '&ret=' + encodeURIComponent(location.origin + location.pathname), '_blank'); if (w) try { w.opener = null; } catch (e) {} return; }   // sem noopener: o formulário lê a sessão desta aba (V419)
