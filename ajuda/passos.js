@@ -351,7 +351,7 @@ window.AJUDA_BASE = {
   "ofc-adm-pecas": {
    "titulo": "As peças já chegaram?",
    "rev": 2,
-   "conferido": "PCM V520",
+   "conferido": "PCM V540",
    "caminho": [
     "PCM",
     "Compras",
