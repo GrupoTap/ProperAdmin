@@ -6581,6 +6581,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   SQL OS_CONTRATO roda ANTES. Na Nova OS, a maquina em contrato com manutencao inclusa troca o Quem paga pelo aviso Sem
   cobranca - contrato, com Cobrar do cliente (motivo obrigatorio); a OS que mistura maquina do contrato com outra pede a
   escolha. Na OS aberta, a linha Cobranca diz o contrato e tem o mesmo botao. Chave de volta: localStorage pcm_v542 = off.
+  PCM VNOVO228 — 27/12/2026 — BUSCA E FILTROS IGUAIS NAS LISTAS DO ALMOXARIFADO (ProperCare-backlog#228, area 3; Foco 6 #674).
+  Sem SQL, sem GAS. A faixa FILTRO_V1 em Separacao, Recebimento, Estoque e Equivalencias (A classificar), logo abaixo do titulo;
+  os botoes de situacao contam so o achado. FILTRO_V1 ganha lista.nome (o que se le) e ordem de numero (Face 2 antes da Face 10).
+  Linhas pre-existentes alteradas: V323 (conta, visiveis, pintar, iniAbrir, imprimirLista), V325 (conta, visiveis, pintar, iniAbrir),
+  V334 (carregar, vazio, pintar, os gestos da busca e da face), V350 (lerFila, filaHtml, pintar), V358 e V541 (abrir a lista inteira),
+  V486 (a nota trazida pelo Fechar pela NF nao mexe no filtro).
+  Chave de volta: localStorage pcm_vNOVO228 = off (so o Almoxarifado).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V542)</title>
 <meta name="app-build" content="PCM_V542" data-date="2026-12-27">
@@ -104074,13 +104081,14 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (f === 'sem_os') return !g.os_id;
     return true;
   }
-  function conta(f) { return ((S.d && S.d.grupos) || []).filter(function (g) { return passa(g, f); }).length; }
+  function faixa228() { return window.X228 ? X228.faixa('separacao') : null; }   // PCM VNOVO228 (#228): a faixa filtra antes dos botões
+  function conta(f) { var F = faixa228(); return ((S.d && S.d.grupos) || []).filter(function (g) { return passa(g, f) && (!F || F.passa(g)); }).length; }
   function bateBusca(g) {
     var q = semAcento(S.busca).trim(); if (!q) return true;
     var alvo = [g.numero_os, g.cliente, g.titulo, g.tecnico, g.card].concat((g.linhas || []).map(function (l) { return [l.produto, l.ref, l.descricao, l.produto_desc, l.endereco].join(' '); })).join(' ');
     return q.split(/\s+/).every(function (p) { return semAcento(alvo).indexOf(p) >= 0; });
   }
-  function visiveis() { return ((S.d && S.d.grupos) || []).filter(function (g) { return passa(g, S.filtro) && bateBusca(g); }); }
+  function visiveis() { var F = faixa228(); return ((S.d && S.d.grupos) || []).filter(function (g) { return passa(g, S.filtro) && (F ? F.passa(g) : bateBusca(g)); }); }
   async function carregar(manterMsg) {
     var g = ++S.ger; S.carregando = !S.d; S.erro = ''; if (!manterMsg) S.msg = null; pintar();
     try {
@@ -104118,6 +104126,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       (S.d && S.d.admin ? '<button type="button" class="v323-bt" data-v323="painel" data-q="cfg" aria-expanded="' + (S.painel === 'cfg') + '">⚙ Conferência</button>' : '') + '</div></div>';
     if (S.semSql) { el.innerHTML = h + '<div class="v323-aviso erro">Tela indisponível — avise o administrador.</div>'; return; }
     if (S.semAcesso) { el.innerHTML = h + '<div class="v323-vazio">A separação é do almoxarifado (perfil Almoxarifado/Estoque/Suprimentos), do administrador ou de quem tem o acesso extra "PCM – Almoxarifado". Peça ao administrador.</div>'; return; }
+    var F228 = S.d ? faixa228() : null; if (F228) h += '<div data-fos-lugar="1"></div>';   // PCM VNOVO228 (#228)
     if (S.erro) h += '<div class="v323-aviso erro">Não deu para ler a fila: ' + E(S.erro) + ' <button type="button" class="v323-bt mini" data-v323="reler">Tentar de novo</button></div>';
     if (S.msg) h += '<div class="v323-aviso ' + (S.msg.erro ? 'erro' : 'ok') + '">' + E(S.msg.txt) +
       (S.msg.etq && S.etqPend && S.etqPend.length ? ' <button type="button" class="v323-bt mini pri" data-v323="etqMarcar">✅ Já colei as etiquetas de peça</button>' : '') + '</div>';
@@ -104130,15 +104139,17 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (S.carregando) { el.innerHTML = h + '<div class="v323-esq"></div><div class="v323-esq"></div><div class="v323-esq"></div>'; return; }
     h += '<div class="v323-chips">' + FILTROS.map(function (f) {
       var n = conta(f[0]); return '<button type="button" class="v323-chip' + (S.filtro === f[0] ? ' on' : '') + (f[0] === 'falta' && n ? ' alerta' : '') + '" data-v323="filtro" data-f="' + f[0] + '">' + E(f[1]) + '<b>' + n + '</b></button>';
-    }).join('') + '<input type="search" class="v323-busca" data-v323foco="busca" placeholder="Buscar OS, cliente, código ou peça" value="' + E(S.busca) + '" readonly onfocus="this.removeAttribute(\'readonly\')" autocomplete="off" name="v323_busca_nofill" data-lpignore="true" data-1p-ignore></div>';
+    }).join('') + (F228 ? '</div>' : '<input type="search" class="v323-busca" data-v323foco="busca" placeholder="Buscar OS, cliente, código ou peça" value="' + E(S.busca) + '" readonly onfocus="this.removeAttribute(\'readonly\')" autocomplete="off" name="v323_busca_nofill" data-lpignore="true" data-1p-ignore></div>');
     var gs = visiveis();
-    if (!gs.length) h += '<div class="v323-vazio">' + (S.d && (S.d.grupos || []).length ? 'Nenhuma OS neste filtro' + (T(S.busca) ? ' com "' + E(S.busca) + '"' : '') + '. Troque o filtro acima.' :
+    if (!gs.length && F228 && F228.ativo()) h += '<div class="v323-vazio">' + X228.almox.nada('separacao', 'separação', conta('todas'), 'data-v323="filtro" data-f="todas"') + '</div>';
+    else if (!gs.length) h += '<div class="v323-vazio">' + (S.d && (S.d.grupos || []).length ? 'Nenhuma OS neste filtro' + (T(S.busca) ? ' com "' + E(S.busca) + '"' : '') + '. Troque o filtro acima.' :
       'Nenhuma peça a separar: não há proposta aceita com peça em oportunidade aberta.') + '</div>';
     else h += '<div class="v323-lista">' + gs.map(osHtml).join('') + '</div>';
-    el.innerHTML = h;
+    var na228 = !!(F228 && F228.no && F228.no.contains(document.activeElement));   // quem digita na faixa não perde o cursor para o campo do leitor
+    if (F228) F228.escrever(el, h, S.d.grupos || [], gs.length, (S.d.grupos || []).filter(function (g) { return passa(g, S.filtro); })); else el.innerHTML = h;
     if (foco) { var nf = el.querySelector('[data-v323foco="' + foco + '"]'); if (nf) { nf.removeAttribute('readonly'); try { nf.focus({ preventScroll: true }); if (selIni != null && nf.setSelectionRange) nf.setSelectionRange(selIni, selIni); } catch (e) {} } }
-    else if (S.bal) { var bi = el.querySelector('[data-v323foco="lido"]'); if (bi) try { bi.focus({ preventScroll: true }); } catch (e) {} }
-    else if (S.devBal) { var bd = el.querySelector('[data-v323foco="dlido"]'); if (bd) try { bd.focus({ preventScroll: true }); } catch (e) {} }   // PCM V342: o cursor já está no campo do leitor
+    else if (S.bal && !na228) { var bi = el.querySelector('[data-v323foco="lido"]'); if (bi) try { bi.focus({ preventScroll: true }); } catch (e) {} }
+    else if (S.devBal && !na228) { var bd = el.querySelector('[data-v323foco="dlido"]'); if (bd) try { bd.focus({ preventScroll: true }); } catch (e) {} }   // PCM V342: o cursor já está no campo do leitor
     if (V323.cam) religarVideo();
   }
   V323.pintar = pintar;
@@ -104660,7 +104671,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (!bt.closest('#viewSeparacao, #v299Jan, .v218-cards, #viewInicio, [data-v323ini]')) return;
     if (bt.tagName === 'INPUT' && (bt.type === 'checkbox' || bt.type === 'radio')) { acao(bt); return; }   // PCM V342: + rádio
     ev.preventDefault();
-    if (bt.getAttribute('data-v323') === 'iniAbrir') { try { showView('separacao'); } catch (e) {} return; }
+    if (bt.getAttribute('data-v323') === 'iniAbrir') { try { X228.almox.abrir('separacao'); } catch (e) {} return; }   // PCM VNOVO228 (#228)
     if (bt.getAttribute('data-v323') === 'sep299') return abrir299(bt);
     acao(bt);
   });
@@ -104709,7 +104720,8 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   }
   function imprimirLista() {
     var gs = visiveis(); if (!gs.length) { S.msg = { erro: true, txt: 'Nada neste filtro para imprimir.' }; return pintar(); }
-    var rot = (FILTROS.find(function (f) { return f[0] === S.filtro; }) || ['', ''])[1];
+    var rot = (FILTROS.find(function (f) { return f[0] === S.filtro; }) || ['', ''])[1], F228 = faixa228();
+    if (F228 && F228.ativo()) rot += ' (só as dos filtros da tela)';   // PCM VNOVO228 (#228)
     var h = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Separação de peças</title><style>@page{size:A4;margin:12mm}body{font:10.5pt Arial,sans-serif;color:#000;background:#fff}' +
       'h1{font-size:15pt;margin:0 0 2px}.s{font-size:9pt;color:#333;margin-bottom:8px}.os{border:1.5px solid #000;border-radius:2mm;padding:2mm 3mm;margin:0 0 4mm;page-break-inside:avoid}' +
       '.oc{display:flex;justify-content:space-between;gap:4mm;font-size:11pt}.oc b{font-size:12.5pt}table{width:100%;border-collapse:collapse;margin-top:2mm}th,td{border-bottom:1px solid #777;padding:1.4mm 1.5mm;text-align:left;vertical-align:top}' +
@@ -105878,7 +105890,8 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (f === 'conferida') return n.situacao === 'conferida';
     return true;
   }
-  function conta(f) { return ((S.d && S.d.notas) || []).filter(function (n) { return passa(n, f); }).length; }
+  function faixa228() { return window.X228 ? X228.faixa('recebimento') : null; }   // PCM VNOVO228 (#228)
+  function conta(f) { var F = faixa228(); return ((S.d && S.d.notas) || []).filter(function (n) { return passa(n, f) && (!F || F.passa(n)); }).length; }
   function bateBusca(n) {
     var q = semAcento(S.busca).trim(); if (!q) return true;
     var alvo = [n.numero, n.fornecedor].concat((n.pedidos || []).map(function (p) { return p.id; }))
@@ -105888,7 +105901,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     return q.split(/\s+/).every(function (p) { return alvo.indexOf(p) >= 0; });
   }
   // a NF ABERTA continua à vista mesmo depois que muda de filtro (conferiu o último item, virou divergência): a pessoa não perde o lugar
-  function visiveis() { return ((S.d && S.d.notas) || []).filter(function (n) { return n.nota === S.aberto || (passa(n, S.filtro) && bateBusca(n)); }); }
+  function visiveis() { var F = faixa228(); return ((S.d && S.d.notas) || []).filter(function (n) { return n.nota === S.aberto || (passa(n, S.filtro) && (F ? F.passa(n) : bateBusca(n))); }); }
   async function carregar(manterMsg) {
     var g = ++S.ger; S.carregando = !S.d; S.erro = ''; if (!manterMsg) S.msg = null; pintar();
     try {
@@ -105921,6 +105934,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       '<button type="button" class="v325-bt" data-v325="painel" data-q="semnf" aria-expanded="' + (S.painel === 'semnf') + '" title="A mercadoria chegou e a NF ainda não está no Omie">📦 Chegou sem NF</button></div></div>';
     if (S.semSql) { el.innerHTML = h + '<div class="v325-aviso erro">Tela indisponível — avise o administrador.</div>'; return; }
     if (S.semAcesso) { el.innerHTML = h + '<div class="v325-vazio">O recebimento é do almoxarifado (quem separa), de Compras ou do administrador. Peça ao administrador.</div>'; return; }
+    var F228 = S.d ? faixa228() : null; if (F228) h += '<div data-fos-lugar="1"></div>';   // PCM VNOVO228 (#228)
     if (S.erro) h += '<div class="v325-aviso erro">Não deu para ler as NF: ' + E(S.erro) + ' <button type="button" class="v325-bt mini" data-v325="reler">Tentar de novo</button></div>';
     if (S.msg) h += '<div class="v325-aviso ' + (S.msg.erro ? 'erro' : 'ok') + '">' + E(S.msg.txt) + (S.msg.kits || []).map(function (k) {
       return ' <button type="button" class="v325-bt mini pri" data-v325="etqKit" data-os="' + E(k.os_id) + '">🏷 ' + (window.V379 && V379.on() ? 'Etiqueta de separação' : 'Etiqueta do kit da OS') + ' ' + E(k.numero_os || '') + '</button>'; }).join('') + '</div>';
@@ -105928,14 +105942,16 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (S.carregando) { el.innerHTML = h + '<div class="v325-esq"></div><div class="v325-esq"></div><div class="v325-esq"></div>'; return; }
     h += '<div class="v325-chips">' + FILTROS.map(function (f) {
       var n = conta(f[0]); return '<button type="button" class="v325-chip' + (S.filtro === f[0] ? ' on' : '') + (f[0] === 'divergencia' && n ? ' alerta' : '') + '" data-v325="filtro" data-f="' + f[0] + '">' + E(f[1]) + '<b>' + n + '</b></button>';
-    }).join('') + '<input type="search" class="v325-busca" data-v325foco="busca" placeholder="Buscar NF, fornecedor, pedido, cliente ou código" value="' + E(S.busca) + '" readonly onfocus="this.removeAttribute(\'readonly\')" autocomplete="off" name="v325_busca_nofill" data-lpignore="true" data-1p-ignore></div>';
+    }).join('') + (F228 ? '</div>' : '<input type="search" class="v325-busca" data-v325foco="busca" placeholder="Buscar NF, fornecedor, pedido, cliente ou código" value="' + E(S.busca) + '" readonly onfocus="this.removeAttribute(\'readonly\')" autocomplete="off" name="v325_busca_nofill" data-lpignore="true" data-1p-ignore></div>');
     var ns = visiveis();
-    if (!ns.length) h += '<div class="v325-vazio">' + (S.d && (S.d.notas || []).length ? 'Nenhuma NF neste filtro' + (T(S.busca) ? ' com "' + E(S.busca) + '"' : '') + '. Troque o filtro acima.' :
+    if (!ns.length && F228 && F228.ativo()) h += '<div class="v325-vazio">' + X228.almox.nada('recebimento', 'nota', conta('todas'), 'data-v325="filtro" data-f="todas"') + '</div>';
+    else if (!ns.length) h += '<div class="v325-vazio">' + (S.d && (S.d.notas || []).length ? 'Nenhuma NF neste filtro' + (T(S.busca) ? ' com "' + E(S.busca) + '"' : '') + '. Troque o filtro acima.' :
       'Nenhuma NF de entrada para conferir. As NF aparecem aqui quando o Omie as lê (desde ' + E(diaRot(S.d && S.d.desde) || (S.d && S.d.desde) || '') + ').') + '</div>';
     else h += '<div class="v325-lista">' + ns.map(nfHtml).join('') + '</div>';
-    el.innerHTML = h;
+    var na228 = !!(F228 && F228.no && F228.no.contains(document.activeElement));
+    if (F228) F228.escrever(el, h, S.d.notas || [], ns.length, (S.d.notas || []).filter(function (n) { return n.nota === S.aberto || passa(n, S.filtro); })); else el.innerHTML = h;
     if (foco) { var nf = el.querySelector('[data-v325foco="' + foco + '"]'); if (nf) { nf.removeAttribute('readonly'); try { nf.focus({ preventScroll: true }); if (selIni != null && nf.setSelectionRange) nf.setSelectionRange(selIni, selIni); } catch (e) {} } }
-    else if (S.bal && S.bal.tipo === 'conf') { var bi = el.querySelector('[data-v325foco="lido"]'); if (bi) try { bi.focus({ preventScroll: true }); } catch (e) {} }
+    else if (S.bal && S.bal.tipo === 'conf' && !na228) { var bi = el.querySelector('[data-v325foco="lido"]'); if (bi) try { bi.focus({ preventScroll: true }); } catch (e) {} }
     if (V325.cam) religarVideo();
   }
   V325.pintar = pintar;
@@ -106257,7 +106273,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     var a = bt.getAttribute('data-v325');
     if (a === 'final4' && bt.type === 'checkbox') { if (S.bal) { S.bal.final4 = bt.checked; S.bal.lido = ''; S.bal.modo = null; } return pintar(); }
     ev.preventDefault();
-    if (a === 'iniAbrir') { try { showView('recebimento'); } catch (e) {} return; }
+    if (a === 'iniAbrir') { try { X228.almox.abrir('recebimento'); } catch (e) {} return; }   // PCM VNOVO228 (#228)
     if (a === 'reler') { S.nota = {}; return carregar(); }
     if (a === 'filtro') { S.filtro = bt.getAttribute('data-f'); return pintar(); }
     if (a === 'painel') { S.painel = S.painel === bt.getAttribute('data-q') ? '' : (bt.getAttribute('data-q') || ''); return pintar(); }
@@ -110219,6 +110235,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
   }
 
   // ═══ 2 · OS DADOS (a busca e os filtros vão ao banco: o estoque inteiro não cabe numa página) ═══════════════════════
+  function faixa228() { return window.X228 ? X228.faixa('estoque') : null; }   // PCM VNOVO228 (#228): com a faixa, S.busca e S.rua são os dela
   function pedido(apos) { return { q: S.busca.trim(), filtro: S.filtro, rua: S.rua, ordem: S.ordem, limite: PAG, apos: apos || 0 }; }
   // (auditoria 06/11) a página é por deslocamento: mudar um endereço na lista muda a ordem e a página seguinte pularia uma peça e
   // repetiria outra. Depois de gravar aqui (S.sujo), "Mostrar mais" relê do começo com a lista inteira já vista (até 500); e o que
@@ -110238,6 +110255,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
         S.itens = S.itens.concat((d.itens || []).filter(function (x) { return !ja[x.chave]; }));
       } else { S.itens = d.itens || []; S.sujo = false; }
       S.mais = !!d.mais; S.d = d;
+      if (!mais && faixa228()) X228.almox.leu('estoque', [p.q, p.rua, p.filtro, p.ordem].join('|'), d.contagem);   // PCM VNOVO228 (#228)
       pintar();
     }, function (e) {
       if (g !== S.ger) return;
@@ -110286,7 +110304,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
     });
     if (el.innerHTML !== h) el.innerHTML = h;
     var sr = document.getElementById('v334Rua');
-    if (sr && S.d) {
+    if (sr && S.d && !faixa228()) {
       var opc = '<option value="">Todas as faces</option>' + ordRuas(S.d.ruas).map(function (r) { return '<option value="' + esc(r.rua) + '">' + (/^\d+$/.test(String(r.rua)) ? 'Face ' : 'Rua ') + esc(r.rua) + '</option>'; }).join('') +   // PCM V341: faces antes das ruas antigas
                 (S.rua && !(S.d.ruas || []).some(function (r) { return r.rua === S.rua; }) ? '<option value="' + esc(S.rua) + '">' + esc(S.rua) + '</option>' : '');
       if (sr.__v !== opc) { sr.innerHTML = opc; sr.__v = opc; }
@@ -110340,6 +110358,8 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
         (window.V343 && V343.linhaHtml ? V343.linhaHtml(it) : '') + '</div></div>';   // PCM V343: 🖨 Imprimir etiqueta
   }
   function vazio() {
+    var c = (S.d && S.d.contagem) || {};
+    if (faixa228() && faixa228().ativo()) return '<div class="v334-vazio">' + X228.almox.nada('estoque', 'peça', S.filtro === 'todas' ? 0 : N(c.todas), 'data-v334-f="todas"') + '</div>';   // PCM VNOVO228 (#228)
     if (S.busca.trim() || S.rua) return '<div class="v334-vazio"><b>Nada com essa busca</b>Tente outra palavra ou outra rua.<br><button type="button" class="v334-bt" data-v334="limpar">Limpar a busca</button></div>';
     if (S.filtro === 'sem_endereco') return '<div class="v334-vazio"><b>Toda peça com saldo tem endereço</b>As peças sem saldo não aparecem aqui.<br><button type="button" class="v334-bt" data-v334-f="todas">Ver todas</button></div>';
     if (S.filtro === 'negativas') return '<div class="v334-vazio"><b>Nenhuma peça negativa</b>O Omie não tem saldo abaixo de zero nos locais que somam.<br><button type="button" class="v334-bt" data-v334-f="todas">Ver todas</button></div>';
@@ -110350,6 +110370,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
     var raiz = document.getElementById('viewV334Estoque'); if (!raiz || cv() !== VIEW) return;
     if (S.segurando) { S.pend = true; return; }                // o dedo está na linha: repintar agora engoliria o clique
     S.pend = false;
+    if (faixa228()) X228.almox.estoqueFaixa(raiz, S);   // PCM VNOVO228 (#228)
     pintarTopo(); pintarChips(); pintarEst(); pintarImp();   // PCM V341: + pintarEst
     var av = document.getElementById('v334Aviso'), corpo = document.getElementById('v334Corpo'); if (!corpo) return;
     var a = '';
@@ -110360,7 +110381,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
       if (S.erro) h = '<div class="v334-vazio" role="alert"><b>' + esc(S.erro) + '</b>' + (S.tipoErro === 'rede' || S.tipoErro === 'erro' ? '<button type="button" class="v334-bt" data-v334="atualizar">Tentar de novo</button>' : '') + '</div>';
       else h = '<div aria-busy="true"><div class="v334-esq"></div><div class="v334-esq"></div><div class="v334-esq"></div></div>';
     } else if (!S.itens.length) {
-      h = S.carregando ? '<div aria-busy="true"><div class="v334-esq"></div><div class="v334-esq"></div></div>' : vazio();
+      h = S.carregando || (faixa228() && X228.almox.procurando('estoque')) ? '<div aria-busy="true"><div class="v334-esq"></div><div class="v334-esq"></div></div>' : vazio();
     } else {
       h = '<div class="v334-wrap"><table class="v334-tab"><thead><tr><th>📍 Endereço</th><th>Código</th><th>Peça</th>' +
           '<th class="n" title="Saldo do Omie nos locais que somam">Saldo</th><th>Último movimento</th></tr></thead><tbody>' +
@@ -110730,6 +110751,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
     });
     el.addEventListener('input', function (ev) {
       var t = ev.target; if (!t) return;
+      if (faixa228() && faixa228().no && faixa228().no.contains(t)) return;   // PCM VNOVO228 (#228): a faixa cuida dos campos dela
       if (t.id === 'v334Busca') { S.busca = t.value; clearTimeout(S.tb); S.tb = setTimeout(function () { S.aberto = ''; carregar(); }, 350); }
       else if (t.id === 'v334ImpTxt') { S.imp.txt = t.value; if (S.imp.prev || S.imp.ok) { S.imp.prev = null; S.imp.ok = ''; pintar(); } }   // mudou a planilha: a prévia não vale mais
       else if (t.getAttribute && t.getAttribute('data-v334-end')) { S.endDig[t.getAttribute('data-v334-end')] = t.value; }
@@ -110737,6 +110759,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
     });
     el.addEventListener('change', function (ev) {
       var t = ev.target; if (!t) return;
+      if (faixa228() && faixa228().no && faixa228().no.contains(t)) return;
       if (t.id === 'v334Rua') { S.rua = t.value; S.aberto = ''; carregar(); }
       else if (t.id === 'v334Ordem') { S.ordem = t.value === 'descricao' ? 'descricao' : 'endereco'; S.aberto = ''; carregar(); }
       else if (t.getAttribute && t.getAttribute('data-v334') === 'trocar') { S.imp.trocar = !!t.checked; previa(); }   // a assinatura muda com "trocar": prévia de novo
@@ -114733,10 +114756,12 @@ body.v349-nadm [data-v200="config"]{display:none!important}
   function lerFila(mais) {
     if (semRpc()) return Promise.resolve();
     var F = S.fila, g = ++F.g; F.lendo = true; F.erro = ''; if (!mais) F.desde = 0; pintar();
-    return rpc('eqv_fila', { busca: F.busca, limite: 50, desde: mais ? F.desde + 50 : 0 }, false).then(function (r) {
+    var busca228 = F.busca;
+    return rpc('eqv_fila', { busca: busca228, limite: 50, desde: mais ? F.desde + 50 : 0 }, false).then(function (r) {
       if (g !== F.g) return;
       F.lendo = false; F.d = r || {}; F.desde = (r && r.desde) || 0;
       F.itens = mais ? F.itens.concat((r && r.itens) || []) : ((r && r.itens) || []);
+      if (!mais && faixa228()) X228.almox.leu('equivalencias', busca228, F.d.total);   // PCM VNOVO228 (#228)
       pintar();
     }, function (e) {
       if (g !== F.g) return;
@@ -114895,15 +114920,17 @@ body.v349-nadm [data-v200="config"]{display:none!important}
            '<button type="button" class="v350-bt mini" data-v350="clsRes" data-dono="' + dono + '" data-i="' + i + '"' + (g ? ' disabled' : '') + '>≈ Com ressalva</button> ' +
            '<button type="button" class="v350-bt mini" data-v350="clsNao" data-dono="' + dono + '" data-i="' + i + '"' + (g ? ' disabled' : '') + '>✕ Não é</button>';
   }
+  function faixa228() { return window.X228 ? X228.faixa('equivalencias') : null; }   // PCM VNOVO228 (#228): com a faixa, F.busca é a dela
   function filaHtml() {
-    var F = S.fila, d = F.d;
-    var h = '<h3>A classificar <span class="v350-n">' + (d ? esc(d.total) : '…') + '</span><span class="v350-dir">' +
-      '<input type="search" class="v350-in" data-v350-in="fbusca" value="' + esc(F.busca) + '" placeholder="Buscar código ou marca" aria-label="Buscar na fila"' + guard('v350_fb') + '></span></h3>';
+    var F = S.fila, d = F.d, F228 = faixa228();
+    var h = '<h3>A classificar <span class="v350-n">' + (d ? esc(d.total) : '…') + '</span>' + (F228 ? '</h3><div data-fos-lugar="1"></div>' : '<span class="v350-dir">' +
+      '<input type="search" class="v350-in" data-v350-in="fbusca" value="' + esc(F.busca) + '" placeholder="Buscar código ou marca" aria-label="Buscar na fila"' + guard('v350_fb') + '></span></h3>');
     if (!d) {
       if (F.erro) return h + '<div class="v350-vazio" role="alert"><b>' + esc(F.erro) + '</b><button type="button" class="v350-bt" data-v350="filaReler">Tentar de novo</button></div>';
       return h + '<div aria-busy="true"><div class="v350-esq"></div><div class="v350-esq"></div></div>';
     }
     if (F.erro) h += '<div class="v350-msg erro" role="alert">' + esc(F.erro) + '</div>';
+    if (!F.itens.length && F228 && F228.ativo()) return h + (F.lendo || X228.almox.procurando('equivalencias') ? '<div aria-busy="true"><div class="v350-esq"></div></div>' : '<div class="v350-vazio"><b>Nenhum par com esta busca</b><button type="button" class="v350-bt" data-x228="equivalencias">Limpar filtros</button></div>');
     if (!F.itens.length) return h + '<div class="v350-vazio"><b>' + (F.busca ? 'Nada com essa busca' : 'Nada a classificar') + '</b>' +
       (F.busca ? 'Limpe a busca para ver a fila inteira.' : 'As equivalências antigas já foram decididas.') + '</div>';
     h += '<div class="v350-wrap"><table class="v350-tab" data-v350-tab="fila"><thead><tr><th>Peça</th><th>Equivale a?</th><th>De onde</th><th>Observação</th><th></th></tr></thead><tbody>' +
@@ -114938,10 +114965,12 @@ body.v349-nadm [data-v200="config"]{display:none!important}
     if (av && av.innerHTML !== a) av.innerHTML = a;
     var corpo = document.getElementById('v350Corpo'); if (!corpo) return;
     var h = corpoHtml();
+    if (corpo.__v350 === h && faixa228()) X228.almox.filaEscrever(corpo, null, S.fila);
     if (corpo.__v350 !== h) {
       var foco = document.activeElement && corpo.contains(document.activeElement) ? document.activeElement : null;
       var fk = foco && foco.getAttribute('data-v350-in') ? foco.getAttribute('data-v350-in') + '|' + (foco.getAttribute('data-k') || '') : null, sel = fk && foco.selectionStart;
-      corpo.innerHTML = h; corpo.__v350 = h;
+      if (faixa228()) X228.almox.filaEscrever(corpo, h, S.fila); else corpo.innerHTML = h;   // PCM VNOVO228 (#228)
+      corpo.__v350 = h;
       if (fk) {
         var p = fk.split('|'), ni = corpo.querySelector('[data-v350-in="' + p[0] + '"]' + (p[1] ? '[data-k="' + p[1] + '"]' : ''));
         if (ni) try { ni.removeAttribute('readonly'); ni.focus({ preventScroll: true }); if (sel != null && ni.setSelectionRange) ni.setSelectionRange(sel, sel); } catch (e) {}
@@ -117625,8 +117654,8 @@ body.v357-on #qofRaiz .qof-card[data-qof-est="9"]::after,body.v357-on #qofRaiz .
     if (a === 'card') { try { if (typeof _v200AbrirCard === 'function') { _v200AbrirCard(it.card); return; } } catch (e) {} abrirOS(it); return; }
     if (a === 'os') { abrirOS(it); return; }
     if (a === 'saida') { try { V357.abrir(it.os_id, it.numero_os); } catch (e) { abrirOS(it); } return; }
-    if (a === 'req') { try { showView('requisicoes'); } catch (e) {} return; }
-    if (a === 'sep') { try { showView('separacao'); } catch (e) {} return; }
+    if (a === 'req') { try { X228.almox.abrir('requisicoes'); } catch (e) {} return; }   // PCM VNOVO228 (#228)
+    if (a === 'sep') { try { X228.almox.abrir('separacao'); } catch (e) {} return; }
     if (a === 'fat') {
       if (it.ficha && it.ficha.id && window.V333 && typeof V333.abrir === 'function') { V333.abrir(it.ficha.id); return; }
       try { showView('v333AFaturar'); } catch (e) { aviso('Tela indisponível — avise o administrador.', 'error'); }
@@ -145042,14 +145071,14 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
     X.abrindo = true;
     var id = T(a.nota_id), filtro = S.filtro, busca = S.busca;
     try {
-      X.nota = id; S.aberto = null; S.bal = null; S.msg = null; S.filtro = 'todas'; S.busca = '';
+      X.nota = id; S.aberto = null; S.bal = null; S.msg = null; S.filtro = 'todas'; if (X228.faixa('recebimento')) S.traz228 = id; else S.busca = '';   // PCM VNOVO228 (#228)
       var g = S.ger, d0 = S.d;
       showView('recebimento');
       await ate(function () { return S.ger > g && (S.d && S.d !== d0 || S.erro || S.semSql || S.semAcesso);   /* a lista de antes não serve: espera a nova */ }, 20000);
       var b = btNota(id);
-      if (b) { b.click(); S.filtro = filtro; S.busca = busca; V325.pintar(); b = btNota(id); if (b) try { b.scrollIntoView({ block: 'start' }); } catch (e) {} }
+      if (b) { b.click(); S.filtro = filtro; if (!S.traz228) S.busca = busca; V325.pintar(); b = btNota(id); if (b) try { b.scrollIntoView({ block: 'start' }); } catch (e) {} }
       else if (!S.erro && !S.semSql && !S.semAcesso) S.filtro = filtro;
-    } finally { X.abrindo = false; }
+    } finally { X.abrindo = false; S.traz228 = ''; }
     if (!btNota(id) && !S.erro && !S.semSql && !S.semAcesso) { try { toast('A NF nº ' + (T(a.numero) || '?') + ' não abriu. Procure por ela em 📬 Recebimento, no filtro Todas.', 'error'); } catch (e) {} }
   }
   X.abrir = abrir;
@@ -149907,6 +149936,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
    f.estado · f.por(k, v) · f.escrever(raiz, html, itens, n, universo): troca o conteúdo da raiz e deixa a faixa de pé no lugar do <div data-fos-lugar>, filho direto da raiz.
    universo (lista) = sobre o que se conta o "de Y", quando não são todos os itens (na Lista de OS, os da situação escolhida); número, quando a
    lista vem do banco já cortada (nas Notas de entrada, o total do banco). f.periodo(k) → [de, até] que valem, para a vista que pede ao banco.
+   lista.nome: fn(v) → o que se lê na lista de escolha, quando não é o próprio valor ('5' → 'Face 5').
    lista.outras: fn() → nomes que entram na lista de escolha além dos que estão nos itens (a leitura do banco já veio cortada por ela).
    Faixas com a mesma `guarda` dividem o que está escolhido: é assim que o filtro acompanha a pessoa entre as vistas de OS. O ligado que uma vista não usa entra em
    `fora` e aparece cinza, com o motivo. campo.sabe(x) === false: a tela ainda não tem o dado daquele item, e ele passa (nada some por falta de leitura).
@@ -149984,13 +150014,13 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       return fora.map(function (o) { var v = val(o.k), t = v === '' || v === false ? '' : T(o.txt(v)); return t ? t + ' · ' + o.motivo : ''; }).filter(Boolean);
     }
     function opcoes(c, xs) {
-      var o = {}, atual = T(val(c.k));
+      var o = {}, atual = T(val(c.k)), nome = c.nome || T;
       xs.forEach(function (x) { if (passaX(x, c)) valores(c, x).forEach(function (v) { o[v] = 1; }); });   // cada lista mostra o que os OUTROS filtros deixam
       if (c.outras) c.outras().forEach(function (v) { if (T(v)) o[T(v)] = 1; });
-      var l = Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }), falta = atual && !o[atual];
+      var l = Object.keys(o).sort(function (a, b) { return nome(a).localeCompare(nome(b), 'pt-BR', { numeric: true }); }), falta = atual && !o[atual];
       if (falta) l.unshift(atual);
       return '<option value="">' + E(c.todos) + '</option>' + l.map(function (v) {
-        return '<option value="' + E(v) + '">' + E(v) + (falta && v === atual ? ' · nenhuma agora' : '') + '</option>'; }).join('');
+        return '<option value="' + E(v) + '">' + E(nome(v)) + (falta && v === atual ? ' · nenhuma agora' : '') + '</option>'; }).join('');
     }
     function campoHtml(c) {
       var a = ' data-fos-campo="' + c.k + '"' + (c.id ? ' id="' + E(c.id) + '"' : '') + ' autocomplete="off" name="fos_' + c.k + '_nofill" data-lpignore="true" data-1p-ignore';
@@ -150854,10 +150884,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (a === 'form' || a === 'designar') return noV218(a, it);
     if (a === 'prop') return it.chave === 'proposta_terminar' && fn('_v204AbrirEditor') ? _v204AbrirEditor(it.card, false) : abrirCard(it, 'proposta');
     if (a === 'req') return V324.abrir(it.card, '');
-    if (a === 'comprar') return showView('requisicoes');
+    if (a === 'comprar') return X228.almox.abrir('requisicoes');   // PCM VNOVO228 (#228)
     if (a === 'pedido') return _v238Abrir(it.card, '');
-    if (a === 'receb') return showView('recebimento');
-    if (a === 'separar') return showView('separacao');
+    if (a === 'receb') return X228.almox.abrir('recebimento');
+    if (a === 'separar') return X228.almox.abrir('separacao');
     if (a === 'criar') return it.chave === 'os_criar' ? abrirCard(it, 'os', '#crosCard [data-cros="criar"]') : abrirCard(it, '');
     if (a === 'aceite') return abrirCard(it, 'acoes', '.v200-acoes [data-v200="form"][data-k="aceite"]');
     if (a === 'empilhar') return _abrirEmpilharPipeline(null, it.os);
@@ -151414,6 +151444,144 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V542 ████ -->
+<!-- ████ INICIO PCM VNOVO228 · 🔎 BUSCA E FILTROS IGUAIS NAS LISTAS DO ALMOXARIFADO (ProperCare-backlog#228, área 3) ████ -->
+<style id="x228aCss">
+/* PCM VNOVO228 (#228, área 3) */
+#viewV334Estoque .x228-linha{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:4px 0 8px}
+#viewV334Estoque .x228-linha .v334-chips{margin:0}
+#viewV334Estoque .x228-linha .v334-filtros{margin:0 0 0 auto}
+@media print{#viewSeparacao .fos-v1,#viewRecebimento .fos-v1,#viewV334Estoque .fos-v1,#viewV350Equivalencias .fos-v1{display:none}}
+</style>
+<script id="x228aJs">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO228 · ProperCare-backlog#228, área 3 — a mesma faixa (FILTRO_V1) nas quatro listas do Almoxarifado, logo abaixo do título; os botões de situação
+   ficam embaixo e contam só o achado. Cada lista guarda o seu filtro neste computador, também no F5.
+   · 🧺 Separação: cliente, técnico e máquina. A Lista do dia imprime o que está à vista.
+   · 📬 Recebimento: fornecedor, cliente, emissão e pedido do PCM. A nota aberta (ou trazida pelo "Fechar pela NF") fica à vista.
+   · 📦 Estoque: face. O estoque inteiro não cabe na tela: a busca e a face vão ao banco, como antes; a ordem da lista fica ao lado dos botões.
+   · 🔁 Equivalências › A classificar: só a busca (o banco manda 50 por vez), embaixo do título da fila.
+   Quem abre a lista inteira de fora (o Início, a Sua vez, a fila da oficina) limpa a faixa: X228.almox.abrir.
+   Chamadas: nenhuma nova sem filtro. Com filtro, em Estoque e Equivalências, uma a mais (1 linha) para o "de Y": na primeira vez e quando a mesma lista é relida.
+   Chave de volta: localStorage pcm_vNOVO228 = off (as telas de antes, na recarga).
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  var X = G.X228;
+  if (!X || !X.registrar || X.almox) return;
+  var LIGADO = true; try { LIGADO = localStorage.getItem('pcm_vNOVO228') !== 'off'; } catch (e) {}
+  var A = X.almox = { on: LIGADO };
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function N(x) { x = Number(x); return isFinite(x) ? x : 0; }
+  function plural(l) { return l.map(T).filter(function (v, i, a) { return v && a.indexOf(v) === i; }); }
+
+  // ═══ 1 · OS CAMPOS ═════════════════════════════════════════════════════════════════════════════
+  function busca(dica, id) { return { k: 'q', tipo: 'busca', dica: dica, id: id }; }
+  function lista(k, rot, todos, mais) { return { k: k, tipo: 'lista', rot: rot, todos: todos, mais: !!mais }; }
+  var PEDIDO = [['com', 'Com pedido do PCM'], ['confirmar', 'Com pedido a confirmar'], ['sem', 'Sem pedido (reposição)']];
+
+  X.registrar({
+    separacao: function () { return { campos: [busca('Buscar OS, cliente, código ou peça'), lista('cliente', 'Cliente', 'Todos os clientes'), lista('tecnico', 'Técnico', 'Todos os técnicos'), lista('maquina', 'Máquina', 'Todas as máquinas', true)],
+      unidade: ['separação', 'separações'],
+      ler: function (g) {
+        var ls = g.linhas || [];
+        return { cliente: T(g.cliente), tecnico: T(g.tecnico) || (g.os_id ? 'Sem técnico' : ''), maquina: plural(ls.map(function (l) { return l.maquina; })),
+          texto: [g.numero_os, g.cliente, g.titulo, g.tecnico, g.card].concat(ls.map(function (l) { return [l.produto, l.ref, l.descricao, l.produto_desc, l.endereco, l.maquina].map(T).join(' '); })) };
+      },
+      aoMudar: function () { V323.pintar(); } }; },
+
+    recebimento: function () { return { campos: [busca('Buscar NF, fornecedor, pedido ou cliente'), lista('fornecedor', 'Fornecedor', 'Todos os fornecedores'), lista('cliente', 'Cliente', 'Todos os clientes'),
+        { k: 'emissao', tipo: 'periodo', rot: 'Emissão', todos: 'Qualquer emissão', sem: 'sem data de emissão', de: function (x) { return x.emissao; }, mais: true },
+        { k: 'pedido', tipo: 'escolha', rot: 'Pedido do PCM', todos: 'Com ou sem pedido', opcoes: PEDIDO, passa: function (x, v) { return x.pedido.indexOf(v) >= 0; }, mais: true }],
+      unidade: ['nota', 'notas'],
+      ler: function (n) {
+        var ps = n.pedidos || [], cs = n.cards || [], d = V325.S.nota[n.nota];
+        return { fornecedor: T(n.fornecedor), cliente: cs.map(function (c) { return c.cliente; }), emissao: T(n.emissao).slice(0, 10),
+          pedido: ps.length ? ['com'].concat(ps.some(function (p) { return p.forca === 'provavel'; }) ? 'confirmar' : []) : ['sem'],
+          texto: [n.numero, n.fornecedor].concat(ps.map(function (p) { return p.id; }), cs.map(function (c) { return [c.card, c.cliente, c.titulo].map(T).join(' '); }),
+            ((d && d.itens) || []).map(function (i) { return [i.produto, i.codigo_fornecedor, i.descricao, i.produto_desc].map(T).join(' '); })) };
+      },
+      sempre: function (n) { return n.nota === V325.S.aberto || n.nota === V325.S.traz228; },
+      aoMudar: function () { V325.pintar(); } }; },
+
+    estoque: function () {
+      var face = lista('rua', 'Face', 'Todas as faces');
+      face.id = 'v334Rua'; face.nome = function (v) { return (/^\d+$/.test(v) ? 'Face ' : 'Rua ') + v; };
+      face.outras = function () { return ((V334.S.d && V334.S.d.ruas) || []).map(function (r) { return r.rua; }); };
+      return { campos: [busca('Buscar código, peça, referência ou endereço (ex. 5-A)', 'v334Busca'), face], unidade: ['peça', 'peças'],
+        ler: function (i) { return { rua: T(i.endereco).split('-')[0], texto: X.faixa('estoque').estado.q }; },          // o banco já procurou
+        aoMudar: function () { pedir('estoque', function () { V334.S.aberto = ''; V334.carregar(); }); V334.pintar(); } };
+    },
+
+    equivalencias: function () { return { campos: [busca('Buscar código ou marca')], unidade: ['par', 'pares'],
+      ler: function () { return { texto: X.faixa('equivalencias').estado.q }; },
+      aoMudar: function () { pedir('equivalencias', function () { V350.lerFila(); }); V350.pintar(); } }; }
+  }, LIGADO);
+
+  // ═══ 2 · AS LISTAS QUE O BANCO FILTRA (Estoque e A classificar): o "de Y" e a espera ═══════════════════════════════════
+  var BANCO = {
+    estoque: { total: null, pergunta: null, ger: 0, timer: 0, ler: function () { return _v200Rpc('alm_estoque_lista', { p: { limite: 1 } }, false).then(function (d) { return d.contagem; }); }, pintar: function () { V334.pintar(); } },
+    equivalencias: { total: null, pergunta: null, ger: 0, timer: 0, ler: function () { return _v200Rpc('eqv_fila', { p: { limite: 1 } }, false).then(function (d) { return d.total; }); }, pintar: function () { V350.pintar(); } }
+  };
+  function pedir(v, f) { var B = BANCO[v]; clearTimeout(B.timer); B.timer = setTimeout(function () { B.timer = 0; f(); }, 210); }   // + os 140 ms da faixa = os 350 de antes
+  // chegou uma lista (não o "Mostrar mais"): sem filtro ela mesma diz o total; com filtro, pergunta quando ainda não sabe ou quando a mesma pergunta se repete (releitura)
+  A.leu = function (v, pergunta, total) {
+    var B = BANCO[v], f = X.faixa(v); if (!f) return;
+    var ger = ++B.ger, sabe = B.total !== null && B.pergunta !== pergunta;
+    B.pergunta = pergunta;
+    if (!f.ativo()) { B.total = total; return; }
+    if (sabe) return;
+    B.ler().then(function (t) { if (ger === B.ger) { B.total = t; B.pintar(); } }, function (e) { console.warn('[X228] total de ' + v + ':', e && e.message); });
+  };
+  A.procurando = function (v) { return !!BANCO[v].timer; };
+  function conta(f, some) { if (some) f.no.querySelector('.fos-conta').hidden = true; }
+
+  A.estoqueFaixa = function (raiz, S) {
+    var f = X.faixa('estoque'), lugar = document.getElementById('x228Estoque');
+    if (!lugar) {
+      ['v334Busca', 'v334Rua'].forEach(function (id) { var v = document.getElementById(id); if (v) v.remove(); });
+      lugar = document.createElement('div'); lugar.id = 'x228Estoque'; raiz.querySelector('h2').insertAdjacentElement('afterend', lugar);
+      var linha = document.createElement('div'), chips = document.getElementById('v334Chips');
+      linha.className = 'x228-linha'; chips.insertAdjacentElement('beforebegin', linha); linha.appendChild(chips); linha.appendChild(raiz.querySelector('.v334-filtros'));
+    }
+    var B = BANCO.estoque, tot = B.total && B.total[S.filtro], no = f.pintar(S.itens, S.d ? N(S.d.n) : 0, N(tot));
+    if (no.parentNode !== lugar) lugar.appendChild(no);
+    conta(f, B.total === null || B.timer || (S.carregando && !S.carregandoMais));
+    lugar.hidden = !S.d;
+  };
+  A.filaEscrever = function (corpo, h, F) {                                     // h = null: o corpo não mudou, só a faixa
+    var f = X.faixa('equivalencias'), n = F.d ? N(F.d.total) : 0, B = BANCO.equivalencias;
+    if (h === null) f.pintar(F.itens, n, N(B.total)); else f.escrever(corpo, h, F.itens, n, N(B.total));
+    conta(f, B.total === null || B.timer || F.lendo);
+  };
+
+  // ═══ 3 · O QUE AS TELAS USAM ═════════════════════════════════════════════════════════════════════════════
+  // nada achado: diz, oferece as outras situações (quantas há lá) e limpar
+  A.nada = function (vista, o, n, bt) {
+    return '<b>Nenhuma ' + o + ' com estes filtros' + (n ? ' nesta situação' : '') + '.</b><br><br>' +
+      (n ? '<button type="button" class="btn btn-secondary btn-sm" ' + bt + '>' + (n === 1 ? 'Ver a que está em outra situação' : 'Ver as ' + n.toLocaleString('pt-BR') + ' em outras situações') + '</button> ' : '') + X.botao(vista);
+  };
+  // quem manda para a lista inteira: o filtro de antes esconderia o que a pessoa foi ver
+  var VISTA = { separacao: 'separacao', recebimento: 'recebimento', requisicoes: 'req' };
+  A.abrir = function (tela) { var f = X.faixa(VISTA[tela]); if (f) f.limpar(true); return showView(tela); };
+  if (!LIGADO) return;
+
+  // a busca e a face que as telas liam passam a ser as da faixa
+  function daFaixa(obj, k, vista, campo) {
+    Object.defineProperty(obj, k, { configurable: true, enumerable: true, get: function () { return T(X.faixa(vista).estado[campo]); }, set: function (v) { X.faixa(vista).por(campo, T(v)); } });
+  }
+  daFaixa(V323.S, 'busca', 'separacao', 'q');
+  daFaixa(V325.S, 'busca', 'recebimento', 'q');
+  daFaixa(V334.S, 'busca', 'estoque', 'q');
+  daFaixa(V334.S, 'rua', 'estoque', 'rua');
+  daFaixa(V350.S.fila, 'busca', 'equivalencias', 'q');
+
+  // página aberta já numa destas listas: a tela nasceu antes deste bloco e ganha a faixa agora
+  V323.pintar(); V325.pintar();
+  if (currentView === 'v334Estoque') V334.carregar();
+  if (currentView === 'v350Equivalencias') V350.lerFila();
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO228 ████ -->
 
 </body>
 </html>
