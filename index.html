@@ -150534,18 +150534,24 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (lendo[nome]) return lendo[nome];
     var p = Promise.resolve(_v200Token(false)).then(function (tok) {
       return calado(function () {
-        return window.fetch(SUPA_URL + '/storage/v1/object/authenticated/' + CFG.bucket + '/' + nome + '.jpg', { headers: cabecalho(tok), signal: sinal(CFG.leitura[q]) });
+        return window.fetch(SUPA_URL + '/storage/v1/object/authenticated/' + CFG.bucket + '/' + nome + '.jpg', { headers: cabecalho(tok), signal: sinal(CFG.leitura[q]),
+          cache: 'no-cache' });   // pergunta sempre ao banco: a foto tirada dos Documentos não abre pela cópia do navegador
       });
     }).then(function (r) {
-      if (!r.ok) { var e = new Error('HTTP ' + r.status); e.dela = r.status < 500; throw e; }
-      return r.blob();
+      if (r.ok) return r.blob();
+      return r.text().then(function (txt) {   // "não existe" (ou sem acesso a esta) é dela; crachá, fila cheia ou 5xx passam
+        var e = new Error('HTTP ' + r.status); e.http = r.status; e.dela = r.status === 404 || /"404"|not_found/i.test(txt); throw e;
+      });
     }).then(function (b) { return emTexto(new Blob([b], { type: 'image/jpeg' })); }).then(function (u) {
       return abrir(u).then(function () { X.n.leu++; return u; }, function (e) { e.dela = true; throw e; });
     });
     p = prazo(p, CFG.leitura[q]).then(function (u) { delete lendo[nome]; X.lentas = 0; return u; }, function (e) {
       delete lendo[nome]; nota(e, 'cópia ' + q);
       if (e && e.dela) X.ruim[nome] = Infinity;                         // esta cópia não abre: nesta sessão, o caminho de antes
-      else { X.ruim[nome] = agora() + 60000; if (++X.lentas >= 2) { X.lentas = 0; X.pausa = agora() + 60000; } }   // rede ou Storage lento: 2 seguidas e tudo segue como antes por 1 min
+      else {   // sem resposta (rede, prazo): tudo segue como antes por 1 min; resposta de erro: só na 2ª seguida
+        X.ruim[nome] = agora() + 60000; X.lentas += e && e.http ? 1 : 2;
+        if (X.lentas >= 2) { X.lentas = 0; X.pausa = agora() + 60000; }
+      }
       throw e;
     });
     lendo[nome] = p;
@@ -150621,7 +150627,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       return prazo(Promise.resolve(_v200Token(false)).then(function (tok) {
         return calado(function () {
           return window.fetch(SUPA_URL + '/storage/v1/object/' + CFG.bucket + '/' + q + '/' + fid + '.jpg', { method: 'POST', signal: sinal(CFG.envio), body: b,
-            headers: cabecalho(tok, { 'Content-Type': 'image/jpeg', 'x-upsert': 'false', 'cache-control': 'private, max-age=604800' }) });
+            headers: cabecalho(tok, { 'Content-Type': 'image/jpeg', 'x-upsert': 'false', 'cache-control': 'private, no-cache' }) });
         });
       }), CFG.envio + 2000).then(function (r) {
         return r.text().then(function (txt) {
