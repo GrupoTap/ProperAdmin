@@ -6611,8 +6611,8 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Linha antiga alterada: so essa, no _v184Render. Chave de volta: pcm_v548 = off.
   PCM VNOVO356 — 27/12/2026 — A EXCLUSAO LEVA A IDENTIFICACAO DE QUEM ENTROU (ProperCare-backlog#356).
   Os pedidos de exclusao ao Apps Script (OS, cliente, unidade, maquina, catalogo, tipo de OS, demanda, romaneio, ponto no mapa)
-  levam o cracha do login com PIN. Um ponto so: o gcBody. Nenhuma tela muda. Par: GAS da mesma issue (publica antes).
-  Chave de volta: pcm_vNOVO356 = off.
+  levam o cracha do login com PIN. Um ponto so: o gcBody. Se o servidor recusar, o aviso diz o motivo. Par: GAS da mesma issue
+  (publica antes). Chave de volta: pcm_vNOVO356 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V548)</title>
 <meta name="app-build" content="PCM_V548" data-date="2026-12-27">
@@ -152719,7 +152719,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
    PCM VNOVO356 · 27/12/2026 — os pedidos de exclusão ao Apps Script levam o crachá do login com PIN (ProperCare-backlog#356).
    Todo POST do PCM ao Apps Script monta o corpo no gcBody: é o único ponto tocado, e só para as ações desta lista (a mesma do
    Apps Script; a prova da issue compara as duas). O crachá é o da sessão, mesmo passado das 12 h: o servidor confere se ele ainda se renova.
-   Nenhuma tela muda. Chave de volta: pcm_vNOVO356 = off.
+   Se o servidor recusar, o aviso diz o motivo por último: várias telas têm texto próprio de erro, ou avisam sucesso, e a pessoa ficaria sem saber.
+   Chave de volta: pcm_vNOVO356 = off.
    ════════════════════════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -152737,6 +152738,24 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       }
     } catch (e) { /* sem o crachá, o pedido sai como antes e o servidor decide */ }
     return corpo0.call(this, obj);
+  };
+
+  var espera = 0;
+  function dizer(r) {
+    if (!r || String(r.motivo || '').indexOf('cracha_') !== 0 || !r.error) return;
+    clearTimeout(espera);   // recusa em série (catálogo): um aviso só, depois da última
+    espera = setTimeout(function () {
+      var el = document.getElementById('toast');
+      if (!(el && el.classList.contains('show') && el.textContent.indexOf(r.error) >= 0)) toast(r.error, 'error');
+    }, 500);
+  }
+  if (typeof _gsRequestComRetry_ !== 'function') return;
+  var pedido0 = _gsRequestComRetry_;
+  // ⚠ SOBRESCREVE _gsRequestComRetry_
+  window._gsRequestComRetry_ = function () {
+    var p = pedido0.apply(this, arguments);
+    if (p && typeof p.then === 'function') p.then(dizer, function (e) { dizer(e && e.gsEnvelope); });
+    return p;   // a mesma promessa: quem chamou não vê diferença
   };
 })();
 </script>
