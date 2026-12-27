@@ -368,7 +368,7 @@ window.AJUDA_BASE = {
     "“Com quem · há” diz o próximo passo, quem tem de agir e há quantos dias. É a mesma frase da oportunidade e da OS.",
     "Filtros úteis: <b>Parados há 5 dias ou mais</b> e <b>Só os meus</b>."
    ],
-   "obs": "No Quadro, a máquina que espera peça fica em 5 · Preparação, com “peças: 3 de 5 separadas”.",
+   "obs": "No Quadro, a máquina que espera peça fica em 5 · Preparação.",
    "prints": [
     {
      "src": "img/ofc-adm-pecas-1.jpg",
