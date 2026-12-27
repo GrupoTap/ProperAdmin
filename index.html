@@ -6621,6 +6621,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Os pedidos de exclusao ao Apps Script (OS, cliente, unidade, maquina, catalogo, tipo de OS, demanda, romaneio, ponto no mapa)
   levam o cracha do login com PIN. Um ponto so: o gcBody. Se o servidor recusar, o aviso diz o motivo. Par: GAS da mesma issue
   (publica antes). Chave de volta: pcm_v550 = off.
+  PCM VNOVO356 — 27/12/2026 — A LEITURA DE DADOS PESSOAIS LEVA A IDENTIFICACAO DE QUEM ENTROU (ProperCare-backlog#356).
+  As leituras ao Apps Script de clientes, visitas, anexos, presenca, assinaturas, log e usuarios levam o cracha do login com PIN,
+  por POST (nunca na URL). Um ponto so: o _gsRequestComRetryGAS_. Par: GAS da mesma issue (publica antes). Chave de volta: pcm_vNOVO356 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V550)</title>
 <meta name="app-build" content="PCM_V550" data-date="2026-12-27">
@@ -12052,7 +12055,7 @@ async function _gsRequestComRetryGAS_(url, options, maxRetries, forcarTetoEscrit
   if (maxRetries === undefined) maxRetries = 2;
   var lastErr;
   var _ehEscrita = !!forcarTetoEscrita ||
-                   !!(options && String(options.method||'').toUpperCase() === 'POST');
+                   !!(options && String(options.method||'').toUpperCase() === 'POST' && !options.__leitura);   // VNOVO356: leitura por POST segue leitura
   for (var tentativa = 0; tentativa <= maxRetries; tentativa++) {
     try {
       // Sinal NOVO a cada tentativa: um AbortSignal já disparado permanece
@@ -13276,9 +13279,6 @@ async function auditCheckDeleted() {
     el.innerHTML = `
       <div style="margin-bottom:8px">${linhas}</div>
       <div style="font-weight:500">Total: ${total} registro(s) inativado(s)</div>
-      <div style="color:var(--text3);margin-top:4px;font-size:11px">
-        Para ver detalhes de uma tabela específica, use ?action=getDeletedRecords&sheetName=MAQUINAS na URL do GAS.
-      </div>
     `;
   } catch(e) {
     el.innerHTML = '❌ Falha na consulta: ' + (e.message || 'erro desconhecido');
@@ -153075,6 +153075,51 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V550 ████ -->
+<!-- ████ INICIO PCM VNOVO356 · 🔎 A LEITURA DE DADOS PESSOAIS LEVA A IDENTIFICAÇÃO DE QUEM ENTROU (ProperCare-backlog#356) ████ -->
+<script id="x356lJs">
+/* ════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO356 · 27/12/2026 — as leituras desta lista (a mesma do Apps Script; a prova da issue compara as duas) levam o crachá do login com PIN
+   (ProperCare-backlog#356, 2ª entrega). Um ponto só: o _gsRequestComRetryGAS_, por onde passa toda ida do PCM ao Apps Script, inclusive a conferência
+   diária do motor de leitura. O crachá nunca vai na URL: a leitura que era GET sai por POST, e segue contando como leitura (prazo e mensagem de sempre).
+   Sem crachá na sessão o campo vai vazio: o servidor sabe que é o PCM e recusa com o motivo, em vez de mandar a lista de usuários encurtada, que ficaria
+   guardada neste navegador por 12 h. O aviso da recusa é o do V550. Servidor que ainda não atende a leitura por POST: ela é refeita como antes.
+   Chave de volta: pcm_vNOVO356 = off.
+   ════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var X = window.X356L = { chave: 'pcm_vNOVO356', acoes: ['getClients', 'getDeletedRecords', 'getDuplicates', 'getVisits', 'getAttachments', 'getLogOperacional',
+    'getFotosTarefasBase64', 'getSystemHealth', 'createBackupSnapshot', 'getSolicitacoesCadastro', 'presencaCampo', 'locaisClientes', 'assinaturaPortalListar',
+    'assinaturasPainel', 'assinaturaRemotaListar', 'getUsuarios', 'getTecnicos'] };
+  if (typeof _gsRequestComRetryGAS_ !== 'function') return;
+
+  function preparar(url, options) {
+    if (localStorage.getItem(X.chave) === 'off' || typeof url !== 'string' || !gsUrl || url.indexOf(gsUrl) !== 0) return null;
+    var get = String((options && options.method) || 'GET').toUpperCase() === 'GET', p = {};
+    if (get) new URLSearchParams(url.split('?')[1] || '').forEach(function (v, k) { p[k] = v; });
+    else {
+      var a = options && typeof options.body === 'string' && /^\s*\{\s*"action"\s*:\s*"([^"\\]+)"/.exec(options.body.slice(0, 300));   // foto em base64 não é lida à toa
+      if (!a || X.acoes.indexOf(a[1]) < 0) return null;
+      p = JSON.parse(options.body);
+    }
+    if (X.acoes.indexOf(p.action) < 0) return null;
+    p.cracha = (window.CRACHA_V1 && CRACHA_V1.tokenJa(-60 * 86400)) || '';   // o melhor da sessão, vencido ou não: o servidor confere se ainda se renova
+    return { get: get, options: Object.assign({}, options, { method: 'POST', body: gcBody(p), __leitura: get }) };
+  }
+
+  var ida0 = _gsRequestComRetryGAS_;
+  // ⚠ SOBRESCREVE _gsRequestComRetryGAS_
+  window._gsRequestComRetryGAS_ = function (url, options, maxRetries, forcarTetoEscrita) {
+    var eu = this, args = arguments, p = null;
+    try { p = preparar(url, options); } catch (e) { p = null; }   // sem o crachá, o pedido sai como antes e o servidor decide
+    if (!p) return ida0.apply(eu, args);
+    var r = ida0.call(eu, gsUrl, p.options, maxRetries, forcarTetoEscrita);
+    return !p.get ? r : r.then(function (j) {
+      return j && j.status === 'error' && /^Ação desconhecida/.test(String(j.error || '')) ? ida0.apply(eu, args) : j;
+    });
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO356 ████ -->
 
 </body>
 </html>
