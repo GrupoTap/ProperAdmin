@@ -6609,6 +6609,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   (versao, enviado, aberto, pendente) e o painel Assinaturas perguntam ao banco; ele diz quando nao pode responder e a pergunta
   segue ao Apps Script, como antes. Sai da ajuda do painel a linha dos e-mails que ainda cabem no dia (o envio continua conferindo).
   Linha antiga alterada: so essa, no _v184Render. Chave de volta: pcm_v548 = off.
+  PCM VNOVO535 — 27/12/2026 — O COMERCIAL ENVIA O TERMO DE DESMONTAGEM (ProperCare-backlog#535). SQL TERMO_COMERCIAL (roda ANTES) e o GAS da
+  mesma issue. No Para andar da oportunidade, na Sua vez e no alto da OS, um botao abre ali o quadro com os 3 campos do Formulario 05: gera o
+  termo, guarda na pasta da OS e pede a assinatura pelo Portal ou pelo link do WhatsApp, com 3 dias uteis de prazo. Assinado, a etapa Termo
+  aprovado fecha sozinha em ate 5 minutos; vencido ou recusado volta em vermelho, com Enviar de novo, Enviar outro termo ou Devolver sem desmontar.
+  Linhas antigas alteradas: V541 (o botao e a nota do termo na linha). Embrulha _v218Pintar. Chave de volta: localStorage pcm_vNOVO535 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V548)</title>
 <meta name="app-build" content="PCM_V548" data-date="2026-12-27">
@@ -151006,9 +151011,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function mudou() { X.em = 0; clearTimeout(tMudou); tMudou = setTimeout(function () { if (naCaixa()) ler(true); }, 700); }
 
   // ═══ 2 · O BOTÃO DE CADA PASSO: só portas que já existem ════════════════════════════════════════════
-  var CONTATO = { aceite: 1, termo_cobrar: 1, liberacao_cobrar: 1, maquina_chegar: 1, pos_venda: 1, proposta_renovar: 1 };
+  var CONTATO = { aceite: 1, termo_cobrar: 1, termo_vencido: 1, termo_recusado: 1, liberacao_cobrar: 1, maquina_chegar: 1, pos_venda: 1, proposta_renovar: 1 };
   var PORTA = { termo_enviar: 'form', proposta_montar: 'prop', proposta_terminar: 'prop', proposta_enviar: 'prop', proposta_renovar: 'prop', proposta_pdf: 'prop', versao_confirmar: 'prop',
-    aceite: 'falei', termo_cobrar: 'falei', liberacao_cobrar: 'falei', requisitar: 'req', comprar: 'comprar', pedido_enviar: 'pedido', peca_receber: 'pedido', espera_terceiro: 'pedido',
+    aceite: 'falei', termo_cobrar: 'falei', termo_vencido: 'falei', termo_recusado: 'falei', liberacao_cobrar: 'falei', requisitar: 'req', comprar: 'comprar', pedido_enviar: 'pedido', peca_receber: 'pedido', espera_terceiro: 'pedido',
     nota_lancar: 'receb', nota_conferir: 'receb', separar: 'separar', peca_achar: 'separar', os_criar: 'criar', loc_os: 'criar', proj_os: 'criar', designar: 'designar', empilhar: 'empilhar',
     avisar: 'saida', saida: 'saida', devolver: 'saida', faturar: 'fat', loc_faturar: 'fat', pos_venda: 'pos', destravar: 'os', diagnostico: 'os', executar: 'os', loc_entregar: 'os' };
   var ROT = { form: '📄 Abrir formulário', prop: '📝 Abrir a proposta', falei: '✔ Falei com o cliente', req: '📥 Requisitar peças', comprar: '📥 Comprar', pedido: '🛒 Abrir o pedido', receb: '📬 Abrir o Recebimento',
@@ -151017,6 +151022,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function urlForm(it) { var u = S(it.tarefa && it.tarefa.form).trim(); return /^https?:\/\//i.test(u) ? u : ''; }
   // a porta do passo, se ela está aberta para quem olha; senão, a oportunidade ou a OS
   function porta(it) {
+    if (it.os && G.X535 && X535.tem(it.chave)) return 'termo';                                       // PCM VNOVO535 (#535): o quadro do termo abre na linha
+    if (it.termo && it.termo.estado === 'assinado' && it.os) return 'os';                            // já assinou: não há o que cobrar do cliente
     var a = PORTA[it.chave] || 'card', c = !!it.card && fn('_v200AbrirCard'), s = !!it.os;
     var ok = { form: s && !!urlForm(it), prop: c, falei: c, pos: c, criar: c, req: c && !!G.V324 && typeof V324.abrir === 'function', comprar: pode('requisicoes'), pedido: c && fn('_v238Abrir'), receb: pode('recebimento'),
       separar: pode('separacao'), designar: s && !!it.tarefa && fn('_satAbrirDesignar'), empilhar: s && fn('_abrirEmpilharPipeline'), saida: s && !!G.V357 && !(V357.off && V357.off()), fat: !!(it.ficha && G.V333 && typeof V333.abrir === 'function'), os: s, card: c };
@@ -151064,8 +151071,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   if (G.ACOES_V1) ACOES_V1.registrar('vez', {
     nome: function (it) { return it.cliente || it.numero_os || 'Sua vez'; }, ler: achar,
     acoes: [
-      { k: 'falei', rot: ROT.falei, quando: function (it) { return CONTATO[it.chave] && !!it.card && porta(it) !== 'falei'; }, fazer: function (it) { falei(it); } },
+      { k: 'falei', rot: ROT.falei, quando: function (it) { return CONTATO[it.chave] && !!it.card && porta(it) !== 'falei' && !faleiAVista(it); }, fazer: function (it) { falei(it); } },
       { k: 'aceite', rot: '✅ Registrar o aceite', quando: function (it) { return it.chave === 'aceite' && porta(it) === 'falei'; }, fazer: function (it) { return abrir('aceite', it); } },
+      { k: 'form', rot: ROT.form, quando: function (it) { return porta(it) === 'termo' && !!urlForm(it); }, fazer: function (it) { return abrir('form', it); } },
       { k: 'decidir', rot: '📋 Registrar a resposta', quando: function (it) { return !!X.velho[it.id] && it.tarefa.tipo === 'decisao'; }, fazer: function (it) { alternar(it); } },
       { k: 'concluir', rot: '✓ Concluir a etapa', quando: function (it) { return !!X.velho[it.id] && it.tarefa.tipo !== 'decisao'; }, fazer: function (it) { alternar(it); } },
       { k: 'designar', rot: ROT.designar, quando: function (it) { return it.papel === 'lider' && !!it.os && !!it.tarefa && porta(it) !== 'designar'; }, fazer: function (it) { return abrir('designar', it); } },
@@ -151078,12 +151086,14 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 
   // ═══ 3 · A LINHA ══════════════════════════════════════════════════════════════════════
   function quando(it) {
-    if (/sem contato$/.test(S(it.nota))) return it.nota;
+    if (/sem contato$/.test(S(it.nota)) || (it.termo && /^(enviado|venceu) .* · /.test(S(it.nota)))) return it.nota;   // #535: o termo diz o dia do envio e o prazo
     var n = Number(it.dias), t = it.dias == null ? '' : n <= 0 ? 'hoje' : n === 1 ? 'há 1 dia' : 'há ' + n + ' dias', c = /^\d{4}-(\d{2})-(\d{2})/.exec(S(it.contato_em));
     return [t, it.nota, c ? 'último contato em ' + new Date(it.contato_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) : ''].filter(Boolean).join(' · ');
   }
+  function faleiAVista(it) { return it.chave === 'termo_vencido' && !!it.card && porta(it) === 'termo' && !X.form[it.id]; }   // venceu: enviar de novo ou falar com o cliente
   function linha(it) {
     var a = porta(it), b = '';
+    if (a === 'termo') { b = X535.naLinha(it) + (faleiAVista(it) ? bt('falei', ROT.falei, it) : ''); a = ''; }
     if (a === 'pos') b = [['satisfeito', '✅ Satisfeito'], ['reclamacao', '⚠ Com ressalva'], ['sem_retorno', '📵 Sem retorno']].map(function (x, i) { return bt('desfecho', x[1], it, !i, ' data-k="' + x[0] + '"'); }).join('');
     else if (a && !(a === 'falei' && X.form[it.id])) b = bt('ir', rotulo(it, a), it, true);
     var h = '<div class="x678-l"><div class="x678-t"><div class="x678-c">' + E([it.cliente, it.numero_os ? 'OS ' + it.numero_os : 'Oportunidade', it.maquina].filter(Boolean).join(' · ')) + '</div>' +
@@ -151097,7 +151107,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 
   // ═══ 4 · OS CARTÕES: entram as linhas, saem os que são o mesmo passo (D3) ══════════════════════════════════════
   var PECAS = 'requisitar comprar pedido_enviar peca_receber espera_terceiro nota_lancar nota_conferir peca_achar separar maquina_chegar empilhar designar liberacao_cobrar';
-  var MESMO = { oforc: 'proposta_montar proposta_terminar proposta_pdf proposta_enviar versao_confirmar', ofcli: 'aceite proposta_renovar proposta_enviar versao_confirmar termo_cobrar liberacao_cobrar avisar devolver', ofprep: PECAS, offat: 'faturar' };
+  var MESMO = { oforc: 'proposta_montar proposta_terminar proposta_pdf proposta_enviar versao_confirmar', ofcli: 'aceite proposta_renovar proposta_enviar versao_confirmar termo_cobrar termo_pedir termo_vencido termo_recusado liberacao_cobrar avisar devolver', ofprep: PECAS, offat: 'faturar' };
   function jaFeita(it) {   // concluída ou decidida agora há pouco: a mesma espera do espelho que "Suas etapas" faz (V433)
     var t = it.tarefa && G.V433 && V433.feitas && V433.feitas['ta:' + it.os + ':' + it.tarefa.id]; return !!t && Date.now() - t < 20 * 60000;
   }
@@ -151131,7 +151141,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function tirarDaFila(sai, g, os) { if (!(G.V358 && V358.form && V358.form[os])) sai['of:' + g + ':' + os] = 1; }   // com o "Falei com o cliente" aberto lá, o cartão fica até gravar
 
   // ═══ 5 · A CAIXA "SUA VEZ", montada no fim de cada pintura ═════════════════════════════════════════════════
-  var TIPO = { aceite: 'resposta do cliente', termo_cobrar: 'resposta do cliente', maquina_chegar: 'chegada da máquina', liberacao_cobrar: 'liberação', pos_venda: 'pós-venda', peca_receber: 'fornecedor', espera_terceiro: 'terceiro', loc_curso: 'locação' };
+  var TIPO = { aceite: 'resposta do cliente', termo_cobrar: 'assinatura do termo', termo_vencido: 'assinatura do termo', maquina_chegar: 'chegada da máquina', liberacao_cobrar: 'liberação', pos_venda: 'pós-venda', peca_receber: 'fornecedor', espera_terceiro: 'terceiro', loc_curso: 'locação' };
   function no(html) { var t = document.createElement('div'); t.innerHTML = html; return t.firstChild; }
   function montar() {
     var css = document.getElementById('x678-css'); if (css) css.disabled = off();
@@ -151246,6 +151256,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (a === 'cancelar') { delete X.form[it.id]; return repintar(true); }
     if (a === 'gravar') return gravarContato(it);
     if (a === 'desfecho') return desfecho(it, k);
+    if (a === 'falei') return falei(it);
     var p = porta(it); if (p === 'falei') return falei(it);
     Promise.resolve().then(function () { return abrir(p, it); }).catch(function (e) { nota(e, 'abrir ' + p); aviso(fn('_erroTela') ? _erroTela(e, 'Abrir') : 'Não consegui abrir. Tente de novo.', 'error'); });
   });
@@ -152709,6 +152720,379 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V548 ████ -->
+<!-- ████ INICIO PCM VNOVO535 · 🖊 O TERMO DE DESMONTAGEM ENVIADO PELO COMERCIAL, DA OPORTUNIDADE ATÉ A ASSINATURA (ProperCare-backlog#535) ████ -->
+<style id="x535-css">
+/* PCM VNOVO535 (ProperCare-backlog#535). Chave de volta: localStorage pcm_vNOVO535 = off */
+.x535{border:1px solid var(--border-strong,#DADADA);border-radius:10px;padding:14px;margin:0 0 14px;background:var(--surface,#fff);font-size:13.5px;line-height:1.45;color:var(--text,#262626);text-align:left;white-space:normal;box-sizing:border-box}
+.x535 *{box-sizing:border-box}
+.x535 h4{margin:0 0 10px;font-size:14.5px;font-weight:700}
+.x535-c{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.x535 .x535-c label{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-size:12.5px;font-weight:500;color:#475467;flex:1 1 150px;min-width:0;margin:0}
+.x535 .x535-c label.g{flex-basis:220px}
+.x535 .x535-c input{width:100%;height:38px;border:1px solid var(--border-strong,#DADADA);border-radius:8px;padding:0 10px;font:inherit;font-size:14px;color:var(--text,#262626);background:var(--surface,#fff);margin:0}
+.x535 .x535-o{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--border,#E6E6E6);border-radius:8px;padding:9px 11px;margin:0 0 8px;overflow-wrap:anywhere;cursor:pointer;font-size:13.5px;font-weight:400;color:inherit}
+.x535 .x535-o.on{border-color:#EE7625;box-shadow:inset 0 0 0 1px #EE7625}
+.x535 .x535-o.no{cursor:default;color:#667085}
+.x535 .x535-o input{margin:3px 0 0;flex:none;width:auto;height:auto}
+.x535 .x535-o small{display:block;font-size:12.5px;color:#475467}
+.x535-p{margin:10px 0 12px;font-size:13px;color:#475467;overflow-wrap:anywhere}
+.x535-p b{color:var(--text,#262626)}
+.x535-e{margin:0 0 12px;font-size:13px;color:#B42318;overflow-wrap:anywhere}
+.x535-b{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.x535 textarea{width:100%;font:inherit;font-size:13px;border:1px solid var(--border-strong,#DADADA);border-radius:8px;padding:8px 10px;margin:0 0 10px;background:var(--surface-2,#FAFAFA);color:inherit;resize:vertical}
+.v218-card .x535{margin:12px 0 0}
+#r2aPainel .x535{margin:10px 0}
+#x535Topo{margin:6px 0 0}
+.x535-bt{margin-left:8px}
+.x535-tem #x587Topo{display:none}
+@media (max-width:820px){.x535 .btn,.x535-bt,#x535Topo .btn{min-height:40px}.x535 .x535-c input{font-size:16px;height:42px}.x678-l .x678-b{flex:1 1 auto;max-width:100%}}
+</style>
+<script id="x535Js">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO535 · ProperCare-backlog#535 (aprovada em 27/12/2026, com o Portal e o WhatsApp) — o Comercial envia o termo de desmontagem ao cliente sem
+   sair de onde está, e a assinatura do cliente fecha a etapa "Termo aprovado?".
+   · O botão: no "Para andar" da oportunidade, na linha da Sua vez (V541) e no alto da OS, quando o próximo passo é o termo: enviar, pedir a
+     assinatura do que já foi gerado, enviar de novo (venceu) ou enviar outro (o cliente recusou). O quadro abre ali mesmo.
+   · O PDF continua sendo o do Formulário 05: o quadro o abre escondido (?pcm=1, bloco TERMO_PCM_V1 dele), manda os 3 campos e espera o termo chegar
+     à pasta da OS. Nada do texto do termo mora aqui. Sair da tela não interrompe: o envio termina e um aviso diz como ficou.
+   · Quem assina, o prazo (3 dias úteis) e a situação do termo vêm do banco (pc_termo_ler). O pedido é o de sempre no Apps Script
+     (assinaturaPortalPedir ou assinaturaRemotaCriar), com o prazo em dia (expira_dia).
+   · Assinou: o Apps Script responde a etapa em até 5 minutos. Recusou no Portal: "Enviar outro termo" ou "Devolver sem desmontar" (o Não da etapa).
+   Chamadas: 1 leitura ao abrir o quadro; ao enviar, 1 a cada 3 s até o termo chegar, e o pedido. Nenhuma ao abrir as telas.
+   Sem o SQL TERMO_COMERCIAL, ou com a chave de volta (localStorage pcm_vNOVO535 = off): os botões de antes.
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  if (G.X535) return;
+  var X = G.X535 = { chave: 'pcm_vNOVO535', q: null, el: null, ifr: null, sem: false, T: { form: 30000, termo: 180000, volta: 3000 } };
+  var BOT = { termo_enviar: '🖊 Enviar termo ao cliente', termo_pedir: '🖊 Enviar termo ao cliente', termo_vencido: '🖊 Enviar de novo', termo_recusado: '🖊 Enviar outro termo' };
+  var EM_CURSO = { gerando: 1, subindo: 1, pedindo: 1 };
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { console.warn('[X535] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
+  function aviso(m, t) { try { toast(m, t || ''); } catch (e) {} }
+  function off() { try { return X.sem || localStorage.getItem(X.chave) === 'off'; } catch (e) { return X.sem; } }
+  X.off = off;
+  X.tem = function (chave) { return !off() && !!BOT[chave]; };
+  X.rotulo = function (chave) { return BOT[chave] || ''; };
+  function sessao() { return G.PROPER_SESSION || {}; }
+  function eu() { var s = sessao(); return { id: S(s.id_tecnico || (s.tecnico && s.tecnico.id)).trim(), nome: S(s.nome_tecnico || (s.tecnico && s.tecnico.nome)) || 'Comercial' }; }
+  function dia(v) { var m = /^\d{4}-(\d{2})-(\d{2})$/.exec(S(v)); return m ? m[2] + '/' + m[1] : ''; }
+  function dataDe(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }); }
+  function espera(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function ler(os) { return _v200Rpc('pc_termo_ler', { p: { os: os } }, false); }
+
+  // ═══ 1 · ABRIR E FECHAR ═══════════════════════════════════════════════════════════════
+  // onde: 'c' = oportunidade · 'v' = Sua vez · 'o' = OS; id = o da oportunidade, o da linha ou o da OS
+  function abrir(onde, id, os, chave) {
+    if (X.q && EM_CURSO[X.q.fase]) return aviso('Espere: o termo' + (X.q.cliente ? ' de ' + X.q.cliente : '') + ' ainda está sendo enviado.', 'warn');
+    fechar();
+    X.q = { onde: onde, id: S(id), os: S(os), chave: S(chave), fase: 'lendo', cliente: '', d: null, novo: true, f: { dias: '', valor: '1.500,00', resp: '' }, via: '', erro: '', form: null, link: null };
+    pintar(true);
+    return preparar(X.q);
+  }
+  X.abrir = abrir;
+  function fechar() {
+    if (X.ifr) { X.ifr.remove(); X.ifr = null; }
+    if (X.el) { X.el.remove(); X.el = null; }
+    X.q = null;
+  }
+  X.fechar = fechar;
+  async function preparar(q) {
+    q.fase = 'lendo'; q.erro = ''; pintar();
+    var d = null;
+    try { d = await ler(q.os); } catch (e) {
+      nota(e, 'pc_termo_ler'); if (X.q !== q) return;
+      if (e && e.v200 === 'sem_sql') { X.sem = true; fechar(); encaixar(); return aviso('O envio do termo por aqui ainda não está disponível. Use 📄 Abrir formulário na OS.', 'warn'); }
+      q.fase = 'caiu'; q.erro = (e && e.v200 && e.message) || 'Não consegui ler a OS agora.'; return pintar();
+    }
+    if (X.q !== q) return;
+    if (!d || !d.ok) { q.fase = 'caiu'; q.erro = (d && d.erro) || 'Não consegui ler a OS agora.'; return pintar(); }
+    q.d = d; q.cliente = S(d.cliente);
+    var t = d.termo || {}, est = S(t.estado);
+    if (!d.refazer && (est === 'aguardando' || est === 'assinado')) { q.fase = 'ja'; X.mudou(); return pintar(); }
+    q.novo = !!d.refazer || !t.attachment_id || est === 'recusado';                       // sem termo que sirva: gera um
+    q.f.resp = S(d.recebeu); q.via = (d.emails || []).length ? 'portal' : 'link';
+    q.fase = 'pronto'; pintar();
+    if (q.novo) abrirForm(q);
+  }
+
+  // ═══ 2 · O FORMULÁRIO 05, ESCONDIDO: ele monta o PDF, guarda na pasta da OS e fecha a tarefa ═════════════════════════════════
+  function urlForm(q, pcm) {
+    var t = q.d.tarefa || {}, u = S(t.form).trim(); if (!/^https:\/\//i.test(u)) return '';
+    return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'os_id=' + encodeURIComponent(q.os) + '&tarefa_id=' + encodeURIComponent(S(t.id)) + '&os_numero=' + encodeURIComponent(S(q.d.numero_os)) +
+      '&cliente=' + encodeURIComponent(q.cliente) + (pcm ? '&pcm=1' : '');
+  }
+  function abrirForm(q) {
+    if (X.ifr) { X.ifr.remove(); X.ifr = null; }
+    var u = urlForm(q, true); q.form = { pronto: false, falta: '', pedidos: {} };
+    if (!u) { q.form.falta = 'O roteiro desta OS não tem o formulário do termo.'; return pintar(); }
+    var f = X.ifr = document.createElement('iframe');
+    f.title = 'Formulário do termo'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+    f.__origem = new URL(u).origin; f.src = u; document.body.appendChild(f);
+    q.form.espera = new Promise(function (r) { q.form.chegou = r; });
+    setTimeout(function () { if (X.q === q && q.form && !q.form.pronto && !q.form.falta) { q.form.falta = 'O formulário do termo não respondeu.'; q.form.chegou(); pintar(); } }, X.T.form);
+  }
+  // pede algo ao formulário e espera a resposta dele com o mesmo id
+  function pedir(q, tipo) {
+    var id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    return new Promise(function (ok, erro) {
+      if (!X.ifr || !X.ifr.contentWindow) return erro(new Error('O formulário do termo fechou. Tente de novo.'));
+      var t = setTimeout(function () { delete q.form.pedidos[id]; erro(new Error('O formulário do termo não respondeu. Tente de novo.')); }, 60000);
+      q.form.pedidos[id] = { ok: function (v) { clearTimeout(t); ok(v); }, erro: function (e) { clearTimeout(t); erro(e); } };
+      X.ifr.contentWindow.postMessage({ t535: tipo, id: id, dias: q.f.dias, valor: q.f.valor, resp: q.f.resp }, X.ifr.__origem);
+    });
+  }
+  G.addEventListener('message', function (ev) {
+    var m = ev.data, q = X.q;
+    if (!m || !m.f535 || !X.ifr || ev.source !== X.ifr.contentWindow || ev.origin !== X.ifr.__origem || !q || !q.form) return;
+    var p = m.id && q.form.pedidos[m.id];
+    if (m.f535 === 'pronto') {
+      q.form.pronto = true; q.form.andamento = !!m.andamento;
+      if (m.semOs) q.form.falta = 'Não consegui ler os dados da OS para montar o termo.';
+      else if ((m.falta || []).length) q.form.falta = 'A OS está sem ' + m.falta.join(' e ') + '. O termo precisa disso.';
+      q.form.chegou(); pintar();
+    } else if (m.f535 === 'fila') q.form.travados = Number(m.travados) || 0;
+    else if (p) { delete q.form.pedidos[m.id]; if (m.f535 === 'erro') p.erro(new Error(S(m.txt) || 'O termo não foi gerado.')); else p.ok(m); }
+    else if (m.f535 === 'erro' && !m.id && !q.form.pronto) { q.form.falta = 'O formulário do termo não abriu.'; q.form.chegou(); pintar(); }
+  });
+
+  // ═══ 3 · ENVIAR: gerar (se preciso) → esperar chegar à pasta da OS → pedir a assinatura ══════════════════════════════════════════
+  function valorDe(v) { var t = S(v).trim().replace(/^R\$\s*/, ''); return /^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : NaN; }
+  function conferir(q) {
+    if (!q.novo) return '';
+    var n = S(q.f.dias).trim(), v = valorDe(q.f.valor);
+    if (!/^\d{1,3}$/.test(n) || Number(n) < 1) return 'Diga em quantos dias úteis a máquina fica pronta depois da aprovação.';
+    if (isNaN(v)) return 'O valor do diagnóstico não é um valor em reais (ex.: 1.500,00).';
+    if (S(q.f.resp).trim().length < 2) return 'Diga quem recebeu a máquina na Proper.';
+    q.f.dias = String(Number(n)); q.f.valor = v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return q.form && q.form.falta;
+  }
+  async function enviar(q) {
+    if (EM_CURSO[q.fase]) return;
+    q.erro = conferir(q) || ''; if (q.erro) return pintar();
+    var velho = S(q.d.termo && q.d.termo.attachment_id);
+    try {
+      if (q.novo && !q.gerado) {
+        q.fase = 'gerando'; pintar();
+        await q.form.espera; if (q.form.falta) throw new Error(q.form.falta);
+        await pedir(q, 'gerar'); q.gerado = velho || '-';
+      }
+      if (q.novo) {
+        q.fase = 'subindo'; pintar();
+        await esperarTermo(q, q.gerado);
+      }
+      q.fase = 'pedindo'; pintar();
+      if (!q.novo) {                                                                    // outra pessoa pode ter pedido enquanto o quadro estava aberto
+        var d = await ler(q.os); if (!d || !d.ok) throw new Error((d && d.erro) || 'Não consegui ler a OS agora.');
+        q.d = d; if (/^(aguardando|assinado)$/.test(S(d.termo && d.termo.estado))) { q.fase = 'ja'; X.mudou(); return pintar(); }
+      }
+      await pedirAssinatura(q);
+    } catch (e) {
+      nota(e, 'enviar'); if (X.q !== q) return;
+      q.erro = S(e && e.message) || 'Não consegui enviar. Tente de novo.'; q.fase = 'pronto'; pintar();
+      if (!naTela()) aviso('O termo' + (q.cliente ? ' de ' + q.cliente : '') + ' não foi enviado: ' + q.erro, 'error');
+    }
+  }
+  // o PDF chegou à pasta da OS quando o banco mostra um termo que não é o de antes
+  async function esperarTermo(q, velho) {
+    var ate = Date.now() + X.T.termo;
+    while (Date.now() < ate) {
+      var d = null; try { d = await ler(q.os); } catch (e) { nota(e, 'esperar o termo'); }
+      var a = d && d.ok && d.termo && d.termo.attachment_id;
+      if (a && S(a) !== velho) { q.d = d; return; }
+      if (q.form.travados) throw new Error('O envio do termo parou neste computador. Abra o formulário para ver o motivo.');
+      await espera(X.T.volta);
+    }
+    throw new Error('O termo ainda está subindo para a pasta da OS. Espere um pouco e toque em Enviar ao cliente: ele não é gerado de novo.');
+  }
+  async function pedirAssinatura(q) {
+    var aid = q.d.termo.attachment_id, r = null;
+    if (q.via === 'portal') {
+      r = await _v178Post('assinaturaPortalPedir', { attachment_id: aid, tipo: 'termo_desmontagem', expira_dia: q.d.prazo });
+      if (!r || (r.status && r.status !== 'ok')) throw new Error((r && r.error) || 'O pedido não foi criado.');
+      var txt = 'Termo enviado. O cliente tem até ' + q.d.prazo_txt + ' para assinar no Portal.';
+      depois(q); fechar(); encaixar();
+      if (r.sem_signatario) aviso('O pedido foi criado, mas nenhum login deste cliente assina pelo Portal. Envie o link pelo WhatsApp.', 'warn');
+      else if (r.erro_email) aviso(txt + ' O e-mail não saiu: avise o cliente.', 'warn');
+      else aviso(txt, 'success');
+      return;
+    }
+    r = await syncToGS('assinaturaRemotaCriar', { attachment_id: aid, criado_por: eu().nome, expira_dia: q.d.prazo });
+    if (!r || r.status !== 'ok' || !r.url) throw new Error((r && r.error) || 'O link não foi criado.');
+    q.link = { url: S(r.url), msg: 'Olá! Para desmontar a sua máquina e fazer o diagnóstico' + (q.d.numero_os ? ' (OS ' + q.d.numero_os + ')' : '') + ', a Proper Compressores precisa da sua assinatura no termo de desmontagem.\n\n' +
+      'Para ler e assinar pelo celular, toque no link:\n' + r.url + '\n\nO link vale até ' + q.d.prazo_txt + '.' };
+    q.fase = 'link'; pintar(); depois(q);
+    if (!naTela()) aviso('O link do termo' + (q.cliente ? ' de ' + q.cliente : '') + ' está pronto. Volte à oportunidade para mandar pelo WhatsApp.', 'success');
+  }
+  function depois(q) {
+    try { if (typeof _invalidarCachePipeline === 'function') _invalidarCachePipeline(q.os); } catch (e) {}
+    try { if (typeof _v178DocEsquecer === 'function') _v178DocEsquecer(q.d.termo.attachment_id); } catch (e) {}
+    X.mudou();
+  }
+  X.mudou = function () { try { if (G.X533) X533.mudou(); } catch (e) {} try { if (G.X678) X678.ler(true); } catch (e) {} };
+  async function verTermo(q) {
+    if (!q.novo) return _docOpen(q.d.url);
+    q.erro = conferir(q) || ''; if (q.erro) return pintar();
+    var w = G.open('', '_blank');                                                       // a aba abre no clique; o PDF entra quando fica pronto
+    if (!w) return aviso('O navegador bloqueou a nova aba. Libere pop-ups para este site.', 'warn');
+    try {
+      w.document.title = 'Termo de desmontagem'; w.document.body.textContent = 'Montando o termo…';
+      q.vendo = true; pintar();
+      await q.form.espera; if (q.form.falta) throw new Error(q.form.falta);
+      var m = await pedir(q, 'ver'), bin = atob(m.base64), u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      var u = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })); setTimeout(function () { URL.revokeObjectURL(u); }, 600000);
+      w.location.href = u;
+    } catch (e) { nota(e, 'ver'); try { w.close(); } catch (x) {} q.erro = S(e && e.message) || 'Não consegui montar o termo.'; }
+    q.vendo = false; if (X.q === q) pintar();
+  }
+
+  // ═══ 4 · DEVOLVER SEM DESMONTAR: o Não da etapa "Termo aprovado?" ═══════════════════════════════════════════════════════
+  async function devolver(it, bt) {
+    if (X.devolvendo) return;
+    X.devolvendo = true; bt.disabled = true;
+    try {
+      var d = await ler(it.os), dec = d && d.ok && d.decisao;
+      if (!dec || !dec.nao) return aviso('Não achei a etapa "Termo aprovado?" aberta nesta OS. Abra a OS para ver o roteiro.', 'warn');
+      if (S(d.termo && d.termo.estado) !== 'recusado') { X.mudou(); return aviso('A situação do termo mudou. Confira a lista de novo.', 'warn'); }
+      if (!(await CONFIRMA_V1.pergunta({ titulo: 'Devolver a máquina sem desmontar?', texto: 'A etapa "' + S(dec.nome) + '" da OS ' + S(d.numero_os) + ' recebe Não e o próximo passo vira a devolução.', sim: 'Devolver sem desmontar', nao: 'Voltar', ancora: bt }))) return;
+      await syncToGS('resolverDecisao', { os_id: it.os, tarefa_id: dec.id, valor: dec.nao, usuario: eu().nome, is_admin: true });   // o mesmo pedido do cartão "Decidir"
+      try { _invalidarCachePipeline(it.os); _tadmTirarDoCache(it.os, dec.id); _tadmDiarioDaTarefa(it.os, dec.id, 'Decisão registrada', 'Não: devolver sem desmontar'); } catch (e) {}
+      aviso('Registrado: o cliente não aprovou a desmontagem. O próximo passo é devolver a máquina.', 'success'); X.mudou();
+    } catch (e) { nota(e, 'devolver'); aviso(typeof _erroTela === 'function' ? _erroTela(e, 'Devolver sem desmontar') : 'Não consegui registrar. Tente de novo.', 'error'); }
+    finally { X.devolvendo = false; bt.disabled = false; }
+  }
+
+  // ═══ 5 · O DESENHO ═══════════════════════════════════════════════════════════════════
+  function bt(a, rot, pri, dis) { return '<button type="button" class="btn ' + (pri ? 'btn-primary' : 'btn-secondary') + ' btn-sm" data-x535="' + a + '"' + (dis ? ' disabled' : '') + '>' + rot + '</button>'; }
+  function campo(k, rot, g, mais) {
+    return '<label' + (g ? ' class="g"' : '') + '>' + rot + '<input data-x535c="' + k + '" value="' + E(X.q.f[k]) + '" autocomplete="off" name="x535_' + k + '_nofill" data-lpignore="true" data-1p-ignore' + (mais || '') + '></label>';
+  }
+  function opcao(k, rot, txt, nao) {
+    var on = X.q.via === k && !nao;
+    return '<label class="x535-o' + (on ? ' on' : '') + (nao ? ' no' : '') + '"><input type="radio" name="x535via" data-x535v="' + k + '"' + (on ? ' checked' : '') + (nao || EM_CURSO[X.q.fase] ? ' disabled' : '') + '><span><b>' + rot + '</b><small>' + E(txt) + '</small></span></label>';
+  }
+  function html(q) {
+    var h = '<h4>🖊 Enviar o termo de desmontagem</h4>', d = q.d || {}, t = d.termo || {}, em = d.emails || [];
+    if (q.fase === 'lendo') return h + '<div class="x535-p" role="status">⏳ Lendo a OS…</div>' + '<div class="x535-b">' + bt('fechar', 'Cancelar') + '</div>';
+    if (q.fase === 'caiu') return h + '<div class="x535-e" role="alert">' + E(q.erro) + '</div><div class="x535-b">' + bt('reler', 'Tentar de novo', true) + bt('fechar', 'Cancelar') + '</div>';
+    if (q.fase === 'ja') return h + '<div class="x535-p" role="status">' + (t.estado === 'assinado' ? 'O cliente já assinou o termo em <b>' + E(dataDe(t.assinado_em)) + '</b>.'
+      : 'O termo já foi enviado em <b>' + E(dataDe(t.pedido_em)) + '</b>. O cliente tem até <b>' + E(dia(t.prazo)) + '</b>.') + '</div><div class="x535-b">' + bt('fechar', 'Fechar', true) + '</div>';
+    if (q.fase === 'link') return h + '<div class="x535-p" role="status">✅ Link pronto. O cliente tem até <b>' + E(d.prazo_txt) + '</b>. Mande a mensagem:</div>' +
+      '<textarea rows="6" readonly aria-label="Mensagem para o cliente">' + E(q.link.msg) + '</textarea><div class="x535-b">' + bt('zap', '📲 Abrir o WhatsApp', true) + bt('copiar', '📋 Copiar a mensagem') + bt('fechar', 'Fechar') + '</div>';
+    var curso = !!EM_CURSO[q.fase], falta = q.novo && q.form && q.form.falta, dis = curso ? ' disabled' : '';
+    if (q.novo) h += '<div class="x535-c">' + campo('dias', 'Entrega após a aprovação (dias úteis)', false, ' inputmode="numeric" maxlength="3" placeholder="ex.: 15"' + dis) +
+      campo('valor', 'Valor do diagnóstico (R$)', false, ' inputmode="decimal" maxlength="12"' + dis) + campo('resp', 'Quem recebeu a máquina na Proper', true, ' maxlength="80"' + dis) + '</div>';
+    else h += '<div class="x535-p">O termo foi gerado em <b>' + E(dataDe(t.documento_em)) + '</b> e está na pasta da OS.</div>';
+    h += opcao('portal', 'Assinar no Portal', em.length ? 'Assina por este cliente: ' + em.slice(0, 3).join(', ') + (em.length > 3 ? ' e mais ' + (em.length - 3) : '') + '. Recebe um e-mail agora.' : 'Nenhum login deste cliente assina pelo Portal.', !em.length);
+    h += opcao('link', 'Link pelo WhatsApp', 'Para quem não tem login no Portal. Assina pelo celular.');
+    h += '<div class="x535-p">O cliente tem 3 dias úteis: <b>até ' + E(d.prazo_txt) + '</b>.</div>';
+    if (curso) h += '<div class="x535-p" role="status">⏳ ' + { gerando: 'Montando o termo…', subindo: 'Guardando o termo na pasta da OS (até 1 minuto)…', pedindo: 'Pedindo a assinatura…' }[q.fase] + '</div>';
+    else if (falta || q.erro) h += '<div class="x535-e" role="alert">' + E(q.erro || falta) + '</div>';
+    return h + '<div class="x535-b">' + bt('enviar', curso ? 'Enviando…' : 'Enviar ao cliente', true, curso || falta) + bt('ver', q.vendo ? 'Montando…' : '👁 Ver o termo', false, curso || falta || q.vendo || (!q.novo && !d.url)) +
+      (falta || (q.form && q.form.travados) ? (urlForm(q) ? bt('form', '📄 Abrir formulário') : '') : '') + (q.novo || curso ? '' : bt('outro', 'Gerar outro termo')) + bt('fechar', 'Cancelar', false, curso) + '</div>';
+  }
+  function pintar(foco) {
+    var q = X.q; if (!q) return;
+    if (!X.el) { X.el = document.createElement('section'); X.el.className = 'x535'; X.el.setAttribute('aria-label', 'Enviar o termo de desmontagem'); X.el.tabIndex = -1; }
+    var a = document.activeElement, k = a && X.el.contains(a) ? (a.getAttribute('data-x535c') ? 'c' : a.getAttribute('data-x535v') ? 'v' : '') : '', v = k && a.getAttribute('data-x535' + k), ini = k === 'c' ? a.selectionStart : 0;
+    var h = html(q); if (X.el.__h !== h) {
+      X.el.innerHTML = h; X.el.__h = h;
+      var n = k && X.el.querySelector('[data-x535' + k + '="' + v + '"]'); if (n && !n.disabled) { n.focus({ preventScroll: true }); if (k === 'c') try { n.setSelectionRange(ini, ini); } catch (e) {} }
+    }
+    encaixar();
+    if (foco && naTela()) { X.el.scrollIntoView({ block: 'nearest' }); X.el.focus({ preventScroll: true }); }
+  }
+  function naTela() { return !!X.el && X.el.getClientRects().length > 0; }
+
+  // ═══ 6 · O LUGAR: o quadro e o botão em cada tela ════════════════════════════════════════════════════
+  function cardAberto() { try { var M = _v200.modal; return M && M.tipo === 'card' && M.d && M.d.card ? S(M.d.card.id) : ''; } catch (e) { return ''; } }
+
+  function naGaveta() {
+    var c = document.getElementById('v200ModalBody'), f = c && c.querySelector(':scope > .v200-falta'), id = cardAberto(), p = f && id && G.X533 ? X533.passo('c', id) : null;
+    var q = X.q, aqui = !!q && q.onde === 'c' && q.id === id && !!c;
+    if (aqui && X.el.parentNode !== c) c.insertBefore(X.el, c.firstChild);
+    if (!aqui && X.el && c && X.el.parentNode === c) X.el.remove();                       // outra oportunidade na mesma gaveta
+    var b = f && f.querySelector('.x535-bt'), rot = p && p.os && !aqui && X.tem(p.chave) ? BOT[p.chave] : '';
+    if (b && b.textContent === rot && b.getAttribute('data-os') === S(p.os)) return;
+    if (b) b.remove();
+    if (rot) f.insertAdjacentHTML('beforeend', '<button type="button" class="btn btn-primary btn-sm x535-bt" data-x535a="c" data-id="' + E(id) + '" data-os="' + E(p.os) + '" data-chave="' + E(p.chave) + '">' + rot + '</button>');
+  }
+  // no alto da OS: do administrador, do Comercial e de quem é o dono do passo; ocupa o lugar do 📄 Abrir formulário (V521), que segue na linha da etapa
+  function podeNaOS(p) { return sessao().is_admin === true || S(p.papel) === 'comercial' && (S(p.pessoa && p.pessoa.id) === eu().id || /vend|comerc/i.test(S(sessao().nome_perfil))); }
+  function naOS() {
+    var P = G.R2A && R2A.painel, pn = document.getElementById('r2aPainel'), id = pn && !pn.hidden && P && P.tipo === 'os' ? S(P.id).trim() : '';
+    var lin = document.getElementById('x533Linha'), p = id && lin && lin.parentNode === pn && G.X533 ? X533.passo('o', id) : null, el = document.getElementById('x535Topo');
+    var q = X.q, aqui = !!q && q.onde === 'o' && q.id === id && !!lin, rot = p && X.tem(p.chave) && podeNaOS(p) ? BOT[p.chave] : '';
+    if (pn) { if (pn.classList.contains('x535-tem') !== !!rot) pn.classList.toggle('x535-tem', !!rot); }
+    if (!rot || aqui) { if (el) el.remove(); }
+    else {
+      if (!el) { el = document.createElement('div'); el.id = 'x535Topo'; }
+      if (el.__k !== rot + id) { el.__k = rot + id; el.innerHTML = '<button type="button" class="btn btn-primary btn-sm" data-x535a="o" data-id="' + E(id) + '" data-os="' + E(id) + '" data-chave="' + E(p.chave) + '">' + rot + '</button>'; }
+      if (lin.nextElementSibling !== el) pn.insertBefore(el, lin.nextSibling);
+    }
+    if (aqui && lin.nextElementSibling !== X.el) pn.insertBefore(X.el, lin.nextSibling);
+  }
+  function naVez() {
+    var q = X.q; if (!q || q.onde !== 'v') return;
+    var box = document.querySelector('#viewInicio .x678'); if (!box) return;
+    var ks = (G.X678 && X678.ks) || {}, k = Object.keys(ks).filter(function (x) { return ks[x] === q.id; })[0];
+    var c = k && Array.prototype.filter.call(box.querySelectorAll('.v218-card'), function (x) { return x.getAttribute('data-v218k') === k && x.getClientRects().length > 0; })[0];
+    if (c) { if (X.el.parentNode !== c) c.appendChild(X.el); }                             // a linha saiu da lista (o link já foi pedido): o quadro fica no alto dela
+    else if (X.el.parentNode !== box) box.insertBefore(X.el, box.firstElementChild.nextSibling);
+  }
+  function encaixar() { try { naGaveta(); naOS(); if (X.el && X.q) naVez(); } catch (e) { nota(e, 'encaixar'); } }
+  X.encaixar = encaixar;
+  // os botões da linha da Sua vez (chamado pelo V541)
+  X.naLinha = function (it) {
+    if (X.q && X.q.onde === 'v' && X.q.id === it.id) return '';
+    return '<button type="button" class="btn btn-primary btn-sm" data-x535a="v" data-id="' + E(it.id) + '" data-os="' + E(it.os) + '" data-chave="' + E(it.chave) + '">' + BOT[it.chave] + '</button>' +
+      (it.chave === 'termo_recusado' ? '<button type="button" class="btn btn-secondary btn-sm" data-x535a="devolver" data-id="' + E(it.id) + '" data-os="' + E(it.os) + '">↩ Devolver sem desmontar</button>' : '');
+  };
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null, b = t && t.closest('[data-x535a],[data-x535]'); if (!b || b.disabled) return;
+    ev.preventDefault();
+    var a = b.getAttribute('data-x535a'), q = X.q;
+    if (a === 'devolver') return devolver({ os: b.getAttribute('data-os') }, b);
+    if (a) {
+      if (a === 'c' && G.V288 && V288.irPara && !(V288.off && V288.off())) V288.irPara('resumo');
+      abrir(a, b.getAttribute('data-id'), b.getAttribute('data-os'), b.getAttribute('data-chave'));
+      if (a === 'v') try { _v218Pintar(true); X.el.scrollIntoView({ block: 'nearest' }); X.el.focus({ preventScroll: true }); } catch (e) { nota(e, 'linha'); }
+      return;
+    }
+    a = b.getAttribute('data-x535'); if (!q) return;
+    if (a === 'fechar') { var vez = q.onde === 'v'; fechar(); encaixar(); if (vez) try { _v218Pintar(true); } catch (e) {} return; }
+    if (a === 'reler') return preparar(q);
+    if (a === 'enviar') return enviar(q);
+    if (a === 'ver') return verTermo(q);
+    if (a === 'outro') { q.novo = true; q.erro = ''; abrirForm(q); return pintar(); }
+    if (a === 'form') { var w = G.open(urlForm(q) + '&ret=' + encodeURIComponent(location.origin + location.pathname), '_blank'); if (w) try { w.opener = null; } catch (e) {} return; }   // sem noopener: o formulário lê a sessão desta aba (V419)
+    if (a === 'zap') return _docOpen('https://wa.me/?text=' + encodeURIComponent(q.link.msg));
+    if (a === 'copiar') return navigator.clipboard.writeText(q.link.msg).then(function () { aviso('Mensagem copiada.', 'success'); }, function () { X.el.querySelector('textarea').select(); aviso('Não consegui copiar: use Ctrl+C.', 'warn'); });
+  });
+  document.addEventListener('input', function (ev) { var k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-x535c'); if (k && X.q) { X.q.f[k] = ev.target.value; X.q.erro = ''; } });
+  document.addEventListener('change', function (ev) { var k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-x535v'); if (k && X.q) { X.q.via = k; pintar(); } });
+  if (typeof _v218Pintar === 'function') {
+    var oPintar = _v218Pintar;
+    // ⚠ SOBRESCREVE _v218Pintar
+    G._v218Pintar = function () { var r = oPintar.apply(this, arguments); try { if (X.el && X.q) naVez(); } catch (e) { nota(e, 'sua vez'); } return r; };
+  }
+  function ligar() {
+    var css = document.getElementById('x535-css'); if (css) css.disabled = off();
+    [['v200Modal', naGaveta], ['viewOs', naOS]].forEach(function (x) {
+      (function tenta() {
+        var el = document.getElementById(x[0]); if (!el) { setTimeout(tenta, 1000); return; }
+        var f = function () { try { x[1](); } catch (e) { nota(e, x[0]); } };
+        new MutationObserver(f).observe(el, { childList: true, subtree: true, characterData: true }); f();
+      })();
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar); else ligar();
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO535 ████ -->
 
 </body>
 </html>
