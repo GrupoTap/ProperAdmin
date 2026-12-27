@@ -152814,7 +152814,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     q.novo = !!d.refazer || !t.attachment_id || est === 'recusado';                       // sem termo que sirva: gera um
     q.f.resp = S(d.recebeu); q.via = (d.emails || []).length ? 'portal' : 'link';
     q.fase = 'pronto'; pintar();
-    if (q.novo) abrirForm(q);
+    abrirForm(q);                                                                         // com o termo pronto também: se o fechamento da etapa ficou na fila deste computador, ele sai agora
   }
 
   // ═══ 2 · O FORMULÁRIO 05, ESCONDIDO: ele monta o PDF, guarda na pasta da OS e fecha a tarefa ═════════════════════════════════
@@ -152853,7 +152853,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       if (m.semOs) q.form.falta = 'Não consegui ler os dados da OS para montar o termo.';
       else if ((m.falta || []).length) q.form.falta = 'A OS está sem ' + m.falta.join(' e ') + '. O termo precisa disso.';
       q.form.chegou(); pintar();
-    } else if (m.f535 === 'fila') q.form.travados = Number(m.travados) || 0;
+    } else if (m.f535 === 'fila') { q.form.pend = Number(m.pend) || 0; q.form.travados = Number(m.travados) || 0; }
     else if (p) { delete q.form.pedidos[m.id]; if (m.f535 === 'erro') p.erro(new Error(S(m.txt) || 'O termo não foi gerado.')); else p.ok(m); }
     else if (m.f535 === 'erro' && !m.id && !q.form.pronto) { q.form.falta = 'O formulário do termo não abriu.'; q.form.chegou(); pintar(); }
   });
@@ -152877,12 +152877,13 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       if (q.novo && !q.gerado) {
         q.fase = 'gerando'; pintar();
         await q.form.espera; if (q.form.falta) throw new Error(q.form.falta);
-        await pedir(q, 'gerar'); q.gerado = velho || '-';
+        q.form.pend = null; await pedir(q, 'gerar'); q.gerado = velho || '-'; q.form.andamento = true;
       }
       if (q.novo) {
         q.fase = 'subindo'; pintar();
         await esperarTermo(q, q.gerado);
-      }
+      } else await q.form.espera;
+      if (q.form.andamento) { q.fase = 'subindo'; pintar(); await esperarFila(q); }
       q.fase = 'pedindo'; pintar();
       if (!q.novo) {                                                                    // outra pessoa pode ter pedido enquanto o quadro estava aberto
         var d = await ler(q.os); if (!d || !d.ok) throw new Error((d && d.erro) || 'Não consegui ler a OS agora.');
@@ -152906,6 +152907,16 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       await espera(X.T.volta);
     }
     throw new Error('O termo ainda está subindo para a pasta da OS. Espere um pouco e toque em Enviar ao cliente: ele não é gerado de novo.');
+  }
+  // o termo já está na pasta; falta a etapa "Enviar o termo" fechar (é o mesmo envio do formulário, na fila deste computador)
+  async function esperarFila(q) {
+    var ate = Date.now() + X.T.termo;
+    while (Date.now() < ate) {
+      if (q.form.travados) throw new Error('O termo está na pasta da OS, mas a etapa não fechou. Abra o formulário para ver o motivo.');
+      if (q.form.pend === 0) return;
+      await espera(X.T.volta / 4);
+    }
+    throw new Error('A etapa do termo ainda está fechando. Espere um pouco e toque em Enviar ao cliente: o termo não é gerado de novo.');
   }
   async function pedirAssinatura(q) {
     var aid = q.d.termo.attachment_id, r = null;
