@@ -6609,6 +6609,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   (versao, enviado, aberto, pendente) e o painel Assinaturas perguntam ao banco; ele diz quando nao pode responder e a pergunta
   segue ao Apps Script, como antes. Sai da ajuda do painel a linha dos e-mails que ainda cabem no dia (o envio continua conferindo).
   Linha antiga alterada: so essa, no _v184Render. Chave de volta: pcm_v548 = off.
+  PCM VNOVO1017 — 27/12/2026 — DOCUMENTOS: A GAVETA FECHA AO CLICAR NOUTRA OS E FOTO SEM MAQUINA NAO VIRA MAQUINA (ProperCare-backlog#1017).
+  Precisa do SQL DOCS_FOTO_SEM_MAQUINA (antes). Sem GAS. (1) Clicar numa OS de varias maquinas abre a lista dela e fecha a gaveta da
+  OS anterior (a faixa laranja sai junto); recolher a OS da gaveta aberta tambem a fecha. (2) A foto sem Maquina_ID traz no rotulo a
+  secao do formulario (chegada, secaoA, uid_...): vai para a maquina da OS quando e uma so; com varias, para a linha Fotos da OS, que
+  nao conta como maquina nem como sem laudo. Linhas antigas alteradas: o _DOC_RX_UID e trechos dos blocos V381, V382 e V383.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V548)</title>
 <meta name="app-build" content="PCM_V548" data-date="2026-12-27">
@@ -13375,7 +13380,7 @@ function _docIsFoto(it){ return String(it?.Mime||'').startsWith('image/') || Str
 //   muda é só o que a tela mostra. Linhas novas (v134 + forms de 01/09) já vêm
 //   com a máquina de verdade e não passam por aqui.
 // ══════════════════════════════════════════════════════════════════════════
-const _DOC_RX_UID = /^uid_[a-z0-9]+_[a-z0-9]+$/i;
+const _DOC_RX_UID = /^uid_[a-z0-9]+_[a-z0-9]+(?:_uid_[a-z0-9]+_[a-z0-9]+)*$/i;   // PCM VNOVO1017 (ProperCare-backlog#1017): e o uid dobrado
 function _docMaqRotulo(it){
   const bruto = String(it?.Maquina_Label || it?.Maquina_ID || '').trim();
   if (!bruto) return '';
@@ -124693,6 +124698,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   }
   function maqChave(it) {
     var id = _v176MaqIdReal(it); if (id) return 'id:' + id.toLowerCase();
+    if (natureza(it) === 'foto') return '';   // PCM VNOVO1017 (ProperCare-backlog#1017): sem o ID, o rótulo da foto é a seção do formulário
     var r = _docMaqRotulo(it);
     if (!r || r === 'Fotos do formulário') return '';
     return 'r:' + N(r);
@@ -124708,7 +124714,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     A.itens.push(it);
     if (nat === 'laudo') A.laudos.push(it); else if (nat === 'foto') A.fotos.push(it); else if (nat === 'assin') A.assin.push(it); else A.outros.push(it);
     var id = _v176MaqIdReal(it), rot = _docMaqRotulo(it);
-    if (rot === 'Fotos do formulário') rot = '';
+    if (rot === 'Fotos do formulário' || (!id && nat === 'foto')) rot = '';   // PCM VNOVO1017
     if (id && !A.maqId) A.maqId = id;
     if (rot && _v176RotuloPeso(rot, A.maqId) > _v176RotuloPeso(A.maqRot, A.maqId)) A.maqRot = rot;
     if (!A.cli) A.cli = cliente(it);
@@ -124758,6 +124764,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       }
       var mx = 0;
       O.maq.forEach(function (A) { fecharAt(A); if (A.dt > mx) mx = A.dt; });
+      O.maq.forEach(function (A, mk) { A.solta = !mk && O.maq.size > 1 && !A.laudos.length; });   // PCM VNOVO1017: as fotos da OS, sem máquina
       O.maq.forEach(function (A) { A.osDt = mx; d.at.push(A); d.porK[A.k] = A; d.porK[endDe(A)] = A; });
     });
     d.at.sort(function (a, b) {
@@ -124781,9 +124788,13 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   V381.rotLaudo = function (it) { return rotLaudo(it); };
   // PCM V383 (ProperCare-backlog#305): o que o V383 reusa para pintar por OS e no painel
   V381.h = { dia: dia, diaAno: diaAno, plural: plural, termos: termos, selo: selo,
-             seloHtml: function (A, s) { return seloHtml(A, s); }, desenharAtend: function (l, rs, t) { return desenharAtend(l, rs, t); },
+             seloHtml: function (A, s) { return seloHtml(A, s); }, rotMaq: rotMaq, desenharAtend: function (l, rs, t) { return desenharAtend(l, rs, t); },
              repintarPainel: function () { if (S.sel) abrirPainel(S.sel, true); } };
   function tipoOS(os) { try { var m = _docsOsMetaGet().get(String(os)); return (m && m.tipo) || ''; } catch (e) { return ''; } }
+  // PCM VNOVO1017 (ProperCare-backlog#1017): as fotos sem máquina de uma OS com máquinas não são máquina (nem "sem laudo")
+  function solta(A) { return A.solta != null ? !!A.solta : !!(A.os && !A.laudos.length && pg() && V382.solta(A)); }
+  V381.solta = solta;
+  function rotMaq(A) { return A.maqRot || (solta(A) ? (A.fotos.length ? 'Fotos da OS' : 'Arquivos da OS') : 'Sem máquina identificada'); }
   function selo(A) {
     if (!A.laudos.length) return 'sem';
     if (A.assin.some(function (a) { return papel(a) === 'cliente'; }) || A.laudos.some(laudoAssinado)) return 'ok';
@@ -124907,7 +124918,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       if (lim && A.dt && A.dt < lim) return;
       if (lim && !A.dt) return;
       var c = casa(A, ts); if (!c.ok) return;
-      out.push({ A: A, arq: c.arq || null, s: selo(A) });
+      out.push({ A: A, arq: c.arq || null, s: A.solta ? '' : selo(A) });   // PCM VNOVO1017
     });
     return out;
   }
@@ -124921,6 +124932,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     if (el.innerHTML !== h) el.innerHTML = h;
   }
   function seloHtml(A, s) {
+    if (!s) return '—';   // PCM VNOVO1017: a linha Fotos da OS não tem laudo a cobrar
     if (s === 'sem') return '<span class="v381-sem">📄 sem laudo</span>';
     var rot = rotLaudo(A.laudos[0]) + (A.laudos.length > 1 ? ' +' + (A.laudos.length - 1) : '');
     return '📄 ' + E(rot) + (s === 'ok' ? '<span class="v381-ok">✍ assinado</span>' : '<span class="v381-fal">✍ falta cliente</span>');
@@ -124937,9 +124949,9 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     pintarPend(null, R.n_falta, R.n_sem);
     var rs = (R.linhas || []).map(function (l) {
       var A = { k: T(l.k), os: T(l.os), dt: Date.parse(l.dt) || 0, cli: T(l.cli), maqRot: T(l.maq_rot), maqId: T(l.maq_id), tipo: T(l.tipo),
-                laudos: arr(l.n_laudos, { Categoria: T(l.laudo_cat) }), fotos: arr(l.n_fotos) };
+                laudos: arr(l.n_laudos, { Categoria: T(l.laudo_cat) }), fotos: arr(l.n_fotos), solta: l.solta === true };   // PCM VNOVO1017: solta
       var Ac = V382.achar(A.k);   // o painel já aberto sabe mais (a assinatura do fluxo de documentos, que mora na planilha)
-      return { A: A, s: (Ac && selo(Ac) === 'ok') ? 'ok' : l.selo, arq: +l.achou_n ? arr(l.achou_n, { it: { File_Name: T(l.achou_nome) } }) : null,
+      return { A: A, s: A.solta ? '' : (Ac && selo(Ac) === 'ok') ? 'ok' : l.selo, arq: +l.achou_n ? arr(l.achou_n, { it: { File_Name: T(l.achou_nome) } }) : null,
                l: l, lau: l.laudo || null };   // PCM V383 (ProperCare-backlog#305): o resumo da OS e o laudo da linha
     });
     if (window.V383 && V383.porOS()) V383.desenharAtend(list, rs, R); else desenharAtend(list, rs, +R.total || 0);   // PCM V383: por OS
@@ -124964,8 +124976,8 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
       var achou = r.arq ? '<span class="v381-achou" title="' + E(T(r.arq[0].it.File_Name)) + '">' + plural(r.arq.length, 'arquivo', 'arquivos') + ': ' + E(_docFileNameCurto(T(r.arq[0].it.File_Name) || T(r.arq[0].it.Caption), 34)) + '</span>' : '';
       h += '<tr data-v381-at="' + E(A.k) + '" class="' + (mesma ? 'mesma' : '') + (S.sel === A.k ? ' sel' : '') + '">' +
         '<td class="v381-os" data-cfx-val="' + E(diaAno(A.dt)) + '"><b>' + E(A.os) + '</b><span class="v381-meta">' + E(dia(A.dt)) + (tipo && !mesma ? ' · ' + E(tipo) : '') + '</span>' + achou + '</td>' +
-        '<td data-cfx-val="' + E(A.cli || '—') + '"><span class="v381-cli">' + E(A.cli || '—') + '</span><span class="v381-maq" title="' + E(A.maqRot) + '">' + E(A.maqRot || 'Sem máquina identificada') + '</span></td>' +
-        '<td data-cfx-val="' + (r.s === 'ok' ? 'assinado' : r.s === 'falta' ? 'falta cliente' : 'sem laudo') + '">' + seloHtml(A, r.s) + '</td>' +
+        '<td data-cfx-val="' + E(A.cli || '—') + '"><span class="v381-cli">' + E(A.cli || '—') + '</span><span class="v381-maq" title="' + E(A.maqRot) + '">' + E(rotMaq(A)) + '</span></td>' +
+        '<td data-cfx-val="' + (!r.s ? '—' : r.s === 'ok' ? 'assinado' : r.s === 'falta' ? 'falta cliente' : 'sem laudo') + '">' + seloHtml(A, r.s) + '</td>' +
         '<td class="v381-n" data-cfx-val="' + A.fotos.length + '">📷 ' + A.fotos.length + '</td></tr>';
     }
     list.innerHTML = '<table class="v381-t" id="v381Tab"><colgroup><col style="width:28%"><col style="width:38%"><col style="width:22%"><col style="width:12%"></colgroup>' +
@@ -125220,7 +125232,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
   }
   function htmlPainel(A) {
     var semOS = !A.os, tipo = semOS ? tipoVisita(A) : (A.tipo || tipoOS(A.os));   // PCM V382: o tipo vem do banco
-    var tit = semOS ? '🗂 ' + dia(A.dt) + ' · ' + (A.maqRot || 'Sem máquina identificada') : '🛠 ' + A.os + ' · ' + (A.maqRot || 'Sem máquina identificada');
+    var tit = semOS ? '🗂 ' + dia(A.dt) + ' · ' + (A.maqRot || 'Sem máquina identificada') : '🛠 ' + A.os + ' · ' + rotMaq(A);
     var sub = [A.cli, tipo, diaAno(A.dt), A.tec ? '👷 ' + A.tec : ''].filter(Boolean).join(' · ');
     var h = '<div class="v381-ph"><h3>' + E(tit) + '<span class="v381-phs">' + E(sub) + '</span></h3><button type="button" class="btn btn-secondary btn-sm" data-v381="fechar" title="Fechar (Esc)">✕</button></div><div class="v381-pc">';
     h += '<div class="v381-s">📄 Laudo' + (A.laudos.length > 1 ? 's · ' + A.laudos.length : '') + '</div>';
@@ -125742,6 +125754,13 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     k = T(k); if (!k) return null;
     return D.at[k] || (D.end[k] && D.at[D.end[k]]) || null;
   };
+  // PCM VNOVO1017 (ProperCare-backlog#1017): a linha é das fotos sem máquina de uma OS que tem máquinas? Diz a lista; pelo endereço, os
+  //   outros atendimentos da OS que vieram junto
+  V382.solta = function (A) {
+    var pf = 'os|' + A.os + '|'; if (A.k !== pf) return false;
+    var l = null; Object.keys(D.res).some(function (s) { return (l = D.res[s].linhas.filter(function (x) { return x.k === A.k; })[0]); });
+    return l ? l.solta === true : Object.keys(D.at).some(function (k) { return k !== pf && k.indexOf(pf) === 0; });
+  };
   V382.item = function (aid) {
     aid = T(aid); if (!aid) return null;
     var ks = Object.keys(D.at);
@@ -125941,12 +125960,12 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
     var achou = r.arq ? '<span class="v381-achou" title="' + E(T(r.arq[0].it.File_Name)) + '">' + h.plural(r.arq.length, 'arquivo', 'arquivos') + ': ' + E(_docFileNameCurto(T(r.arq[0].it.File_Name) || T(r.arq[0].it.Caption), 34)) + '</span>' : '';
     var c1 = comOS ? '<span class="v383-seta"></span><b>' + E(A.os) + '</b><span class="v381-meta">' + E(h.dia(A.dt)) + (A.tipo ? ' · ' + E(A.tipo) : '') + '</span>' + achou
                    : '<span class="v381-meta">' + E(h.dia(A.dt)) + '</span>' + achou;
-    var c2 = comOS ? '<span class="v381-cli">' + E(A.cli || '—') + '</span><span class="v381-maq" title="' + E(A.maqRot) + '">' + E(A.maqRot || 'Sem máquina identificada') + '</span>'
-                   : '<span class="v381-maq" title="' + E(A.maqRot) + '">' + E(A.maqRot || 'Sem máquina identificada') + '</span>';
+    var c2 = comOS ? '<span class="v381-cli">' + E(A.cli || '—') + '</span><span class="v381-maq" title="' + E(A.maqRot) + '">' + E(h.rotMaq(A)) + '</span>'
+                   : '<span class="v381-maq" title="' + E(A.maqRot) + '">' + E(h.rotMaq(A)) + '</span>';
     return '<tr data-v381-at="' + E(A.k) + '" class="' + (comOS ? 'v381-os1' : 'v383-maq') + (sel === A.k ? ' sel' : '') + '">' +
       '<td class="v381-os" data-cfx-val="' + E(h.diaAno(A.dt)) + '">' + c1 + '</td>' +
       '<td data-cfx-val="' + E(A.cli || '—') + '">' + c2 + '</td>' +
-      '<td data-cfx-val="' + (s === 'ok' ? 'assinado' : s === 'falta' ? 'falta cliente' : 'sem laudo') + '">' + h.seloHtml(A, s) + '</td>' +
+      '<td data-cfx-val="' + (!s ? '—' : s === 'ok' ? 'assinado' : s === 'falta' ? 'falta cliente' : 'sem laudo') + '">' + h.seloHtml(A, s) + '</td>' +
       '<td class="v381-n" data-cfx-val="' + A.fotos.length + '">📷 ' + A.fotos.length + '</td>' +
       '<td>' + acoesLaudo(r.lau) + '</td></tr>';
   }
@@ -125971,8 +125990,8 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
     });
     var lim = Math.min(grupos.length, s.mais), out = '';
     for (var gi = 0; gi < lim; gi++) {
-      var G = grupos[gi], l = G.l, nMaq = +l.os_n_maq || G.rs.length, A0 = G.rs[0].A;
-      if (nMaq <= 1 && G.rs.length === 1) { out += linhaMaq(G.rs[0], s.sel, true); continue; }
+      var G = grupos[gi], l = G.l, sol = +l.os_solta || 0, nMaq = sol ? +l.os_n_maq || 0 : +l.os_n_maq || G.rs.length, A0 = G.rs[0].A;   // PCM VNOVO1017: sol = a linha Fotos da OS (não é máquina)
+      if (nMaq + sol <= 1 && G.rs.length === 1) { out += linhaMaq(G.rs[0], s.sel, true); continue; }
       var aberta = s.osAbertas[G.os] != null ? !!s.osAbertas[G.os] : filtros;
       out += '<tr data-v381="v383-os" data-k="' + E(G.os) + '" class="v383-os' + (aberta ? ' aberta' : '') + '" aria-expanded="' + aberta + '">' +
         '<td class="v381-os" data-cfx-val="' + E(h.diaAno(A0.dt)) + '"><span class="v383-seta">' + (aberta ? '▾' : '▸') + '</span><b>' + E(G.os) + '</b><span class="v381-meta">' + E(h.dia(l.os_dt ? Date.parse(l.os_dt) : A0.dt)) + (A0.tipo ? ' · ' + E(A0.tipo) : '') + '</span></td>' +
@@ -125980,18 +125999,18 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
         '<td data-cfx-val="' + ((+l.os_n_falta || +l.os_n_sem) ? 'falta cliente' : 'assinado') + '">' + resumoOS(l) + '</td>' +
         '<td class="v381-n" data-cfx-val="' + (+l.os_n_fotos || 0) + '">📷 ' + (+l.os_n_fotos || 0) + '</td><td></td></tr>';
       if (!aberta) continue;
-      var ks = {};
-      G.rs.forEach(function (r) { ks[r.A.k] = 1; out += linhaMaq(r, s.sel, false); });
-      var faltam = nMaq - G.rs.length;
-      if (faltam > 0) {
+      var ks = {}, solVista = 0;
+      G.rs.forEach(function (r) { ks[r.A.k] = 1; if (r.A.solta) solVista = 1; out += linhaMaq(r, s.sel, false); });
+      var faltam = nMaq - (G.rs.length - solVista);
+      if (faltam > 0 || sol > solVista) {
         if (s.osOutras[G.os]) {
           Object.keys(V382.D.at).forEach(function (k) {
             var A = V382.D.at[k];
             if (!A || A.os !== G.os || ks[k]) return;
-            out += linhaMaq({ A: A, s: h.selo(A), arq: null, lau: laudoDeA(A) }, s.sel, false);
+            out += linhaMaq({ A: A, s: V381.solta(A) ? '' : h.selo(A), arq: null, lau: laudoDeA(A) }, s.sel, false);
           });
         } else {
-          out += '<tr class="v383-outras" data-v381="v383-outras" data-k="' + E(G.os) + '" data-cfx-skip><td>mostrar ' + (faltam === 1 ? 'a outra máquina' : 'as outras ' + faltam) + '</td><td></td><td></td><td></td><td></td></tr>';
+          out += '<tr class="v383-outras" data-v381="v383-outras" data-k="' + E(G.os) + '" data-cfx-skip><td>mostrar ' + (faltam < 1 ? 'as fotos da OS' : faltam === 1 ? 'a outra máquina' : 'as outras ' + faltam) + '</td><td></td><td></td><td></td><td></td></tr>';
         }
       }
     }
@@ -126263,7 +126282,10 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
   V383.acao = function (a, b) {
     var k = b.getAttribute('data-k') || '', s = S();
     if (a === 'ligar') abrirBalao(k, b);
-    else if (a === 'v383-os') { if (!s.osAbertas) s.osAbertas = {}; var ab = b.classList.contains('aberta'); s.osAbertas[k] = !ab; V381.lista(); }
+    else if (a === 'v383-os') { if (!s.osAbertas) s.osAbertas = {}; var ab = b.classList.contains('aberta'); s.osAbertas[k] = !ab;
+      // PCM VNOVO1017 (ProperCare-backlog#1017): a gaveta de outra OS fecha (e a desta, quando a lista dela se recolhe)
+      if (s.sel && (ab || (s.sel.indexOf('os|' + k + '|') !== 0 && s.sel.indexOf(k + '~') !== 0))) V381.fechar();
+      V381.lista(); }
     else if (a === 'v383-outras') {
       if (b.getAttribute('data-lendo')) return;
       b.setAttribute('data-lendo', '1'); b.firstChild.textContent = 'lendo as outras máquinas…';
