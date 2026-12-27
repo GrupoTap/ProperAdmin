@@ -6534,6 +6534,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Com mais de uma conta Google no navegador, o Drive escolhia uma sem acesso ao arquivo e o Baixar dava 403. Agora a tela testa as
   contas pela miniatura do proprio arquivo e baixa pela que respondeu (guardada para o proximo). Nenhuma respondeu em 3 s: abre o
   arquivo no Drive e avisa. Vale para o Baixar da linha e o do visualizador.
+  PCM VNOVO981 — 26/12/2026 — REGISTRO DE TEMPOS NO BANCO (ProperCare-backlog#981). Precisa do SQL TEMPO_REGISTRO (antes). Sem GAS.
+  Cada ida ao Apps Script e cada leitura do banco que passa de 1,5 s, mais a abertura, viram uma linha (acao, caminho, tempo,
+  resultado, tela, versao e hora; nenhum conteudo) que sobe em lote ao banco (pc_tempo_registrar), de todos os aparelhos. E a regua
+  da saida do Apps Script (M5): o placar por acao mora em entregas/981/PLACAR_TEMPOS.sql do backlog. Nenhuma linha antiga alterada;
+  embrulha por fora window.fetch, PCL.ler e PCL.anotar. Chave de volta: pcm_vNOVO981 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V519)</title>
 <meta name="app-build" content="PCM_V519" data-date="2026-12-26">
@@ -149272,6 +149277,238 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V518 ████ -->
+<!-- ████ INICIO PCM VNOVO981 · ⏱ REGISTRO DE TEMPOS: CADA IDA AO APPS SCRIPT E CADA LEITURA LENTA DO BANCO, DE TODOS OS APARELHOS (ProperCare-backlog#981) ████ -->
+<script id="x981Js">
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO981 · ProperCare-backlog#981 (rascunho aprovado em 26/12/2026) — a régua da saída do Apps Script (frente M5, #216).
+   O PCM já anotava cada ida ao Apps Script, mas só no aparelho (pcmLento(), V211). Agora uma linha por chamada vai ao banco
+   (pc_tempo_registrar, SQL TEMPO_REGISTRO), de todos os aparelhos, para o placar por ação: entregas/981/PLACAR_TEMPOS.sql do backlog.
+   1 · O QUE ENTRA: toda ida ao Apps Script (caminho gas) · do banco, só o que passa de 1,5 s: função (banco), leitura de tabela
+       (tabela), Edge (edge) e leitura do motor PC_LEITURA (motor) · a abertura: até os scripts rodarem (abertura_scripts) e até a tela
+       útil (abertura: carregou e não há mais chamada em voo).
+   2 · O QUE A LINHA TEM: ação, caminho, resultado (ok, recusa, http, rede, tempo), código HTTP, tempo, tempo do servidor quando o
+       Apps Script devolve, nome da tela aberta, versão e hora. NENHUM CONTEÚDO: nem parâmetro, nem corpo, nem endereço com número. Só
+       nome de código (letras, números e _ . : -); o que não é nome vira "desconhecida". O banco confere de novo.
+   3 · COMO MEDE: embrulha window.fetch, PCL.ler e PCL.anotar (os três por fora). Devolve a MESMA promessa de antes: nenhuma chamada
+       espera, muda ou falha por causa da medição. O tempo é até a resposta chegar (os cabeçalhos).
+   4 · COMO SOBE: em lote, a cada 5 minutos, ao juntar 50 linhas e ao fechar a aba, com o crachá do login com PIN. Falhou: guarda no
+       navegador (até 400 linhas) e tenta depois. Sem o SQL no ar: para de tentar por 1 hora.
+   Nenhuma linha pré-existente alterada. Chamadas ao abrir: nenhuma. Chave de volta: localStorage pcm_vNOVO981 = off (nada é medido nem sobe).
+   ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X981) return;
+  var X = window.VNOVO981 = { versao: 'PCM VNOVO981', fila: [], idos: {}, nIdos: 0, voo: 0, seq: 0, subindo: false, pausa: 0, tok: null, tokAte: 0,
+                         util: null, scripts: null, oculta: false, n: { linhas: 0, subiu: 0, perdidas: 0, falhas: 0 } };
+  window.X981 = X;                                    // nome que não muda com o número (bancada e sabotagens)
+  var CHAVE = 'pcm_vNOVO981', GUARDA = 'pcm_tempos_fila', AP_KEY = 'pcf123_aparelho_v1';   // o aparelho é o mesmo do PCF (mesma origem)
+  var CFG = X.cfg = { lento: 1500, lote: 50, cada: 300000, teto: 400, porVez: 150, quieto: 600, utilTeto: 60000 };
+  var NOME = /^[A-Za-z][A-Za-z0-9_.:-]{0,59}$/;
+  function off() { try { return localStorage.getItem(CHAVE) === 'off'; } catch (e) { return false; } }
+  X.off = off; X.chave = CHAVE;
+  function nota(e, onde) { try { console.warn('[' + X.versao + '] ' + onde + ':', e && e.message ? e.message : e); } catch (x) {} }
+  function agora() { return Date.now(); }
+  function perf() { try { return performance.now(); } catch (e) { return Date.now(); } }
+  function nome(v, max) { var s = String(v == null ? '' : v); return NOME.test(s) && s.length <= (max || 60) ? s : ''; }
+  function tela() { try { return nome(typeof currentView !== 'undefined' ? currentView : '', 40); } catch (e) { return ''; } }
+  X.build = (function () { try { var m = document.querySelector('meta[name="app-build"]'), s = m ? String(m.content || '') : ''; return /^[A-Za-z0-9][A-Za-z0-9_. -]{0,39}$/.test(s) ? s : ''; } catch (e) { return ''; } })();
+  if (off()) return;                                  // chave desligada ao abrir: nada é embrulhado, o PCM é o de antes
+
+  // ═══ 1 · A LINHA ═══════════════════════════════════════════════════════════════════════════════════════════════════
+  function uid() { return 't' + agora().toString(36) + Math.random().toString(36).slice(2, 10) + (X.seq++).toString(36); }
+  function entra(m, t0, ms, res, http) {
+    try {
+      if (m.cam !== 'gas' && m.cam !== 'abertura' && ms <= CFG.lento) return null;    // do banco, só o que passa de 1,5 s
+      var l = { uid: uid(), acao: m.acao, cam: m.cam, res: res, ms: Math.min(Math.max(0, Math.round(ms)), 3600000), ts: t0, v: X.build };
+      if (m.tela) l.tela = m.tela;
+      if (http > 0 && http < 1000) l.http = http;
+      X.fila.push(l); X.n.linhas++;
+      if (X.fila.length > CFG.teto) { X.n.perdidas += X.fila.length - CFG.teto; X.fila.splice(0, X.fila.length - CFG.teto); }
+      agendar();
+      return l;
+    } catch (e) { nota(e, 'linha'); return null; }    // a medição nunca vira erro de quem chamou
+  }
+  function sobe() { X.voo++; }
+  function desce() { X.voo = Math.max(0, X.voo - 1); X.volta = perf(); }
+
+  // ═══ 2 · A MEDIÇÃO (por fora: a chamada sai e volta como antes) ═══════════════════════════════════════════════════════
+  function gas() { try { return (typeof gsUrl !== 'undefined' && gsUrl) ? String(gsUrl) : ''; } catch (e) { return ''; } }
+  function supa() { try { return typeof SUPA_URL !== 'undefined' ? String(SUPA_URL) : ''; } catch (e) { return ''; } }
+  // de quem é a chamada? Só o NOME sai daqui: a action, a função, a tabela. O resto do endereço e o corpo não são guardados.
+  function classificar(u, o) {
+    var url = typeof u === 'string' ? u : String((u && (u.url || u.href)) || ''), g = gas(), s = supa(), a = '', m;
+    if (g && url.indexOf(g) === 0) {
+      m = /[?&]action=([^&#]*)/.exec(url);
+      if (m) { try { a = decodeURIComponent(m[1]); } catch (e) { a = ''; } }
+      else if (o && typeof o.body === 'string') { m = /^\s*\{\s*"action"\s*:\s*"([^"\\]+)"/.exec(o.body.slice(0, 300)); a = m ? m[1] : ''; }
+      return { cam: 'gas', acao: nome(a) || 'desconhecida' };
+    }
+    if (s && url.indexOf(s) === 0) {
+      var r = url.slice(s.length).split('?')[0].split('#')[0];
+      if ((m = /^\/rest\/v1\/rpc\/([^\/]+)$/.exec(r))) return m[1] === 'pc_tempo_registrar' ? null : { cam: 'banco', acao: nome(m[1]) || 'desconhecida' };
+      if ((m = /^\/rest\/v1\/([^\/]+)$/.exec(r))) return { cam: 'tabela', acao: nome(m[1]) || 'desconhecida' };
+      if ((m = /^\/functions\/v1\/([^\/]+)/.exec(r))) return { cam: 'edge', acao: nome(m[1]) || 'desconhecida' };
+    }
+    return null;
+  }
+  X.classificar = classificar;
+  function acompanhar(m, p) {
+    var t0 = agora(), p0 = perf();
+    m.tela = tela(); sobe();
+    p.then(function (r) { desce(); entra(m, t0, perf() - p0, r && r.ok ? 'ok' : (r && r.status ? 'http' : 'outro'), r ? r.status : 0); },
+           function (e) { desce(); entra(m, t0, perf() - p0, e && (e.name === 'AbortError' || e.name === 'TimeoutError') ? 'tempo' : 'rede', 0); });
+  }
+  function ligarFetch() {
+    var o = window.fetch;
+    if (typeof o !== 'function' || o.__x981) return;
+    var f = function (u, opt) {
+      var p = o.apply(this, arguments);
+      try { if (!off()) { var m = classificar(u, opt); if (m && p && typeof p.then === 'function') acompanhar(m, p); } } catch (e) { nota(e, 'fetch'); }
+      return p;                                       // a MESMA promessa: quem chamou não vê diferença
+    };
+    f.__x981 = true; try { Object.keys(o).forEach(function (k) { if (!(k in f)) f[k] = o[k]; }); } catch (e) {}
+    window.fetch = f;
+  }
+  // o motor PC_LEITURA: a leitura que ele atendeu (null = não atendeu e foi ao Apps Script, que o fetch já conta)
+  function motor(action, p) {
+    var t0 = agora(), p0 = perf(), m = { cam: 'motor', acao: nome(action) || 'desconhecida', tela: tela() };
+    sobe();
+    p.then(function (r) { desce(); if (r) entra(m, t0, perf() - p0, 'ok', 0); }, function () { desce(); });
+  }
+  // a anotação do transporte (V211) chega depois da resposta lida: traz o tempo do servidor e diz se o Apps Script recusou
+  function completar(o) {
+    if (!o || o.f !== 'gas' || typeof o.ms !== 'number') return;
+    var a = nome(o.a), lim = agora() - o.ms - 3000;
+    for (var i = X.fila.length - 1; i >= 0; i--) {
+      var l = X.fila[i];
+      if (l.ts < lim) break;
+      if (l.cam !== 'gas' || l.acao !== a || l.c) continue;
+      l.c = 1;
+      if (typeof o.tm === 'number' && o.tm >= 0 && o.tm <= 3600000) l.srv = Math.round(o.tm);
+      if (o.m === 'recusado' && l.res === 'ok') l.res = 'recusa';
+      return;
+    }
+  }
+  function ligarMotor() {
+    var P = window.PCL;
+    if (!P) return;
+    if (typeof P.ler === 'function' && !P.ler.__x981) {
+      var ol = P.ler;
+      var fl = function (verbo, action) {
+        var p = ol.apply(this, arguments);
+        try { if (!off() && p && typeof p.then === 'function') motor(action, p); } catch (e) { nota(e, 'motor'); }
+        return p;
+      };
+      fl.__x981 = true; P.ler = fl;
+    }
+    if (typeof P.anotar === 'function' && !P.anotar.__x981) {
+      var oa = P.anotar;
+      var fa = function (o) { try { if (!off()) completar(o); } catch (e) { nota(e, 'anotar'); } return oa.apply(this, arguments); };
+      fa.__x981 = true; P.anotar = fa;
+    }
+  }
+
+  // ═══ 3 · A ABERTURA ═════════════════════════════════════════════════════════════════════════════════════════════════
+  function temSessao() { try { return !!(window.PROPER_SESSION || localStorage.getItem('proper_session') || sessionStorage.getItem('proper_session')); } catch (e) { return false; } }
+  function abertura() {
+    if (!temSessao()) return;                         // sem login a página só leva ao Hub: não é abertura
+    X.scripts = Math.round(perf());
+    entra({ cam: 'abertura', acao: 'abertura_scripts' }, agora() - X.scripts, X.scripts, 'ok', 0);
+    try { document.addEventListener('visibilitychange', function () { if (document.hidden) X.oculta = true; }); if (document.hidden) X.oculta = true; } catch (e) {}
+    var carregou = 0, t = 0;
+    function olhar() {
+      if (X.util != null) return;
+      var p = perf(), ult = Math.max(carregou, X.volta || 0);
+      if (X.oculta) { X.util = -1; clearInterval(t); return; }                       // aba em 2º plano: o relógio do navegador mente
+      if (p > CFG.utilTeto) { X.util = CFG.utilTeto; clearInterval(t); entra({ cam: 'abertura', acao: 'abertura', tela: tela() }, agora() - Math.round(p), CFG.utilTeto, 'tempo', 0); return; }
+      if (X.voo > 0 || p - ult < CFG.quieto) return;
+      X.util = Math.round(ult); clearInterval(t);
+      entra({ cam: 'abertura', acao: 'abertura', tela: tela() }, agora() - Math.round(p), X.util, 'ok', 0);
+    }
+    function ligar() { carregou = perf(); t = setInterval(olhar, 200); }
+    if (document.readyState === 'complete') ligar(); else window.addEventListener('load', ligar);
+  }
+
+  // ═══ 4 · A SUBIDA (em lote, em 2º plano; o que não sobe fica guardado) ═══════════════════════════════════════════════
+  function aparelho() {
+    try {
+      var a = JSON.parse(localStorage.getItem(AP_KEY) || 'null'); if (a && a.id) return String(a.id);
+      var ua = String(navigator.userAgent || ''), tipo = /iPhone|iPad/i.test(ua) ? 'iPhone' : (/Android/i.test(ua) ? 'Android' : (/Windows/i.test(ua) ? 'Windows' : (/Mac/i.test(ua) ? 'Mac' : 'Linux')));
+      var b = new Uint8Array(3); crypto.getRandomValues(b);
+      var id = 'AP-' + Array.prototype.map.call(b, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('') + ' · ' + tipo;
+      localStorage.setItem(AP_KEY, JSON.stringify({ id: id, em: agora() })); return id;
+    } catch (e) { return ''; }
+  }
+  function lerGuarda() { try { var l = JSON.parse(localStorage.getItem(GUARDA) || '[]'); return Array.isArray(l) ? l.filter(function (x) { return x && typeof x.uid === 'string'; }) : []; } catch (e) { return []; } }
+  // o guardado é de todas as abas: junta o que já está lá com o desta aba, menos o que esta aba já viu subir
+  function guardar() {
+    try {
+      var visto = {}, l = [];
+      lerGuarda().concat(X.fila).forEach(function (x) { if (!visto[x.uid] && !X.idos[x.uid]) { visto[x.uid] = 1; l.push(x); } });
+      if (l.length) localStorage.setItem(GUARDA, JSON.stringify(l.slice(-CFG.teto))); else localStorage.removeItem(GUARDA);
+    } catch (e) {}
+  }
+  function tirar(l) {
+    if (X.nIdos > 1200) { X.idos = {}; X.nIdos = 0; }
+    l.forEach(function (x) { X.idos[x.uid] = 1; X.nIdos++; });
+    X.fila = X.fila.filter(function (x) { return !X.idos[x.uid]; });
+  }
+  function agendar() {
+    if (X.fila.length >= CFG.lote && !X.tLote) X.tLote = setTimeout(function () { X.tLote = 0; X.subir(); }, 2000);
+    if (!X.tGuarda) X.tGuarda = setTimeout(function () { X.tGuarda = 0; guardar(); }, 3000);
+  }
+  function validade(tok) { try { return ((typeof _pcJwt === 'function' ? _pcJwt(tok) : {}).exp || 0) * 1000; } catch (e) { return 0; } }
+  // ao fechar a aba não dá para esperar a renovação: vale o crachá que já está na mão (o da última subida ou o da sessão)
+  function crachaJa() {
+    if (X.tok && X.tokAte > agora() + 30000) return X.tok;
+    try {
+      var s = window.PROPER_SESSION || JSON.parse(localStorage.getItem('proper_session') || sessionStorage.getItem('proper_session') || 'null'), t = s && s.supa_token;
+      return t && validade(t) > agora() + 30000 ? t : null;
+    } catch (e) { return null; }
+  }
+  function cracha() { try { return Promise.resolve(typeof _pcTokenTurbo === 'function' ? _pcTokenTurbo() : null); } catch (e) { return Promise.resolve(null); } }
+  function mandar(tok, l, fecha) {
+    var opt = { method: 'POST', headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ p: { aparelho: aparelho(), app: 'PCM', linhas: l.map(function (x) {
+                  return { uid: x.uid, acao: x.acao, cam: x.cam, res: x.res, http: x.http, ms: x.ms, srv: x.srv, tela: x.tela, v: x.v, ts: x.ts }; }) } }) };
+    if (fecha) opt.keepalive = true;
+    var ir = function () { return window.fetch(SUPA_URL + '/rest/v1/rpc/pc_tempo_registrar', opt); };
+    return (window.PWAIT && typeof PWAIT.silencioso === 'function') ? PWAIT.silencioso(ir) : ir();     // sem barra de espera: ninguém pediu
+  }
+  // sobe até 150 linhas. true = o banco recebeu. Nunca lança.
+  X.subir = function (fecha) {
+    if (off() || X.subindo || !X.fila.length || agora() < X.pausa) return Promise.resolve(false);
+    X.subindo = true;
+    var l = X.fila.slice(0, CFG.porVez);
+    return Promise.resolve(fecha ? crachaJa() : cracha()).then(function (tok) {
+      if (!tok) return false;
+      X.tok = tok; X.tokAte = validade(tok);
+      return mandar(tok, l, fecha).then(function (r) {
+        if (r && r.ok) { tirar(l); X.n.subiu += l.length; return true; }
+        if (r && r.status === 401) X.tok = null;                                                     // crachá vencido: o próximo lote pede outro
+        else if (r && (r.status === 404 || r.status === 403)) X.pausa = agora() + 3600000;           // sem o SQL no ar, ou sem acesso: não insiste nesta hora
+        else if (r && r.status >= 400 && r.status < 500) { tirar(l); X.n.perdidas += l.length; }     // o banco recusou ESTE lote: repetir não muda
+        return false;
+      });
+    }).catch(function () { return false; }).then(function (ok) {
+      X.subindo = false;
+      if (!ok) { X.n.falhas++; if (agora() >= X.pausa) X.pausa = agora() + 60000; }
+      guardar();
+      if (ok && X.fila.length >= CFG.lote) agendar();
+      return ok;
+    });
+  };
+
+  // ═══ 5 · LIGAR ═══════════════════════════════════════════════════════════════════════════════════════════════════
+  try {
+    X.fila = lerGuarda().slice(-CFG.teto);            // o que a última sessão não conseguiu subir
+    ligarFetch(); ligarMotor(); abertura();
+    setInterval(function () { X.subir(); }, CFG.cada);
+    window.addEventListener('pagehide', function () { try { X.subir(true); guardar(); } catch (e) {} });
+  } catch (e) { nota(e, 'ligar'); }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO981 ████ -->
 
 </body>
 </html>
