@@ -150220,25 +150220,26 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function achar(id) { var d = minha(); return d ? d.itens.concat(d.aguardando).filter(function (x) { return x.id === id; })[0] || null : null; }
 
   // ═══ 1 · A LEITURA ═══════════════════════════════════════════════════════════════════
+  function assina() { return JSON.stringify([X.d && X.d.itens, X.d && X.d.aguardando, X.d && X.d.n, X.erro, X.todos]); }
   function ler(forcar) {
     var quem = meuId();
     if (off() || noApp() || !quem) return Promise.resolve();
     if (X.voo && X.voo.quem === quem && X.voo.todos === X.todos) { if (forcar) X.voo.deNovo = true; return X.voo.p; }
     if (!forcar && minha() && Date.now() - X.em < IDADE) return Promise.resolve();
     if (X.uid !== quem) { X.d = null; X.uid = ''; X.todos = false; X.ate = PRIM; X.esp = false; X.form = {}; X.aberto = {}; }   // outra pessoa entrou neste computador
-    var voo = X.voo = { quem: quem, todos: X.todos, deNovo: false }, antes = JSON.stringify([X.d && X.d.itens, X.d && X.d.aguardando, X.d && X.d.n, X.erro]);
+    var voo = X.voo = { quem: quem, todos: X.todos, deNovo: false }, antes = assina();
     voo.p = _v218Rpc('pc_sua_vez', { p: { todos: voo.todos } }).then(function (r) {
       if (X.voo !== voo || quem !== meuId()) return;
       if (!r || !r.ok || !Array.isArray(r.itens)) throw new Error('resposta vazia');
       X.d = r; X.uid = quem; X.erro = ''; X.em = Date.now();
     }).catch(function (e) {
       nota(e, 'pc_sua_vez'); if (X.voo !== voo) return;
-      if (e && e.v218 === 'sem_sql') X.sem = true; else { X.erro = 'falhou'; X.em = 0; }
+      if (e && e.v218 === 'sem_sql') X.sem = true; else { X.erro = 'falhou'; X.em = 0; if (minha()) X.todos = !!X.d.todos; }   // a lista à vista segue a de antes: o botão "De quem" também
     }).then(function () {
       if (X.voo !== voo) return;
       X.voo = null;
+      if (assina() !== antes || X.sem) repintar();                           // antes da segunda leitura: ela compararia o novo com o novo
       if (voo.deNovo) return ler(true);                                      // gravou no meio desta leitura
-      if (JSON.stringify([X.d && X.d.itens, X.d && X.d.aguardando, X.d && X.d.n, X.erro]) !== antes || X.sem) repintar();
     });
     return voo.p;
   }
@@ -150262,6 +150263,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var a = PORTA[it.chave] || 'card', c = !!it.card && fn('_v200AbrirCard'), s = !!it.os;
     var ok = { form: s && !!urlForm(it), prop: c, falei: c, pos: c, criar: c, req: c && !!G.V324 && typeof V324.abrir === 'function', comprar: pode('requisicoes'), pedido: c && fn('_v238Abrir'), receb: pode('recebimento'),
       separar: pode('separacao'), designar: s && !!it.tarefa && fn('_satAbrirDesignar'), empilhar: s && fn('_abrirEmpilharPipeline'), saida: s && !!G.V357 && !(V357.off && V357.off()), fat: !!(it.ficha && G.V333 && typeof V333.abrir === 'function'), os: s, card: c };
+    if (a === 'os' && X.velho[it.id] && urlForm(it)) return 'form';                                  // o botão que o cartão da etapa tinha (D3)
     return ok[a] ? a : a === 'fat' && !c && pode('v333AFaturar') ? 'fat' : c && a !== 'os' ? 'card' : s ? 'os' : c ? 'card' : '';
   }
   X.porta = porta;
@@ -150286,6 +150288,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   }
   function abrirOS(it) { if (G.R2B && typeof R2B._abrirOS === 'function') return R2B._abrirOS(it.os, it.numero_os); showView('os'); return openOSDetail(it.os); }
   async function abrir(a, it) {
+    X.em = 0;                                                                                          // foi mexer: ao voltar, relê
     if (a === 'form' || a === 'designar') return noV218(a, it);
     if (a === 'prop') return it.chave === 'proposta_terminar' && fn('_v204AbrirEditor') ? _v204AbrirEditor(it.card, false) : abrirCard(it, 'proposta');
     if (a === 'req') return V324.abrir(it.card, '');
@@ -150312,7 +150315,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       { k: 'card', rot: ROT.card, quando: function (it) { return !!it.card && porta(it) !== 'card'; }, fazer: function (it) { return abrir('card', it); } },
       { k: 'os', rot: ROT.os, quando: function (it) { return !!it.os && porta(it) !== 'os'; }, fazer: function (it) { return abrir('os', it); } }]
   });
-  function alternar(it) { if (X.aberto[it.id]) delete X.aberto[it.id]; else X.aberto[it.id] = 1; X.em = 0; repintar(true); }
+  function alternar(it) {
+    if (X.aberto[it.id]) { delete X.aberto[it.id]; if (it.tarefa && V218.aberto) delete V218.aberto['ta:' + it.os + ':' + it.tarefa.id]; } else { X.aberto[it.id] = 1; if (it.espera) X.esp = true; }
+    X.em = 0; repintar(true); }
 
   // ═══ 3 · A LINHA ══════════════════════════════════════════════════════════════════════
   function quando(it) {
@@ -150340,22 +150345,33 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var t = it.tarefa && G.V433 && V433.feitas && V433.feitas['ta:' + it.os + ':' + it.tarefa.id]; return !!t && Date.now() - t < 20 * 60000;
   }
   function comAsLinhas(out) {
-    var d = minha(); X.velho = {}; X.ks = {}; X.par = null;
+    var d = minha(); X.velho = {}; X.ks = {}; X.esps = {}; X.par = null;
     if (!d) return out;
-    var its = d.itens.filter(function (it) { return !jaFeita(it); }), porK = {}, sai = {}, corte = G.V432 && V432.cortes ? V432.cortes(out).par : null, tirou = 0;
+    var its = d.itens.concat(d.aguardando).filter(function (it) { return !jaFeita(it); }), porK = {}, sai = {}, corte = G.V432 && V432.cortes ? V432.cortes(out).par : null, tirou = 0;
+    var filas = (G.V358 && V358.f && V358.f.grupos) || {};
     out.forEach(function (c) { if (c) porK[c.k] = c; });
     its.forEach(function (it, i) {
-      var k = 'vz:' + it.id, ta = it.tarefa ? 'ta:' + it.os + ':' + it.tarefa.id : '';
-      if (ta && porK[ta] && !sai[ta]) { sai[ta] = 1; X.velho[it.id] = porK[ta].html; k = ta; }     // a linha herda a chave: o formulário aberto do cartão continua achando o dono
-      if (it.chave === 'designar' && it.tarefa && porK['pa:' + it.os + ':' + it.tarefa.id]) { sai['pa:' + it.os + ':' + it.tarefa.id] = 1; tirou++; }
-      Object.keys(MESMO).forEach(function (g) { if (it.os && (' ' + MESMO[g] + ' ').indexOf(' ' + it.chave + ' ') >= 0) sai['of:' + g + ':' + it.os] = 1; });
-      X.ks[k] = it.id;
+      var k = 'vz:' + it.id, ta = it.tarefa ? 'ta:' + it.os + ':' + it.tarefa.id : '', pa = it.tarefa ? 'pa:' + it.os + ':' + it.tarefa.id : '';
+      if (ta && porK[ta] && !sai[ta]) {                                                    // a linha herda a chave: o formulário aberto do cartão continua achando o dono
+        sai[ta] = 1; X.velho[it.id] = porK[ta].html; k = ta;
+        if (V218.aberto && V218.aberto[ta]) { X.aberto[it.id] = 1; if (it.espera) X.esp = true; }
+      }
+      if (it.chave === 'designar' && porK[pa]) { sai[pa] = 1; tirou++; }
+      Object.keys(MESMO).forEach(function (g) {
+        if ((' ' + MESMO[g] + ' ').indexOf(' ' + it.chave + ' ') < 0) return;
+        if (it.os) tirarDaFila(sai, g, it.os);
+        if (it.card && !/^(avisar|devolver)$/.test(it.chave)) (filas[g] || []).forEach(function (x) {   // a outra OS da mesma oportunidade, no mesmo passo (avisar e devolver são de cada máquina)
+          if (x.passo && x.passo.card === it.card && x.passo.chave === it.chave) tirarDaFila(sai, g, x.os_id);
+        });
+      });
+      X.ks[k] = it.id; if (it.espera) X.esps[k] = it.id;
       its[i] = { k: k, g: 'vez', ordem: 0, t: i, it: it };
     });
     if (corte && tirou) X.par = { n: corte.n, tirou: tirou };
     its.forEach(function (c) { c.html = linha(c.it); });
     return its.concat(out.filter(function (c) { return c && !sai[c.k]; }));
   }
+  function tirarDaFila(sai, g, os) { if (!(G.V358 && V358.form && V358.form[os])) sai['of:' + g + ':' + os] = 1; }   // com o "Falei com o cliente" aberto lá, o cartão fica até gravar
 
   // ═══ 5 · A CAIXA "SUA VEZ", montada no fim de cada pintura ═════════════════════════════════════════════════
   var TIPO = { aceite: 'resposta do cliente', termo_cobrar: 'resposta do cliente', maquina_chegar: 'chegada da máquina', liberacao_cobrar: 'liberação', pos_venda: 'pós-venda', peca_receber: 'fornecedor', espera_terceiro: 'terceiro', loc_curso: 'locação' };
@@ -150370,27 +150386,25 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var box = no('<section class="x678" aria-label="Sua vez"><div class="x678-h"><h3>Sua vez</h3></div></section>'), cab = box.firstChild;
     if (!d) box.appendChild(no(X.voo ? '<div class="x678-z">⏳ Lendo o que está com você…</div>' : '<div class="x678-z">Não consegui ler o que está com você. <button type="button" class="btn btn-secondary btn-sm" data-x678="reler">Tentar de novo</button></div>'));
     else {
-      var n = d.n || {}, cards = Array.prototype.filter.call(grade.querySelectorAll('.v218-card'), function (c) { return X.ks[c.getAttribute('data-v218k')]; });
+      var n = d.n || {}, todas = Array.prototype.filter.call(grade.querySelectorAll('.v218-card'), function (c) { return X.ks[c.getAttribute('data-v218k')]; });
+      var espera = todas.filter(function (c) { return X.esps[c.getAttribute('data-v218k')]; }), cards = todas.filter(function (c) { return espera.indexOf(c) < 0; });
       cab.insertAdjacentHTML('beforeend', '<span class="x678-n">' + cards.length + '</span>' + (d.pode_todos ? '<span class="x678-seg" role="group" aria-label="De quem"><button type="button" data-x678="seg" data-k="" aria-pressed="' + !X.todos + '">Só a minha</button>' +
         '<button type="button" data-x678="seg" data-k="1" aria-pressed="' + X.todos + '">De todos ' + E(n.todos) + '</button></span>' : ''));
+      if (X.erro) box.appendChild(no('<div class="x678-z">Não consegui atualizar a lista; ela pode estar atrasada. <button type="button" class="btn btn-secondary btn-sm" data-x678="reler">Tentar de novo</button></div>'));
+      else if (X.voo && X.todos !== !!d.todos) box.appendChild(no('<div class="x678-z">⏳ Lendo ' + (X.todos ? 'a de todos' : 'a sua') + '…</div>'));
       cards.forEach(function (c) { box.appendChild(c); });
       if (!cards.length) box.appendChild(no('<div class="x678-z">✅ Nada com você agora.</div>'));
       var tot = Number(d.todos ? n.todos : n.minha) || 0;
       if (tot > d.itens.length) box.appendChild(no('<div class="x678-pe">Mostrando ' + d.itens.length + ' de ' + tot + ': as mais urgentes. As outras aparecem conforme estas forem resolvidas.</div>'));
       box.appendChild(no('<div class="x678-pe" data-x678-pe="mais"><button type="button" class="btn btn-secondary btn-sm" data-x678="mais"></button></div>'));
-      if (d.aguardando.length) {
-        var tipos = []; d.aguardando.forEach(function (it) { var t = TIPO[it.chave]; if (t && tipos.indexOf(t) < 0) tipos.push(t); });
-        box.appendChild(no('<button type="button" class="x678-esp" data-x678="esp">Aguardando retorno: ' + (Number(d.todos ? n.todos_aguardando : n.minha_aguardando) || d.aguardando.length) + (tipos.length ? ' (' + E(tipos.join(', ')) + ')' : '') + '</button>'));
-        var esp = no('<div data-x678-esp="1"></div>'), fora = [];
-        d.aguardando.forEach(function (it) {
-          var c = { k: 'vz:' + it.id, g: 'vez', html: linha(it) }; fora.push(c);
-          esp.appendChild(no('<div class="v218-card" data-v218k="' + E(c.k) + '">' + c.html + '</div>'));
-        });
-        box.appendChild(esp);
-        V218.cartoes = (V218.cartoes || []).concat(fora);                                  // a busca da Caixa (V521) também acha o que aguarda
+      if (espera.length) {
+        var tipos = []; espera.forEach(function (c) { var it = achar(X.esps[c.getAttribute('data-v218k')]), t = it && TIPO[it.chave]; if (t && tipos.indexOf(t) < 0) tipos.push(t); });
+        var nEsp = espera.length + Math.max(0, (Number(d.todos ? n.todos_aguardando : n.minha_aguardando) || 0) - d.aguardando.length);
+        box.appendChild(no('<button type="button" class="x678-esp" data-x678="esp">Aguardando retorno: ' + nEsp + (tipos.length ? ' (' + E(tipos.join(', ')) + ')' : '') + '</button>'));
+        var esp = no('<div data-x678-esp="1"></div>'); espera.forEach(function (c) { esp.appendChild(c); }); box.appendChild(esp);
       }
     }
-    var vz = grade.querySelector(':scope > .v218-vazio:not(.x587-vz)'); if (vz && d) vz.remove();  // a caixa já diz que não há nada
+    var vz = grade.querySelector(':scope > .v218-vazio:not(.x587-vz)'); if (vz && d && V218.dados) vz.remove();  // a caixa já diz que não há nada
     grade.insertBefore(box, grade.firstChild);
     if (Array.prototype.some.call(grade.children, function (c) { return c.classList.contains('v218-card'); })) box.insertAdjacentHTML('afterend', '<div class="x678-out">Outros avisos</div>');
     if (G.X587 && X587.aplicar) X587.aplicar();
@@ -150483,6 +150497,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (t.id === 'x587Q') return arrumar();                                               // o campo da busca já filtrou os cartões
     var c = t.getAttribute('data-x678c'), f = c && X.form[t.getAttribute('data-id')]; if (f) f[c] = t.value;
   });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && ev.target && ev.target.id === 'x587Q') setTimeout(arrumar, 0); }, true);   // o Esc da busca (V521) limpa sem avisar ninguém
   document.addEventListener('visibilitychange', function () { if (!document.hidden && naCaixa()) ler(false); });   // voltou da aba do formulário
   if (typeof _v218Cards !== 'function' || typeof _v218Pintar !== 'function') return;
   try { if (!V218_GRUPOS.some(function (g) { return g[0] === 'vez'; })) V218_GRUPOS.splice(1, 0, ['vez', 'Sua vez']); } catch (e) { nota(e, 'filtro'); }
@@ -150498,7 +150513,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     // ⚠ SOBRESCREVE V432.totais
     V432.totais = function (cont) {
       var r = X.orig.totais.apply(this, arguments), antes = cont.par || 0;
-      if (X.par && !off()) { cont.par = X.par.n; cont.tudo = (cont.tudo || 0) + X.par.n - X.par.tirou - antes; }
+      if (off()) return r;
+      var ne = Object.keys(X.esps || {}).length; if (ne) { cont.vez = (cont.vez || 0) - ne; cont.tudo = (cont.tudo || 0) - ne; }   // o que aguarda não conta como "sua vez"
+      if (X.par) { cont.par = X.par.n; cont.tudo = (cont.tudo || 0) + X.par.n - X.par.tirou - antes; }
       return r;
     };
   }
