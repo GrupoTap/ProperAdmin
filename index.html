@@ -6591,6 +6591,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   espera e segurava a medicao da abertura: agora sai com nome proprio ("getOS:conferencia") e a abertura nao espera por ela.
   (b) O que o PCM pede antes do fim da pagina (o Inicio, os documentos) nao era anotado: a medicao do fetch passa a comecar no alto
   da pagina e entrega ao bloco o que ja saiu. A chave de volta e a mesma da V523 (pcm_v523 = off).
+  PCM VNOVO1007 — 27/12/2026 — DOCUMENTOS: ETIQUETAS E ASSINATURAS LIDAS DO BANCO (ProperCare-backlog#1007, M5).
+  Precisa do SQL DOCS_ASSIN_BANCO (antes) e do GAS da mesma issue (que grava as linhas no banco; nasce desligado). As etiquetas
+  (versao, enviado, aberto, pendente) e o painel Assinaturas perguntam ao banco; ele diz quando nao pode responder e a pergunta
+  segue ao Apps Script, como antes. Sai da ajuda do painel a linha dos e-mails que ainda cabem no dia (o envio continua conferindo).
+  Linha antiga alterada: so essa, no _v184Render. Chave de volta: pcm_vNOVO1007 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V544)</title>
 <meta name="app-build" content="PCM_V544" data-date="2026-12-27">
@@ -44999,8 +45004,7 @@ function _v184Render(list) {
        '• No máximo <b>1 por dia</b>: abaixo de ' + ((d.regras && d.regras.dia_h) || 20) + ' h do último aviso o sistema pede confirmação; o "Lembrar selecionados" pula esses.<br>' +
        '• Depois de <b>' + _V184_MAX_LEMBRETES + ' lembretes</b>, telefone — e-mail repetido vira ruído.<br>' +
        '• Na <b>véspera do vencimento</b>, o último aviso. Venceu? <b>Renove o prazo</b> (o cliente continua no mesmo pedido e recebe o aviso) em vez de pedir de novo.<br>' +
-       '• <b>Travado</b> = ninguém do cliente tem o ✍ ligado em Acessos do Portal: o e-mail não tem para quem ir.' +
-       (d.cota_email !== null && d.cota_email !== undefined ? '<br>• E-mails que o sistema ainda pode mandar hoje: <b>' + d.cota_email + '</b>.' : '') + '</details>';
+       '• <b>Travado</b> = ninguém do cliente tem o ✍ ligado em Acessos do Portal: o e-mail não tem para quem ir.</details>';
 
   if (_v184Filtro === 'apedir') { h += _v184HtmlAPedir(d, agora); }
   else { h += _v184HtmlPedidos(d, agora); }
@@ -151724,6 +151728,80 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V543 ████ -->
+<!-- ████ INICIO PCM VNOVO1007 · 🖊 DOCUMENTOS: ETIQUETAS E ✍ ASSINATURAS LIDAS DO BANCO (ProperCare-backlog#1007) ████ -->
+<script id="x1007Js">
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1007 · 27/12/2026 — DOCUMENTOS: AS ETIQUETAS E O PAINEL ✍ ASSINATURAS LEEM DO BANCO (ProperCare-backlog#1007, M5).
+   As etiquetas (versão, 📤 enviado, 👁 aberto, 🖊 pendente) pediam documentosResumo e o painel pedia assinaturasPainel ao Apps Script, que
+   abria as abas da planilha inteiras a cada vez. Agora perguntam ao banco (pc_docs_resumo e pc_assin_painel), que responde o mesmo.
+   O BANCO é quem diz se pode responder: desligado, com o acionador parado ou com o espelho atrasado ele devolve status 'gas' e a pergunta
+   segue ao Apps Script, como antes. Erro, demora ou SQL ausente: idem. Quem GRAVA segue pelo Apps Script; se a resposta de uma gravação
+   avisa que a linha ainda não chegou ao banco (docs_banco: 'pendente'), esta aba lê do Apps Script por 6 minutos.
+   Chave de volta: X1007.chave = off (localStorage).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X1007) return;
+  var X = window.X1007 = { versao: 'PCM VNOVO1007', chave: 'pcm_vNOVO1007', prazo: 6000, pausa: 0, motivo: '', n: { banco: 0, gas: 0 } };
+  function nota(e, onde) { try { console.warn('[X1007] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
+  function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
+  // a pausa só cresce: a de 6 min (gravação que não chegou ao banco) não é encurtada por um erro de 1 min
+  function pausar(ms, motivo) { var ate = Date.now() + ms; if (ate > X.pausa) { X.pausa = ate; X.motivo = motivo; } }
+  function ligado() { return !off() && Date.now() >= X.pausa && typeof SUPA_URL !== 'undefined' && typeof _v200Rpc === 'function'; }
+  X.ligado = ligado; X.pausar = pausar;
+
+  // a pergunta ao banco; null = quem responde é o Apps Script
+  function perguntar(fn, p) {
+    var relogio, demora = new Promise(function (ok, erro) { relogio = setTimeout(function () { erro(new Error('o banco demorou demais')); }, X.prazo); });
+    return Promise.race([Promise.resolve().then(function () { return _v200Rpc(fn, { p: p }); }), demora]).then(function (r) {
+      clearTimeout(relogio);
+      if (r && r.status === 'ok') { X.n.banco++; return r; }
+      if (!r || r.status !== 'gas') throw new Error('resposta sem status');
+      if (r.motivo !== 'espelho') pausar(600000, String(r.motivo || 'gas'));   // desligado ou parado: não pergunta a cada tela; o espelho se acerta em segundos
+      return null;
+    }).catch(function (e) {
+      clearTimeout(relogio);
+      pausar(e && e.v200 === 'sem_sql' ? 3600000 : 60000, 'erro');
+      nota(e, fn);
+      return null;
+    });
+  }
+
+  function pergunta(action, params) {
+    if (action === 'assinaturasPainel') return perguntar('pc_assin_painel', {});
+    var ids = params && params.attachment_ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 200) return null;
+    return perguntar('pc_docs_resumo', { ids: ids.map(String), com_portal: !!params.com_portal });
+  }
+
+  if (typeof _v178Post === 'function') {
+    var post0 = _v178Post;
+    // ⚠ SOBRESCREVE _v178Post
+    _v178Post = function (action, params) {
+      var eu = this, args = arguments;
+      function peloGas() { X.n.gas++; return post0.apply(eu, args); }
+      if (action !== 'documentosResumo' && action !== 'assinaturasPainel') return post0.apply(eu, args);
+      var p = ligado() ? pergunta(action, params) : null;
+      if (!p) return peloGas();
+      // a gravação que saiu enquanto o banco respondia e não chegou a ele: vale o Apps Script
+      return p.then(function (r) { return r && Date.now() >= X.pausa ? r : peloGas(); });
+    };
+  }
+
+  // toda resposta do Apps Script passa por aqui (PIN, _v178Post e syncToGS): a gravação avisa quando a linha não chegou ao banco
+  if (typeof _gsRequestComRetry_ === 'function') {
+    var pedido0 = _gsRequestComRetry_;
+    var olhar = function (r) { if (r && r.docs_banco === 'pendente') pausar(360000, 'pendente'); };
+    // ⚠ SOBRESCREVE _gsRequestComRetry_
+    window._gsRequestComRetry_ = function () {
+      var p = pedido0.apply(this, arguments);
+      if (!p || typeof p.then !== 'function') return p;
+      return p.then(function (r) { olhar(r); return r; }, function (e) { olhar(e && e.gsEnvelope); throw e; });
+    };
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1007 ████ -->
 
 </body>
 </html>
