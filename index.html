@@ -6542,6 +6542,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Linhas pre-existentes alteradas: _v200CardHtml, _v200PintarCard, _v200ListaHtml (V204), _v230TextoCard, V289 decorarCard, V326 FILTROS e
   linha(), V335 linha(), V355 carregar() e cardHtml(), V357 acao, V358 cardHtml(), V359 htmlFaixa() e o observador.
   Embrulha _v200Rpc. Chave de volta: localStorage pcm_v520 = off.
+  PCM VNOVO441 — 27/12/2026 — PROPOSTA: O DESLOCAMENTO EM CORTESIA SAI COMO "CORTESIA" (ProperCare-backlog#441).
+  Precisa do SQL CRM_CORTESIA_DESLOCAMENTO (antes). Sem GAS. No PDF e no Ver vN o preco e o total do deslocamento em cortesia viram a
+  palavra cortesia (antes 20 km x 2,50 = 0,00). Ela sai do limite de desconto: o rodape do editor e a Conferencia mostram a cortesia
+  numa linha separada, e Valor sem desconto / Descontos contam so o resto. Cortesia em outra linha continua contando. Versao emitida
+  antes continua com o PDF de antes. Linhas antigas alteradas: V237 (totais, rodape, painel de emitir, previa), V249 (_v249Linha,
+  _v249FolhaHtml, _v249Pdf, Ver vN), V204 (_v204GerarPdf, o gerador antigo) e V262 (o Corrigir do teto). Sem chave de volta.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V520)</title>
 <meta name="app-build" content="PCM_V520" data-date="2026-12-27">
@@ -56882,7 +56888,7 @@ function _v204AtualizarCard(opId) {
 // T5 · o PDF (jsPDF, A4 retrato, fundo branco, sem custo nem margem)
 async function _v204GerarPdf(v, previa) {
   var lib = await pcmEnsureJsPDF();
-  var c = (v && v.conteudo) || {}, jsPDF = lib.jsPDF;
+  var c = _v237CortMarcar((v && v.conteudo) || {}), jsPDF = lib.jsPDF;   // PCM VNOVO441
   var doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   // arquivo reprodutível: a mesma versão gera os mesmos bytes (data e identificador fixos)
   try { if (c.emitida_em && typeof doc.setCreationDate === 'function') doc.setCreationDate(new Date(c.emitida_em)); } catch (e) {}
@@ -56965,18 +56971,18 @@ async function _v204GerarPdf(v, previa) {
     var sub = g.itens.reduce(function (s, l) { return s + (Number(l.total) || 0); }, 0);
     subMaq231 += sub;
     precisa(7); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
-    txt(g.bloco, colX.item, y); if (modo !== 'totais') txt(R(sub), colX.tot, y, { align: 'right' });
+    txt(g.bloco, colX.item, y); if (modo !== 'totais') txt(_v237SoCort(g.itens) ? 'cortesia' : R(sub), colX.tot, y, { align: 'right' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); y += 4.8;
     g.itens.forEach(function (l) {
       var desc = quebra(l.descricao /* V269: sem código da peça, também no gerador antigo */, modo === 'item' ? 104 : 118);
-      if (typeof _v237PdfNota === 'function') { var n237 = _v237PdfNota(l, modo); if (n237) desc = desc.concat(quebra(n237, modo === 'item' ? 104 : 118)); }   // V237
+      if (typeof _v237PdfNota === 'function') { var n237 = l.cortesia && modo === 'item' ? '' : _v237PdfNota(l, modo); if (n237) desc = desc.concat(quebra(n237, modo === 'item' ? 104 : 118)); }   // V237
       precisa(desc.length * 4 + 1.5);
       doc.text(desc, colX.item + 3, y);
       txt(_v204Qtd(l.qtd) + (modo === 'item' ? '' : ' ' + (l.unidade || '')), colX.qtd, y, { align: 'right' });
       if (modo === 'item') {
         txt(String(l.unidade || ''), colX.un, y);
-        txt(l.incluso ? 'incluso' : _v204N2(l.preco_unit), colX.pu + 12, y, { align: 'right' });
-        txt(l.incluso ? '—' : _v204N2(l.total), colX.tot, y, { align: 'right' });
+        txt(l.cortesia ? 'cortesia' : l.incluso ? 'incluso' : _v204N2(l.preco_unit), colX.pu + 12, y, { align: 'right' });
+        txt(l.cortesia ? 'cortesia' : l.incluso ? '—' : _v204N2(l.total), colX.tot, y, { align: 'right' });
       }
       y += desc.length * 4 + 1.2;
     });
@@ -75299,6 +75305,22 @@ function _v237Desc(l) {
   } else d = _v237Cents(l.desconto_valor);
   return Math.min(d, bc) / 100;
 }
+// PCM VNOVO441 (ProperCare-backlog#441): o DESLOCAMENTO em cortesia (serviço que começa com "Deslocamento", com valor, e desconto que zera a linha)
+//   não conta no limite de desconto e sai como "cortesia" no PDF. A MESMA regra do banco (_crm_lin_cortesia_desl)
+function _v237Cort(l, bruto, desc) {
+  return !!l && l.natureza === 'servico' && !l.incluso && /^deslocamento/i.test(String(l.descricao || '').trim()) && _v237Cents(bruto) > 0 && _v237Cents(desc) >= _v237Cents(bruto);
+}
+function _v237CortEd(l) { return !!l && _v237Cort(l, _v204Val(l.qtd, l.preco_unit), _v237Desc(l)); }
+// o conteúdo que o PDF e o "Ver vN" desenham: marca as linhas em cortesia. Versão emitida ANTES do #441 tem a cortesia dentro dos totais
+// congelados (valor sem desconto = todas as linhas): essa não é marcada, e o PDF dela continua igual ao que o cliente recebeu
+function _v237CortMarcar(c) {
+  var tt = (c && c.totais) || {}, ls = (c && c.linhas) || [], todas = 0, cort = 0;
+  if (tt.bruto == null) return c;
+  ls.forEach(function (l) { if (!l) return; var b = _v237Cents(l.bruto); todas += b; if (_v237Cort(l, l.bruto, l.desconto)) cort += b; });
+  if (!cort || todas - cort !== _v237Cents(tt.bruto)) return c;
+  return Object.assign({}, c, { linhas: ls.map(function (l) { return l && _v237Cort(l, l.bruto, l.desconto) ? Object.assign({}, l, { cortesia: true }) : l; }) });
+}
+function _v237SoCort(itens) { return !!(itens && itens.length) && itens.every(function (l) { return l && l.cortesia; }); }
 function _v237Liq(l) { return _v204Cent(_v204Val(l.qtd, l.preco_unit) - _v237Desc(l)); }
 function _v237Txt(l) {
   if (!l || !l.desconto_tipo || l.desconto_valor == null) return '';
@@ -75336,12 +75358,14 @@ _v204ParaBanco = function (l) {
 V237.orig.totais = _v204Totais;
 _v204Totais = function (linhas) {
   var t = V237.orig.totais.apply(this, arguments);
-  var dp = 0, ds = 0;
+  var dp = 0, ds = 0, cort = 0, S = V204.ed && V204.ed.v237;
+  var separa = !(S && S.teto != null && S.cortesia === undefined);   // banco sem o SQL do #441: a conta de antes, igual à dele
   (linhas || []).forEach(function (l) {
     if (!l || l.incluida === false || _v204SemPreco(l) || l.incluso) return;
     var d = _v237Desc(l); if (l.natureza === 'peca') dp += d; else ds += d;
+    if (separa && _v237CortEd(l)) cort += d;
   });
-  t.bruto = t.total; t.desc = _v204Cent(dp + ds);
+  t.cort = _v204Cent(cort); t.bruto = _v204Cent(t.total - cort); t.desc = _v204Cent(dp + ds - cort);
   t.pecas = _v204Cent(t.pecas - dp); t.servicos = _v204Cent(t.servicos - ds); t.total = _v204Cent(t.pecas + t.servicos);
   t.pct = t.bruto > 0 ? Math.round(t.desc * 1000000 / t.bruto) / 10000 : 0;
   return t;
@@ -75415,7 +75439,7 @@ _v204TotHtml = function (t) {
   var h = V237.orig.tot.apply(this, arguments);
   var ED = V204.ed; if (!_v237Ativo() || !ED || !ED.rasc) return h;
   var S = ED.v237 || {}, sit = _v237Situacao(t), teto = S.teto != null ? Number(S.teto) : 5;
-  var x = '';
+  var x = t.cort > 0 ? '<span id="v237Cort" title="Não conta no limite de desconto">Cortesia do deslocamento <b>' + _v204R(t.cort) + '</b></span>' : '';
   if (t.desc > 0) {
     x += '<span>Valor cheio <b>' + _v204R(t.bruto) + '</b></span><span>Descontos <b>− ' + _v204R(t.desc) + '</b> (' + _v237Pct(t.pct) + ')</span>';
     if (sit === 'ok') x += '<span class="ok">✓ dentro do teto de ' + _v237Pct(teto) + '</span>';
@@ -75442,11 +75466,13 @@ _v204PainelHtml = function () {
   // a liberação pode ter sido dada noutra tela: relê o estado ao abrir o painel (uma vez a cada 3 s)
   if (ED.rasc && !ED.v237Lendo && Date.now() - (ED.v237Em || 0) > 3000) setTimeout(function () { _v237Estado(ED); }, 0);
   var t = _v204Totais(ED.linhas), sit = _v237Situacao(t), S = ED.v237 || {}, teto = S.teto != null ? Number(S.teto) : 5;
+  var pos = function (li) { var k = h.indexOf('</ul>'); if (k > 0) h = h.slice(0, k) + li + h.slice(k); };
+  if (t.cort > 0) pos('<li>✓ Cortesia do deslocamento: ' + _v204R(t.cort) + ' (não conta no limite de desconto)</li>');
   if (sit === 'sem') return h;
   var li = '<li>' + (sit === 'acima' ? '✖' : '✓') + ' Descontos: ' + _v204R(t.desc) + ' (' + _v237Pct(t.pct) + ' do valor cheio de ' + _v204R(t.bruto) + ') — ' +
     (sit === 'ok' ? 'dentro do teto de ' + _v237Pct(teto) : sit === 'admin' ? 'acima do teto; você é sócio' :
      sit === 'liberado' ? 'liberado por ' + _v237E(_v200NomeUsu(S.liberado.por)) : sit === 'nao_sei' ? 'o banco confere na emissão' : '<b>passa do teto de ' + _v237Pct(teto) + ': peça a um sócio para abrir esta proposta e clicar "🔓 Liberar"</b>') + '</li>';
-  var k = h.indexOf('</ul>'); if (k > 0) h = h.slice(0, k) + li + h.slice(k);
+  pos(li);
   if (sit === 'acima') h = h.replace('data-v204="emitirOk"', 'data-v204="emitirOk" disabled');
   return h;
 };
@@ -75656,7 +75682,7 @@ function _v237PreviaLinha(l, p) {
   var d = l.incluso ? 0 : _v237Desc(l);
   return { bruto: _v204Val(l.qtd, p), desconto: d, desconto_tipo: d ? l.desconto_tipo : null, desconto_valor: d ? l.desconto_valor : null, total: _v204Cent(_v204Val(l.qtd, p) - d) };
 }
-function _v237PreviaTot(t) { return t && t.desc > 0 ? { bruto: t.bruto, descontos: t.desc } : {}; }
+function _v237PreviaTot(t) { return t && (t.desc > 0 || t.cort > 0) ? { bruto: t.bruto, descontos: t.desc } : {}; }
 
 // ── a ficha do cliente › Resumo: "💲 Preços de contrato" ──────────────────────────────────────────────────────────────
 function _v237Cli(cid) {
@@ -80563,13 +80589,17 @@ function _v249Modelo(c, extra) {
   };
 }
 // uma linha como o cliente lê, no modo da versão
-function _v249Linha(l, modo) {
-  var nota = '';
+function _v249Linha(l, modo, g) {
+  var nota = '', cort = !!l.cortesia;   // PCM VNOVO441: deslocamento em cortesia = a palavra no lugar dos valores
   try { if (typeof _v237PdfNota === 'function') nota = _v249T(_v237PdfNota(l, modo)); } catch (e) { nota = ''; }
+  if (cort && (modo === 'item' || (modo === 'bloco' && g && _v237SoCort(g.itens)))) nota = '';   // a palavra já está na coluna do valor
   var q = _v204Qtd(l.qtd) + (_v249T(l.unidade) ? ' ' + _v249T(l.unidade) : '');
   return { desc: _v249T(l.descricao), cod: '' /* V269: o código da peça NUNCA vai ao cliente, em nenhum modo (09/10/2026; o dado l.codigo segue gravado) */, nota: nota, qtd: q,
-           pu: l.incluso ? 'incluso' : _v204N2(l.preco_unit), tot: l.incluso ? '—' : _v204N2(l.total) };
+           pu: cort ? 'cortesia' : l.incluso ? 'incluso' : _v204N2(l.preco_unit), tot: cort ? 'cortesia' : l.incluso ? '—' : _v204N2(l.total) };
 }
+// o valor de um bloco e o de uma seção: só de deslocamento em cortesia ⇒ a palavra, nunca 0,00
+function _v249ValG(g) { return _v237SoCort(g.itens) ? 'cortesia' : _v204N2(g.total); }
+function _v249ValS(s) { return s.grupos.length && s.grupos.every(function (g) { return _v237SoCort(g.itens); }) ? 'cortesia' : _v204R(s.total); }
 
 // ── B · a TELA: a mesma folha que o PDF ─────────────────────────────────────────────────────────────────────────────
 function _v249FolhaHtml(M, previa) {
@@ -80587,7 +80617,7 @@ function _v249FolhaHtml(M, previa) {
   h += '<h4>Resumo por equipamento</h4><table class="f-res"><thead><tr><th></th><th>Equipamento</th><th>Nº de série</th><th>TAG</th><th class="n">Peças</th><th class="n">Serviços</th><th class="n">Subtotal</th></tr></thead><tbody>';
   if (M.modo !== 'totais') M.secoes.forEach(function (s) {
     h += '<tr><td class="f-num">' + s.n + '</td>' + (s.tipo === 'maq' ? '<td>' + E(s.nome) + '</td><td>' + E(s.serie || '—') + '</td><td>' + E(s.tag || '—') + '</td>' : '<td colspan="3">' + E(s.resumo) + '</td>') +
-         '<td class="n">' + (s.pecas ? E(_v204R(s.pecas)) : '—') + '</td><td class="n">' + (s.servicos ? E(_v204R(s.servicos)) : '—') + '</td><td class="n b">' + E(_v204R(s.total)) + '</td></tr>';
+         '<td class="n">' + (s.pecas ? E(_v204R(s.pecas)) : '—') + '</td><td class="n">' + (s.servicos ? E(_v204R(s.servicos)) : '—') + '</td><td class="n b">' + E(_v249ValS(s)) + '</td></tr>';
   });
   h += '<tr class="f-tot"><td></td><td colspan="3">Total</td><td class="n">' + E(_v204R(M.tot.pecas)) + '</td><td class="n">' + E(_v204R(M.tot.servicos)) + '</td><td class="n">' + E(_v204R(M.tot.total)) + '</td></tr></tbody></table>';
   if (M.tot.descontos > 0) h += '<div class="f-dsc">Valor sem desconto ' + E(_v204R(M.tot.bruto)) + ' · descontos - ' + E(_v204R(M.tot.descontos)) + ' (já aplicados nos valores acima)</div>';
@@ -80595,15 +80625,15 @@ function _v249FolhaHtml(M, previa) {
   h += '<h4>Detalhamento</h4>';
   M.secoes.forEach(function (s) {
     h += '<div class="f-sec"><div class="f-sh"><span class="f-badge">' + s.n + '</span><b>' + E(s.nome) + '</b>' + s.chips.map(function (c) { return '<span class="f-chip">' + E(c) + '</span>'; }).join('') +
-         '<span class="f-st">' + (M.modo === 'totais' ? '' : E(_v204R(s.total))) + '</span></div><table class="f-it"><thead><tr><th></th><th>Descrição</th><th>Qtd</th>' +
+         '<span class="f-st">' + (M.modo === 'totais' ? '' : E(_v249ValS(s))) + '</span></div><table class="f-it"><thead><tr><th></th><th>Descrição</th><th>Qtd</th>' +
          (M.modo === 'item' ? '<th class="n">Preço un. (R$)</th><th class="n">Total (R$)</th>' : M.modo === 'bloco' ? '<th class="n">Subtotal (R$)</th>' : '') + '</tr></thead><tbody>';
     s.grupos.forEach(function (g) {
       g.itens.forEach(function (l, i) {
-        var L = _v249Linha(l, M.modo);
+        var L = _v249Linha(l, M.modo, g);
         h += '<tr' + (i === 0 ? ' class="f-1"' : '') + '><td class="f-g">' + (i === 0 ? E(g.bloco) : '') + '</td><td>' + E(L.desc) + /* V269: sem código da peça na folha do cliente */
              (L.nota ? '<span class="f-nota">' + E(L.nota) + '</span>' : '') + '</td><td class="f-q">' + E(L.qtd) + '</td>';
         if (M.modo === 'item') h += '<td class="n f-v">' + E(L.pu) + '</td><td class="n f-v f-t">' + E(L.tot) + '</td>';
-        else if (M.modo === 'bloco') h += '<td class="n f-v f-t">' + (i === 0 ? E(_v204N2(g.total)) : '') + '</td>';
+        else if (M.modo === 'bloco') h += '<td class="n f-v f-t">' + (i === 0 ? E(_v249ValG(g)) : '') + '</td>';
         h += '</tr>';
       });
     });
@@ -80627,7 +80657,7 @@ async function _v249Pdf(v, previa) {
   var c = (v && v.conteudo) || {}, jsPDF = lib.jsPDF;
   var tituloCard = '';
   try { tituloCard = (V204.ed && V204.ed.card && V204.ed.card.titulo) || ''; } catch (e) {}
-  var M = _v249Modelo(c, { titulo: tituloCard });
+  var M = _v249Modelo(_v237CortMarcar(c), { titulo: tituloCard });
   var doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   // arquivo reprodutível: a mesma versão gera os mesmos bytes (data e identificador fixos) — como o gerador de antes
   try { if (c.emitida_em && typeof doc.setCreationDate === 'function') doc.setCreationDate(new Date(c.emitida_em)); } catch (e) {}
@@ -80708,7 +80738,7 @@ async function _v249Pdf(v, previa) {
     fonte('normal', 8.2); cor(COR.txt);
     doc.text(nomeL, cR.eq, y); if (serL.length) doc.text(serL, cR.se, y); if (tagL.length) doc.text(tagL, cR.tag, y);
     txt(s.pecas ? _v204R(s.pecas) : '—', cR.pe, y, { align: 'right' }); txt(s.servicos ? _v204R(s.servicos) : '—', cR.sv, y, { align: 'right' });
-    fonte('bold', 8.2); txt(_v204R(s.total), cR.st, y, { align: 'right' });
+    fonte('bold', 8.2); txt(_v249ValS(s), cR.st, y, { align: 'right' });
     y += hl - 3.6 + 2.2; draw(COR.linha, 0.2); doc.line(ML, y, X2, y); y += 4.2;
   });
   precisa(8);
@@ -80730,7 +80760,7 @@ async function _v249Pdf(v, previa) {
     var out = [];
     s.grupos.forEach(function (g) {
       g.itens.forEach(function (l, i) {
-        var L = _v249Linha(l, M.modo);
+        var L = _v249Linha(l, M.modo, g);
         fonte('normal', 8.2); var dl = quebra(L.desc /* V269: sem código da peça no PDF */, largDesc);
         fonte('normal', 7); var nl = L.nota ? quebra(L.nota, largDesc) : [];
         out.push({ g: g, i: i, L: L, dl: dl, nl: nl, h: dl.length * 3.4 + nl.length * 3 + 1.4 + (i === 0 ? 1 : 0) });
@@ -80750,7 +80780,7 @@ async function _v249Pdf(v, previa) {
       fill([255, 255, 255]); draw([204, 204, 204], 0.2); doc.roundedRect(x, y + 2.1, w, 3.4, 1.7, 1.7, 'FD');
       cor(COR.cin); txt(ch, x + 2, y + 4.5); x += w + 1.8;
     });
-    if (M.modo !== 'totais') { fonte('bold', 9); cor(COR.txt); txt(_v204R(s.total), X2 - 3.5, y + 4.9, { align: 'right' }); }
+    if (M.modo !== 'totais') { fonte('bold', 9); cor(COR.txt); txt(_v249ValS(s), X2 - 3.5, y + 4.9, { align: 'right' }); }
     y += 7 + 3.3;
     fonte('normal', 5.8); cor([153, 153, 153]);
     txtEsp('DESCRIÇÃO', cD.d, y, 0.4); txtEsp('QTD', cD.q, y, 0.4);
@@ -80777,7 +80807,7 @@ async function _v249Pdf(v, previa) {
       fonte('normal', 8.2); cor([85, 85, 85]); txt(r.L.qtd, cD.q, yb);
       cor(COR.txt);
       if (M.modo === 'item') { txt(r.L.pu, cD.pu, yb, { align: 'right' }); fonte('bold', 8.2); txt(r.L.tot, cD.t, yb, { align: 'right' }); }
-      else if (M.modo === 'bloco' && r.i === 0) { fonte('bold', 8.2); txt(_v204N2(r.g.total), cD.t, yb, { align: 'right' }); }
+      else if (M.modo === 'bloco' && r.i === 0) { fonte('bold', 8.2); txt(_v249ValG(r.g), cD.t, yb, { align: 'right' }); }
       y += r.h - (r.i === 0 ? 1 : 0);
     });
     y += 1.5;
@@ -80846,7 +80876,7 @@ function _v249PintarVer() {
   if (V.estado === 'carregando') h += '<div class="v249-esq" aria-busy="true"><i style="width:40%"></i><i style="width:85%"></i><i style="width:70%"></i><i style="width:90%"></i><div class="v249-msg">⏳ Abrindo a v' + _v249E(nv) + '…</div></div>';
   else if (V.estado === 'erro') h += '<div class="v249-msg erro">Não consegui abrir a v' + _v249E(nv) + ': ' + _v249E(V.erro) + ' <button type="button" class="btn btn-secondary btn-sm" data-v249="ver" data-v="' + _v249E(V.vid) + '">↻ Tentar de novo</button></div>';
   else {
-    var c = V.v.conteudo || {}, M = _v249Modelo(c, { titulo: (V204.ed && V204.ed.card && V204.ed.card.titulo) || '', tipo: V204.ed && V204.ed.prop && V204.ed.prop.tipo });
+    var c = V.v.conteudo || {}, M = _v249Modelo(_v237CortMarcar(c), { titulo: (V204.ed && V204.ed.card && V204.ed.card.titulo) || '', tipo: V204.ed && V204.ed.prop && V204.ed.prop.tipo });
     if (M.modo !== 'item') h += '<div class="v249-aviso">Nesta versão o cliente vê ' + (M.modo === 'bloco' ? '<b>só o subtotal de cada bloco</b>' : '<b>só os totais</b>') +
       ' — o preço de cada peça <b>não</b> aparece para ele (modo "' + _v249E(V249_MODOS_TXT[M.modo] || M.modo) + '"). Para mudar: crie a versão seguinte e escolha "item a item" em <i>Mostrar ao cliente</i>.</div>';
     h += '<div class="v249-papel">' + _v249FolhaHtml(M, false) + '</div>';
@@ -84756,7 +84786,7 @@ function _v262Alvo(ED, k) {
   if (k === 'revisar') { for (i = 0; i < L.length; i++) if (viva(L[i]) && L[i].veio_ref && L[i].veio_ref.revisar) return { ok: true, i: i }; return { ok: false }; }
   if (k === 'teto') {
     var m = -1, mv = 0;
-    for (i = 0; i < L.length; i++) { if (!viva(L[i]) || L[i].incluso) continue; var d = typeof _v237Desc === 'function' ? Number(_v237Desc(L[i])) || 0 : 0; if (d > mv) { mv = d; m = i; } }
+    for (i = 0; i < L.length; i++) { if (!viva(L[i]) || L[i].incluso) continue; var d = typeof _v237Desc === 'function' && !_v237CortEd(L[i]) ? Number(_v237Desc(L[i])) || 0 : 0; if (d > mv) { mv = d; m = i; } }
     return m >= 0 ? { ok: true, i: m } : { ok: false };
   }
   if (k === 'cond') return { ok: true, painel: 'cond' };
