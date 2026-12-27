@@ -6557,7 +6557,7 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM VNOVO228 — 27/12/2026 — BUSCA E FILTROS IGUAIS NAS LISTAS DE COMPRAS (ProperCare-backlog#228, area 2; Foco 6 #674).
   Sem SQL, sem GAS. A faixa FILTRO_V1 da area 1 em Requisicoes, Pedidos de compra, Pedidos em andamento, Notas de entrada e Fornecedores,
   logo abaixo do titulo; os botoes de situacao contam so o achado. FILTRO_V1 ganha f.periodo(k), lista.outras e universo em numero.
-  Linhas pre-existentes alteradas: V324 (cont, grupoVis, pintar e as quatro listas), _v238TabCarregar, _v238TabPintar e o clique tabEst,
+  Linhas pre-existentes alteradas: V324 (cont, grupoVis, pintar e as quatro listas), _v238TabCarregar, _v238TabPintar, _v274TabDepois e V455 (X.velho),
   V326 (conta, visiveis, pintar, contarVisiveis, acao), _o43Carregar e _o43Pintar, V337 (contar, pintar), V522 (X228.registrar).
   Chave de volta: localStorage pcm_vNOVO228 = off (so Compras; a das Ordens de servico segue a dela).
 -->
@@ -65098,7 +65098,7 @@ function _o43Pintar() {
       var ok = d.leitura && d.leitura.notas_ok_em;
       s += ok ? '<span>Lido do Omie <b>' + _o43E(_o43Hora(ok)) + '</b></span>' : '<span><b>As notas ainda não foram lidas do Omie.</b> Aperte "Ler agora".</span>';
       s += '<span><b>' + _o43E(Number(d.total || 0).toLocaleString('pt-BR')) + '</b> nota(s) no banco' + (d.filtradas !== d.total && !F228 ? ' · ' + _o43E(d.filtradas) + ' neste filtro' : '') +
-           (F228 && F228.ativo() && (d.notas || []).length < d.filtradas ? ' · filtrando as ' + _o43E((d.notas || []).length) + ' mais recentes de ' + _o43E(Number(d.filtradas).toLocaleString('pt-BR')) + ': use o número ou a emissão para achar as outras' : (d.notas || []).length < d.filtradas ? ' · mostrando as ' + _o43E((d.notas || []).length) + ' mais recentes' : '') + '</span>';
+           (F228 && F228.ativo() && (d.notas || []).length < d.filtradas ? ' · filtrando as ' + _o43E((d.notas || []).length) + ' mais recentes de ' + _o43E(Number(d.filtradas).toLocaleString('pt-BR')) + ': escolha a emissão para achar as outras' : (d.notas || []).length < d.filtradas ? ' · mostrando as ' + _o43E((d.notas || []).length) + ' mais recentes' : '') + '</span>';
       if (d.itens_pendentes) s += '<span>itens de <b>' + _o43E(d.itens_pendentes) + '</b> nota(s) por ler</span>';
       lendo.forEach(function (f) {
         s += '<span>⏳ ' + _o43E(O43_VERBO_ROT[f.verbo] || f.verbo) + ': ' + (f.estado === 'rodando' ? 'lendo agora' + (f.total ? ' (' + _o43E(f.pagina || 0) + '/' + _o43E(f.total) + ')' : '') : 'na fila') +
@@ -76899,14 +76899,22 @@ async function _v238TabCarregar() {
   // PCM VNOVO228 (#228): com a faixa, vêm todos (o banco manda até 1.000) e o filtro é na tela
   try { d = await _v238Rpc('com_pedidos', { p_filtro: window.X228 && X228.faixa('pedidos') ? { texto: '', estados: null, limite: 1000 } : { texto: T.q || '', estados: T.estados && T.estados.length ? T.estados : null } }); }
   catch (e) { er = _v238SemSql(e) ? 'sem_sql' : (e.message || String(e)); }
+  // mais pedidos do que cabe: os das situações marcadas vêm à parte, para um rascunho antigo não sumir atrás dos 1.000 mais novos
+  if (d && window.X228 && X228.faixa('pedidos') && d.achados > (d.itens || []).length && T.estados && T.estados.length) {
+    try {
+      var m228 = await _v238Rpc('com_pedidos', { p_filtro: { texto: '', estados: T.estados, limite: 1000 } }), tem = {};
+      d.itens.forEach(function (x) { tem[x.id] = 1; });
+      d.itens = d.itens.concat(((m228 && m228.itens) || []).filter(function (x) { return !tem[x.id]; }));
+    } catch (e) { console.warn('[X228] pedidos antigos:', e); }
+  }
   if (T.voo !== voo) return;
   T.dados = T.bruto = d; T.erro = er; T.carregando = false;
   if (_v238NaAba()) _v238TabPintar();
 }
 function _v238TabPintar() {
   var el = document.getElementById('viewComercial'); if (!el) return;
-  var T = V238.tab, F228 = window.X228 && T.dados && T.bruto ? X228.faixa('pedidos') : null;   // PCM VNOVO228 (#228)
-  if (F228) T.dados = X228.compras.pedidos(T);
+  var T = V238.tab, F228 = window.X228 ? X228.faixa('pedidos') : null, d228 = null;   // PCM VNOVO228 (#228)
+  if (F228) { d228 = X228.compras.pedidos(T); if (T.dados && T.bruto) T.dados = d228; }
   var foco = document.activeElement, focoId = foco && el.contains(foco) ? foco.id : '', sel = null;
   try { if (focoId && typeof foco.selectionStart === 'number') sel = [foco.selectionStart, foco.selectionEnd]; } catch (e) {}
   var aba = function (k, rot) { return '<button type="button" class="btn btn-sm ' + (_v200.aba === k ? 'btn-primary' : 'btn-secondary') + '" data-v200="aba" data-k="' + k + '" data-pw-off="1">' + rot + '</button>'; };
@@ -76921,7 +76929,7 @@ function _v238TabPintar() {
   h += '<div class="v238-filtros">' + est('rascunho', 'Rascunho') + est('enviado', 'Enviado') + est('recebido', 'Recebido') + est('cancelado', 'Cancelado') + (F228 ? '</div>' :
     '<input type="search" id="v238TBusca" value="' + _v238E(T.q || '') + '" placeholder="🔎 número, fornecedor, cliente, oportunidade ou OS" style="min-width:280px"' +
     ' autocomplete="off" name="v238_tbusca_nofill" data-lpignore="true" data-1p-ignore readonly onfocus="this.removeAttribute(\'readonly\')"></div>');
-  if (F228 && T.bruto.achados > (T.bruto.itens || []).length) h += '<div class="v200-aviso amar">Aqui estão os ' + (T.bruto.itens || []).length.toLocaleString('pt-BR') + ' pedidos mais novos, de ' + Number(T.bruto.achados).toLocaleString('pt-BR') + '. A busca e os filtros valem para eles.</div>';
+  if (F228 && T.dados && T.bruto && T.bruto.achados > (T.bruto.itens || []).length) h += '<div class="v200-aviso amar">Aqui estão os ' + (T.bruto.itens || []).length.toLocaleString('pt-BR') + ' pedidos mais novos, de ' + Number(T.bruto.achados).toLocaleString('pt-BR') + '. A busca e os filtros valem para eles.</div>';
   if (T.msg) h += '<div class="' + (T.msg.erro ? 'v238-err' : 'v238-ok') + '">' + T.msg.txt + '</div>';
   if (T.erro) h += '<div class="v200-aviso verm">' + _v238E(T.erro) + ' <button type="button" class="btn btn-secondary btn-sm" data-v238="tabAtualizar" data-pw-off="1">Tentar de novo</button></div>';
   else if (T.carregando && !T.dados) h += '<div class="v200-vazio" style="padding:30px">⏳ Lendo os pedidos…</div>';
@@ -76944,7 +76952,7 @@ function _v238TabPintar() {
         }).join('') + '</tbody></table></div>';
     }
   }
-  if (F228) F228.escrever(el, h, T.bruto.itens || [], T.dados.itens.length, T.dados.daSituacao);   // PCM VNOVO228 (#228)
+  if (F228) { F228.escrever(el, h, d228.todos, d228.nVis, d228.daSituacao); if (!T.dados) F228.no.querySelector('.fos-conta').hidden = true; }   // PCM VNOVO228 (#228)
   else el.innerHTML = h;
   if (focoId) { var n = document.getElementById(focoId); if (n) { n.removeAttribute('readonly'); try { n.focus({ preventScroll: true }); if (sel) n.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
 }
@@ -77078,7 +77086,10 @@ async function _v238Clique(t, a) {
   if (a === 'pedCopiar') { var p0 = _v238PedAtual(id); if (!p0) return; var ok = await _v238Copiar(_v238PedTexto(p0)); _v238Msg(!ok, ok ? '📋 Texto do ' + _v238E(id) + ' copiado — cole no e-mail ou no WhatsApp do fornecedor.' : 'Não consegui copiar (o navegador bloqueou).'); return _v238Repintar(); }
   // ── a aba ──
   if (a === 'tabAtualizar') { V238.tab.msg = null; return _v238TabCarregar(); }
-  if (a === 'tabTodas') { V238.tab.estados = []; return _v238TabCarregar(); }   // PCM VNOVO228 (#228)
+  if (a === 'tabTodas') {   // PCM VNOVO228 (#228): "em outras situações" solta também "a caminho" e "só os rascunhos parados"
+    V238.tab.estados = []; V274.filtro = false; if (window.P630B) P630B.soVelhos = false;
+    return _v238TabCarregar();
+  }
   if (a === 'tabEst') { var T = V238.tab, k2 = t.getAttribute('data-k'), i2 = T.estados.indexOf(k2); if (i2 >= 0) T.estados.splice(i2, 1); else T.estados.push(k2); return _v238TabCarregar(); }
   if (a === 'tabPed') return _v238TabAbrirPed(id);
   if (a === 'tabCard') return _v238Abrir(id, 'aba');
@@ -87933,6 +87944,7 @@ function _v274TabDepois() {
   var fil = el.querySelector('.v238-filtros');
   if (fil && !fil.querySelector('[data-v274="filtro"]')) {
     var n = V274.painel && V274.painel.a_caminho ? V274.painel.a_caminho.length : null;
+    if (n !== null && V238.tab.dados && V238.tab.dados.nCaminho != null) n = V238.tab.dados.nCaminho;   // PCM VNOVO228 (#228): com filtro, só o achado
     fil.insertAdjacentHTML('afterbegin', '<button type="button" class="btn btn-sm ' + (V274.filtro ? 'btn-primary' : 'btn-secondary') + '" data-v274="filtro" data-pw-off="1" title="Pedidos com NF do fornecedor capturada no Omie (entrada ainda não concluída)">📬 a caminho' + (n !== null ? ' (' + n + ')' : '') + '</button>');
   }
   var ac = {}; ((V274.painel && V274.painel.a_caminho) || []).forEach(function (id) { ac[id] = 1; });
@@ -105408,7 +105420,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     try {
       var J = V324.J, id = bt.getAttribute('data-id');
       if (a === 'abrirReq') { var de = bt.closest('#viewRequisicoes') ? 'fila' : bt.closest('#v200ModalBody') ? 'card' : bt.closest('#v238Ov') ? 'compras' : 'inicio'; return void abrirJ(bt.getAttribute('data-card'), de); }
-      if (a === 'iniFila') { try { if (typeof V238 !== 'undefined' && V238.ov) { V238.ov.volta = ''; _v238Fechar(true); } } catch (e) {} showView('requisicoes'); return; }
+      if (a === 'iniFila') { try { if (typeof V238 !== 'undefined' && V238.ov) { V238.ov.volta = ''; _v238Fechar(true); } } catch (e) {} if (faixa228('fila')) F.busca = ''; showView('requisicoes'); return; }   // PCM VNOVO228 (#228): o aviso do Início mostra tudo o que ele contou
       if (a === 'irFila') { fecharJ(true); if (V324.J) return; showView('requisicoes'); return; }   /* PCM V414: a janela do aceite segura */
       if (a === 'jFechar') return fecharJ(false);
       if (a === 'jDescartar') return fecharJ(true);
@@ -139857,6 +139869,7 @@ body.vn86-espaco #viewComercial .v200-quadro::after{content:"";flex:0 0 var(--vn
   function aberto(est) { return est === 'rascunho' || est === 'enviado'; }
   function dias(v) { var t = Date.parse(v || ''); return isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : -1; }
   function velho(x) { return x && x.estado === 'rascunho' && dias(x.criado_em) > DIAS; }
+  X.velho = velho;   // PCM VNOVO228 (#228)
   function naAba() { try { return typeof _v238NaAba === 'function' && _v238NaAba(); } catch (e) { return false; } }
   function lista() { try { return (V238.tab.dados && V238.tab.dados.itens) || []; } catch (e) { return []; } }
   function doId(id) { return lista().filter(function (x) { return x.id === id; })[0] || null; }
@@ -150236,7 +150249,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
      emissão vão a ele; o resto se confere aqui.
    · 🏭 Fornecedores: cidade e última compra.
    Quem abria a lista limpa (V238.tab.q, V324.F.busca, V326.S.busca, V337.S.busca = '') continua abrindo: escrever '' limpa a faixa toda.
-   Chamadas: nenhuma nova ao abrir. Chave de volta: localStorage pcm_vNOVO228 = off (as telas de antes, na recarga).
+   Chamadas: nenhuma nova ao abrir (a página aberta direto numa delas relê, com o filtro guardado). Chave de volta: localStorage pcm_vNOVO228 = off (as telas de antes, na recarga).
    ═════════════════════════════════════════════════════════════════════════════════════ */
 (function (G) {
   'use strict';
@@ -150286,20 +150299,27 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var s = [];
     if (N(n.sem_pcm) > 0) s.push('sem');
     if (N(n.a_decidir) > 0) s.push('decidir');
-    if (!s.length && !N(n.sem_produto) && N(n.casados) > 0) s.push('ok');
+    if (N(n.sem_produto) > 0) s.push('semproduto');
+    if (N(n.ignorados) > 0) s.push('ignorado');
+    if (!N(n.itens)) s.push('naolido');
+    if (N(n.casados) > 0 && !N(n.sem_pcm) && !N(n.a_decidir) && !N(n.sem_produto)) s.push('ok');
     return s;
   }
-  // o banco procura UM texto: o pedaço com mais números (nº, CNPJ ou chave); senão o fornecedor escolhido; senão a palavra mais comprida
+  // o banco procura UM texto: o pedaço com mais números (nº, CNPJ ou chave; 3 ou mais); senão o fornecedor escolhido; senão a palavra mais comprida
   C.notasPedido = function () {
     var f = X.faixa('notas'), e = f.estado, forn = T(e.fornecedor), p = f.periodo('emissao') || ['', ''];
-    var ps = T(e.q).split(/\s+/).filter(Boolean).sort(function (a, b) { return b.length - a.length; });
-    var tok = ps.filter(function (x) { return x.replace(/\D/g, '').length >= 6; })[0] || (forn ? '' : ps[0] || '');
-    return { tok: tok, p: { texto: tok || forn || null, etapa: T(e.etapa) || 'todas', desde: p[0] || null, ate: p[1] || null, limite: 300 } };
+    var q = T(e.q), so = q.replace(/\D/g, '');
+    if (so.length >= 3 && /^[\d\s.\/-]+$/.test(q)) return pedido(so, q);                 // só números: nº, CNPJ ou a chave como vem no DANFE, em grupos de 4
+    function nums(x) { return x.replace(/\D/g, '').length; }
+    var ps = q.split(/\s+/).filter(Boolean).sort(function (a, b) { return b.length - a.length; });
+    var tok = ps.filter(function (x) { return nums(x) >= 3; }).sort(function (a, b) { return nums(b) - nums(a); })[0] || (forn ? '' : ps[0] || '');
+    return pedido(tok, tok);
+    function pedido(tok, visto) { return { visto: visto, p: { texto: tok || forn || null, etapa: T(e.etapa) || 'todas', desde: p[0] || null, ate: p[1] || null, limite: 300 } }; }
   };
   C.notasPediu = function (pede) { NOTA.chave = JSON.stringify(pede.p); };
   C.notasVieram = function (r, pede) {
     if (!r) { NOTA.chave = ''; return; }                                        // a leitura falhou: a mesma pergunta pode ser refeita
-    r.x228 = pede.tok;
+    r.x228 = pede.visto;
     (r.notas || []).forEach(function (n) { if (T(n.fornecedor)) NOTA.nomes[T(n.fornecedor)] = 1; });
   };
   C.notasProcurando = function () { return !!NOTA.timer || O43.carregando; };
@@ -150351,7 +150371,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
         { k: 'etapa', tipo: 'escolha', rot: 'Etapa no Omie', todos: 'Todas as etapas', opcoes: [['capturadas', 'Capturadas (entrada não concluída)'], ['concluidas', 'Concluídas']],
           passa: function (x, v) { return x.concluida === (v === 'concluidas'); } },
         periodo('emissao', 'Emissão', 'Qualquer emissão', 'sem data de emissão'),
-        escolha('pcm', 'No PCM', 'Qualquer situação no PCM', [['sem', 'Com item sem cadastro'], ['decidir', 'Com item a decidir'], ['ok', 'Todos os itens no PCM'], ['naolido', 'Itens ainda não lidos']],
+        escolha('pcm', 'No PCM', 'Qualquer situação no PCM', [['sem', 'Com item sem cadastro'], ['decidir', 'Com item a decidir'], ['ok', 'Todos os itens no PCM'], ['semproduto', 'Com item sem produto no Omie'], ['ignorado', 'Com item ignorado na conciliação'], ['naolido', 'Sem itens lidos']],
           function (x, v) { return x.pcm.indexOf(v) >= 0; })], unidade: ['nota', 'notas'],
       ler: function (n) { return { fornecedor: T(n.fornecedor), concluida: n.concluida, emissao: T(n.emissao).slice(0, 10), pcm: situacaoNoPcm(n),
         texto: [n.numero, n.serie, n.fornecedor, n.cnpj, _o43Cnpj(n.cnpj), O43.dados && O43.dados.x228] }; },             // x228: o que o banco já conferiu (a chave da nota não vem na lista)
@@ -150377,10 +150397,16 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 
   // ═══ 4 · PEDIDOS DE COMPRA: T.bruto é o que o banco mandou; T.dados, o que está à vista (os outros blocos leem T.dados) ═══════════
   C.pedidos = function (Tb) {
-    var f = X.faixa('pedidos'), b = Tb.bruto, todos = b.itens || [], ligado = f.ativo(), achados = ligado ? todos.filter(f.passa) : todos, est = Tb.estados || [], c = b.contagens || {};
+    var f = X.faixa('pedidos'), b = Tb.dados && Tb.bruto ? Tb.bruto : {}, todos = b.itens || [], ligado = f.ativo(), achados = ligado ? todos.filter(f.passa) : todos, est = Tb.estados || [], c = b.contagens || {};
+    var ac = {}, P630 = G.P630B; ((V274.painel && V274.painel.a_caminho) || []).forEach(function (id) { ac[id] = 1; });
     function naSituacao(x) { return !est.length || est.indexOf(x.estado) >= 0; }
+    // "a caminho" e "só os rascunhos parados" escondem linhas depois da pintura: o "X de Y" já conta sem elas
+    function aVista(x) { return !(V274.filtro && V274.sql !== false && !ac[x.id]) && !(P630 && P630.soVelhos && !P630.velho(x)); }
     if (ligado) { c = { rascunho: 0, enviado: 0, recebido: 0, cancelado: 0, todos: achados.length }; achados.forEach(function (x) { c[x.estado] = (c[x.estado] || 0) + 1; }); }
-    return Object.assign({}, b, { contagens: c, itens: achados.filter(naSituacao), daSituacao: todos.filter(naSituacao), nAchados: achados.length });
+    var itens = achados.filter(naSituacao);
+    // um objeto por leitura: quem espera a releitura compara o T.dados, e repintar não é reler
+    return Object.assign(Tb.dados && Tb.dados.base === b ? Tb.dados : {}, b, { base: b, contagens: c, itens: itens, todos: todos, nVis: itens.filter(aVista).length, daSituacao: todos.filter(naSituacao).filter(aVista), nAchados: achados.length,
+      nCaminho: ligado ? achados.filter(function (x) { return ac[x.id]; }).length : null });
   };
   // quem já escrevia na busca antiga: '' = a lista toda, de novo
   function antiga(obj, k, vista) {
