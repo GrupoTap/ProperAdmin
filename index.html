@@ -61843,7 +61843,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     return !!ABERTO_T[st] && /^auto:/.test(T(t.Tipo)) && !!n585Url(t) &&
       (st === 'com_pendencia' || deps(t).every(function (x) { return !mapa[x] || RESOLVIDO[mapa[x]]; }));
   }
-  function n587Dono(id, t) { return !!(window.X587 && X587.dono(id, S(t.Tarefa_ID))); }
+  function n587Dono(id, t) { return !!(window.X587 && X587.dono(id, t)); }
   function n587Mapa(id) { var m = {}; (R2A.tar[id] || []).forEach(function (t) { m[S(t.Tarefa_ID)] = T(t.Status); }); return m; }
   R2A.formsDaVez = function (id) { var m = n587Mapa(id); return (R2A.tar[id] || []).filter(function (t) { return n587Aberta(t, m); }); };
   R2A.formDoPasso = function (id) {
@@ -149536,7 +149536,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 (function (G) {
   'use strict';
   if (G.X587) return;
-  var X = G.X587 = { q: '', el: null, inp: null, compondo: false, ref: null };
+  var X = G.X587 = { q: '', el: null, inp: null, compondo: false, ref: null, FOLGA: 15000 };
   function S(v) { return String(v == null ? '' : v); }
   function nota(e, onde) { try { console.warn('[X587] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
   function off() { try { return localStorage.getItem('pcm_vNOVO587') === 'off'; } catch (e) { return false; } }
@@ -149563,21 +149563,26 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       '<span class="x587-n" role="status"></span><button type="button" class="btn btn-secondary btn-sm" data-x587="limpar" hidden>✕ Limpar</button>';
     var i = X.inp = d.querySelector('input');
     i.addEventListener('compositionstart', function () { X.compondo = true; });
-    i.addEventListener('compositionend', function () { X.compondo = false; if (V218.pendente) _v218Pintar(); });
+    i.addEventListener('compositionend', function () { X.compondo = false; buscar(i.value); if (V218.pendente) _v218Pintar(); });
     i.addEventListener('input', function () { buscar(i.value); });
     i.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && i.value) { ev.preventDefault(); ev.stopPropagation(); limpar(); } });
     return d;
   }
   function buscar(q) {
     X.q = S(q);
-    if (termos().length && V218.filtro !== 'tudo') { V218.filtro = 'tudo'; _v218Pintar(true); } else aplicar();
+    // no meio da composição do teclado (acento, celular) o campo não sai do lugar: a troca de filtro espera a palavra fechar
+    if (termos().length && V218.filtro !== 'tudo' && !X.compondo) { V218.filtro = 'tudo'; _v218Pintar(true); } else aplicar();
+  }
+  function cortada() {   // o banco manda até 60 etapas, e a Caixa mostra parte dos cientes e das paradas (V506)
+    var d = G.V433 && V433.d;
+    return !!(d && Number(d.n) > (d.itens || []).length) || (V218.cartoes || []).some(function (c) { return !!c.v506; });
   }
   function limpar() { X.inp.value = ''; buscar(''); X.inp.focus({ preventScroll: true }); }
   function aplicar() {
     var v = document.querySelector('#viewInicio .v218'), chips = v && v.querySelector('.v218-chips'); if (!chips || off()) return;
     var b = caixa(), ts = termos(), cont = { tudo: 0 }, grade = v.querySelector('.v218-grade > div'), vistos = 0;
     if (b.nextElementSibling !== chips) chips.parentNode.insertBefore(b, chips);
-    (V218.cartoes || []).forEach(function (c) { if (casa(textoDoCartao(c), ts)) { cont.tudo++; cont[c.g] = (cont[c.g] || 0) + 1; } });
+    if (ts.length) (V218.cartoes || []).forEach(function (c) { if (!c.v506 && casa(textoDoCartao(c), ts)) { cont.tudo++; cont[c.g] = (cont[c.g] || 0) + 1; } });
     Array.prototype.forEach.call(chips.querySelectorAll('[data-v218="filtro"]'), function (x) {
       var k = x.getAttribute('data-k'), n = x.querySelector('b'); if (!n) return;
       if (x.__x587 == null) x.__x587 = n.textContent;
@@ -149585,15 +149590,17 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       x.classList.toggle('x587-fora', !!ts.length && !cont[k] && k !== 'tudo' && k !== V218.filtro);
     });
     Array.prototype.forEach.call(v.querySelectorAll('.v218-card'), function (x) {
-      var ok = !ts.length || casa(textoDe(x), ts); if (ok) vistos++;
+      if (ts.length && x.__x587 == null) x.__x587 = /^vertodas:/.test(S(x.getAttribute('data-v218k'))) ? '' : textoDe(x);   // "Ver todas (N)" não é item
+      var ok = !ts.length || casa(x.__x587, ts); if (ok) vistos++;
       x.classList.toggle('x587-fora', !ok);
     });
     var vz = v.querySelector('.x587-vz'); if (vz) vz.remove();
-    var nada = ts.length && !vistos && !(V218.carregando && !(V218.cartoes || []).length);
+    var nada = ts.length && !vistos && !(X.compondo && V218.filtro !== 'tudo') && !(V218.carregando && !(V218.cartoes || []).length);
     Array.prototype.forEach.call(v.querySelectorAll('.v218-grade .v218-vazio'), function (x) { x.classList.toggle('x587-fora', !!nada); });
     if (nada && grade) {
       vz = document.createElement('div'); vz.className = 'v218-vazio x587-vz';
-      vz.appendChild(document.createElement('div')).textContent = 'Nada na sua caixa com “' + X.q.trim() + '”.' + (V218.carregando ? ' Ela ainda está carregando.' : '');
+      vz.appendChild(document.createElement('div')).textContent = 'Nada na sua caixa com “' + X.q.trim() + '”.' +
+        (V218.carregando ? ' Ela ainda está carregando.' : cortada() ? ' Aqui aparece só uma parte dela.' : '');
       if (G.M1 && typeof M1.buscar === 'function') {
         var bt = vz.appendChild(document.createElement('button')); bt.type = 'button'; bt.className = 'btn btn-primary btn-sm';
         bt.setAttribute('data-x587', 'tudo'); bt.textContent = '🔎 Procurar “' + X.q.trim() + '” no PCM inteiro';
@@ -149632,29 +149639,43 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   // ═══ 2 · O DONO DA ETAPA (a régua é a do banco: a lista "Suas etapas") ════════════════════════════════════════════
   function sessao() { return G.PROPER_SESSION || {}; }
   function meuId() { var s = sessao(); return S(s.id_tecnico || (s.tecnico && s.tecnico.id)).trim(); }
-  X.dono = function (os, tid) {
-    var V = G.V433, d = V && V.d;
+  function papelDa(perfil) {   // a régua do _pc_papel_etapa do banco, na mesma ordem
+    var p = norm(perfil);
+    if (!p || /administ|pcp/.test(p)) return '';
+    return /orcament/.test(p) ? 'orcamento' : /vend|comerc/.test(p) ? 'comercial' : /compra|suprim/.test(p) ? 'compras' : /estoq|almox/.test(p) ? 'almox'
+      : /financ/.test(p) ? 'financeiro' : /lider|coord|supervis|encarreg/.test(p) ? 'lider' : '';
+  }
+  X.dono = function (os, t) {
+    var V = G.V433, d = V && V.d, it = (d && d.itens) || [];
     if (off() || !d || V.off() || V.uid !== meuId()) return false;
-    return !!d.todos || (d.itens || []).some(function (x) { return S(x.os_id) === S(os) && S(x.tarefa_id) === S(tid); });
+    if (d.todos || it.some(function (x) { return S(x.os_id) === S(os) && S(x.tarefa_id) === S(t.Tarefa_ID); })) return true;
+    if (!(Number(d.n) > it.length)) return false;
+    var des = norm(t.Usuario_Designado), s = sessao();   // a lista veio cortada (60): a mesma régua, com o que o roteiro traz
+    if (des) return des === norm(meuId()) || des === norm(s.nome_tecnico || (s.tecnico && s.tecnico.nome));
+    return (d.papeis || []).indexOf(papelDa(t.Perfil_Responsavel) || '-') >= 0;
   };
   function lerDono(id) {   // uma leitura por roteiro lido, e só se há formulário da vez que ainda não se sabe se é meu
     var tar = R2A.tar[id];
     if (sessao().is_admin === true || !tar || X.ref === tar || !G.V433) return;
     X.ref = tar;
-    if (R2A.formsDaVez(id).every(function (t) { return X.dono(id, t.Tarefa_ID); })) return;
-    V433.ler(true).then(function () {
-      if (!R2A.painel || S(R2A.painel.id) !== id || !R2A.formsDaVez(id).some(function (t) { return X.dono(id, t.Tarefa_ID); })) return;
+    var meus = function () { return R2A.formsDaVez(id).map(function (t) { return X.dono(id, t) ? 1 : 0; }).join(''); }, antes = meus();
+    if (antes.indexOf('0') < 0) return;
+    V433.ler(true).then(function (r) {
+      if (!r) setTimeout(function () { if (X.ref === tar) X.ref = null; }, X.FOLGA);   // a leitura caiu: a próxima mudança do painel tenta de novo
+      if (!R2A.painel || S(R2A.painel.id) !== id || meus() === antes) return;
       R2A.pend.painel = true; R2A.soltarPendentes();
     }).catch(function (e) { nota(e, 'etapas'); });
   }
 
   // ═══ 3 · NO ALTO DA OS: o formulário do próximo passo ═══════════════════════════════════════════════════
-  var PASSOS = { termo_enviar: 1, diagnostico: 1 };   // os passos da régua do banco (_prox_regua) que se fazem num formulário
+  // os passos da régua do banco (_prox_regua) que podem ser um formulário. A OS sem oportunidade só recebe "executar" ou "designar"; no
+  //   "designar" o administrador fica sem o botão, porque o passo dele é escolher a pessoa.
+  var PASSOS = { termo_enviar: 1, diagnostico: 1, executar: 1, designar: 1 };
   function naOS() {
     var p = document.getElementById('r2aPainel'), lin = document.getElementById('x533Linha'), el = document.getElementById('x587Topo');
     var P = G.R2A && R2A.painel, id = !off() && p && !p.hidden && P && P.tipo === 'os' ? S(P.id).trim() : '';
     if (id) lerDono(id);
-    var ps = id && lin && lin.parentNode === p && G.X533 ? X533.passo('o', id) : null, t = ps && PASSOS[ps.chave] ? R2A.formDoPasso(id) : null;
+    var ps = id && lin && lin.parentNode === p && G.X533 ? X533.passo('o', id) : null, t = ps && PASSOS[ps.chave] && !(ps.chave === 'designar' && sessao().is_admin === true) ? R2A.formDoPasso(id) : null;
     if (!t) { if (el) el.remove(); return; }
     if (!el) {
       el = document.createElement('div'); el.id = 'x587Topo';
