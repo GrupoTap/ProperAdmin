@@ -6581,6 +6581,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   SQL OS_CONTRATO roda ANTES. Na Nova OS, a maquina em contrato com manutencao inclusa troca o Quem paga pelo aviso Sem
   cobranca - contrato, com Cobrar do cliente (motivo obrigatorio); a OS que mistura maquina do contrato com outra pede a
   escolha. Na OS aberta, a linha Cobranca diz o contrato e tem o mesmo botao. Chave de volta: localStorage pcm_v542 = off.
+  PCM VNOVO537 — 27/12/2026 — ITEM VENCIDO PEDE DECISAO (ProperCare-backlog#537, parte A; Foco 5 #633). SQL VALIDADE_ITEM (roda ANTES). Sem GAS.
+  Etapa do escritorio ou demanda da Agenda vencida ha 5 dias uteis pede ao dono: nova data (ate 30 dias, com motivo), ja foi feito ou nao
+  precisa mais. Sem resposta em mais 5, sobe para o Lider, que tambem passa para outra pessoa. A faixa aparece no cartao ou na linha da
+  Caixa, no painel do item da Agenda e na Mesa do ADM, que ganha os filtros Pede decisao e Remarcadas e o vermelho do banco.
+  Linha pre-existente alterada: 1 (V349: quem nao tem papel tambem usa o filtro). Embrulha _v218Cards, _v218Carregar, _v218Inicio, V432.totais, V502.depois,
+  _tadmPartesDaLinha, _tadmCardTarefa, _renderTarefasAdmUI, renderTarefasAdm e _v190AbrirOS. Chave de volta: localStorage pcm_vNOVO537 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V542)</title>
 <meta name="app-build" content="PCM_V542" data-date="2026-12-27">
@@ -114211,7 +114217,7 @@ body.v349-nadm [data-v200="config"]{display:none!important}
   function ve(g) {
     if (off()) return true;
     var c = caixaMinha();
-    if (c && c.sem_papel && ls('pcm_v517') !== 'off') return ['ag', 'eta', 'cxr', 'vez'].indexOf(g) >= 0;   // PCM V517 (ProperCare-backlog#631, D2): sem papel = só o que é dele (demandas, etapas e coletas)
+    if (c && c.sem_papel && ls('pcm_v517') !== 'off') return ['ag', 'eta', 'cxr', 'vez', 'val'].indexOf(g) >= 0;   // PCM V517 (ProperCare-backlog#631, D2): sem papel = só o que é dele (demandas, etapas e coletas)
     if (!c || c.todos || !c.grupos) return true;
     return !Object.prototype.hasOwnProperty.call(c.grupos, g) || c.grupos[g] === true;
   }
@@ -151414,6 +151420,416 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V542 ████ -->
+<!-- ████ INICIO PCM VNOVO537 · ⏰ ITEM VENCIDO HÁ 5 DIAS ÚTEIS PEDE DECISÃO; SEM RESPOSTA, SOBE PARA O LÍDER (ProperCare-backlog#537, parte A) ████ -->
+<style id="x537-css">
+/* PCM VNOVO537 (ProperCare-backlog#537). Chave de volta: localStorage pcm_vNOVO537 = off */
+.x537-selo{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:1.5;background:#FEF3F2;border:1px solid #FDA29B;color:#912018;white-space:nowrap}
+.x537-selo.sobe{background:#912018;border-color:#912018;color:#fff}
+.x537{margin-top:8px;font-size:12.5px;color:var(--text,#262626);cursor:default;text-align:left;white-space:normal}
+.x537-q{color:#475467;overflow-wrap:anywhere;margin:0 0 6px}
+.x537-b{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.x537-f{border:1px solid var(--border-strong,#DADADA);border-radius:12px;background:var(--surface,#fff);padding:12px 14px;margin-top:8px;max-width:440px;box-sizing:border-box}
+.x537-f b{display:block;font-size:13.5px;margin:0 0 6px;overflow-wrap:anywhere}
+.x537-f label{display:block;font-size:12px;color:#475467;margin:6px 0 2px}
+.x537-f input,.x537-f select{margin-top:2px;box-sizing:border-box;width:100%;min-height:38px;border:1px solid var(--border-strong,#DADADA);border-radius:8px;padding:6px 10px;font:inherit;font-size:13.5px;background:var(--surface,#fff);color:inherit}
+.x537-f .x537-b{justify-content:flex-end;margin-top:10px}
+.x537-err{flex:1 1 100%;color:#B42318;font-size:12.5px}
+.x537-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.r3a-it .x537-selo{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-top:2px;font-size:10.5px;padding:0 6px}
+.tadm-acoes .x537{flex:1 1 100%;min-width:220px}
+@media (max-width:820px){.x537-b .btn{min-height:40px}.x537-f{max-width:none}}
+</style>
+<script id="x537Js">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO537 · ProperCare-backlog#537 (parte A; D1 a D4 aprovadas em 27/12/2026) — o item vencido pede uma decisão.
+   · Quem decide o que venceu, de quem é e quando subiu é o banco (pc_validade_lista). Aqui só o desenho e a resposta.
+   · A mesma faixa (selo, frase e botões) em três lugares: no cartão ou na linha da Caixa de entrada, no painel do item da Agenda e no cartão da
+     Mesa do ADM. Etapa que já tem linha em "Sua vez" ou cartão recebe a faixa ali, sem cartão repetido.
+   · Respostas: 📅 Nova data (até 30 dias, com motivo) · ✓ Já foi feito · ✕ Não precisa mais · 👤 Passar para outra pessoa (só o Líder).
+   · Gravar em três passos: o banco confere e anota ("abrir") → a gravação de sempre (designarUsuarioTarefa, updateTarefaStatus, saveAgendaDemanda,
+     concluirDemanda) → o banco confirma ("fechar"). Falhou no meio: nada vale, e repetir usa a mesma marca.
+   · Na Mesa, o vermelho passa a ser o do banco: a data nova tira o item do vermelho.
+   Uma leitura ao abrir o Início, a Agenda ou a Mesa, em paralelo (vale 60 s). Sem o SQL: tudo como antes, sem aviso.
+   Chave de volta: localStorage pcm_vNOVO537 = off.
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  if (G.X537) return;
+  var IDADE = 60000;
+  var X = G.X537 = { chave: 'pcm_vNOVO537', d: null, uid: '', em: 0, voo: null, sem: false, form: {}, env: {}, feitos: {}, gravando: '', aberto: {}, filtro: '', orig: {} };
+  var PAPEL = { comercial: 'Comercial', orcamento: 'Orçamento', compras: 'Compras', almox: 'Almoxarifado', lider: 'Líder', financeiro: 'Financeiro' };
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { console.warn('[X537] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
+  function aviso(m, t) { try { toast(m, t || ''); } catch (e) {} }
+  function off() { try { return X.sem || localStorage.getItem(X.chave) === 'off'; } catch (e) { return X.sem; } }
+  X.off = off;
+  function sessao() { return G.PROPER_SESSION || {}; }
+  function meuId() { var s = sessao(); return S(s.id_tecnico || (s.tecnico && s.tecnico.id)).trim(); }
+  function meuNome() { var s = sessao(); return S((s.tecnico && s.tecnico.nome) || s.nome_tecnico) || 'adm'; }
+  function vista() { try { return currentView; } catch (e) { return ''; } }
+  function minha() { return !off() && X.d && X.uid && X.uid === meuId() ? X.d : null; }
+  function dm(d) { var m = /^\d{4}-(\d{2})-(\d{2})/.exec(S(d)); return m ? m[2] + '/' + m[1] : ''; }
+  function dias(n) { return n === 1 ? '1 dia útil' : n + ' dias úteis'; }
+  function itens() { var d = minha(); return d ? d.itens.filter(function (it) { return !X.feitos[it.item]; }) : []; }
+  function achar(k) { return itens().filter(function (it) { return it.item === k; })[0] || null; }
+  X.achar = achar;
+  function daEtapa(os, tar) { return achar('t:' + S(os).trim() + '|' + S(tar).trim()); }
+
+  // ═══ 1 · A LEITURA ═══════════════════════════════════════════════════════════════════
+  function ler(forcar) {
+    var quem = meuId();
+    if (off() || !quem || typeof _v218Rpc !== 'function') return Promise.resolve();
+    if (X.voo && X.voo.quem === quem) { if (forcar) X.voo.deNovo = true; return X.voo.p; }
+    if (!forcar && minha() && Date.now() - X.em < IDADE) return Promise.resolve();
+    if (X.uid !== quem) { X.d = null; X.uid = ''; X.form = {}; X.aberto = {}; X.feitos = {}; X.filtro = ''; }     // outra pessoa entrou neste computador
+    var voo = X.voo = { quem: quem, deNovo: false }, antes = JSON.stringify(X.d && X.d.itens);
+    voo.p = _v218Rpc('pc_validade_lista', { p: {} }).then(function (r) {
+      if (X.voo !== voo || quem !== meuId()) return;
+      if (!r || !r.ok || !Array.isArray(r.itens)) throw new Error('resposta vazia');
+      if (voo.deNovo) return;                                                             // gravou no meio desta leitura: a de baixo é que vale
+      X.d = r; X.uid = quem; X.em = Date.now(); X.feitos = {};
+    }).catch(function (e) {
+      nota(e, 'pc_validade_lista'); if (X.voo !== voo) return;
+      if (e && e.v218 === 'sem_sql') X.sem = true; else X.em = 0;                          // a lista de antes, se há, continua valendo
+    }).then(function () {
+      if (X.voo !== voo) return;
+      X.voo = null;
+      if (voo.deNovo) return ler(true);
+      if (JSON.stringify(X.d && X.d.itens) !== antes) repintar();
+    });
+    return voo.p;
+  }
+  X.ler = ler;
+  function repintar(forcar) {
+    var v = vista();
+    try {
+      if (v === 'inicio') _v218Pintar(!!forcar);
+      else if (v === 'tarefasAdm') { if (!X.gravando) _renderTarefasAdmUI(); }
+      else if (G.R3A && document.getElementById('r3aRaiz')) decorarAgenda();
+    } catch (e) { nota(e, 'repintar'); }
+  }
+  function comFoco(f) {   // a Mesa redesenha inteira: quem está digitando no motivo continua onde estava
+    var a = document.activeElement, c = a && a.getAttribute && a.getAttribute('data-x537c'), k = c && a.getAttribute('data-k'), i = null, j = null;
+    if (c) try { i = a.selectionStart; j = a.selectionEnd; } catch (e) {}
+    var r = f(), b = c && campoAVista(k, c);
+    if (b) { b.focus({ preventScroll: true }); try { if (i != null) b.setSelectionRange(i, j); } catch (e) {} }
+    return r;
+  }
+  // o mesmo item pode estar desenhado também numa tela escondida: vale o campo que se vê
+  function campoAVista(k, c) { return Array.prototype.filter.call(document.querySelectorAll('.x537-f [data-x537c]'), function (e) { return e.getAttribute('data-k') === k && (!c || e.getAttribute('data-x537c') === c) && e.getClientRects().length; })[0]; }
+
+  // ═══ 2 · A FAIXA: o selo, a frase e os botões ═══════════════════════════════════════════════════════════════════
+  function selo(it) {
+    return '<span class="x537-selo' + (it.situacao === 'lider' ? ' sobe' : '') + '">⏰ ' + (it.pedido ? 'pediram para dispensar' : 'vencido há ' + dias(it.uteis)) + '</span>';
+  }
+  function de(it) { var d = (it.donos || []).join(', '), p = PAPEL[it.papel] || ''; return p && d ? p + ' (' + d + ')' : p || d; }
+  function frase(it) {
+    if (it.pedido) return (it.pedido.por || 'O dono') + ' pediu para dispensar: “' + S(it.pedido.motivo) + '”.' + (it.vence ? ' Venceu ' + dm(it.vence) + '.' : '');
+    var p = ['Venceu ' + dm(it.vence)];
+    if (it.situacao === 'lider') {
+      if (!(it.donos || []).length) p.push('sem ninguém responsável');
+      else if (it.dono) p.push('subiu para o Líder em ' + dm(it.subiu));
+      else { p.push('é de ' + de(it)); p.push('com o Líder desde ' + dm(it.subiu)); }
+    } else if (!it.dono) p.push('é de ' + de(it));
+    if (it.remarcacoes) p.push(it.remarcacoes === 1 ? 'já teve 1 data nova' : 'já teve ' + it.remarcacoes + ' datas novas');
+    return p.join(' · ') + (it.dono && !it.pode_data ? ' · a próxima data é com o Líder' : '');
+  }
+  function bt(a, rot, it, pri) {
+    return '<button type="button" class="btn ' + (pri ? 'btn-primary' : 'btn-secondary') + ' btn-sm" data-x537="' + a + '" data-k="' + E(it.item) + '"' + (X.gravando ? ' disabled' : '') + '>' + rot + '</button>';
+  }
+  function pergunta(it) { return it.tipo === 'etapa' && it.subtipo === 'decisao'; }
+  function mandaEu() { return !!(X.d && X.d.decide); }                                      // o Líder e o administrador; quem só vê tudo responde o que é dele
+  function pede(it) { return !!it && (it.situacao === 'decidir' || it.situacao === 'lider'); }
+  function soForm(it) { return it.tipo === 'etapa' && /^auto:/.test(S(it.subtipo)); }       // termina pelo formulário (#585)
+  // extra = os botões que só este lugar tem (Ver a OS)
+  function faixa(it, extra, comSelo) {
+    var f = X.form[it.item], b = '';
+    if (!f) {
+      if (it.pode_data) b += bt('data', '📅 Nova data', it, !it.pedido);
+      if (!pergunta(it)) b += bt('feito', '✓ Já foi feito', it, !it.pode_data && !it.pedido) + bt('dispensar', it.pedido ? '✕ Dispensar a etapa' : '✕ Não precisa mais', it, !!it.pedido);
+      if (mandaEu()) b += bt('passar', '👤 Passar para outra pessoa', it);
+    }
+    return '<div class="x537" data-x537f="' + E(it.item) + '"><div class="x537-q">' + (comSelo ? selo(it) + ' ' : '') + E(frase(it)) + '</div>' +
+      (f ? formHtml(it, f) : '<div class="x537-b">' + b + (extra || '') + '</div>') + '</div>';
+  }
+  X.faixa = faixa;
+  function campo(it, f, c, rot, html) { return '<label>' + rot + html.replace(/^<(\w+)/, '<$1 data-x537c="' + c + '" data-k="' + E(it.item) + '"') + '</label>'; }
+  function formHtml(it, f) {
+    var c = '', tit = '', ok = '', nome = '“' + E(it.nome) + '”', peso = !mandaEu() && it.tipo === 'etapa';
+    if (f.dec === 'data' || f.dec === 'passar') {
+      tit = f.dec === 'data' ? 'Nova data para ' + nome : 'Passar ' + nome + ' para outra pessoa'; ok = f.dec === 'data' ? 'Gravar a data' : 'Passar';
+      if (f.dec === 'passar') c += campo(it, f, 'quem', 'Para quem', '<select><option value="">Escolha…</option>' + ((X.d && (it.tipo === 'etapa' ? X.d.pessoas_etapa : X.d.pessoas)) || []).map(function (n) { return '<option' + (f.quem === n ? ' selected' : '') + '>' + E(n) + '</option>'; }).join('') + '</select>');
+      c += campo(it, f, 'para', 'Data (até ' + dm(X.d && X.d.ate) + ')', '<input type="date" min="' + E(X.d && X.d.hoje) + '" max="' + E(X.d && X.d.ate) + '" value="' + E(f.para) + '">');
+    } else if (f.dec === 'feito') { tit = nome + ' já foi feito'; ok = '✓ Concluir'; }
+    else { tit = it.tipo === 'demanda' ? 'Encerrar ' + nome : peso ? 'Pedir ao Líder para dispensar ' + nome : 'Dispensar ' + nome; ok = it.tipo === 'demanda' ? 'Encerrar' : peso ? 'Pedir ao Líder' : 'Dispensar'; }
+    var temForm = f.dec === 'feito' && /^https?:\/\//i.test(S(it.form)), preso = f.dec === 'feito' && soForm(it);
+    if (preso) c += '<div class="x537-q">Esta etapa termina quando o formulário dela é enviado.' + (temForm ? '' : ' Abra a OS para ver o roteiro.') + '</div>';
+    else if (temForm) c += '<div class="x537-q">Esta etapa tem um formulário. Concluir sem ele deixa a OS sem o termo ou o laudo.</div>';
+    if (!preso) c += campo(it, f, 'motivo', f.dec === 'feito' ? 'Observação (opcional)' : 'Motivo', '<input type="text" maxlength="300" autocomplete="off" name="x537_m_nofill" data-lpignore="true" data-1p-ignore value="' + E(f.motivo) + '">');
+    var g = X.gravando === it.item;
+    return '<div class="x537-f"><b>' + tit + '</b>' + c + '<div class="x537-b">' + (f.err ? '<span class="x537-err" role="alert">' + E(f.err) + '</span>' : '') + bt('cancelar', 'Cancelar', it) +
+      (temForm ? bt('form', '📄 Abrir formulário', it, true) : '') +
+      (preso ? '' : '<button type="button" class="btn ' + (temForm ? 'btn-secondary' : 'btn-primary') + ' btn-sm" data-x537="gravar" data-k="' + E(it.item) + '"' + (X.gravando ? ' disabled' : '') + (g ? ' data-pcm-enviando="1"' : '') + '>' + (g ? '⏳ Gravando…' : temForm ? 'Concluir sem o formulário' : ok) + '</button>') + '</div></div>';
+  }
+  // troca só as faixas à vista deste item (o resto da tela fica como está)
+  function redesenhar(it, foco) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-x537f]'), function (n) {
+      if (n.getAttribute('data-x537f') !== it.item) return;
+      var t = document.createElement('div'); t.innerHTML = faixa(it, n.__x537extra || extraDe(n), !!n.querySelector('.x537-q > .x537-selo')); t.firstChild.__x537extra = n.__x537extra || extraDe(n);
+      n.parentNode.replaceChild(t.firstChild, n);
+    });
+    if (foco) { var a = campoAVista(it.item); if (a) a.focus({ preventScroll: true }); }
+  }
+  function extraDe(n) { return Array.prototype.map.call(n.querySelectorAll('.x537-b > [data-v218="os"]'), function (b) { return b.outerHTML; }).join(''); }
+
+  // ═══ 3 · GRAVAR ═════════════════════════════════════════════════════════════════════════
+  var DEC = { data: 'nova_data', feito: 'feito', dispensar: 'dispensar', passar: 'passar' };
+  function rpc(p) { return _v218Rpc('pc_validade_decidir', { p: p }, true); }
+  async function fechar(uid) {   // a data já foi gravada: insiste no registro antes de desistir
+    for (var i = 0; ; i++) {
+      try { return await rpc({ passo: 'fechar', client_uid: uid }); }
+      catch (e) { if (i >= 2 || !e || (e.v218 !== 'rede' && !/^5|^57/.test(S(e.v218)))) throw e; await new Promise(function (r) { setTimeout(r, 800 * (i + 1)); }); }
+    }
+  }
+  async function gravarFora(it, f, r) {   // as gravações de sempre: a Agenda, o roteiro e o histórico continuam lendo de um lugar só
+    var eu = meuNome(), g = r.grava || {}, obs = r.decisao === 'dispensar' ? 'Dispensada por ' + eu + ': ' + f.motivo.trim() : f.motivo.trim(), x;
+    if (it.tipo === 'etapa') {
+      if (r.decisao === 'nova_data' || r.decisao === 'passar') return syncToGS('designarUsuarioTarefa', { os_id: g.os_id, tarefa_id: g.tarefa_id, usuario_designado: g.usuario_designado, usuario: eu, data_prevista: g.data_prevista, tempo_estimado_min: null });
+      // dispensada: o status "dispensado" não libera a etapa seguinte; concluir libera, e a observação diz que foi dispensa
+      return syncToGS('updateTarefaStatus', { os_id: it.os, tarefa_id: it.ref, status: 'completo', usuario: eu, observacao: obs && g.observacao ? g.observacao + ' | ' + obs : obs, is_admin: true });
+    }
+    x = await gsPost(r.decisao === 'nova_data' || r.decisao === 'passar' ? { action: 'saveAgendaDemanda', demanda: g, usuario: eu } : { action: 'concluirDemanda', demanda_id: it.ref, usuario: eu });
+    if (x && x.status === 'error') throw new Error(x.error || 'o servidor recusou');
+    return x;
+  }
+  async function gravar(it) {
+    var f = X.form[it.item]; if (!f || X.gravando) return;
+    var mot = S(f.motivo).trim();
+    f.err = f.dec === 'passar' && !f.quem ? 'Escolha a pessoa.' : (f.dec === 'data' || f.dec === 'passar') && !/^\d{4}-\d{2}-\d{2}$/.test(S(f.para)) ? 'Escolha a data.' :
+      (f.dec === 'data' || f.dec === 'passar') && (f.para < X.d.hoje || f.para > X.d.ate) ? 'A data vai de hoje até ' + dm(X.d.ate) + '.' : f.dec !== 'feito' && mot.length < 3 ? 'Escreva o motivo.' : '';
+    if (f.err) return redesenhar(it, true);
+    var sig = [f.dec, f.para, f.quem, mot].join('\u0001'), e0 = X.env[it.item];             // a mesma marca só para o MESMO conteúdo (regra 4.3 do pcm.md)
+    if (!e0 || e0.sig !== sig) e0 = X.env[it.item] = { sig: sig, uid: 'x537-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) };
+    X.gravando = it.item; redesenhar(it);
+    var r = null, err = null, semRegistro = false;
+    try {
+      r = await rpc({ passo: 'abrir', item: it.item, decisao: DEC[f.dec], para: S(f.para), para_quem: S(f.quem), motivo: mot, client_uid: e0.uid });
+      if (r && r.repetida) r.fechada = true;
+      if (!r.fechada) {
+        var res = await gravarFora(it, f, r);
+        try { await fechar(e0.uid); } catch (e) { nota(e, 'registro'); semRegistro = true; }
+        r.res = res;
+      }
+    } catch (e) { err = e; }
+    X.gravando = '';
+    if (err) { nota(err, 'gravar'); f.err = S(err.message || 'Não consegui gravar. Tente de novo.'); if (err.v218 === 'P0001') ler(true); return redesenhar(it, true); }
+    delete X.form[it.item]; delete X.env[it.item]; delete X.aberto[it.item]; X.feitos[it.item] = 1;
+    var fimOS = r.res && r.res.os_fechada === true ? ' A OS foi encerrada.' : '';
+    aviso(r.decisao === 'nova_data' ? 'Nova data gravada: ' + dm(f.para) + '.' : r.decisao === 'passar' ? 'Passado para ' + f.quem + ', para ' + dm(f.para) + '.' : r.decisao === 'pedir_dispensa' ? 'Pedido enviado ao Líder.' :
+      r.decisao === 'dispensar' ? (it.tipo === 'demanda' ? 'Demanda encerrada.' : 'Etapa dispensada.' + fimOS) : (it.tipo === 'demanda' ? 'Demanda concluída.' : 'Etapa concluída.' + fimOS), 'success');
+    if (semRegistro) aviso('Gravado, mas o motivo não ficou no registro. Se o item voltar a pedir decisão, responda de novo.', 'warning');
+    depois(it, r);
+  }
+  function depois(it, r) {
+    var saiu = r.decisao === 'feito' || r.decisao === 'dispensar', v = vista();
+    ler(true);
+    if (it.tipo === 'etapa') {
+      try { _invalidarCachePipeline(it.os); } catch (e) {}
+      if (saiu) {
+        try { if (G.V433 && V433.feitas) V433.feitas['ta:' + it.os + ':' + it.ref] = Date.now(); } catch (e) {}
+        try { _tadmDiarioDaTarefa(it.os, it.ref, r.decisao === 'feito' ? 'Tarefa concluída' : 'Etapa dispensada', it.nome); _tadmTirarDoCache(it.os, it.ref); } catch (e) {}
+      }
+    } else { try { _saturacaoCacheHtml = null; _v156AtualizarContador(); } catch (e) {} }
+    try {
+      if (v === 'inicio') { _v218Pintar(true); _v218Carregar(true); }
+      else if (v === 'tarefasAdm') { _renderTarefasAdmUI(); if (r.decisao !== 'pedir_dispensa') renderTarefasAdm(); }
+      else if (G.R3A && document.getElementById('r3aRaiz') && typeof R3A.recarregar === 'function') { if (saiu && typeof R3A.fecharPainel === 'function') R3A.fecharPainel(); decorarAgenda(); R3A.recarregar(); }
+    } catch (e) { nota(e, 'depois de gravar'); }
+  }
+
+  // ═══ 4 · CAIXA DE ENTRADA ═════════════════════════════════════════════════════════════════════
+  function verOS(it) { return it.os ? '<button type="button" class="btn btn-secondary btn-sm" data-v218="os" data-os="' + E(it.os) + '">Ver a OS</button>' : ''; }
+  function cartao(it) {
+    var tp = it.situacao === 'lider' && !it.dono ? ['eta', 'Subiu para o Líder'] : it.tipo === 'demanda' ? ['ag', 'Agenda'] : ['eta', PAPEL[it.papel] || 'Etapa'];
+    return '<div class="v218-cab"><span class="v218-tp ' + tp[0] + '">' + E(tp[1]) + '</span><span>' + E([it.numero_os, it.cliente].filter(Boolean).join(' · ')) + '</span>' + selo(it) + '</div>' +
+      '<div class="v218-tit">' + E(it.nome) + '</div>' + faixa(it, verOS(it));
+  }
+  // o cartão que já existe ganha o selo e a faixa; na etapa comum a faixa toma o lugar dos botões (o ✓ dela é o "Já foi feito")
+  function noCartao(c, it) {
+    if (c.it) { c.html += faixa(it, '', true); return; }                                   // a linha de "Sua vez" (V541) guarda os botões dela
+    var i = c.html.lastIndexOf('<div class="v218-acoes">'), aberto = V218.aberto && V218.aberto[c.k];
+    var h = /^ta:/.test(c.k) && !pergunta(it) && !aberto && i > 0 ? c.html.slice(0, i) + faixa(it, verOS(it)) : c.html + faixa(it, '');
+    c.html = h.replace('</div>', function () { return selo(it) + '</div>'; });
+  }
+  function comDecisao(out) {
+    X.nCaixa = 0; X.naCaixa = {};
+    var meus = itens().filter(function (it) { return it.minha; });
+    if (!meus.length || !Array.isArray(out)) return out;
+    var porK = {}, novos = [], ate = 0;
+    out.forEach(function (c, i) {
+      if (!c) return;
+      if (c.g === 'vez') ate = i + 1;
+      if (c.it && c.it.tarefa) porK['ta:' + c.it.os + ':' + c.it.tarefa.id] = c;             // a linha ganha do cartão da mesma etapa
+      if (!porK[c.k]) porK[c.k] = c;
+    });
+    meus.forEach(function (it, i) {
+      var ks = it.tipo === 'etapa' ? ['ta:' + it.os + ':' + it.ref, 'pa:' + it.os + ':' + it.ref] : ['dm:' + it.ref], c = porK[ks[0]] || porK[ks[1]];
+      if (c) noCartao(c, it); else { c = { k: 'val:' + it.item, g: 'val', ordem: 0.5, t: i, html: cartao(it) }; novos.push(c); }
+      X.naCaixa[c.k] = 1; X.nCaixa++;
+    });
+    return out.slice(0, ate).concat(novos, out.slice(ate));
+  }
+  X.comDecisao = comDecisao;
+
+  // ═══ 5 · AGENDA: o selo no item e a faixa no painel dele ══════════════════════════════════════════════════════
+  function doNo(n) { return n.getAttribute('data-tp') === 'd' ? achar('d:' + n.getAttribute('data-id')) : n.getAttribute('data-tp') === 't' ? daEtapa(n.getAttribute('data-os'), n.getAttribute('data-tar')) : null; }
+  function decorarAgenda() {
+    var raiz = document.getElementById('r3aRaiz'); if (!raiz) return;
+    Array.prototype.forEach.call(raiz.querySelectorAll('.r3a-it[data-tp],.v824-org[data-tp="d"]'), function (n) {
+      var it = doNo(n), ja = n.querySelector('.x537-selo') || (n.nextElementSibling && n.nextElementSibling.classList.contains('x537-selo') ? n.nextElementSibling : null), quer = pede(it);
+      if (quer && !ja) n.insertAdjacentHTML(n.classList.contains('r3a-it') ? 'beforeend' : 'afterend', '<span class="x537-selo' + (it.situacao === 'lider' ? ' sobe' : '') + '">⏰ pede decisão</span>');
+      else if (!quer && ja) ja.remove();
+    });
+    var p = G.R3A && R3A.st && R3A.st.painel, pn = document.getElementById('r3aPainel'); if (!pn) return;
+    var it = p && (p.tipo === 'dem' ? achar('d:' + S(p.id)) : p.tipo === 'tarefa' ? daEtapa(p.os, p.tar) : null), velha = pn.querySelector('[data-x537f]');
+    if (velha && it && velha.getAttribute('data-x537f') === it.item && it.pode) return;     // já está lá: não troca por baixo de quem digita
+    if (velha) velha.remove();
+    if (!it || !it.pode) return;
+    var tit = pn.querySelector('.r3a-tags') || pn.querySelector('.r3a-p-tt'); if (tit) tit.insertAdjacentHTML('afterend', faixa(it, '', true));
+  }
+  X.decorarAgenda = decorarAgenda;
+
+  // ═══ 6 · MESA DO ADM: a etapa diz quando venceu, com quem está e a data nova ═══════════════════════════════════════
+  function daMesa(t) { return minha() ? daEtapa(t.os_id, t.tarefa_id) : null; }
+  function atrasoDe(t, antes) {   // quem recebe a lista inteira: o vermelho é o do banco (a data nova tira o item dele)
+    var it = daMesa(t); if (it) return !!it.vence && it.uteis >= 0 && it.situacao !== 'no_prazo';
+    return minha() && X.d.manda && !X.feitos['t:' + S(t.os_id).trim() + '|' + S(t.tarefa_id).trim()] ? false : antes;
+  }
+  function textoMesa(it) {
+    if (it.ultima && it.situacao === 'no_prazo') return 'nova data ' + dm(it.vence) + ' · ' + Math.max(1, it.remarcacoes) + 'ª remarcação: “' + S(it.ultima.motivo) + '”';
+    var a = it.vence ? 'venceu ' + dm(it.vence) : '';
+    if (it.pedido) return [a, it.pedido.por + ' pediu para dispensar: “' + S(it.pedido.motivo) + '”'].filter(Boolean).join(' · ');
+    return a + (it.situacao === 'lider' ? ' · com o Líder desde ' + dm(it.subiu) : it.situacao === 'decidir' ? ' · pede decisão a ' + de(it) : '');
+  }
+  function seloMesa(it) { return pede(it) ? '<span class="x537-selo' + (it.situacao === 'lider' ? ' sobe' : '') + '">' + (it.situacao === 'lider' ? 'subiu' : 'pede decisão') + '</span>' : ''; }
+  function passaMesa(t) { var it = daMesa(t); return !X.filtro || (!!it && (X.filtro === 'dec' ? pede(it) : it.remarcacoes > 0)); }
+  function chipsMesa(todas) {
+    var n = { '': todas.length, dec: 0, rem: 0 }; todas.forEach(function (t) { var it = daMesa(t); if (pede(it)) n.dec++; if (it && it.remarcacoes > 0) n.rem++; });
+    if (!n.dec && !n.rem && !X.filtro) return '';
+    return '<div class="x537-chips" role="toolbar" aria-label="Filtrar as tarefas do roteiro">' + [['', 'Todas'], ['dec', '⏰ Pede decisão'], ['rem', 'Remarcadas']].map(function (c) {
+      return '<button type="button" class="v218-chip" data-x537="filtro" data-k="' + c[0] + '" aria-pressed="' + (X.filtro === c[0]) + '">' + c[1] + ' <b>' + n[c[0]] + '</b></button>'; }).join('') + '</div>';
+  }
+
+  // ═══ 7 · OS CLIQUES E OS EMBRULHOS ═══════════════════════════════════════════════════════════════════════
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('[data-x537]'); if (!b || b.disabled) return;
+    var a = b.getAttribute('data-x537'), k = b.getAttribute('data-k'); ev.preventDefault();
+    if (a === 'filtro') { X.filtro = k; return _renderTarefasAdmUI(); }
+    var it = achar(k); if (!it) return aviso('Este item já saiu da lista. Atualize a tela.', 'warning');
+    if (a === 'mesa') { if (X.aberto[k]) { delete X.aberto[k]; delete X.form[k]; } else X.aberto[k] = 1; return _renderTarefasAdmUI(); }
+    if (a === 'cancelar') { delete X.form[k]; return redesenhar(it); }
+    if (a === 'gravar') return gravar(it);
+    if (a === 'form') { try { _tadmAbrirForm(it.os, it.ref, S(it.numero_os), S(it.cliente), S(it.form)); X.em = 0; } catch (e) { aviso(typeof _erroTela === 'function' ? _erroTela(e) : 'Não consegui abrir o formulário.', 'error'); } return; }
+    X.form[k] = { dec: a, para: '', quem: '', motivo: '', err: '' }; redesenhar(it, true);
+  });
+  ['input', 'change'].forEach(function (n) {
+    document.addEventListener(n, function (ev) { var t = ev.target, c = t && t.getAttribute && t.getAttribute('data-x537c'), f = c && X.form[t.getAttribute('data-k')]; if (f) f[c] = t.value; });
+  });
+  document.addEventListener('keydown', function (ev) {
+    var t = ev.target; if (!t || !t.getAttribute || !t.getAttribute('data-x537c')) return;
+    var it = achar(t.getAttribute('data-k')); if (!it) return;
+    if (ev.key === 'Enter' && t.tagName === 'INPUT') { ev.preventDefault(); gravar(it); }
+    else if (ev.key === 'Escape' && !X.gravando) { ev.stopPropagation(); delete X.form[it.item]; redesenhar(it); }
+  }, true);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && /^(inicio|tarefasAdm)$/.test(vista())) ler(false); });
+
+  if (typeof _v218Cards === 'function' && typeof _v218Carregar === 'function') {
+    try { if (!V218_GRUPOS.some(function (g) { return g[0] === 'val'; })) V218_GRUPOS.splice(1, 0, ['val', '⏰ Pede decisão']); } catch (e) { nota(e, 'filtro'); }
+    X.orig.cards = _v218Cards;
+    // ⚠ SOBRESCREVE _v218Cards
+    _v218Cards = function () {
+      var out = X.orig.cards.apply(this, arguments);
+      try { return comDecisao(out); } catch (e) { nota(e, 'cartões'); return out; }
+    };
+    if (G.V432 && typeof V432.totais === 'function') {
+      X.orig.totais = V432.totais;
+      // ⚠ SOBRESCREVE V432.totais
+      V432.totais = function (cont, cards) {
+        var r = X.orig.totais.apply(this, arguments);
+        if (off() || !X.nCaixa) return r;
+        cont.val = X.nCaixa;
+        // no filtro "Pede decisão" entram também os que moram em outro grupo (os totais dos outros já foram contados)
+        if (V218.filtro === 'val') (cards || []).forEach(function (c) { if (X.naCaixa[c.k]) c.g = 'val'; });
+        return r;
+      };
+    }
+    X.orig.carregar = _v218Carregar;
+    // ⚠ SOBRESCREVE _v218Carregar
+    _v218Carregar = async function (forcar) { ler(forcar === true); return X.orig.carregar.apply(this, arguments); };   // em paralelo com o pc_inicio
+    X.orig.inicio = _v218Inicio;
+    // ⚠ SOBRESCREVE _v218Inicio
+    _v218Inicio = async function () { ler(false); return X.orig.inicio.apply(this, arguments); };
+  }
+  if (G.V502 && typeof V502.depois === 'function') {
+    X.orig.depois = V502.depois;
+    // ⚠ SOBRESCREVE V502.depois
+    V502.depois = function () {   // o fim de cada pintura da Agenda
+      var r = X.orig.depois.apply(this, arguments);
+      try { ler(false); decorarAgenda(); } catch (e) { nota(e, 'agenda'); }
+      return r;
+    };
+  }
+  if (typeof _tadmPartesDaLinha === 'function' && typeof _renderTarefasAdmUI === 'function') {
+    X.orig.partes = _tadmPartesDaLinha;
+    // ⚠ SOBRESCREVE _tadmPartesDaLinha
+    _tadmPartesDaLinha = function (t) {
+      var p = X.orig.partes.apply(this, arguments);
+      try {
+        p.atras = atrasoDe(t, p.atras); var it = daMesa(t);
+        if (it && it.pode) p.acao += X.aberto[it.item] ? '<button type="button" class="btn btn-secondary btn-sm" data-x537="mesa" data-k="' + E(it.item) + '" aria-expanded="true">⏰ Fechar</button>' + faixa(it, '') :
+          '<button type="button" class="btn btn-secondary btn-sm" data-x537="mesa" data-k="' + E(it.item) + '" aria-expanded="false">⏰ Decidir</button>';
+      } catch (e) { nota(e, 'linha da Mesa'); }
+      return p;
+    };
+    X.orig.card = _tadmCardTarefa;
+    // ⚠ SOBRESCREVE _tadmCardTarefa
+    _tadmCardTarefa = function (t) {
+      var h = X.orig.card.apply(this, arguments);
+      try {
+        var it = daMesa(t); if (!it) return h;
+        var tx = textoMesa(it);
+        if (tx) h = h.replace(/(?:parada há \d+d)?(?: · prevista [\d-]+)?<\/div>(\s*<div class="tadm-acoes">)/, function (m, f) { return E(tx) + '</div>' + f; });
+        return h.replace('<span class="gos-chip">', function (m) { return seloMesa(it) + m; });
+      } catch (e) { nota(e, 'cartão da Mesa'); return h; }
+    };
+    X.orig.render = _renderTarefasAdmUI;
+    // ⚠ SOBRESCREVE _renderTarefasAdmUI
+    _renderTarefasAdmUI = function () {
+      if (!minha()) return X.orig.render.apply(this, arguments);
+      var todas = _tarefasAdmCache, r, chips = chipsMesa(todas);
+      if (!chips) X.filtro = '';
+      if (X.filtro) _tarefasAdmCache = todas.filter(passaMesa);
+      try { r = comFoco(X.orig.render); } finally { _tarefasAdmCache = todas; }
+      try {
+        var v = document.getElementById('viewTarefasAdm'), alvo = v && (v.querySelector('.tadm-kanban') || v.querySelector('.table-wrap') || v.querySelector('.empty'));
+        if (chips && alvo) alvo.insertAdjacentHTML('beforebegin', chips);
+      } catch (e) { nota(e, 'filtros da Mesa'); }
+      return r;
+    };
+    X.orig.mesa = renderTarefasAdm;
+    // ⚠ SOBRESCREVE renderTarefasAdm
+    renderTarefasAdm = async function () { ler(false); return X.orig.mesa.apply(this, arguments); };
+  }
+  if (typeof _v190AbrirOS === 'function') {
+    X.orig.abrirOS = _v190AbrirOS;
+    // ⚠ SOBRESCREVE _v190AbrirOS
+    _v190AbrirOS = function (ev) { if (ev && ev.target && ev.target.closest && ev.target.closest('.x537')) return; return X.orig.abrirOS.apply(this, arguments); };   // tocar na faixa não abre a OS
+  }
+  if (vista() === 'inicio') ler(false);                                                    // o Início pode ter aberto antes deste bloco
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO537 ████ -->
 
 </body>
 </html>
