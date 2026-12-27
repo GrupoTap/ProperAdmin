@@ -6547,6 +6547,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   administrador, aparece tambem para o dono da etapa (papel ou designacao, a regua das Suas etapas) e no alto, embaixo do Proximo passo.
   Linhas pre-existentes alteradas: _v218Pintar (guarda os cartoes pintados) e tarefaHtml do R2A (o botao do dono); funcoes novas no R2A.
   Embrulha _v218Pintar. Chave de volta: localStorage pcm_v521 = off.
+  PCM VNOVO228 — 27/12/2026 — BUSCA E FILTROS IGUAIS NAS LISTAS DE ORDENS DE SERVICO (ProperCare-backlog#228, area 1; Foco 6 #674).
+  Sem SQL, sem GAS. Motor novo FILTRO_V1 (a faixa .fos do Quadro da Oficina, agora de toda lista). Lista, Servicos externos, Por tecnico e
+  Oficina dividem o que esta escolhido; Chamados do portal e Maquinas na oficina ganham faixa propria. A Lista ganha cliente, maquina,
+  tecnico, prioridade, prazo e abertura; os botoes de situacao contam o que a faixa deixou.
+  Linhas pre-existentes alteradas: R2A (linhasFiltradas, montarCasca, pintarLista), gosRenderKanban, gosRenderRaias, _cpHtml (e a do V198),
+  renderChamadosPortal, _v190InventarioHtml e o embrulho do _renderTarefasAdmUI. Troca QOF.filtro, QOF.lerItem e R2A.f.
+  Chave de volta: localStorage pcm_vNOVO228 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V521)</title>
 <meta name="app-build" content="PCM_V521" data-date="2026-12-27">
@@ -23843,7 +23850,10 @@ function gosRenderPainel(){
 function gosRenderRaias(){
   const cont=document.getElementById('osRibbonContent'); if(!cont) return;
   if(!_osList.length){ cont.innerHTML=_g8Vazio('Nenhuma OS carregada'); return; }
-  const ativas=_g8Ativas(), fila=_g8Fila(), trav=ativas.filter(_g8Bloqueada);
+  const F228 = window.X228 ? X228.vista('raias', cont) : null, corta = l => F228 ? X228.passam('raias', l) : l;   // PCM VNOVO228 (#228)
+  const ativas=corta(_g8Ativas()), fila=corta(_g8Fila()), trav=ativas.filter(_g8Bloqueada);
+  if (F228) X228.por('raias', cont, _g8Ativas(), ativas.length);
+  const filtrando = !!(F228 && F228.ativo()), soDe = F228 ? String(F228.estado.pessoa || '') : '';
   const porTec=new Map();
   ativas.forEach(o=>_g8Quem(o).forEach(t=>{ if(!porTec.has(t)) porTec.set(t,[]); porTec.get(t).push(o); }));
   const semDono=fila.filter(o=>!_g8Quem(o).length);
@@ -23857,7 +23867,7 @@ function gosRenderRaias(){
       <div class="p711-l"><div class="c">${escHtml(String(o.cliente||'—'))}</div>${window.P711 ? P711.tres(o.id_os) : ''}</div>
       <div class="s">${escHtml(et)} · <span class="${id.semData?'g8-semdata':''}">${escHtml(id.txt)}</span>${_g8Rank(o)>=3?' · URGENTE':''}</div></div>`;
   };
-  const tecs=[...porTec.keys()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const tecs=[...porTec.keys()].filter(t=>!soDe || t===soDe).sort((a,b)=>a.localeCompare(b,'pt-BR'));   // com técnico escolhido, só a raia dele
   // V140 — o "+12" era um rótulo mudo: a informação existia e a tela não deixava
   // chegar nela. Vira botão. `_g8RaiaTudo` mora fora da função para sobreviver
   // ao repintar.
@@ -23868,13 +23878,13 @@ function gosRenderRaias(){
     <div class="g8-nota">${_g8NotaIdade()} Esta é a leitura da <b>reunião de distribuição</b>: quem está livre e o que está esperando dono.</div>
     <div class="g8-lane fila"><div class="w" style="background:var(--bg)"><div class="n">Fila</div>
       <div class="s">${semDono.length} sem dono</div></div>
-      <div class="b">${semDono.length?mostrar.map(mini).join(''):'<span class="g8-vazio">Nada esperando dono.</span>'}
+      <div class="b">${semDono.length?mostrar.map(mini).join(''):'<span class="g8-vazio">' + (filtrando ? 'Nenhuma sem dono com estes filtros.' : 'Nada esperando dono.') + '</span>'}
       ${resto>0?`<button class="g8-mais" onclick="_g8RaiaVerTudo(1)">＋ ver as outras ${resto}</button>`:''}
       ${(_g8RaiaTudo && semDono.length>LIM)?'<button class="g8-mais" onclick="_g8RaiaVerTudo(0)">− recolher</button>':''}</div></div>
     ${tecs.map(t=>`<div class="g8-lane"><div class="w"><div class="n${_g8QuemEhCodigo(t)?' g8-cod':''}"${_g8QuemEhCodigo(t)?' title="Código de usuário — este id não está no cadastro de Usuários (ou a lista ainda não carregou)."':''}>${escHtml(t)}</div>
       <div class="s">${porTec.get(t).length} OS</div></div>
       <div class="b">${porTec.get(t).map(mini).join('')}</div></div>`).join('')}
-    ${tecs.length?'':'<div class="g8-nota">Nenhuma OS com técnico em execução agora. <button type="button" class="btn btn-secondary btn-sm" onclick="showView(\'osOficina\')">Abrir o Quadro da Oficina</button></div>'}
+    ${tecs.length?'':filtrando?'<div class="g8-nota">Nenhuma OS com técnico e com estes filtros. '+X228.botao('raias')+'</div>':'<div class="g8-nota">Nenhuma OS com técnico em execução agora. <button type="button" class="btn btn-secondary btn-sm" onclick="showView(\'osOficina\')">Abrir o Quadro da Oficina</button></div>'}
     ${trav.length?`<div class="g8-lane bq"><div class="w"><div class="n">Travadas</div>
       <div class="s">${trav.length} fora da fila</div></div><div class="b">${trav.map(mini).join('')}</div></div>`:''}
   </div>`;
@@ -25267,6 +25277,7 @@ function gosRenderKanban(){
   const externas = _osList.filter(o => !_gosEhInterna(o));
   const nInternas = _osList.length - externas.length;
   const tiposPresentes = [...new Set(externas.map(_gosTipoNome))];
+  const F228 = window.X228 ? X228.vista('kanban', cont) : null;   // PCM VNOVO228 (#228): a faixa filtra; o texto do recorte segue com o total
 
   const chips = tiposPresentes.map(t=>{
     // V151 (B7) — o nome do tipo vem do cadastro e entrava cru no texto E no
@@ -25282,7 +25293,7 @@ function gosRenderKanban(){
         <button class="${_gosKanbanGroupBy==='status'?'active':''}" onclick="gosSetKanbanGroup('status')">Status</button>
         <button class="${_gosKanbanGroupBy==='tipo'?'active':''}" onclick="gosSetKanbanGroup('tipo')">Tipo</button>
       </div>
-      <div class="gos-chips" style="margin-left:8px">${chips}</div>
+      ${F228 ? '' : `<div class="gos-chips" style="margin-left:8px">${chips}</div>`}
     </div>`;
 
   const recorte = `<div class="gos-recorte">🚐 Este quadro mostra <b>só as ${externas.length} OS externas</b> (atendimento em campo).` +
@@ -25291,9 +25302,10 @@ function gosRenderKanban(){
         ` — <button class="btn btn-secondary btn-sm" style="padding:1px 8px;font-size:11px;margin-left:2px" onclick="gosSetTab('oficina')">ir para a Oficina</button>`
       : ` Nenhuma OS interna nesta carga.`) + `</div>`;
 
-  const data = _gosKanbanTipoFilter.size
+  let data = _gosKanbanTipoFilter.size
     ? externas.filter(o=>_gosKanbanTipoFilter.has(_gosTipoNome(o)))
     : externas.slice();
+  if (F228) { data = X228.passam('kanban', data); X228.por('kanban', cont, externas, data.length); }
 
   // ══════════════════════════════════════════════════════════════════════════
   // V151 (B8) — O QUADRO NÃO PODE ENGOLIR OS
@@ -25329,7 +25341,9 @@ function gosRenderKanban(){
       </div>`).join('') + `</div>`;
 
   // PCM V491 (#800): sem nenhuma OS no quadro, o vazio diz por quê e resolve ali (o filtro pode ser de um tipo que já saiu dos botões)
-  const vazio = data.length ? '' : _gosKanbanTipoFilter.size
+  const vazio = data.length ? '' : (F228 && F228.ativo() && externas.length)
+    ? '<div class="empty"><div class="empty-title">Nenhuma OS externa com estes filtros</div><div style="margin-top:10px">' + X228.botao('kanban') + '</div></div>'
+    : _gosKanbanTipoFilter.size
     ? '<div class="empty"><div class="empty-title">Nenhuma OS externa deste tipo</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px" onclick="_gosKanbanTipoFilter.clear();gosRenderKanban()">Limpar o filtro de tipo</button></div>'
     : '<div class="empty"><div class="empty-title">Nenhuma OS externa</div><div class="empty-sub">Aqui ficam as OS com atendimento no cliente.</div><div style="margin-top:10px">' + _btnAbrirOS() + '</div></div>';
   cont.innerHTML = bar + recorte + _auditoria + (vazio || board);
@@ -40776,7 +40790,9 @@ async function renderChamadosPortal() {
   const el = document.getElementById('viewChamadosPortal');
   if (!el) return;
   if (!_paPinValido()) { el.innerHTML = _cpHtmlPin(); _cpFocarPin(); return; }
-  el.innerHTML = _cpHtml();
+  const F228 = window.X228 ? X228.faixa('chamados') : null;   // PCM VNOVO228 (#228): a faixa fica de pé (quem digita não perde o foco)
+  if (F228) F228.escrever(el, _cpHtml(), _cpFiltro === 'relatos' ? _v198Relatos : _cpLista);
+  else el.innerHTML = _cpHtml();
   _cpLigarEventos();
 }
 
@@ -40869,7 +40885,9 @@ function _cpHtml() {
     '<div style="font-size:12px;color:var(--text-muted);margin-bottom:14px">' +
       'O cliente pede; quem decide é a Proper. Aprovar exige data prevista, recusar exige uma resposta — ' +
       'os dois textos aparecem na tela do cliente.' +
-    '</div>';
+    '</div>' + (window.X228 && X228.on ? '<div data-fos-lugar="1"></div>' : '');
+  const vis228 = window.X228 ? X228.passam('chamados', _cpLista) : _cpLista;   // PCM VNOVO228 (#228)
+  const nada228 = '<div class="empty"><div class="empty-title">Nada com estes filtros</div><div style="margin-top:10px">' + (window.X228 ? X228.botao('chamados') : '') + '</div></div>';
 
   if (_cpErro) {
     html += '<div style="padding:10px 12px;border:1px solid var(--red);border-radius:6px;' +
@@ -40900,7 +40918,7 @@ function _cpHtml() {
   }
 
   html += '<div style="display:flex;flex-direction:column;gap:10px">' +
-    _cpLista.map(_cpCard).join('') + '</div>';
+    (vis228.map(_cpCard).join('') || nada228) + '</div>';
   return html;
 }
 
@@ -46326,7 +46344,8 @@ function _tadmCardTarefa(t) {
 function _v190InventarioHtml() {
   const todos = _v190Itens();
   const b = String(_v190BuscaInv || '').toLowerCase();
-  const itens = !b ? todos : todos.filter(it =>
+  const F228 = window.X228 ? X228.faixa('itens') : null;   // PCM VNOVO228 (#228)
+  const itens = !b ? (F228 ? X228.passam('itens', todos) : todos) : todos.filter(it =>
     (String(it.nome ?? '') + ' ' + String(it.serie ?? '') + ' ' + String(it.tag ?? '') + ' ' +
      String(it.cliente ?? '') + ' ' + String(it.os_numero ?? '')).toLowerCase().indexOf(b) >= 0);
 
@@ -46377,7 +46396,7 @@ function _v190InventarioHtml() {
          <tbody>${linhas}</tbody></table></div>`
     : `<div class="empty"><div class="empty-icon">${todos.length ? '🔎' : '📦'}</div>
         ${todos.length
-          ? '<div class="empty-title">Nenhum item com essa busca</div><div class="empty-sub">Confira o nome, a série, a TAG ou o número da OS.</div><button class="btn btn-secondary" style="margin-top:12px" type="button" onclick="_v190BuscaInv=\'\';_renderTarefasAdmUI()">Limpar a busca (' + todos.length + ' itens)</button>'
+          ? '<div class="empty-title">Nenhum item com essa busca</div><div class="empty-sub">Confira o nome, a série, a TAG ou o número da OS.</div><button class="btn btn-secondary" style="margin-top:12px" type="button" onclick="_v190BuscaInv=\'\';if(window.X228&&X228.on)X228.faixa(\'itens\').limpar(true);_renderTarefasAdmUI()">Limpar a busca (' + todos.length + ' itens)</button>'
           : '<div class="empty-title">Nada em posse da Proper</div><div class="empty-sub">Um item entra aqui quando o recebimento é registrado no Form 01 (máquina) ou quando um subsistema avulso é cadastrado marcado como “na oficina”.</div>'}</div>`;
 
   return `${_v190TabsHtml()}
@@ -46388,20 +46407,20 @@ function _v190InventarioHtml() {
           usado quando a peça <b>sair de verdade</b> — normalmente isso acontece sozinho ao concluir a OS.</div>
       </div>
     </div>
+    ${F228 ? '<div style="height:12px"></div><div data-fos-lugar="1"></div>' : ''}
     <div style="display:flex;gap:10px;align-items:center;margin:12px 0;flex-wrap:wrap">
-      <input class="form-input" id="v190BuscaInv" style="max-width:280px"
+      ${F228 ? '' : `<input class="form-input" id="v190BuscaInv" style="max-width:280px"
         placeholder="Buscar por item, série, cliente ou OS"
         oninput="_v190BuscaInv=this.value;_renderTarefasAdmUI()"
         readonly onfocus="this.removeAttribute('readonly')"
         autocomplete="off" name="v190_inv_nofill" data-lpignore="true" data-1p-ignore="true"
-        value="${escHtml(_v190BuscaInv)}">
+        value="${escHtml(_v190BuscaInv)}">`}
       <button class="btn btn-secondary btn-sm" onclick="renderTarefasAdm()">↻ Atualizar</button>
       ${temV144 === false ? '' : `<button class="btn btn-secondary btn-sm"
         title="Simula primeiro e mostra a lista; só grava depois da sua confirmação"
         onclick="_v190Backfill(this)">🧰 Preencher com as máquinas em OS de oficina aberta</button>`}
-      <span style="color:var(--text-muted);font-size:12px">${itens.length} de ${todos.length}${
-        venc ? ' · ' + venc + ' há mais de 30 dias' : ''}${
-        semData ? ' · ' + semData + ' sem data de chegada' : ''}</span>
+      <span style="color:var(--text-muted);font-size:12px">${[F228 ? '' : itens.length + ' de ' + todos.length,
+        venc ? venc + ' há mais de 30 dias' : '', semData ? semData + ' sem data de chegada' : ''].filter(Boolean).join(' · ')}</span>
     </div>
     ${corpo}`;
 }
@@ -46449,10 +46468,11 @@ _v178Embrulhar('_renderTarefasAdmUI', function (orig) {
     const el = document.getElementById('viewTarefasAdm');
     if (!el) return orig.apply(this, arguments);
     if (_v190Aba() === 'inventario') {
-      el.innerHTML = `<div class="gos-topbar">
+      const F228 = window.X228 ? X228.faixa('itens') : null, h228 = `<div class="gos-topbar">
           <div class="gos-page-title">Mesa do ADM</div>
           <div class="gos-page-sub">Tudo que está esperando a administração, em todas as OSs abertas</div>
         </div>` + _v190InventarioHtml();
+      if (F228) F228.escrever(el, h228, _v190Itens()); else el.innerHTML = h228;   // PCM VNOVO228 (#228)
       return;
     }
     const r = orig.apply(this, arguments);
@@ -54476,7 +54496,9 @@ _cpHtml = function () {
     return h + sub + '<div class="empty"><div class="empty-title">' + (_v198FiltroRel === 'abertos' ? 'Nenhum relato esperando' : 'Nenhum relato') +
       '</div><div class="empty-sub">Quando alguém relatar um problema pela placa de uma máquina, ele aparece aqui — e o número acende no menu.</div></div>';
   }
-  return h + sub + '<div style="display:flex;flex-direction:column;gap:10px">' + _v198Relatos.map(_v198CardRelato).join('') + '</div>';
+  var vis = window.X228 ? X228.passam('chamados', _v198Relatos) : _v198Relatos;   // PCM VNOVO228 (#228)
+  return h + sub + '<div style="display:flex;flex-direction:column;gap:10px">' + (vis.map(_v198CardRelato).join('') ||
+    '<div class="empty"><div class="empty-title">Nada com estes filtros</div><div style="margin-top:10px">' + X228.botao('chamados') + '</div></div>') + '</div>';
 };
 
 const _v198CarregarOrig = _cpCarregar;
@@ -61616,15 +61638,20 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     return _der;
   }
   function linhasFiltradas() {
-    var D = derivados(), recs = D.recs;
+    var D = derivados(), F = window.X228 ? X228.faixa('lista') : null, recs = F ? X228.passam('lista', D.recs) : D.recs;   // PCM VNOVO228 (#228): a faixa corta antes dos botões de situação
     var c = { aberto: 0, atr: 0, con: 0, can: 0, todas: recs.length };
     recs.forEach(function (r) { if (r.k === 'CONCLUIDA') c.con++; else if (r.k === 'CANCELADA') c.can++; else { c.aberto++; if (r.atr) c.atr++; } });
-    var f = R2A.f, termos = norm(f.q).split(' ').filter(Boolean);
-    var sel = recs.filter(function (r) {
+    var f = R2A.f, termos = F ? [] : norm(f.q).split(' ').filter(Boolean);
+    function naSituacao(r) {
       if (f.st === 'aberto' && !r.ab) return false;
       if (f.st === 'atr' && !r.atr) return false;
       if (f.st === 'con' && r.k !== 'CONCLUIDA') return false;
       if (f.st === 'can' && r.k !== 'CANCELADA') return false;
+      return true;
+    }
+    var sel = recs.filter(function (r) {
+      if (!naSituacao(r)) return false;
+      if (F) return true;
       if (f.tipo && T(r.o.tipo_os) !== f.tipo) return false;
       if (f.local && (r.loc || '—') !== f.local) return false;
       for (var i = 0; i < termos.length; i++) if (r.h.indexOf(termos[i]) < 0) return false;
@@ -61637,9 +61664,11 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       if (aa === 2) return pa < pb ? 1 : pa > pb ? -1 : 0;
       return pa < pb ? -1 : pa > pb ? 1 : S(a.o.numero_os).localeCompare(S(b.o.numero_os));
     });
-    return { linhas: sel.map(function (r) { return r.o; }), recs: sel, c: c };
+    return { linhas: sel.map(function (r) { return r.o; }), recs: sel, c: c, F: F, base: D.recs, total: F ? D.recs.filter(naSituacao).length : 0 };
   }
   R2A.linhasFiltradas = linhasFiltradas;
+  R2A.registro = function (id) { return derivados().map.get(S(id)) || null; };   // PCM VNOVO228 (#228)
+  R2A.pedirLista = pedirLista; R2A.ajustarAltura = ajustarAltura;
   function p780Num(id, num) {   // PCM V492 (#780): o ⋯ ao lado do número
     var l1 = '<span class="r2a-l1">' + E(num) + '</span>', b = window.P780 ? P780.botao(id) : '';
     return b ? '<span class="p780-l">' + l1 + b + '</span>' : l1;
@@ -61660,17 +61689,18 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     return '<button type="button" class="r2a-chip' + (ruim ? ' ruim' : '') + '" data-r2a="st" data-k="' + k + '" aria-pressed="' + (R2A.f.st === k ? 'true' : 'false') + '">' + E(rot) + ' <b>' + n + '</b></button>';
   }
   function montarCasca(el) {
+    var F = window.X228 && X228.faixa('lista');   // PCM VNOVO228 (#228)
     el.innerHTML = '<div class="r2a" id="r2aRaiz" data-r2a-versao="' + R2A.versao + '">' +
       '<div class="r2a-topo"><h2>Ordens de serviço</h2><span class="r2a-sp"></span>' +
       '<button type="button" class="r2a-lnk" data-r2a="vistas" aria-haspopup="true">Outras vistas</button>' +
       '<button type="button" class="r2a-lnk" data-r2a="exportar" title="Baixar a lista como está filtrada (CSV)">Exportar</button>' +
       '<button type="button" class="r2a-lnk" data-r2a="antiga" title="Volta à tela de OS de antes, só neste navegador">Tela antiga</button>' +
-      '<button type="button" class="r2a-btn pri" data-r2a="nova">＋ Nova OS</button></div>' +
+      '<button type="button" class="r2a-btn pri" data-r2a="nova">＋ Nova OS</button></div>' + (F ? '<div id="r2aFaixa"></div>' : '') +
       '<div class="r2a-grade" id="r2aGrade"><section class="r2a-lista" aria-label="Lista de OS">' +
       '<div class="r2a-chips" id="r2aChips" role="group" aria-label="Situação"></div>' +
-      '<div class="r2a-filtros"><label>Tipo <select id="r2aTipo" data-r2a="tipo"></select></label>' +
+      (F ? '' : '<div class="r2a-filtros"><label>Tipo <select id="r2aTipo" data-r2a="tipo"></select></label>' +
       '<label>Local <select id="r2aLocal" data-r2a="local"><option value="">Todos</option><option>Oficina</option><option>No cliente</option><option value="—">Não definido</option></select></label>' +
-      '<input type="text" id="r2aBusca" placeholder="Buscar OS, cliente, máquina…" autocomplete="off" name="r2a_os_busca_nofill" data-lpignore="true" data-1p-ignore readonly onfocus="this.removeAttribute(\'readonly\')" aria-label="Buscar OS"></div>' +
+      '<input type="text" id="r2aBusca" placeholder="Buscar OS, cliente, máquina…" autocomplete="off" name="r2a_os_busca_nofill" data-lpignore="true" data-1p-ignore readonly onfocus="this.removeAttribute(\'readonly\')" aria-label="Buscar OS"></div>') +
       '<div id="r2aAvisoLista"></div>' +
       '<div class="r2a-rolo" id="r2aRolo"></div><div class="r2a-rodape" id="r2aRodape"></div></section>' +
       '<aside class="r2a-painel" id="r2aPainel" hidden aria-label="Painel da OS"></aside></div></div>';
@@ -61679,10 +61709,13 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
   function ajustarAltura() {
     var g = document.getElementById('r2aGrade'); if (!g) return;
     // a grade termina onde a área de conteúdo termina (sem rolar a página): fundo do <main> − o respiro dele − o que vem abaixo da grade
-    var m = document.getElementById('mainContent'), top = g.getBoundingClientRect().top + (m ? m.scrollTop : 0);
+    var m = document.getElementById('mainContent'), rol = m ? m.scrollTop : 0;
+    g.style.height = '320px';   // PCM VNOVO228 (#228): a área de conteúdo cresce com a grade; medida com ela encolhida, "Mais filtros" não empurra o fim da lista para fora da tela
+    var top = g.getBoundingClientRect().top + (m ? m.scrollTop : 0);
     var fundo = m ? m.getBoundingClientRect().top + m.clientHeight - (parseFloat(getComputedStyle(m).paddingBottom) || 0) : window.innerHeight - 24;
     var h = Math.floor(fundo - (m ? m.getBoundingClientRect().top : 0) - (top - (m ? m.getBoundingClientRect().top : 0)));
     if (h > 0) g.style.height = Math.max(320, h) + 'px';
+    if (m && m.scrollTop !== rol) m.scrollTop = rol;
   }
   function pintarLista() {
     var el = document.getElementById('viewOs'); if (!el) return;
@@ -61690,6 +61723,8 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     if (R2A.vista !== 'lista') { pintarVistaAntiga(); return; }
     if (!document.getElementById('r2aRaiz')) montarCasca(el);
     var d = linhasFiltradas(), c = d.c;
+    var lugar = d.F && document.getElementById('r2aFaixa'), no = lugar && d.F.pintar(d.base, d.recs.length, d.total);   // PCM VNOVO228 (#228)
+    if (no && no.parentNode !== lugar) lugar.appendChild(no);
     var chips = document.getElementById('r2aChips');
     if (chips) chips.innerHTML = chipHtml('aberto', 'Em aberto', c.aberto) + chipHtml('atr', 'Atrasadas', c.atr, c.atr > 0) + chipHtml('con', 'Concluídas', c.con) + chipHtml('can', 'Canceladas', c.can) + chipHtml('todas', 'Todas', c.todas);
     var st = document.getElementById('r2aTipo');
@@ -61706,7 +61741,10 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     if (!(_osList || []).length && (R2A.carregando || !R2A.carregadoEm)) {
       if (!rolo.querySelector('.pw-esq')) { try { if (window.PWAIT && PWAIT.esqueleto) PWAIT.esqueleto(rolo, 8); else rolo.innerHTML = '<div class="r2a-vazio">Carregando as OS…</div>'; } catch (e) {} }
     } else if (!d.linhas.length) {
-      rolo.innerHTML = '<div class="r2a-vazio">' + ((_osList || []).length
+      rolo.innerHTML = '<div class="r2a-vazio">' + ((_osList || []).length && d.F && d.F.ativo()
+        ? 'Nenhuma OS com estes filtros' + (c.todas ? ' nesta situação' : '') + '.<br><br>' + (c.todas ? '<button type="button" class="btn btn-secondary btn-sm" data-r2a="st" data-k="todas">' +
+          (c.todas === 1 ? 'Ver a que está em outra situação' : 'Ver as ' + c.todas + ' em outras situações') + '</button> ' : '') + X228.botao('lista')
+        : (_osList || []).length
         ? 'Nenhuma OS com este filtro.<br><button type="button" class="r2a-lnk" data-r2a="limpar">Mostrar todas</button>'
         : 'Nenhuma OS cadastrada ainda.' + (_podeAbrirOS() ? '<br><button type="button" class="r2a-btn pri" data-r2a="nova" style="margin-top:10px">＋ Nova OS</button>' : '')) + '</div>';
     } else {
@@ -61715,8 +61753,8 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
         d.recs.map(linhaHtml).join('') + '</tbody></table>';
     }
     var rod = document.getElementById('r2aRodape');
-    if (rod) rod.innerHTML = '<span>' + d.linhas.length + ' de ' + c.todas + ' OS</span>' + (R2A.carregando ? '<span>· atualizando…</span>' : '') +
-      '<span>· filtro em cada título de coluna</span>';
+    if (rod) rod.innerHTML = (d.F ? '' : '<span>' + d.linhas.length + ' de ' + c.todas + ' OS</span>') + (R2A.carregando ? '<span>' + (d.F ? '' : '· ') + 'atualizando…</span>' : '') +   // PCM VNOVO228 (#228): o "X de Y" mora na faixa
+      '<span>' + (d.F && !R2A.carregando ? '' : '· ') + 'filtro em cada título de coluna</span>';
     var g = document.getElementById('r2aGrade'); if (g) g.classList.toggle('r2a-com-painel', !!R2A.painel);
     ajustarAltura();
   }
@@ -149696,6 +149734,402 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })(window);
 </script>
 <!-- ████ FIM PCM V521 ████ -->
+<!-- ████ INICIO FILTRO_V1 · a faixa de busca e filtros de TODA lista do PCM: um jeito só, no mesmo lugar (ProperCare-backlog#228) ████ -->
+<style id="filtro-v1-css">
+/* FILTRO_V1 (ProperCare-backlog#228) — a mesma faixa do FILTRO_OS_V1 (classes .fos*), com o ligado em laranja, o cinza do que não vale e o celular. */
+.fos{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;font:inherit;color:inherit;box-sizing:border-box;min-width:0}
+.fos *{box-sizing:border-box}
+.fos-l1,.fos-l2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.fos input,.fos select{font:inherit;font-size:12.5px;border:1px solid var(--border,#E6E6E6);border-radius:8px;padding:5px 8px;background:var(--surface,#fff);color:inherit;min-height:30px;max-width:100%}
+.fos input:focus-visible,.fos select:focus-visible,.fos button:focus-visible{outline:2px solid var(--accent,#EE7625);outline-offset:1px}
+.fos-busca{flex:1 1 240px;min-width:180px}
+.fos select{max-width:210px}
+.fos .fos-dias{width:56px}
+.fos label{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap}
+.fos-btn{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--border,#E6E6E6);border-radius:8px;padding:5px 11px;font-size:12.5px;background:var(--surface,#fff);white-space:nowrap;min-height:30px;display:inline-flex;align-items:center}
+.fos-btn[aria-expanded="true"]{border-color:var(--text-muted,#6B6B6B)}
+.fos-conta{font-size:12.5px;color:var(--text-muted,#6B6B6B);white-space:nowrap}
+.fos-conta b{color:var(--text,#262626)}
+.fos-limpar{all:unset;cursor:pointer;text-decoration:underline;font-size:12.5px;white-space:nowrap}
+.fos input.fos-on,.fos select.fos-on{border-color:var(--accent,#EE7625);box-shadow:inset 0 0 0 1px var(--accent,#EE7625)}
+.fos select.fos-on{font-weight:700}
+.fos label.fos-on{color:var(--text,#262626);font-weight:700}
+.fos-fora{font-size:12px;color:var(--text-muted,#6B6B6B);background:var(--bg-alt,#F2F2F2);border:1px dashed var(--border-strong,#DADADA);border-radius:8px;padding:5px 8px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.fos [hidden]{display:none !important}
+@media (max-width:820px){
+.fos{flex-direction:row;flex-wrap:wrap;align-items:center}
+.fos-l1,.fos-l2{display:contents}
+.fos .fos-busca{flex:1 1 55%;min-width:0;order:1}
+.fos-btn{order:2}.fos-conta,.fos-limpar,.fos-fora{order:3}
+.fos input,.fos select,.fos-btn,.fos-limpar{min-height:40px}
+.fos-limpar{display:inline-flex;align-items:center}
+.fos.fos-aberta::after{content:'';order:4;flex:0 0 100%;height:0}
+.fos select{order:5;max-width:none;flex:0 0 calc(50% - 3px);width:calc(50% - 3px);min-width:0}
+.fos label{order:6;flex:1 1 100%;white-space:normal}
+.fos:not(.fos-aberta) .fos-l1 select{display:none}
+}
+</style>
+<script id="filtro-v1-js">
+/* FILTRO_V1 (ProperCare-backlog#228) — a faixa de busca e filtros de toda lista. Inteiro em try/catch.
+   var f = FILTRO_V1.criar({ chave: 'pedidos', guarda: 'filtro_v1:pedidos', unidade: ['pedido', 'pedidos'], aoMudar: repinta a vista, aoMedir: a faixa mudou de altura,
+     campos: [{ k: 'q', tipo: 'busca', dica: 'Buscar…' },                                      // x.texto (texto ou lista), sem acento, cada palavra
+              { k: 'cliente', tipo: 'lista', rot: 'Cliente', todos: 'Todos os clientes' },      // escolher entre o que existe; x.cliente pode ser lista
+              { k: 'prioridade', tipo: 'escolha', rot: 'Prioridade', todos: 'Qualquer prioridade', opcoes: [['alta', 'Alta']], passa: fn(x, v), mais: true },
+              { k: 'abertura', tipo: 'periodo', rot: 'Abertura', todos: 'Qualquer abertura', de: fn(x) → 'AAAA-MM-DD' | '', sem: 'sem data de abertura', mais: true },
+              { k: 'dias', tipo: 'dias', rot: ['Há mais de', 'dias'], de: fn(x) → n, mais: true }, { k: 'meta', tipo: 'marca', rot: '…', de: fn(x) → bool, mais: true }],
+     ler: fn(item) → x, sempre: fn(item) → true (fica à vista mesmo fora do filtro), fora: [{ k: 'relogio', txt: fn(v) → 'Relógio do cliente' | '', motivo: 'só na Oficina' }] });
+   f.pintar(itens, nVisiveis, total) → f.no (a faixa: a vista a põe uma vez e NÃO a repinta: quem digita não perde o foco) · f.passa(item) · f.ativo() · f.limpar(calado) ·
+   f.estado · f.por(k, v) · f.escrever(raiz, html, itens, n, total): troca o conteúdo da raiz e deixa a faixa de pé no lugar do <div data-fos-lugar>, filho direto da raiz.
+   Faixas com a mesma `guarda` dividem o que está escolhido: é assim que o filtro acompanha a pessoa entre as vistas de OS. O ligado que uma vista não usa entra em
+   `fora` e aparece cinza, com o motivo. campo.sabe(x) === false: a tela ainda não tem o dado daquele item, e ele passa (nada some por falta de leitura).
+   O que está escolhido fica no localStorage da `guarda` até limpar; valor que não está mais na lista continua à vista ("… · nenhuma agora"). */
+(function () {
+  'use strict';
+  if (window.FILTRO_V1) return;
+  var LOJAS = {}, FAIXAS = [], FORMA = 2;                                       // FORMA: a do que fica guardado (sem ela = o FILTRO_OS_V1)
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function E(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function norm(x) { return String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function inteiro(x) { x = T(x); return /^\d+$/.test(x) ? parseInt(x, 10) : null; }   // "1,5", "-2", "a3" = vazio, nunca outro número
+  function erro(e) { try { console.error('[FILTRO_V1]', e); } catch (x) {} }
+  var FMT = null;
+  function dia(v) {                                                             // o dia no Brasil; data pura já é o dia (new Date() a leria em UTC)
+    v = v instanceof Date ? v.toISOString() : T(v); if (!v) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+    var d = new Date(v); if (isNaN(d.getTime())) return /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '';
+    if (!FMT) FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+    return FMT.format(d);
+  }
+  function hoje() { return dia(new Date()); }
+  function soma(iso, n) { return new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+  function estreito() { try { return matchMedia('(max-width:820px)').matches; } catch (e) { return false; } }
+  function loja(guarda) {
+    if (LOJAS[guarda]) return LOJAS[guarda];
+    var L = LOJAS[guarda] = { e: {}, mais: false };
+    try {
+      var g = JSON.parse(localStorage.getItem(guarda) || 'null');
+      if (g && g.e && typeof g.e === 'object') { L.e = g.e; L.mais = !!g.mais; if (g.v !== FORMA) L.e.maquina = ''; }   // o nome da máquina mudou de forma
+    } catch (e) {}
+    L.salvar = function () { try { localStorage.setItem(guarda, JSON.stringify({ e: L.e, mais: L.mais, v: FORMA })); } catch (e) {} };
+    return L;
+  }
+  var PERIODOS = [['7d', 'últimos 7 dias'], ['30d', 'últimos 30 dias'], ['ano', 'este ano'], ['periodo', 'escolher o período…']];
+  function criar(cfg) {
+    var campos = cfg.campos || [], fora = cfg.fora || [], un = cfg.unidade || ['item', 'itens'], L = loja(cfg.guarda || 'filtro_v1:' + cfg.chave);
+    var ler = cfg.ler || function (x) { return x || {}; }, timer = 0, ultimos = [], nVisto = null, nTotal = null;
+    var f = { versao: 'V1', no: null, semData: 0, get estado() { return L.e; }, get mais() { return L.mais; } };
+    function val(k) { return L.e[k] === undefined || L.e[k] === null ? '' : L.e[k]; }
+    function periodo(c) {                                                       // [de, até] que valem, ou null
+      var v = val(c.k), h;
+      if (v === '7d') return [soma(hoje(), -7), ''];
+      if (v === '30d') return [soma(hoje(), -30), ''];
+      if (v === 'ano') { h = hoje().slice(0, 4); return [h + '-01-01', h + '-12-31']; }
+      var de = T(val('de')), ate = T(val('ate'));
+      if (!de && !ate) return null;
+      return de && ate && de > ate ? [ate, de] : [de, ate];                     // de/até trocados valem pelo período
+    }
+    function ligado(c) {
+      if (c.tipo === 'periodo') return !!periodo(c);
+      if (c.tipo === 'dias') return inteiro(val(c.k)) !== null;
+      return c.tipo === 'marca' ? val(c.k) === true : !!T(val(c.k));
+    }
+    function valores(c, x) { return [].concat(c.de ? c.de(x) : x[c.k]).map(T).filter(Boolean); }
+    function passaCampo(c, x) {
+      if (!ligado(c) || (c.sabe && c.sabe(x) === false)) return true;
+      var v = val(c.k), p, d;
+      if (c.tipo === 'busca') {
+        var feno = norm([].concat(x.texto || '').join(' '));
+        return norm(v).split(/\s+/).every(function (t) { return feno.indexOf(t) >= 0; });
+      }
+      if (c.tipo === 'lista') return valores(c, x).indexOf(T(v)) >= 0;
+      if (c.tipo === 'escolha') return !!c.passa(x, v);
+      if (c.tipo === 'dias') return Number(c.de(x)) > inteiro(v);
+      if (c.tipo === 'marca') return !!c.de(x);
+      p = periodo(c); d = T(c.de(x)).slice(0, 10);
+      return !!d && !(p[0] && d < p[0]) && !(p[1] && d > p[1]);
+    }
+    function passaX(x, menos) { return campos.every(function (c) { return c === menos || passaCampo(c, x); }); }
+    f.passa = function (it) { try { return !!(cfg.sempre && cfg.sempre(it)) || passaX(ler(it) || {}); } catch (e) { erro(e); return true; } };
+    f.ativo = function () { return campos.some(ligado); };
+    function osFora() {
+      return fora.map(function (o) { var v = val(o.k), t = v === '' || v === false ? '' : T(o.txt(v)); return t ? t + ' · ' + o.motivo : ''; }).filter(Boolean);
+    }
+    function opcoes(c, xs) {
+      var o = {}, nome = c.nome || function (v) { return v; }, atual = T(val(c.k));
+      xs.forEach(function (x) { if (passaX(x, c)) valores(c, x).forEach(function (v) { o[v] = 1; }); });   // cada lista mostra o que os OUTROS filtros deixam
+      var l = Object.keys(o).sort(function (a, b) { return nome(a).localeCompare(nome(b), 'pt-BR'); }), falta = atual && !o[atual];
+      if (falta) l.unshift(atual);
+      return '<option value="">' + E(c.todos) + '</option>' + l.map(function (v) {
+        return '<option value="' + E(v) + '">' + E(nome(v)) + (falta && v === atual ? ' · nenhuma agora' : '') + '</option>'; }).join('');
+    }
+    function campoHtml(c) {
+      var a = ' data-fos-campo="' + c.k + '"' + (c.id ? ' id="' + E(c.id) + '"' : '') + ' autocomplete="off" name="fos_' + c.k + '_nofill" data-lpignore="true" data-1p-ignore';
+      function fixas(l) { return '<option value="">' + E(c.todos) + '</option>' + l.map(function (o) { return '<option value="' + E(o[0]) + '">' + E(o[1]) + '</option>'; }).join(''); }
+      if (c.tipo === 'busca') return '<input type="search" class="fos-busca"' + a + ' placeholder="' + E(c.dica) + '" aria-label="' + E(c.dica) + '" readonly onfocus="this.removeAttribute(\'readonly\')">';
+      if (c.tipo === 'lista') return '<select' + a + ' aria-label="' + E(c.rot) + '"><option value="">' + E(c.todos) + '</option></select>';
+      if (c.tipo === 'escolha') return '<select' + a + ' aria-label="' + E(c.rot) + '">' + fixas(c.opcoes) + '</select>';
+      if (c.tipo === 'dias') return '<label>' + E(c.rot[0]) + ' <input type="text" inputmode="numeric" class="fos-dias"' + a + ' aria-label="' + E(c.rot.join(' … ')) + '"> ' + E(c.rot[1]) + '</label>';
+      if (c.tipo === 'marca') return '<label><input type="checkbox"' + a + '> ' + E(c.rot) + '</label>';
+      return '<select' + a + ' aria-label="' + E(c.rot) + '">' + fixas(PERIODOS.map(function (p) { return [p[0], c.rot + ': ' + p[1]]; })) + '</select>' +
+        [['de', 'de'], ['ate', 'até']].map(function (d) {
+          return '<label data-fos-datas hidden>' + d[1] + ' <input type="date" data-fos-campo="' + d[0] + '" autocomplete="off" name="fos_' + d[0] + '_nofill" aria-label="' + E(c.rot + ' ' + d[1]) + '"></label>'; }).join('');
+    }
+    function montar() {
+      var l2 = campos.filter(function (c) { return c.mais; }), l1 = campos.filter(function (c) { return !c.mais; });
+      var no = document.createElement('div');
+      no.className = 'fos'; no.setAttribute('role', 'search'); no.setAttribute('data-fos-faixa', cfg.chave);
+      no.innerHTML = '<div class="fos-l1">' + l1.map(campoHtml).join('') + '<button type="button" class="fos-btn" data-fos="mais" aria-expanded="false"></button>' +
+        '<span class="fos-conta" aria-live="polite" hidden></span><button type="button" class="fos-limpar" data-fos="limpar" hidden>Limpar filtros</button></div>' +
+        (l2.length ? '<div class="fos-l2" hidden>' + l2.map(campoHtml).join('') + '</div>' : '');
+      ligar(no);
+      return no;
+    }
+    function mudou() { L.salvar(); try { if (cfg.aoMudar) cfg.aoMudar(); } catch (e) { erro(e); } }
+    function guardar(k, v) {
+      L.e[k] = v;
+      campos.forEach(function (c) {
+        if (c.tipo !== 'periodo') return;
+        if (k === c.k && v !== 'periodo') L.e.de = L.e.ate = '';
+        if (k === 'de' || k === 'ate') L.e[c.k] = 'periodo';
+      });
+    }
+    f.por = function (k, v) { guardar(k, v); L.salvar(); };
+    function ligar(no) {
+      function k(ev) { return ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-fos-campo') : ''; }
+      function digita(c) { return c === 'q' || campos.some(function (x) { return x.k === c && x.tipo === 'dias'; }); }
+      no.addEventListener('input', function (ev) { var c = k(ev); if (c && digita(c)) { guardar(c, ev.target.value); clearTimeout(timer); timer = setTimeout(mudou, 140); } });
+      no.addEventListener('change', function (ev) {
+        var c = k(ev), t = ev.target; if (!c || digita(c)) return;
+        guardar(c, t.type === 'checkbox' ? !!t.checked : t.value); mudou();
+        if (t.value === 'periodo') { f.pintar(); medir(); try { no.querySelector('[data-fos-campo="de"]').focus(); } catch (e) {} }
+      });
+      no.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && k(ev) === 'q' && ev.target.value) { ev.preventDefault(); ev.target.value = ''; guardar('q', ''); clearTimeout(timer); mudou(); } });
+      no.addEventListener('click', function (ev) {
+        var b = ev.target.closest && ev.target.closest('[data-fos]'); if (!b) return;
+        if (b.getAttribute('data-fos') === 'mais') { L.mais = !L.mais; L.salvar(); f.pintar(); medir(); return; }
+        f.limpar(); try { no.querySelector('.fos-busca').focus(); } catch (e) {}    // o botão some: o foco vai à busca
+      });
+    }
+    function medir() { try { if (cfg.aoMedir) cfg.aoMedir(); } catch (e) { erro(e); } }
+    f.limpar = function (calado) {
+      clearTimeout(timer); L.e = {};
+      if (f.no) f.no.querySelectorAll('[data-fos-campo]').forEach(function (c) { if (c.type === 'checkbox') c.checked = false; else c.value = ''; });
+      if (calado) L.salvar(); else mudou();
+    };
+    function texto(no, t) { if (no.textContent !== t) no.textContent = t; }
+    f.pintar = function (itens, nVis, total) {
+      try {
+        if (itens) { ultimos = itens; nVisto = nVis == null ? null : nVis; nTotal = total == null ? null : total; }
+        if (!f.no) f.no = montar();
+        var no = f.no, xs = ultimos.map(function (it) { return ler(it) || {}; }), foco = document.activeElement, cel = estreito(), at = f.ativo(), semData = 0, sem = '';
+        campos.forEach(function (c) {
+          var el = no.querySelector('[data-fos-campo="' + c.k + '"]'), on = ligado(c);
+          if (c.tipo === 'lista' && el !== foco) { var h = opcoes(c, xs); if (el.__fos !== h) { el.innerHTML = h; el.__fos = h; } }
+          if (el !== foco) {
+            if (c.tipo === 'marca') el.checked = val(c.k) === true;
+            else { var v = c.tipo === 'periodo' && !val(c.k) && on ? 'periodo' : T(val(c.k)); if (el.value !== v) el.value = v; }
+          }
+          (c.tipo === 'marca' ? el.parentNode : el).classList.toggle('fos-on', on);
+          if (c.tipo !== 'periodo') return;
+          no.querySelectorAll('[data-fos-datas]').forEach(function (l) {
+            var i = l.querySelector('input'), d = T(val(i.getAttribute('data-fos-campo')));
+            l.hidden = !(val(c.k) === 'periodo' || (!val(c.k) && on));
+            if (i !== foco && i.value !== d) i.value = d;
+            i.classList.toggle('fos-on', !!d);
+          });
+          if (on) { semData = xs.filter(function (x) { return !T(c.de(x)) && (!c.sabe || c.sabe(x) !== false) && passaX(x, c); }).length; sem = c.sem || 'sem data'; }
+        });
+        f.semData = semData;
+        var n = campos.filter(function (c) { return c.tipo !== 'busca' && (cel || c.mais) && ligado(c); }).length, bm = no.querySelector('[data-fos="mais"]'), l2 = no.querySelector('.fos-l2');
+        texto(bm, (cel ? 'Filtros' : 'Mais filtros') + (n ? ' (' + n + ')' : ''));
+        bm.hidden = !l2 && !cel;
+        bm.setAttribute('aria-expanded', L.mais ? 'true' : 'false'); no.classList.toggle('fos-aberta', L.mais);
+        if (l2) l2.hidden = !L.mais;
+        var fs = osFora(), l1 = no.querySelector('.fos-l1');
+        if (l1.__fora !== fs.join('|')) {
+          l1.__fora = fs.join('|'); l1.querySelectorAll('.fos-fora').forEach(function (x) { x.remove(); });
+          fs.forEach(function (t) { var s = document.createElement('span'); s.className = 'fos-fora'; s.textContent = t; s.title = 'Este filtro está ligado, mas não vale nesta vista: ' + t; l1.insertBefore(s, no.querySelector('.fos-conta')); });
+        }
+        var ct = no.querySelector('.fos-conta'), tot = nTotal == null ? ultimos.length : nTotal, vis = nVisto == null ? ultimos.filter(f.passa).length : nVisto;
+        ct.hidden = !at;
+        var hc = '<b>' + vis + '</b> de ' + tot + ' ' + E(tot === 1 ? un[0] : un[1]) + (semData ? ' · ' + semData + ' ' + E(sem) : '');
+        if (ct.__fos !== hc) { ct.innerHTML = hc; ct.__fos = hc; }
+        no.querySelector('[data-fos="limpar"]').hidden = !at && !fs.length;
+      } catch (e) { erro(e); }
+      return f.no;
+    };
+    f.escrever = function (r, h, itens, nVis, total) {
+      var bar = f.pintar(itens, nVis, total), tmp = document.createElement('div'); tmp.innerHTML = h;
+      var lugar = tmp.querySelector(':scope > [data-fos-lugar]');
+      if (!bar || !lugar || bar.parentNode !== r) { if (bar && lugar) tmp.replaceChild(bar, lugar); r.textContent = ''; while (tmp.firstChild) r.appendChild(tmp.firstChild); return; }
+      Array.prototype.slice.call(r.childNodes).forEach(function (n) { if (n !== bar) r.removeChild(n); });
+      while (tmp.firstChild !== lugar) r.insertBefore(tmp.firstChild, bar);
+      tmp.removeChild(lugar);
+      while (tmp.firstChild) r.appendChild(tmp.firstChild);
+    };
+    FAIXAS.push(f);
+    return f;
+  }
+  try { matchMedia('(max-width:820px)').addEventListener('change', function () { FAIXAS.forEach(function (f) { if (f.no && f.no.isConnected) f.pintar(); }); }); } catch (e) {}
+  window.FILTRO_V1 = { versao: 'V1', criar: criar, norm: norm, dia: dia, hoje: hoje, soma: soma };
+})();
+</script>
+<!-- ████ FIM FILTRO_V1 ████ -->
+<!-- ████ INICIO PCM VNOVO228 · 🔎 BUSCA E FILTROS IGUAIS NAS LISTAS DE ORDENS DE SERVIÇO (ProperCare-backlog#228, área 1) ████ -->
+<script id="x228Js">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO228 · ProperCare-backlog#228, área 1 — a mesma faixa (FILTRO_V1) em toda lista de Ordens de serviço, logo abaixo do título.
+   · Lista, Serviços externos, Por técnico e Oficina dividem o que está escolhido: o filtro acompanha a pessoa. O ligado que não vale na vista aparece
+     cinza, com o motivo. É a mesma guarda do Quadro da Oficina de antes (filtro_os_v1:oficina): o que já estava escolhido continua.
+   · Lista: ganha cliente, máquina, técnico, prioridade, prazo e abertura; Tipo e Local vão para "Mais filtros". Os botões de situação e o CSV contam só o
+     que a faixa deixou; o filtro no título da coluna age depois dela. R2A.f continua valendo (st, tipo, local, q) para quem já o usa.
+   · Serviços externos: os botões de tipo viram o Tipo da faixa. Chamados do portal e Máquinas na oficina: faixa própria.
+   · Chamadas: nenhuma nova. Quem repinta é a vista; a faixa não é repintada (quem digita não perde o foco).
+   Chave de volta: localStorage pcm_vNOVO228 = off (as telas de antes, na recarga).
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  if (G.X228 || !G.FILTRO_V1) return;
+  var LIGADO = true; try { LIGADO = localStorage.getItem('pcm_vNOVO228') !== 'off'; } catch (e) {}
+  var X = G.X228 = { f: {}, on: LIGADO };
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function semCatalogo() { try { return _g8SemCatalogo(); } catch (e) { return true; } }
+  function rotMaq(i) { return i.nome + (i.serie ? ' · ' + i.serie : ''); }
+  function maquinas(o) { try { return _g8MaqItens(o).filter(function (i) { return i.m; }).map(rotMaq); } catch (e) { return []; } }
+
+  // ═══ 1 · O QUE A FAIXA LÊ DE CADA OS (o registro da Lista serve às outras vistas) ═══════════════════════════════
+  function lerRec(r) {
+    if (!r) return { semOS: true, maquina: [], pessoa: [] };
+    if (r.x228 && r.x228.semCat === semCatalogo()) return r.x228;
+    var o = r.o, m = maquinas(o), p = _g8Quem(o);
+    return (r.x228 = { semCat: semCatalogo(), cliente: T(o.cliente), maquina: m, pessoa: p, tipo: T(o.tipo_os), local: r.loc || '—', prioridade: _g8Rank(o),
+      prazo: r.p, abertura: FILTRO_V1.dia(o.data_abertura || o.Created_At), texto: [r.h, o.id_os, m.join(' '), p.join(' ')] });
+  }
+  function daOS(o) { return lerRec(R2A.registro(o && o.id_os)); }
+  function daOficina(it) {
+    var x = QOF.lerItem(it), r = lerRec(R2A.registro(it.os_id));
+    return { semOS: r.semOS, semCat: r.semCat, cliente: x.cliente, maquina: x.maquina, pessoa: x.pessoas, tipo: r.tipo, prioridade: r.prioridade, prazo: r.prazo, abertura: x.entrada,
+      dias: it.dias, atrasada: x.atrasada, relogio: x.relogio, texto: [x.num, x.cliente, x.maquina, x.pessoas.join(' '), x.texto] };
+  }
+
+  // ═══ 2 · OS CAMPOS ═════════════════════════════════════════════════════════════════════════════
+  var RELOGIO = [['proper', 'Relógio da Proper'], ['cliente', 'Relógio do cliente'], ['fornecedor', 'Relógio do fornecedor']];
+  var LOCAIS = [['Oficina', 'Oficina'], ['No cliente', 'No cliente'], ['—', 'Local não definido']];
+  function temOS(x) { return !x.semOS; }
+  function nomeTipo(id) {
+    var t = (Array.isArray(_tiposOS) ? _tiposOS : []).filter(function (x) { return T(x.Tipo_ID) === id; })[0];
+    return (t && T(t.Nome)) || id;
+  }
+  function campo(k, id) {
+    return {
+      q: { k: 'q', tipo: 'busca', dica: 'Buscar OS, cliente, máquina, TAG, técnico' },
+      cliente: { k: 'cliente', tipo: 'lista', rot: 'Cliente', todos: 'Todos os clientes' },
+      maquina: { k: 'maquina', tipo: 'lista', rot: 'Máquina', todos: 'Todas as máquinas', sabe: function (x) { return !x.semOS && !x.semCat; } },
+      pessoa: { k: 'pessoa', tipo: 'lista', rot: id ? 'Pessoa' : 'Técnico', todos: id ? 'Todas as pessoas' : 'Todos os técnicos', id: id },
+      tipo: { k: 'tipo', tipo: 'lista', rot: 'Tipo', todos: 'Todos os tipos', nome: nomeTipo, sabe: temOS, mais: true },
+      local: { k: 'local', tipo: 'escolha', rot: 'Local', todos: 'Oficina e cliente', opcoes: LOCAIS, passa: function (x, v) { return x.local === v; }, mais: true },
+      prioridade: { k: 'prioridade', tipo: 'escolha', rot: 'Prioridade', todos: 'Qualquer prioridade', opcoes: [['3', 'Urgente'], ['2', 'Alta'], ['1', 'Normal']], sabe: temOS,
+        passa: function (x, v) { return String(x.prioridade) === v; }, mais: true },
+      prazo: { k: 'prazo', tipo: 'escolha', rot: 'Prazo', todos: 'Qualquer prazo', opcoes: [['0', 'Prazo: hoje'], ['7', 'Prazo: próximos 7 dias'], ['30', 'Prazo: próximos 30 dias']], sabe: temOS,
+        passa: function (x, v) { var h = FILTRO_V1.hoje(); return !!x.prazo && x.prazo >= h && x.prazo <= FILTRO_V1.soma(h, Number(v)); }, mais: true },
+      abertura: { k: 'abertura', tipo: 'periodo', rot: id ? 'Entrada' : 'Abertura', todos: id ? 'Qualquer entrada' : 'Qualquer abertura', sem: id ? 'sem data de entrada' : 'sem data de abertura',
+        de: function (x) { return x.abertura; }, mais: true },
+      dias: { k: 'dias', tipo: 'dias', rot: ['Na etapa há mais de', 'dias úteis'], de: function (x) { return x.dias; }, mais: true },
+      relogio: { k: 'relogio', tipo: 'escolha', rot: 'Relógio', todos: 'Todos os relógios', opcoes: RELOGIO, passa: function (x, v) { return x.relogio === v; }, mais: true },
+      meta: { k: 'meta', tipo: 'marca', rot: 'Só as que passaram da meta', de: function (x) { return x.atrasada; }, mais: true }
+    }[k];
+  }
+  function rotDe(l, v) { return (l.filter(function (o) { return o[0] === v; })[0] || ['', ''])[1]; }
+  var FORA = {
+    relogio: { k: 'relogio', motivo: 'só na Oficina', txt: function (v) { return rotDe(RELOGIO, v); } },
+    dias: { k: 'dias', motivo: 'só na Oficina', txt: function (v) { return /^\s*\d+\s*$/.test(v) ? 'Na etapa há mais de ' + T(v) + ' dias úteis' : ''; } },
+    meta: { k: 'meta', motivo: 'só na Oficina', txt: function () { return 'Passaram da meta'; } },
+    // o Local que já é o da própria vista não corta nada: não precisa de aviso
+    localExt: { k: 'local', motivo: 'este quadro só tem as externas', txt: function (v) { return v === 'No cliente' ? '' : 'Local: ' + rotDe(LOCAIS, v); } },
+    localOfi: { k: 'local', motivo: 'aqui só tem as da oficina', txt: function (v) { return v === 'Oficina' ? '' : 'Local: ' + rotDe(LOCAIS, v); } }
+  };
+  var DA_OFICINA = [FORA.dias, FORA.relogio, FORA.meta], OS = 'filtro_os_v1:oficina';
+  function campos(l, id) { return l.split(' ').map(function (k) { return campo(k, id); }); }
+  function idade(k, rot) { return { k: k, tipo: 'dias', rot: rot, de: function (x) { return x.dias; }, mais: true }; }
+
+  var VISTAS = {
+    lista: function () { return { guarda: OS, campos: campos('q cliente maquina pessoa tipo local prioridade prazo abertura'), fora: DA_OFICINA, unidade: ['OS', 'OS'], ler: lerRec,
+      aoMudar: function () { R2A.pedirLista(); }, aoMedir: function () { R2A.ajustarAltura(); } }; },
+    kanban: function () { return { guarda: OS, campos: campos('q cliente maquina pessoa tipo prioridade prazo abertura'), fora: DA_OFICINA.concat(FORA.localExt), unidade: ['OS', 'OS'], ler: daOS,
+      aoMudar: function () { gosRenderKanban(); } }; },
+    raias: function () { return { guarda: OS, campos: campos('q cliente maquina pessoa tipo local prioridade prazo abertura'), fora: DA_OFICINA, unidade: ['OS', 'OS'], ler: daOS,
+      aoMudar: function () { gosRenderRaias(); } }; },
+    oficina: function () { return { guarda: OS, campos: campos('q cliente maquina pessoa abertura dias relogio meta tipo prioridade prazo', 'qofTec'), fora: [FORA.localOfi], unidade: ['máquina', 'máquinas'],
+      ler: daOficina, aoMudar: function () { QOF.pintar(true); }, aoMedir: function () { var r = document.getElementById('qofRaiz'); if (r && G.QUADRO) QUADRO.ajustar(r); } }; },
+    // o chamado com a decisão aberta continua à vista: quem filtra não perde o que está escrevendo
+    chamados: function () { return { campos: [{ k: 'q', tipo: 'busca', dica: 'Buscar cliente, máquina ou o texto do chamado' }, campo('cliente'), { k: 'maquina', tipo: 'lista', rot: 'Máquina', todos: 'Todas as máquinas' },
+        { k: 'abertura', tipo: 'periodo', rot: 'Pedido', todos: 'Qualquer data', de: function (x) { return x.abertura; }, mais: true }], unidade: ['chamado', 'chamados'],
+      ler: function (c) { return { cliente: T(c.cliente_nome), maquina: T(c.maquina_rotulo || c.maquina_id), abertura: FILTRO_V1.dia(c.criado_em),
+        texto: [c.cliente_nome, c.maquina_rotulo, c.maquina_id, c.descricao, c.sintoma_txt, c.numero_txt, c.nome, c.os_id, c.resposta, c.aberto_por_email] }; },
+      sempre: function (c) { return c.id === _cpAberto || (typeof _v198Aberto !== 'undefined' && c.id === _v198Aberto); },
+      aoMudar: function () { X.guardarEscrito(renderChamadosPortal); } }; },
+    itens: function () { return { campos: [{ k: 'q', tipo: 'busca', dica: 'Buscar item, série, TAG, cliente ou OS' }, campo('cliente'),
+        { k: 'tipo', tipo: 'escolha', rot: 'Tipo de item', todos: 'Máquinas e subsistemas', opcoes: [['m', 'Só máquinas'], ['s', 'Só subsistemas']], passa: function (x, v) { return x.tipo === v; } },
+        idade('dias', ['Na oficina há mais de', 'dias']), { k: 'semos', tipo: 'marca', rot: 'Só sem OS aberta', de: function (x) { return x.semos; }, sabe: function (x) { return x.sabeOS; }, mais: true }], unidade: ['item', 'itens'],
+      ler: function (i) { return { cliente: T(i.cliente) || 'sem cliente', tipo: T(i.item_tipo).toUpperCase() === 'SUBSISTEMA' ? 's' : 'm', dias: typeof i.dias_na_oficina === 'number' ? i.dias_na_oficina : -1,
+        semos: !i.os_id, sabeOS: typeof i.os_abertas === 'number', texto: [i.nome, i.serie, i.tag, i.cliente, i.os_numero] }; },
+      aoMudar: function () { _renderTarefasAdmUI(); } }; }
+  };
+  X.faixa = function (v) {
+    if (!X.on || !VISTAS[v]) return null;
+    if (!X.f[v]) { var c = VISTAS[v](); c.chave = v; X.f[v] = FILTRO_V1.criar(c); }
+    return X.f[v];
+  };
+  X.passam = function (v, l) { var f = X.faixa(v); return f ? l.filter(function (x) { return f.passa(x); }) : l; };
+  X.botao = function (v) { return '<button type="button" class="btn btn-secondary btn-sm" data-x228="' + v + '">Limpar filtros</button>'; };
+  // Serviços externos e Por técnico: a faixa fica entre o título e o quadro (a tela de OS antiga não a tem)
+  X.vista = function (v, cont) { return cont && cont.parentNode && cont.closest('[data-r2a-vista]') ? X.faixa(v) : null; };
+  X.por = function (v, cont, itens, n) { var no = X.faixa(v).pintar(itens, n); if (no && no.nextSibling !== cont) cont.parentNode.insertBefore(no, cont); };
+  // a repintura dos chamados devolve o que já foi escrito na decisão aberta
+  X.guardarEscrito = function (repintar) {
+    var el = document.getElementById('viewChamadosPortal'), v = {}, sel = 'input[id],textarea[id],select[id]';
+    el.querySelectorAll(sel).forEach(function (c) { if (!c.closest('.fos')) v[c.id] = c.value; });
+    repintar();
+    el.querySelectorAll(sel).forEach(function (c) { if (v[c.id] !== undefined && !c.closest('.fos')) c.value = v[c.id]; });
+  };
+  if (!X.on) return;
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-x228]'), f = b && X.faixa(b.getAttribute('data-x228'));
+    if (!f) return;
+    ev.preventDefault(); f.limpar(); try { f.no.querySelector('.fos-busca').focus(); } catch (e) {}
+  });
+
+  // ═══ 3 · A LISTA: R2A.f (st, tipo, local, q) passa a ler e escrever na faixa. Trocar o R2A.f inteiro = começar de novo (o cartão "Atrasadas" do Início, "Mostrar todas") ═══
+  if (G.R2A && R2A.f) {
+    var st = { st: R2A.f.st };
+    ['tipo', 'local', 'q'].forEach(function (k) {
+      Object.defineProperty(st, k, { enumerable: true, get: function () { return T(X.faixa('lista').estado[k]); }, set: function (v) { X.faixa('lista').por(k, T(v)); } });
+    });
+    Object.defineProperty(R2A, 'f', { configurable: true, enumerable: true, get: function () { return st; }, set: function (n) {
+      X.faixa('lista').limpar(true); n = n || {}; st.st = n.st || 'aberto';
+      ['tipo', 'local', 'q'].forEach(function (k) { if (T(n[k])) st[k] = n[k]; });
+    } });
+  }
+
+  // ═══ 4 · A OFICINA: a faixa nova no lugar da de antes, e o nome da máquina igual ao das outras vistas ═════════════════
+  if (G.QOF && QOF.filtro) {
+    var lerItem = QOF.lerItem, espera = 0;
+    QOF.lerItem = function (it) {
+      var x = lerItem(it), m = lerRec(R2A.registro(it && it.os_id)).maquina[0];
+      if (m) x.maquina = m;
+      // a lista de OS ainda não chegou (página recarregada direto na Oficina): o que depende dela passa e o quadro se repinta quando ela chegar
+      if (!espera && !(_osList || []).length) espera = setInterval(function () {
+        if (!(_osList || []).length && ++X.voltas < 40) return;
+        clearInterval(espera); espera = 0; if (currentView === 'osOficina') QOF.pintar();
+      }, 500);
+      return x;
+    };
+    X.voltas = 0;
+    QOF.filtro = X.faixa('oficina');
+  }
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO228 ████ -->
 
 </body>
 </html>
