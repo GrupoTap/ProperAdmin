@@ -6542,6 +6542,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Linhas pre-existentes alteradas: _v200CardHtml, _v200PintarCard, _v200ListaHtml (V204), _v230TextoCard, V289 decorarCard, V326 FILTROS e
   linha(), V335 linha(), V355 carregar() e cardHtml(), V357 acao, V358 cardHtml(), V359 htmlFaixa() e o observador.
   Embrulha _v200Rpc. Chave de volta: localStorage pcm_v520 = off.
+  PCM VNOVO587 — 27/12/2026 — O FORMULARIO DA ETAPA FACIL DE ACHAR (ProperCare-backlog#587, Foco 6 #674). Sem SQL, sem GAS.
+  Caixa de entrada: busca por OS, cliente ou tarefa acima dos filtros. Painel da OS: o Abrir formulario, que era so do
+  administrador, aparece tambem para o dono da etapa (papel ou designacao, a regua das Suas etapas) e no alto, embaixo do Proximo passo.
+  Linhas pre-existentes alteradas: _v218Pintar (guarda os cartoes pintados) e tarefaHtml do R2A (o botao do dono); funcoes novas no R2A.
+  Embrulha _v218Pintar. Chave de volta: localStorage pcm_vNOVO587 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V520)</title>
 <meta name="app-build" content="PCM_V520" data-date="2026-12-27">
@@ -60608,6 +60613,7 @@ function _v218Pintar(forcar) {
   var nome = String((s.tecnico && s.tecnico.nome) || s.nome_tecnico || '').split(/\s+/)[0] || '';
   var dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   var cards = (typeof _v218Juntar === 'function' ? _v218Juntar(_v218Cards()) : _v218Cards()), cont = { tudo: cards.length };   /* PCM V420 */
+  V218.cartoes = cards;   /* PCM VNOVO587 (#587): a busca conta por grupo sobre a caixa inteira */
   // formulário aberto de um cartão que já saiu da caixa (decidido em outro lugar) não pode travar a atualização automática
   Object.keys(V218.aberto).forEach(function (k) { if (!cards.some(function (c) { return c.k === k; })) { delete V218.aberto[k]; _v218Esquecer(k); } });
   cards.forEach(function (c) { cont[c.g] = (cont[c.g] || 0) + 1; });
@@ -61830,6 +61836,22 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     if (!u) { aviso('Esta tarefa não tem um endereço de formulário válido no roteiro.', 'error'); return; }
     if (typeof _tadmAbrirForm === 'function') _tadmAbrirForm(id, tid, T(o.numero_os), T(o.cliente), u);
   }
+  // PCM VNOVO587 (ProperCare-backlog#587): as tarefas de formulário que podem ser preenchidas agora, e a do próximo passo (a 1ª aberta do
+  //   roteiro, na ordem do _prox_tarefas do banco) quando quem olha pode abri-la: o administrador ou o dono da etapa.
+  function n587Aberta(t, mapa) {
+    var st = T(t.Status || 'pendente').toLowerCase().replace(/\s/g, '_');
+    return !!ABERTO_T[st] && /^auto:/.test(T(t.Tipo)) && !!n585Url(t) &&
+      (st === 'com_pendencia' || deps(t).every(function (x) { return !mapa[x] || RESOLVIDO[mapa[x]]; }));
+  }
+  function n587Dono(id, t) { return !!(window.X587 && X587.dono(id, S(t.Tarefa_ID))); }
+  function n587Mapa(id) { var m = {}; (R2A.tar[id] || []).forEach(function (t) { m[S(t.Tarefa_ID)] = T(t.Status); }); return m; }
+  R2A.formsDaVez = function (id) { var m = n587Mapa(id); return (R2A.tar[id] || []).filter(function (t) { return n587Aberta(t, m); }); };
+  R2A.formDoPasso = function (id) {
+    var n = function (v, z) { return parseInt(v, 10) || z; };
+    var a = (R2A.tar[id] || []).filter(function (t) { return !RESOLVIDO[T(t.Status)]; }).sort(function (x, y) {
+      return n(x.Camada_Ordem, 1) - n(y.Camada_Ordem, 1) || n(x.Fase_Ordem, 0) - n(y.Fase_Ordem, 0) || n(x.Ordem, 0) - n(y.Ordem, 0); })[0];
+    return a && n587Aberta(a, n587Mapa(id)) && (ehAdmin() || n587Dono(id, a)) ? a : null;
+  };
   // aviso da própria validação: repinta e devolve ao campo o PIN que já estava digitado (auditoria 1, A8)
   function n585Aviso(chave, tid, msg, pin) {
     R2A.val['aviso|' + chave] = msg; pintarPainel();
@@ -61936,6 +61958,8 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
       }
       h += '</div>';
     }
+    if (!admin && isAuto && n587Aberta(t, mapa) && n587Dono(os.id_os, t))   // PCM VNOVO587 (#587): o dono da etapa abre o formulário; o resto é do administrador
+      h += '<div class="r2a-acoes">' + n585Btn('n585form', tid, chave, '📄 Abrir formulário') + '<span class="r2a-l2" style="align-self:center;display:inline">fecha pelo formulário</span></div>';
     // 2ª passada (BAIXA 2): a linha de Concluir aberta continua na tela mesmo quando a tarefa deixou de ser "da vez" (o técnico
     //   marcou com pendência / outra pessoa concluiu) — é ali que o aviso "mudou… NADA foi gravado" aparece, com "Fechar"
     if (admin && R2A.abre[chave] === 'concluir') {
@@ -149487,6 +149511,170 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V520 ████ -->
+<!-- ████ INICIO PCM VNOVO587 · 🔎 A BUSCA DA CAIXA DE ENTRADA E O FORMULÁRIO NO ALTO DA OS (ProperCare-backlog#587) ████ -->
+<style id="x587-css">
+/* PCM VNOVO587 (ProperCare-backlog#587). Chave de volta: localStorage pcm_vNOVO587 = off */
+.x587-b{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.x587-b input{flex:1 1 260px;max-width:460px;min-width:0;box-sizing:border-box;height:38px;padding:0 12px;border:1px solid var(--border-strong,#DADADA);border-radius:9px;font:inherit;font-size:14px;color:var(--text,#262626);background:var(--surface,#fff)}
+.x587-n{font-size:12.5px;color:var(--text-muted,#6B6B6B)}
+.x587-n:empty,.x587-b [hidden],.v218 .x587-fora{display:none!important}
+.x587-vz button{margin-top:10px}
+#x587Topo{margin:6px 0 0}
+</style>
+<script id="x587Js">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO587 · ProperCare-backlog#587 — o termo de desmontagem (e todo formulário de etapa) fácil de achar.
+   · BUSCA NA CAIXA: um campo acima dos filtros acha por nº da OS, cliente, máquina ou nome da tarefa, sem ligar para acento. Olha a caixa
+     inteira (digitar volta o filtro para "Tudo") e os filtros contam só o que foi achado. Não achou: o botão leva o texto para o Ctrl K.
+     Esconde e mostra os cartões já pintados: nenhuma chamada. O texto dos botões não conta ("concluir" não acha todo cartão).
+   · DONO DA ETAPA: quem tem a etapa em "Suas etapas" (pc_caixa_etapas, a mesma régua da Caixa: papel ou designação) também abre o formulário
+     pelo roteiro da OS. É só atalho: quem deixa ou não gravar continua sendo o servidor. Os outros botões seguem só do administrador (R2A).
+   · NO ALTO DA OS: embaixo do "Próximo passo" (V520), o mesmo 📄 Abrir formulário quando o passo é uma etapa de formulário.
+   · Chamadas: 1 leitura de pc_caixa_etapas ao abrir uma OS com formulário da vez, só para quem não é administrador.
+   Chave de volta: localStorage pcm_vNOVO587 = off.
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  if (G.X587) return;
+  var X = G.X587 = { q: '', el: null, inp: null, compondo: false, ref: null };
+  function S(v) { return String(v == null ? '' : v); }
+  function nota(e, onde) { try { console.warn('[X587] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
+  function off() { try { return localStorage.getItem('pcm_vNOVO587') === 'off'; } catch (e) { return false; } }
+  function norm(v) { return S(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+
+  // ═══ 1 · A BUSCA DA CAIXA DE ENTRADA ══════════════════════════════════════════════════════════════
+  function termos() { return norm(X.q).split(' ').filter(Boolean); }
+  function textoDe(no) {   // o que se LÊ no cartão, sem os botões e sem o formulário aberto dentro dele
+    var c = no.cloneNode(true);
+    Array.prototype.forEach.call(c.querySelectorAll('button,input,textarea,.v218-form'), function (x) { x.remove(); });
+    Array.prototype.forEach.call(c.querySelectorAll('*'), function (x) { x.insertAdjacentText('beforeend', ' '); });
+    return norm(c.textContent);
+  }
+  function textoDoCartao(c) {
+    if (c.__x587 == null) { var t = document.createElement('template'); t.innerHTML = S(c.html); c.__x587 = textoDe(t.content); }
+    return c.__x587;
+  }
+  function casa(texto, ts) { return ts.every(function (t) { return texto.indexOf(t) >= 0; }); }
+  function caixa() {
+    if (X.el) return X.el;
+    var d = X.el = document.createElement('div'); d.className = 'x587-b';
+    d.innerHTML = '<input type="text" id="x587Q" name="x587_busca_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore readonly ' +
+      'onfocus="this.removeAttribute(\'readonly\')" maxlength="80" placeholder="🔎 Buscar OS, cliente ou tarefa" aria-label="Buscar na caixa de entrada">' +
+      '<span class="x587-n" role="status"></span><button type="button" class="btn btn-secondary btn-sm" data-x587="limpar" hidden>✕ Limpar</button>';
+    var i = X.inp = d.querySelector('input');
+    i.addEventListener('compositionstart', function () { X.compondo = true; });
+    i.addEventListener('compositionend', function () { X.compondo = false; if (V218.pendente) _v218Pintar(); });
+    i.addEventListener('input', function () { buscar(i.value); });
+    i.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && i.value) { ev.preventDefault(); ev.stopPropagation(); limpar(); } });
+    return d;
+  }
+  function buscar(q) {
+    X.q = S(q);
+    if (termos().length && V218.filtro !== 'tudo') { V218.filtro = 'tudo'; _v218Pintar(true); } else aplicar();
+  }
+  function limpar() { X.inp.value = ''; buscar(''); X.inp.focus({ preventScroll: true }); }
+  function aplicar() {
+    var v = document.querySelector('#viewInicio .v218'), chips = v && v.querySelector('.v218-chips'); if (!chips || off()) return;
+    var b = caixa(), ts = termos(), cont = { tudo: 0 }, grade = v.querySelector('.v218-grade > div'), vistos = 0;
+    if (b.nextElementSibling !== chips) chips.parentNode.insertBefore(b, chips);
+    (V218.cartoes || []).forEach(function (c) { if (casa(textoDoCartao(c), ts)) { cont.tudo++; cont[c.g] = (cont[c.g] || 0) + 1; } });
+    Array.prototype.forEach.call(chips.querySelectorAll('[data-v218="filtro"]'), function (x) {
+      var k = x.getAttribute('data-k'), n = x.querySelector('b'); if (!n) return;
+      if (x.__x587 == null) x.__x587 = n.textContent;
+      n.textContent = ts.length ? cont[k] || 0 : x.__x587;
+      x.classList.toggle('x587-fora', !!ts.length && !cont[k] && k !== 'tudo' && k !== V218.filtro);
+    });
+    Array.prototype.forEach.call(v.querySelectorAll('.v218-card'), function (x) {
+      var ok = !ts.length || casa(textoDe(x), ts); if (ok) vistos++;
+      x.classList.toggle('x587-fora', !ok);
+    });
+    var vz = v.querySelector('.x587-vz'); if (vz) vz.remove();
+    var nada = ts.length && !vistos && !(V218.carregando && !(V218.cartoes || []).length);
+    Array.prototype.forEach.call(v.querySelectorAll('.v218-grade .v218-vazio'), function (x) { x.classList.toggle('x587-fora', !!nada); });
+    if (nada && grade) {
+      vz = document.createElement('div'); vz.className = 'v218-vazio x587-vz';
+      vz.appendChild(document.createElement('div')).textContent = 'Nada na sua caixa com “' + X.q.trim() + '”.' + (V218.carregando ? ' Ela ainda está carregando.' : '');
+      if (G.M1 && typeof M1.buscar === 'function') {
+        var bt = vz.appendChild(document.createElement('button')); bt.type = 'button'; bt.className = 'btn btn-primary btn-sm';
+        bt.setAttribute('data-x587', 'tudo'); bt.textContent = '🔎 Procurar “' + X.q.trim() + '” no PCM inteiro';
+      }
+      grade.insertBefore(vz, grade.firstChild);
+    }
+    b.querySelector('.x587-n').textContent = ts.length && vistos ? cont.tudo + ' na sua caixa' : '';
+    b.querySelector('[data-x587="limpar"]').hidden = !X.q;
+  }
+  X.aplicar = aplicar;
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('#viewInicio [data-x587]'); if (!b) return;
+    ev.preventDefault();
+    if (b.getAttribute('data-x587') === 'limpar') limpar(); else M1.buscar(X.q.trim());
+  });
+  if (typeof _v218Pintar === 'function') {
+    var oPintar = _v218Pintar;
+    // ⚠ SOBRESCREVE _v218Pintar
+    G._v218Pintar = function (forcar) {
+      var i = X.inp, foco = !!i && document.activeElement === i && !off(), a = 0, z = 0;
+      if (foco) {   // o cursor na busca não segura a caixa que chega (num campo de cartão, sim): pinta e devolve o cursor
+        if (X.compondo && !forcar) { V218.pendente = true; return; }
+        a = i.selectionStart; z = i.selectionEnd;
+        if (!V218.segurando && !V218.ocupado) forcar = true;
+      }
+      var r = oPintar.call(this, forcar);
+      try {
+        aplicar();
+        if (foco && document.activeElement !== i && document.contains(i)) { i.focus({ preventScroll: true }); i.setSelectionRange(a, z); }
+      } catch (e) { nota(e, 'busca'); }
+      return r;
+    };
+    try { aplicar(); } catch (e) { nota(e, 'busca na carga'); }   // o Início pode ter pintado antes deste bloco
+  }
+
+  // ═══ 2 · O DONO DA ETAPA (a régua é a do banco: a lista "Suas etapas") ════════════════════════════════════════════
+  function sessao() { return G.PROPER_SESSION || {}; }
+  function meuId() { var s = sessao(); return S(s.id_tecnico || (s.tecnico && s.tecnico.id)).trim(); }
+  X.dono = function (os, tid) {
+    var V = G.V433, d = V && V.d;
+    if (off() || !d || V.off() || V.uid !== meuId()) return false;
+    return !!d.todos || (d.itens || []).some(function (x) { return S(x.os_id) === S(os) && S(x.tarefa_id) === S(tid); });
+  };
+  function lerDono(id) {   // uma leitura por roteiro lido, e só se há formulário da vez que ainda não se sabe se é meu
+    var tar = R2A.tar[id];
+    if (sessao().is_admin === true || !tar || X.ref === tar || !G.V433) return;
+    X.ref = tar;
+    if (R2A.formsDaVez(id).every(function (t) { return X.dono(id, t.Tarefa_ID); })) return;
+    V433.ler(true).then(function () {
+      if (!R2A.painel || S(R2A.painel.id) !== id || !R2A.formsDaVez(id).some(function (t) { return X.dono(id, t.Tarefa_ID); })) return;
+      R2A.pend.painel = true; R2A.soltarPendentes();
+    }).catch(function (e) { nota(e, 'etapas'); });
+  }
+
+  // ═══ 3 · NO ALTO DA OS: o formulário do próximo passo ═══════════════════════════════════════════════════
+  var PASSOS = { termo_enviar: 1, diagnostico: 1 };   // os passos da régua do banco (_prox_regua) que se fazem num formulário
+  function naOS() {
+    var p = document.getElementById('r2aPainel'), lin = document.getElementById('x533Linha'), el = document.getElementById('x587Topo');
+    var P = G.R2A && R2A.painel, id = !off() && p && !p.hidden && P && P.tipo === 'os' ? S(P.id).trim() : '';
+    if (id) lerDono(id);
+    var ps = id && lin && lin.parentNode === p && G.X533 ? X533.passo('o', id) : null, t = ps && PASSOS[ps.chave] ? R2A.formDoPasso(id) : null;
+    if (!t) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'x587Topo';
+      el.innerHTML = '<button type="button" class="btn btn-primary btn-sm" data-r2a="n585form">📄 Abrir formulário</button>';
+    }
+    var b = el.firstChild;
+    if (b.getAttribute('data-t') !== S(t.Tarefa_ID)) { b.setAttribute('data-t', S(t.Tarefa_ID)); b.title = S(t.Nome); }
+    if (lin.nextElementSibling !== el) p.insertBefore(el, lin.nextSibling);
+  }
+  X.naOS = naOS;
+  function ligar() {
+    var vo = document.getElementById('viewOs'); if (!vo) { setTimeout(ligar, 1000); return; }
+    var f = function () { try { naOS(); } catch (e) { nota(e, 'alto da OS'); } };
+    new MutationObserver(f).observe(vo, { childList: true, subtree: true });
+    f();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar); else ligar();
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO587 ████ -->
 
 </body>
 </html>
