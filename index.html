@@ -21854,6 +21854,52 @@ function importJSON(input){
   reader.readAsText(file);
 }
 
+// ████ INICIO X356L · PCM VNOVO356 · 27/12/2026 — A LEITURA NO SERVIDOR LEVA A IDENTIFICAÇÃO DE QUEM ENTROU (ProperCare-backlog#356, 2ª entrega) ████
+// As leituras desta lista (a mesma do Apps Script; a prova da issue compara as duas) levam o crachá do login com PIN. Um ponto só: o
+// _gsRequestComRetryGAS_, por onde passa toda ida do PCM ao Apps Script, inclusive a conferência diária do motor de leitura. Vão por POST, com o crachá
+// no corpo, e seguem contando como leitura (prazo e mensagem de sempre). Sem crachá na sessão o campo vai vazio. O aviso da recusa é o do V550.
+// Apps Script que ainda não atende a leitura por POST: ela é refeita como antes. Chave de volta: pcm_vNOVO356 = off.
+// Fica AQUI, antes do testGS() da abertura, e não no fim da página: a primeira sincronização pode sair antes de o resto da página carregar.
+(function () {
+  'use strict';
+  var X = window.X356L = { chave: 'pcm_vNOVO356', acoes: ['getClients', 'getDeletedRecords', 'getDuplicates', 'getVisits', 'getAttachments', 'getLogOperacional',
+    'getFotosTarefasBase64', 'getSystemHealth', 'createBackupSnapshot', 'getMachinesWithParts', 'getUnidades', 'getSolicitacoesCadastro', 'presencaCampo',
+    'locaisClientes', 'assinaturaPortalListar', 'assinaturasPainel', 'assinaturaRemotaListar', 'getUsuarios', 'getTecnicos'] };
+
+  // o melhor da sessão, vencido ou não: o servidor confere se ainda se renova
+  function cracha() {
+    if (window.CRACHA_V1) return CRACHA_V1.tokenJa(-60 * 86400) || '';
+    var s = window.PROPER_SESSION, uid = s && (s.id_tecnico || (s.tecnico && s.tecnico.id)), c = s && s.supa_token ? _pcJwt(s.supa_token) : {};
+    return uid && c.pc_pin === '1' && String(c.sub) === String(uid) ? s.supa_token : '';   // a página ainda está abrindo
+  }
+  function preparar(url, options) {
+    if (localStorage.getItem(X.chave) === 'off' || typeof url !== 'string' || !gsUrl || url.indexOf(gsUrl) !== 0) return null;
+    var get = String((options && options.method) || 'GET').toUpperCase() === 'GET', p = {};
+    if (get) new URLSearchParams(url.split('?')[1] || '').forEach(function (v, k) { p[k] = v; });
+    else {
+      var a = options && typeof options.body === 'string' && /^\s*\{\s*"action"\s*:\s*"([^"\\]+)"/.exec(options.body.slice(0, 300));   // foto em base64 não é lida à toa
+      if (!a || X.acoes.indexOf(a[1]) < 0) return null;
+      p = JSON.parse(options.body);
+    }
+    if (X.acoes.indexOf(p.action) < 0) return null;
+    p.cracha = cracha();
+    return { get: get, options: Object.assign({}, options, { method: 'POST', body: gcBody(p), __leitura: get }) };
+  }
+
+  var ida0 = _gsRequestComRetryGAS_;
+  // ⚠ SOBRESCREVE _gsRequestComRetryGAS_
+  window._gsRequestComRetryGAS_ = function (url, options, maxRetries, forcarTetoEscrita) {
+    var eu = this, args = arguments, p = null;
+    try { p = preparar(url, options); } catch (e) { p = null; }   // sem o crachá, o pedido sai como antes e o servidor decide
+    if (!p) return ida0.apply(eu, args);
+    var r = ida0.call(eu, gsUrl, p.options, maxRetries, forcarTetoEscrita);
+    return !p.get ? r : r.then(function (j) {
+      return j && j.status === 'error' && /^Ação desconhecida/.test(String(j.error || '')) ? ida0.apply(eu, args) : j;
+    });
+  };
+})();
+// ████ FIM X356L ████
+
 // ═══════════════════════════════════════════════════════════
 // INIT
 // ═══════════════════════════════════════════════════════════
@@ -153075,50 +153121,6 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V550 ████ -->
-<!-- ████ INICIO PCM VNOVO356 · 🔎 A LEITURA NO SERVIDOR LEVA A IDENTIFICAÇÃO DE QUEM ENTROU (ProperCare-backlog#356) ████ -->
-<script id="x356lJs">
-/* ════════════════════════════════════════════════════════════════════════════════════════════════
-   PCM VNOVO356 · 27/12/2026 — as leituras desta lista (a mesma do Apps Script; a prova da issue compara as duas) levam o crachá do login com PIN
-   (ProperCare-backlog#356, 2ª entrega). Um ponto só: o _gsRequestComRetryGAS_, por onde passa toda ida do PCM ao Apps Script, inclusive a conferência
-   diária do motor de leitura. Vão por POST, com o crachá no corpo, e seguem contando como leitura (prazo e mensagem de sempre). Sem crachá na sessão o
-   campo vai vazio. O aviso da recusa é o do V550. Apps Script que ainda não atende a leitura por POST: ela é refeita como antes.
-   Chave de volta: pcm_vNOVO356 = off.
-   ════════════════════════════════════════════════════════════════════════════════════════════════ */
-(function () {
-  'use strict';
-  var X = window.X356L = { chave: 'pcm_vNOVO356', acoes: ['getClients', 'getDeletedRecords', 'getDuplicates', 'getVisits', 'getAttachments', 'getLogOperacional',
-    'getFotosTarefasBase64', 'getSystemHealth', 'createBackupSnapshot', 'getSolicitacoesCadastro', 'presencaCampo', 'locaisClientes', 'assinaturaPortalListar',
-    'assinaturasPainel', 'assinaturaRemotaListar', 'getUsuarios', 'getTecnicos'] };
-  if (typeof _gsRequestComRetryGAS_ !== 'function') return;
-
-  function preparar(url, options) {
-    if (localStorage.getItem(X.chave) === 'off' || typeof url !== 'string' || !gsUrl || url.indexOf(gsUrl) !== 0) return null;
-    var get = String((options && options.method) || 'GET').toUpperCase() === 'GET', p = {};
-    if (get) new URLSearchParams(url.split('?')[1] || '').forEach(function (v, k) { p[k] = v; });
-    else {
-      var a = options && typeof options.body === 'string' && /^\s*\{\s*"action"\s*:\s*"([^"\\]+)"/.exec(options.body.slice(0, 300));   // foto em base64 não é lida à toa
-      if (!a || X.acoes.indexOf(a[1]) < 0) return null;
-      p = JSON.parse(options.body);
-    }
-    if (X.acoes.indexOf(p.action) < 0) return null;
-    p.cracha = (window.CRACHA_V1 && CRACHA_V1.tokenJa(-60 * 86400)) || '';   // o melhor da sessão, vencido ou não: o servidor confere se ainda se renova
-    return { get: get, options: Object.assign({}, options, { method: 'POST', body: gcBody(p), __leitura: get }) };
-  }
-
-  var ida0 = _gsRequestComRetryGAS_;
-  // ⚠ SOBRESCREVE _gsRequestComRetryGAS_
-  window._gsRequestComRetryGAS_ = function (url, options, maxRetries, forcarTetoEscrita) {
-    var eu = this, args = arguments, p = null;
-    try { p = preparar(url, options); } catch (e) { p = null; }   // sem o crachá, o pedido sai como antes e o servidor decide
-    if (!p) return ida0.apply(eu, args);
-    var r = ida0.call(eu, gsUrl, p.options, maxRetries, forcarTetoEscrita);
-    return !p.get ? r : r.then(function (j) {
-      return j && j.status === 'error' && /^Ação desconhecida/.test(String(j.error || '')) ? ida0.apply(eu, args) : j;
-    });
-  };
-})();
-</script>
-<!-- ████ FIM PCM VNOVO356 ████ -->
 
 </body>
 </html>
