@@ -124696,9 +124696,11 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     if (!f || /^(uid|img|image|foto|photo)\b/i.test(f) || /^[0-9a-f ]{8,}$/i.test(f)) return 'Outras fotos';
     return f.charAt(0).toUpperCase() + f.slice(1);
   }
+  // PCM VNOVO1017 (ProperCare-backlog#1017): sem o ID, o rótulo que é o começo do nome do arquivo é a seção do formulário, não a máquina
+  function rotSecao(it) { var r = T(it.Maquina_Label || it.Maquina_ID).toLowerCase(); return !!r && T(it.File_Name).toLowerCase().indexOf(r) === 0; }
   function maqChave(it) {
     var id = _v176MaqIdReal(it); if (id) return 'id:' + id.toLowerCase();
-    if (natureza(it) === 'foto') return '';   // PCM VNOVO1017 (ProperCare-backlog#1017): sem o ID, o rótulo da foto é a seção do formulário
+    if (natureza(it) === 'foto' && rotSecao(it)) return '';   // PCM VNOVO1017
     var r = _docMaqRotulo(it);
     if (!r || r === 'Fotos do formulário') return '';
     return 'r:' + N(r);
@@ -124714,7 +124716,7 @@ table.v381-t{width:100%;table-layout:fixed;border-collapse:separate;border-spaci
     A.itens.push(it);
     if (nat === 'laudo') A.laudos.push(it); else if (nat === 'foto') A.fotos.push(it); else if (nat === 'assin') A.assin.push(it); else A.outros.push(it);
     var id = _v176MaqIdReal(it), rot = _docMaqRotulo(it);
-    if (rot === 'Fotos do formulário' || (!id && nat === 'foto')) rot = '';   // PCM VNOVO1017
+    if (rot === 'Fotos do formulário' || (!id && nat === 'foto' && rotSecao(it))) rot = '';   // PCM VNOVO1017
     if (id && !A.maqId) A.maqId = id;
     if (rot && _v176RotuloPeso(rot, A.maqId) > _v176RotuloPeso(A.maqRot, A.maqId)) A.maqRot = rot;
     if (!A.cli) A.cli = cliente(it);
@@ -125967,7 +125969,7 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
       '<td data-cfx-val="' + E(A.cli || '—') + '">' + c2 + '</td>' +
       '<td data-cfx-val="' + (!s ? '—' : s === 'ok' ? 'assinado' : s === 'falta' ? 'falta cliente' : 'sem laudo') + '">' + h.seloHtml(A, s) + '</td>' +
       '<td class="v381-n" data-cfx-val="' + A.fotos.length + '">📷 ' + A.fotos.length + '</td>' +
-      '<td>' + acoesLaudo(r.lau) + '</td></tr>';
+      '<td>' + (V381.solta(A) ? '' : acoesLaudo(r.lau)) + '</td></tr>';
   }
   function resumoOS(l) {
     var nl = +l.os_n_laudos || 0, ok = +l.os_n_ok || 0, fa = +l.os_n_falta || 0, se = +l.os_n_sem || 0, h = H();
@@ -126283,14 +126285,15 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
     var k = b.getAttribute('data-k') || '', s = S();
     if (a === 'ligar') abrirBalao(k, b);
     else if (a === 'v383-os') { if (!s.osAbertas) s.osAbertas = {}; var ab = b.classList.contains('aberta'); s.osAbertas[k] = !ab;
-      // PCM VNOVO1017 (ProperCare-backlog#1017): a gaveta de outra OS fecha (e a desta, quando a lista dela se recolhe)
-      if (s.sel && (ab || (s.sel.indexOf('os|' + k + '|') !== 0 && s.sel.indexOf(k + '~') !== 0))) V381.fechar();
+      // PCM VNOVO1017 (ProperCare-backlog#1017): abrir a lista de outra OS fecha a gaveta; recolher a da própria OS também
+      var sua = !!s.sel && (s.sel.indexOf('os|' + k + '|') === 0 || s.sel.indexOf(k + '~') === 0);
+      if (s.sel && ab === sua) V381.fechar();
       V381.lista(); }
     else if (a === 'v383-outras') {
       if (b.getAttribute('data-lendo')) return;
-      b.setAttribute('data-lendo', '1'); b.firstChild.textContent = 'lendo as outras máquinas…';
+      b.setAttribute('data-lendo', '1'); b.firstChild.textContent = 'lendo…';
       V382.carregarOS(k).then(function () { if (!s.osOutras) s.osOutras = {}; s.osOutras[k] = true; V381.lista(); },
-        function () { toast('Não consegui ler as outras máquinas da OS. Tente de novo.', 'error'); V381.lista(); });
+        function () { toast('Não consegui ler o resto da OS. Tente de novo.', 'error'); V381.lista(); });
     }
     else if (a === 'v383-ver') verLaudo(b.getAttribute('data-aid') || '');
     else if (a === 'v383-baixar') baixar(b.getAttribute('data-aid') || '', b);
