@@ -151757,7 +151757,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       clearTimeout(relogio);
       if (r && r.status === 'ok') { X.n.banco++; return r; }
       if (!r || r.status !== 'gas') throw new Error('resposta sem status');
-      if (r.motivo !== 'espelho') pausar(600000, String(r.motivo || 'gas'));   // desligado ou parado: não pergunta a cada tela; o espelho se acerta em segundos
+      // desligado: não pergunta a cada tela; parado volta na próxima passada boa (5 min); o espelho se acerta em segundos
+      if (r.motivo !== 'espelho') pausar(r.motivo === 'parado' ? 120000 : 600000, String(r.motivo || 'gas'));
       return null;
     }).catch(function (e) {
       clearTimeout(relogio);
@@ -151791,7 +151792,13 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   // toda resposta do Apps Script passa por aqui (PIN, _v178Post e syncToGS): a gravação avisa quando a linha (ou o documento) não chegou ao banco
   if (typeof _gsRequestComRetry_ === 'function') {
     var pedido0 = _gsRequestComRetry_;
-    var olhar = function (r) { if (r && (r.docs_banco === 'pendente' || (r.espelho && r.espelho.ok === false))) pausar(360000, 'pendente'); };
+    var olhar = function (r) { if (r && (r.docs_banco === 'pendente' || espelhoFalhou(r.espelho))) pausar(360000, 'pendente'); };
+    // o espelho dos Documentos ou da OS ficou para trás (sem dizer de qual aba: vale como se fosse)
+    var espelhoFalhou = function (e) {
+      if (!e || e.ok !== false) return false;
+      var l = [].concat(Array.isArray(e.pendentes) ? e.pendentes : [], Array.isArray(e.abas) ? e.abas : []);
+      return !l.length || l.some(function (a) { return a === 'TECH_ATTACHMENTS' || a === 'ORDENS_SERVICO'; });
+    };
     // ⚠ SOBRESCREVE _gsRequestComRetry_
     window._gsRequestComRetry_ = function () {
       var p = pedido0.apply(this, arguments);
