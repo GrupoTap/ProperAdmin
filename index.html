@@ -6660,6 +6660,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Sem SQL, sem GAS. A previa do PDF calculava a data em UTC. Agora a Conferencia, a previa da tela Revisar e emitir e o Pre-visualizar
   PDF contam os dias a partir de hoje em Brasilia, como o banco faz ao emitir. A versao emitida nunca teve o erro.
   Linhas pre-existentes alteradas: V204 (painel de emitir e _v204VerPrevia) e V262 (_v262Objeto).
+  PCM VNOVO1009 — 28/12/2026 — FICHA DE FATURAMENTO: O ESC SEMPRE FECHA (ProperCare-backlog#1009). Sem SQL, sem GAS.
+  A ficha se repinta a cada leitura que chega e o foco do teclado caia na pagina. Agora ele volta ao mesmo botao ou campo ou, sem ele, a
+  janela da ficha. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_vNOVO1009 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V559)</title>
 <meta name="app-build" content="PCM_V559" data-date="2026-12-28">
@@ -154071,6 +154074,66 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V558 ████ -->
+<!-- ████ INICIO PCM VNOVO1009 · 🧾 FICHA DE FATURAMENTO: O TECLADO NÃO SE PERDE QUANDO ELA SE REPINTA (ProperCare-backlog#1009) ████ -->
+<script id="x1009Js">
+/* ═══════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1009 · 28/12/2026 — A FICHA DE FATURAMENTO SEMPRE OUVE O ESC (ProperCare-backlog#1009). Sem SQL, sem GAS.
+   · A ficha (V235) se repinta quando chega cada leitura e troca todos os botões. O botão que tinha o foco sumia, o foco caía na página e a
+     ficha deixava de ouvir o teclado: o Esc não fechava nada até a pessoa clicar.
+   · Agora, depois de qualquer repintura (inteira ou de uma seção), foco caído na página volta ao mesmo botão ou campo, com o cursor onde
+     estava; se ele não existe mais, vai para a janela da ficha. Quem já põe o foco em outro lugar (a 1ª nota, o campo aberto) segue igual.
+   · Enquanto a ficha se monta, o foco já entra nela: o Esc fecha sem esperar a resposta.
+   · Balão ou lista aberta por cima da ficha: o foco não é tocado.
+   Chave de volta: X1009.chave = off (localStorage).
+   ═══════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X1009 || typeof _v235Pintar !== 'function') return;
+  var X = window.X1009 = { versao: 'PCM VNOVO1009', chave: 'pcm_vNOVO1009' };
+  var ultimo = null;                                        // o último foco dentro da ficha: { el, marca, pos }
+  function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
+  function solto() { var a = document.activeElement; return !a || a === document.body || a === document.documentElement; }
+  function focar(el) { try { el.focus({ preventScroll: true }); } catch (e) { /* segue sem foco */ } return document.activeElement === el; }
+
+  // o mesmo botão na pintura seguinte: pelo id; sem id, pelo que ele faz (data-*); sem nenhum dos dois, pelo texto
+  function marca(el) {
+    if (el.id) return el.tagName + '#' + el.id;
+    var ds = Array.prototype.filter.call(el.attributes, function (a) { return /^data-v/.test(a.name); }).map(function (a) { return a.name + '=' + a.value; }).sort();
+    return el.tagName + '|' + (ds.length ? ds.join('|') : String(el.textContent || '').trim());
+  }
+  function iguais(jan, el, m) { return Array.prototype.filter.call(jan.getElementsByTagName(el.tagName), function (x) { return marca(x) === m; }); }
+  function lembrar(jan, el) {
+    if (el === jan) { ultimo = null; return; }
+    var m = marca(el); ultimo = { el: el, marca: m, pos: iguais(jan, el, m).indexOf(el) };
+  }
+  function porCima(jan) {                                   // balão da ficha (V317, V352) ou a lista de gravações no Omie (V304)
+    var gr = document.getElementById('v304Gr');
+    return !!(gr && !gr.hidden) || Array.prototype.some.call(jan.parentNode.children, function (x) { return x !== jan; });
+  }
+  function devolver(jan) {
+    if (off() || !V235.ov || !solto() || porCima(jan)) return;
+    var u = ultimo, novo = u && iguais(jan, u.el, u.marca)[u.pos];
+    if (!novo || !focar(novo)) { focar(jan); return; }
+    try { if (typeof u.el.selectionStart === 'number') novo.setSelectionRange(u.el.selectionStart, u.el.selectionEnd); } catch (e) { /* campo sem cursor */ }
+  }
+
+  function vigiar(jan) {
+    if (jan.__x1009) return; jan.__x1009 = true;
+    jan.addEventListener('focusin', function (ev) { lembrar(jan, ev.target); });
+    // o observador roda depois da tarefa que pintou: quem põe o foco logo após pintar já o pôs
+    new MutationObserver(function () { devolver(jan); }).observe(jan, { childList: true, subtree: true });
+  }
+  var pintar0 = _v235Pintar;
+  _v235Pintar = function () {
+    var jan = document.getElementById('v235Jan');
+    if (jan) vigiar(jan);
+    var r = pintar0.apply(this, arguments);
+    if (jan && !off() && V235.ov && V235.ov.carregando && !jan.parentNode.contains(document.activeElement)) focar(jan);
+    return r;
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1009 ████ -->
 
 </body>
 </html>
