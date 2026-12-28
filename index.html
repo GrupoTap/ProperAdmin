@@ -153982,15 +153982,16 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var com = [];
     lista.forEach(function (x) { (x.midias || []).forEach(function (m) { if (m.path) com.push(m); }); });
     if (!com.length) return true;
-    var links = {}, algum = false;
+    var links = {}, algum = false, veio = false;
     try {
       var r = await fetch(SUPA_URL + '/storage/v1/object/sign/portal-midia', { method: 'POST', signal: _pcmSinalTimeout_(false),
         headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
         body: JSON.stringify({ expiresIn: 3600, paths: com.map(function (m) { return m.path; }) }) });
+      veio = r.ok;
       (r.ok ? await r.json() : []).forEach(function (s) { if (s && s.path && s.signedURL && !s.error) { links[s.path] = SUPA_URL + '/storage/v1' + s.signedURL; algum = true; } });
     } catch (e) {}
     com.forEach(function (m) { if (links[m.path]) { m.url = links[m.path]; m.so_drive = false; } delete m.path; });
-    return algum;
+    return algum || (veio && com.length === 1);                       // uma foto só, que sumiu do Storage: o caminho de antes também não a acharia
   }
 
   // ═══ o gancho do _paPost ═══  → a resposta do banco, ou null = siga pelo caminho de antes
@@ -154025,7 +154026,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       X.ultimo = (e && (e.v218 || e.message)) || 'erro';
       if (e && tem(SEGUE, e.v218)) { X.pausa = Date.now() + SEGUE[e.v218]; if (e.v218 !== 'sem_sql') voo = null; return null; }
       if (ler) return null;
-      if (e && /HTTP 5\d\d$/.test(e.message)) throw new Error('O banco não respondeu a tempo: não dá para saber se foi gravado. Atualize a tela antes de repetir.');
+      // sem código do banco, quem respondeu foi o caminho até ele (502, 504): a gravação pode ter entrado
+      if (e && e.v218 === 'erro') throw new Error('O banco não respondeu a tempo: não dá para saber se foi gravado. Atualize a tela antes de repetir.');
       throw e;
     }
   }
@@ -154037,7 +154039,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       var mot = e && e.gsEnvelope && e.gsEnvelope.motivo, pin = _PA_MOTIVOS_PIN.indexOf(mot) >= 0;
       if (pin) _paPinEsquecer();
       CONFIRMA_V1.aviso({ titulo: titulo, erro: true, texto: ((e && e.message) || 'erro desconhecido') +
-        (pin ? ' Digite o PIN e repita.' : e && e.gsEnvelope ? '' : ' Antes de repetir, atualize a lista: o convite pode ter saído.') });
+        (pin ? ' Digite o PIN e repita.' : e && (e.gsEnvelope || e.code === 'OFFLINE_PCM') ? '' : ' Antes de repetir, atualize a lista: o convite pode ter saído.') });
     }).then(function () { delete X.saindo[email]; });
   }
   // só a tabela: quem já está preenchendo outro convite não perde o que digitou
