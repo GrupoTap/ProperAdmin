@@ -6653,6 +6653,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   quantas linhas), V383 (a OS que abre sozinha), V184 (filtro dos pedidos, Falta pedir, canal, vazio), V439 (contas, linha da busca, vazio),
   V180 (Internos) e quem abre A faturar inteira (V218, V358, V541).
   Chave de volta: localStorage pcm_v556 = off (so Financeiro e Documentos).
+  PCM VNOVO1031 — 28/12/2026 — ROMANEIO E CARGA DA OS SEM O APPS SCRIPT (ProperCare-backlog#1031, parte 1; M5). Sem SQL, sem GAS.
+  Cadastros do Romaneio, resolver pendencia e a Carga desta OS (abrir e salvar) falam direto com o banco, onde ja moravam. O que o banco nao
+  atende segue pelo Apps Script, como antes. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_vNOVO1031 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V556)</title>
 <meta name="app-build" content="PCM_V556" data-date="2026-12-28">
@@ -153906,6 +153909,163 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })(window);
 </script>
 <!-- ████ FIM PCM V556 ████ -->
+<!-- ████ INICIO PCM VNOVO1031 · 🧰 ROMANEIO E CARGA DA OS DIRETO NO BANCO (ProperCare-backlog#1031, parte 1) ████ -->
+<script id="x1031Js">
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1031 · 28/12/2026 — ROMANEIO E CARGA DA OS SEM O APPS SCRIPT (ProperCare-backlog#1031, parte 1; M5). Sem SQL, sem GAS.
+   · O romaneio já mora no banco (SQL 60_R4A): o Apps Script só repassava. Agora a tela fala direto com ele: ler os cadastros, gravar e tirar
+     item, resolver pendência e salvar a 🧰 Carga desta OS. O contador de pendências já vinha do banco (V393).
+   · Abrir a carga junta aqui o que o cargaOS do Apps Script juntava: as linhas e os kits (banco), o tipo da OS (motor PC_LEITURA, com as
+     travas dele) e, na preventiva, a sugestão de peças com a MESMA conta de lá (sem intervalo fica fora; última troca zerada = "a confirmar";
+     falta até 10% do intervalo = sugerida).
+   · Segue pelo Apps Script, como antes: banco sem a função, romaneio fora do banco, crachá recusado, perfil que o banco só deixa consultar,
+     OS que o banco ainda não tem, leitura que falhou ou demorou.
+   · Gravação sem resposta: tirar item e salvar a carga podem repetir sem dobrar nada, então seguem pelo Apps Script. As outras não se
+     repetem sozinhas: a tela avisa que PODE ter gravado.
+   Chave de volta: X1031.chave = off (localStorage).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X1031 || typeof _v178Post !== 'function' || typeof _v200Rpc !== 'function') return;
+  var X = window.X1031 = { versao: 'PCM VNOVO1031', chave: 'pcm_vNOVO1031', prazo: { ler: 8000, gravar: 20000 }, pausa: 0, n: { banco: 0, gas: 0 }, motivo: '' };
+  var TETO_LINHAS = 1000;                                   // a API devolve no máximo isto: lista cheia pode estar cortada
+  var LER = { romaneioCadastros: lerCadastros, cargaOS: lerCarga };
+  var GRAVAR = {
+    romaneioSalvar: function (p) { return ['pc_rom_salvar', { aba: p.aba, item: p.item || {} }]; },
+    romaneioExcluir: function (p) { return ['pc_rom_excluir', { aba: p.aba, id: p.id }]; },
+    romaneioPendenciaResolver: function (p) { return ['pc_rom_pendencia_resolver', { conf_id: p.conf_id, obs: p.obs || '' }]; },
+    cargaOSSalvar: function (p) { return ['pc_rom_carga_salvar', { os_id: p.os_id, itens: p.itens || [] }]; }
+  };
+  var PODE_REPETIR = { romaneioExcluir: true, cargaOSSalvar: true };
+  var NAO_GRAVOU = { sem_sql: true, acesso: true, token: true, sem_usuario: true };   // recusas em que o banco não gravou nada
+
+  function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
+  function ligado() { return !off() && typeof SUPA_URL !== 'undefined' && Date.now() >= X.pausa; }
+  function comPrazo(promessa, ms) {
+    var relogio, demora = new Promise(function (ok, erro) { relogio = setTimeout(function () { erro(new Error('o banco demorou demais')); }, ms); });
+    return Promise.race([promessa, demora]).finally(function () { clearTimeout(relogio); });
+  }
+  function anotarFalha(e, onde) {
+    X.motivo = onde + ': ' + ((e && e.message) || e);
+    if (e && (e.v200 === 'sem_sql' || e.v200 === 'nao_graduado')) X.pausa = Date.now() + 3600000;
+    try { console.warn('[X1031] ' + X.motivo); } catch (x) {}
+  }
+  async function rpc(fn, args, grava) {
+    var r = await _v200Rpc(fn, args, grava);
+    if (r && r.status === 'nao_graduado') throw _v200Erro('o romaneio ainda não está no banco', 'nao_graduado');
+    if (!r || (r.status !== 'ok' && r.status !== 'error')) throw new Error('resposta sem status');
+    return r;
+  }
+  async function rpcLer(fn, args) {
+    var r = await rpc(fn, args, false);
+    if (r.status !== 'ok') throw new Error(r.error || 'o banco recusou a leitura');
+    return r;
+  }
+
+  // ── as leituras ──
+  function lerCadastros() { return rpcLer('pc_rom_cadastros', {}); }
+
+  async function tabela(nome, campos, filtro) {
+    var url = SUPA_URL + '/rest/v1/' + nome + '?select=' + campos + '&' + filtro + '&order=pc_linha.asc.nullslast&limit=' + TETO_LINHAS;
+    for (var renovar = false; ; renovar = true) {
+      var tok = await _v200Token(renovar);
+      var r = await fetch(url, { signal: _pcmSinalTimeout_(false), headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok } });
+      if (r.status === 401 && !renovar) continue;
+      if (!r.ok) throw new Error(nome + ' HTTP ' + r.status);
+      var linhas = await r.json();
+      if (!Array.isArray(linhas) || linhas.length >= TETO_LINHAS) throw new Error(nome + ': lista incompleta');
+      return linhas;
+    }
+  }
+  function numero(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : null; }
+  function texto(v) { return String(v == null ? '' : v).trim(); }
+  function rotulo(m) {
+    var partes = [[texto(m.marca), texto(m.modelo)].filter(Boolean).join(' ') || texto(m.id)];
+    if (texto(m.serie)) partes.push('Série ' + texto(m.serie));
+    if (texto(m.tag)) partes.push('TAG ' + texto(m.tag));
+    return partes.join(' · ');
+  }
+  function vale(ativo) { return ['', 'SIM', 'TRUE', '1', 'ATIVO'].indexOf(texto(ativo).toUpperCase()) >= 0; }
+
+  // o plano de peças das máquinas da preventiva (o _v140PecasSugeridas_ do Apps Script)
+  async function sugestao(os) {
+    var ids = (os.maquinas_vinculadas || []).map(texto).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+    var saida = { sugeridas: [], confirmar: [] };
+    if (!ids.length) return saida;
+    var lista = 'in.(' + ids.map(function (x) { return encodeURIComponent('"' + x.replace(/(["\\])/g, '\\$1') + '"'); }).join(',') + ')';
+    var r = await Promise.all([tabela('maquinas', 'id,marca,modelo,serie,tag,hor_total', 'id=' + lista),
+                               tabela('machine_parts', 'machine_id,part_id,part_name,ref,interval_h,last_change_h,na,ativo', 'machine_id=' + lista)]);
+    var maquinas = {};
+    r[0].forEach(function (m) { maquinas[texto(m.id)] = m; });
+    if (ids.some(function (x) { return !maquinas[x]; })) throw new Error('máquina da OS fora do banco');
+    r[1].forEach(function (p) {
+      var m = maquinas[texto(p.machine_id)], intervalo = numero(p.interval_h), troca = numero(p.last_change_h), horas = numero(m.hor_total);
+      if (!vale(p.ativo) || texto(p.na).toUpperCase() === 'SIM' || !intervalo || intervalo <= 0) return;
+      var item = { maquina_id: texto(m.id), maquina: rotulo(m), peca: String(p.part_name || p.part_id || ''), ref: String(p.ref || ''), qtde: 1 };
+      if (troca === null || troca <= 0) { item.motivo = 'última troca nunca registrada'; saida.confirmar.push(item); return; }
+      if (horas === null) return;
+      var restam = troca + intervalo - horas;
+      if (restam > intervalo * 0.1) return;
+      item.motivo = restam <= 0 ? 'vencida (' + Math.round(-restam) + ' h)' : 'vence em ' + Math.round(restam) + ' h';
+      saida.sugeridas.push(item);
+    });
+    return saida;
+  }
+
+  async function lerCarga(params) {
+    var id = texto(params.os_id);
+    var r = await Promise.all([PCL.ler('GET', 'getOS', { includeClosed: 'true' }), rpcLer('pc_rom_cadastros', {}), rpcLer('pc_rom_carga_linhas', { p_os_id: id })]);
+    var os = ((r[0] && r[0].os) || []).filter(function (o) { return texto(o.id_os) === id; })[0], cad = r[1], linhas = r[2];
+    if (!id || !os) throw new Error('o motor não trouxe esta OS');
+    var tipo = texto(os.tipo_os).toUpperCase(), itens = {};
+    cad.ferramental.forEach(function (f) { itens[f.id] = f; });
+    return {
+      status: 'ok',
+      os: { id_os: id, numero_os: texto(os.numero_os), tipo_os: String(os.tipo_os || ''), local: String(os.local_atendimento || '') },
+      kit_servico: cad.kit_servico.filter(function (k) { return String(k.tipo_id).toUpperCase() === tipo; }).map(function (k) {
+        var f = itens[k.item_id] || {};
+        return { item_id: k.item_id, nome: f.nome || k.item_id, categoria: f.categoria || '', qtde: k.qtde };
+      }),
+      ajustes: linhas.ajustes.map(function (a) {
+        var f = itens[a.item_id] || {};
+        return { linha_id: a.linha_id, item_id: a.item_id, nome: f.nome || a.descricao || a.item_id, categoria: f.categoria || '', qtde: a.qtde, sinal: a.sinal };
+      }),
+      pecas: linhas.pecas,
+      sugestao: /PREVENTIVA/.test(tipo) ? await sugestao(os) : { sugeridas: [], confirmar: [] },
+      ferramental: cad.ferramental
+    };
+  }
+
+  // ── a porta única das telas do romaneio ──
+  var post0 = _v178Post;
+  async function ler(action, params, peloGas) {
+    try { var r = await comPrazo(LER[action](params), X.prazo.ler); X.n.banco++; return r; }
+    catch (e) { anotarFalha(e, action); return peloGas(); }
+  }
+  async function gravar(action, params, peloGas) {
+    var pedido = GRAVAR[action](params), r;
+    try { r = await comPrazo(rpc(pedido[0], { p: pedido[1] }, true), X.prazo.gravar); }
+    catch (e) {
+      anotarFalha(e, action);
+      if (e.v200 === 'P0001') throw new Error(e.message.replace(/^NÃO foi gravada: /, ''));      // o banco disse por que não gravou
+      if (e.v200 === 'nao_graduado' || NAO_GRAVOU[e.v200] || PODE_REPETIR[action]) return peloGas();
+      throw new Error('Não tive resposta do banco. A gravação PODE ter acontecido: atualize a tela e confira antes de repetir.');
+    }
+    if (r.status === 'ok') { X.n.banco++; return r; }
+    if (action === 'cargaOSSalvar' && /^OS não encontrada/.test(r.error || '')) { anotarFalha(r.error, action); return peloGas(); }
+    var recusa = new Error(r.error || 'o banco recusou a gravação'); recusa.gsAction = action; recusa.gsEnvelope = r;
+    throw recusa;
+  }
+  // ⚠ SOBRESCREVE _v178Post
+  _v178Post = function (action, params) {
+    var eu = this, args = arguments;
+    function peloGas() { X.n.gas++; return post0.apply(eu, args); }
+    if (!(LER[action] || GRAVAR[action]) || !ligado()) return post0.apply(eu, args);
+    return (LER[action] ? ler : gravar)(action, params || {}, peloGas);
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1031 ████ -->
 
 </body>
 </html>
