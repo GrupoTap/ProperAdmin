@@ -44529,14 +44529,14 @@ function _v180Pintar() {
     }).join('') + '</div>';
   }
   h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">';
-  h += '<div style="flex:1;min-width:200px"><label class="form-label">Máquina</label><select id="v180Maq" class="form-select" onchange="_v180Ctx.maqSel=this.value;_v180Pintar()"' + (ctx.enviando ? ' disabled' : '') + '>' +
+  h += '<div style="flex:1;min-width:200px"><label class="form-label">Máquina</label><select id="v180Maq" class="form-select" onchange="_v180Ctx.maqSel=this.value;_v180Pintar()"' + (ctx.enviando || ctx.preso ? ' disabled' : '') + '>' +
        '<option value=""' + (!ctx.maqSel ? ' selected' : '') + '>Geral da OS (sem máquina)</option>' +
        ctx.maqs.map(function (m) { return '<option value="' + escHtml(m.mk) + '"' + (ctx.maqSel === m.mk ? ' selected' : '') + '>' + escHtml(m.label) + '</option>'; }).join('') + '</select></div>';
-  h += '<div style="flex:1;min-width:200px"><label class="form-label">' + (ctx.destino === 'interno' ? 'Tipo do documento interno' : 'Categoria do PDF') + '</label><select id="v180Cat" class="form-select" onchange="_v180Ctx.cat=this.value"' + (ctx.enviando ? ' disabled' : '') + '>' +
+  h += '<div style="flex:1;min-width:200px"><label class="form-label">' + (ctx.destino === 'interno' ? 'Tipo do documento interno' : 'Categoria do PDF') + '</label><select id="v180Cat" class="form-select" onchange="_v180Ctx.cat=this.value"' + (ctx.enviando || ctx.preso ? ' disabled' : '') + '>' +
        cats.map(function (c) { return '<option value="' + c[0] + '"' + (ctx.cat === c[0] ? ' selected' : '') + '>' + escHtml(c[1]) + '</option>'; }).join('') + '</select></div>';
   h += '</div>';
   h += '<label class="form-label" style="margin-top:8px">Descrição (opcional)</label><input id="v180Desc" class="form-input" maxlength="200" value="' + escHtml(ctx.desc) + '" oninput="_v180Ctx.desc=this.value" ' +
-       'autocomplete="off" name="v180_desc_nofill" data-lpignore="true" data-1p-ignore' + (ctx.enviando ? ' disabled' : '') + '>';
+       'autocomplete="off" name="v180_desc_nofill" data-lpignore="true" data-1p-ignore' + (ctx.enviando || ctx.preso ? ' disabled' : '') + '>';
   var maq = ctx.maqs.filter(function (m) { return m.mk === ctx.maqSel; })[0];
   var destinoTxt = escHtml(ctx.clienteOS || ctx.clienteArvore) + ' › ' + escHtml(ctx.num) + ' › ' + (maq ? escHtml(maq.label) : 'geral da OS');
   if (ctx.destino === 'interno') {
@@ -44596,6 +44596,7 @@ window._v180Arquivos = function (input) {
              pdf: pdf, foto: /^image\//i.test(f.type || ''), uid: _v178Uid(),
              erro: f.size > V180_MAX_MB * 1048576 ? 'maior que ' + V180_MAX_MB + ' MB — não vai' : (!f.size ? 'arquivo vazio — não vai' : '') };
   });
+  ctx.preso = false;   // PCM VNOVO712: arquivos novos, identidade nova
   if (fs.length > V180_MAX_ARQ) toast('No máximo ' + V180_MAX_ARQ + ' arquivos por vez — os demais ficaram de fora.', 'warn');
   _v180Nomes(ctx);
   _v180Pintar();
@@ -44681,7 +44682,10 @@ window._v180Enviar = async function () {
           ? { ok: true, ico: '✅', txt: 'já estava gravado — nada duplicado', cor: '#166534' }
           : { ok: true, ico: '✅', txt: ctx.destino === 'interno' ? 'gravado nos Internos Proper' : 'gravado', cor: '#166534' };
       } catch (e) {
-        ctx.resultado[i] = { ok: false, ico: '❌', txt: 'NÃO foi gravado: ' + _v178Erro(e), cor: '#991b1b' };
+        ctx.resultado[i] = a.talvez
+          ? { ok: false, ico: '⚠️', txt: 'Sem confirmação. Clique em Tentar de novo; se desistir, ele ainda pode aparecer em Documentos', cor: '#92400e' }
+          : { ok: false, ico: '❌', txt: 'NÃO foi gravado: ' + _v178Erro(e), cor: '#991b1b' };
+        if (a.talvez) ctx.preso = true;
         if (e && e.v180Cancelado) { for (var j = i + 1; j < ctx.arquivos.length; j++) if (!ctx.arquivos[j].erro && !ctx.resultado[j]) ctx.resultado[j] = { ok: false, ico: '⏸', txt: 'não enviado (PIN cancelado)', cor: '#92400e' }; break; }
       }
       _v180Pintar();
@@ -153164,7 +153168,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 (function () {
   'use strict';
   if (window.X712) return;
-  var CFG = { teto: 20971520, banco: 12000, parado: 60000, pausa: 1800000, nomes: 7200000 };
+  var CFG = { teto: 20971520, banco: 12000, parado: 60000, pausa: 1800000, nomes: 7 * 86400000,
+              voltas: [180000, 180000, 240000, 300000, 600000, 900000], folga: 90000, vez: 30000 };
   var X = window.X712 = { chave: 'pcm_vNOVO712', cfg: CFG, pausa: 0 };
   function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
   function prazo(p, ms) {
@@ -153188,7 +153193,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       x.onload = function () {
         clearTimeout(t);
         var ja = x.status === 409 || (x.status === 400 && /"409"|duplicate|already exists/i.test(x.responseText || ''));   // a ida anterior chegou e a resposta se perdeu
-        if ((x.status >= 200 && x.status < 300) || ja) ok(); else erro(new Error('o depósito recusou (HTTP ' + x.status + ')'));
+        if ((x.status >= 200 && x.status < 300) || ja) ok();
+        else { var e = new Error('o depósito recusou (HTTP ' + x.status + ')'); e.recusou = true; erro(e); }
       };
       vivo();
       if (window.PWAIT && typeof PWAIT.silencioso === 'function') PWAIT.silencioso(function () { x.send(file); }); else x.send(file);
@@ -153204,7 +153210,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     }
     if (!d.ja) {
       if (d.bucket !== 'coleta-pdf' || !/^[0-9a-z\/]+\.pdf$/.test(String(d.path || ''))) throw new Error('reserva: caminho inesperado');
-      await subir(a.file, d, await _v200Token(false), avisar);
+      var tok = await _v200Token(false);
+      guardarNome(corpo.os_numero, corpo.fileName);   // antes de subir: sem a confirmação, o arquivo ainda pode chegar a Documentos mais tarde
+      a.talvez = true;
+      try { await subir(a.file, d, tok, avisar); } catch (e) { if (e && e.recusou) a.talvez = false; throw e; }
     }
     var c = null;
     for (var i = 0; i < 2 && !c; i++) {   // o arquivo já está lá: vale perguntar de novo antes de mandar tudo outra vez
@@ -153212,7 +153221,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       catch (e) { if (i) throw e; }
     }
     if (!c || c.ok !== true) throw new Error('confirmação: ' + ((c && c.motivo) || 'sem resposta'));
-    guardarNome(corpo.os_numero, corpo.fileName);
+    vigiar(uid);
     return { status: 'ok', recebido: true };
   }
   // corpo = o do salvarPdfDrive, sem o arquivo. Devolve { recebido: true }, ou null = vá pelo caminho de antes.
@@ -153229,7 +153238,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   };
 
   // ═══ o nome do que foi recebido e ainda não chegou a Documentos ═══
-  // com o mesmo nome na mesma OS o servidor SUBSTITUI o PDF anterior; até a cópia chegar, só este computador sabe que o nome já foi usado
+  // com o mesmo nome na mesma OS o servidor SUBSTITUI o PDF anterior; até a cópia chegar, só este computador sabe que o nome já foi usado (7 dias: a cópia pode atrasar)
   function lerNomes() {
     var o = {}, r = {}, lim = Date.now() - CFG.nomes;
     try { o = JSON.parse(localStorage.getItem(X.chave + '_nomes') || '{}') || {}; } catch (e) { o = {}; }
@@ -153240,6 +153249,28 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     try { var o = lerNomes(); (o[os] = o[os] || {})[String(nome).toLowerCase()] = Date.now(); localStorage.setItem(X.chave + '_nomes', JSON.stringify(o)); } catch (e) {}
   }
   X.nomes = function (os) { return Object.keys(lerNomes()[String(os)] || {}); };
+
+  // ═══ chegou à pasta da OS: Documentos se relê sozinho, uma vez ═══
+  // confirmar de novo o que já foi confirmado só diz a situação; "copiado" = o Apps Script já levou, e a linha chega ao banco logo em seguida
+  function vigiar(uid) {
+    var k = 0;
+    (function outra() {
+      if (k >= CFG.voltas.length) return;
+      setTimeout(function () {
+        rpc('pc_coleta_midia_confirmar', { uid: uid }).then(function (r) { if (r && r.estado === 'copiado') mostrar(CFG.folga); else outra(); }, outra);
+      }, CFG.voltas[k++]);
+    })();
+  }
+  var tMostra = 0;
+  function mostrar(ms) {
+    clearTimeout(tMostra);
+    tMostra = setTimeout(function () {
+      var naTela = currentView === 'docs' && _docsGroupBy !== 'internos', f = document.activeElement;
+      // com janela aberta ou alguém digitando, espera: a tela não muda na mão da pessoa
+      if (naTela && (document.querySelector('.overlay.open, .modal-overlay.open') || (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)))) return mostrar(CFG.vez);
+      try { _docsCache = []; if (naTela) renderDocs(true); } catch (e) { console.warn('[X712] Documentos:', e); }
+    }, ms);
+  }
 
   // fechar o PCM com arquivo saindo perderia o resto: o navegador pergunta antes (menos no Sair, que já apagou a sessão)
   window.addEventListener('beforeunload', function (ev) {
