@@ -6656,6 +6656,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM V558 — 28/12/2026 — ROMANEIO E CARGA DA OS SEM O APPS SCRIPT (ProperCare-backlog#1031, parte 1; M5). Sem SQL, sem GAS.
   Cadastros do Romaneio, resolver pendencia e a Carga desta OS (abrir e salvar) falam direto com o banco, onde ja moravam. O que o banco nao
   atende segue pelo Apps Script, como antes. Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_v558 = off.
+  PCM VNOVO1031 — 28/12/2026 — ENTREGA, DEVOLUCAO, SAIDA DA OFICINA E TAG DA FROTA SEM O APPS SCRIPT (ProperCare-backlog#1031, parte 2; M5).
+  SQL FROTA_DIRETO antes; par: GAS vNOVO1031. A planilha recebe em 2o plano. O que o banco nao atende segue pelo Apps Script, como antes.
+  Nenhuma linha antiga alterada. Chave de volta: localStorage pcm_vNOVO1031 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V558)</title>
 <meta name="app-build" content="PCM_V558" data-date="2026-12-28">
@@ -154066,6 +154069,104 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V558 ████ -->
+
+<!-- ████ INICIO PCM VNOVO1031 · 🚚 POSSE, SAÍDA DA OFICINA E TAG DA FROTA DIRETO NO BANCO (ProperCare-backlog#1031, parte 2) ████ -->
+<script id="x1031bJs">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1031 · 28/12/2026 — FROTA SEM O APPS SCRIPT (ProperCare-backlog#1031, parte 2; M5). SQL FROTA_DIRETO antes; par: GAS vNOVO1031.
+   · Registrar entrega e devolução, 📤 Registrar saída, 🧰 Preencher Máquinas na oficina e 🏷 Padronizar gravam direto no banco. Nada muda na tela.
+   · A planilha recebe em 2º plano (puxarClientesNovos, como no cadastro de máquina): a coleta de campo ainda lê a posse de lá.
+   · Segue pelo Apps Script, como antes: banco sem a função, crachá recusado, perfil que o banco só deixa consultar, posse ou máquinas fora do
+     banco, OS que o banco ainda não tem e a numeração antes de o Apps Script entregar o maior número já emitido.
+   · Gravação sem resposta: posse e oficina podem repetir sem dobrar nada, então seguem pelo Apps Script. A TAG NÃO: a planilha pode ainda não ter a
+     TAG que o banco acabou de dar, e sairia outra. A tela avisa, e tocar em Gravar de novo devolve a mesma TAG.
+   Chave de volta: X1031F.chave = off (localStorage).
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X1031F || typeof _v178Post !== 'function' || typeof _v200Rpc !== 'function' || typeof window.syncToGS !== 'function') return;
+  var X = window.X1031F = { versao: 'PCM VNOVO1031', chave: 'pcm_vNOVO1031', prazo: 20000, pausa: 0, n: { banco: 0, gas: 0 }, motivo: '' };
+  function sim(v) { return v === true || String(v) === 'true'; }
+  function lista(v) { return Array.isArray(v) ? v : []; }
+  // action → { cabe: o pedido que o banco atende, args: [função, p], volta: a resposta no formato da action, repete: pode seguir pelo Apps Script sem resposta }
+  var ACOES = {
+    custodiaRegistrar: {
+      repete: true,
+      cabe: function (p) { return _v178Bloco('L') && (p.acao === 'entregar' ? !!p.os_id : p.acao === 'devolver' && !!(p.custodia_id || lista(p.maquina_ids).length)); },
+      args: function (p) {
+        return ['pc_frota_posse_registrar', { acao: p.acao, os_id: p.os_id || '', maquina_ids: lista(p.maquina_ids), custodia_id: p.custodia_id || '', tipo: p.tipo || '',
+          data: p.data || '', devolucao_prevista: p.devolucao_prevista || '', obs: p.obs || '', origem: p.origem || 'PCM' }];
+      }
+    },
+    frotaTagGerar: {
+      cabe: function (p) { return lista(p.itens).length > 0; },
+      grava: function (p) { return !sim(p.dry_run); },
+      args: function (p) { return ['pc_frota_tag_gerar', { itens: p.itens, gravar: !sim(p.dry_run) }]; }
+    },
+    baixarCustodiaItem: {
+      repete: true,
+      cabe: function (p) { return !!p.id && !String(p.custodia || '').trim(); },
+      args: function (p) { return ['pc_maquina_saida_oficina', { ids: [String(p.id)] }]; },
+      volta: function (r, p) { return lista(r.nao_achadas).length ? null : { status: 'ok', id: String(p.id), custodia: '', fonte: 'banco' }; }
+    },
+    backfillCustodiaOficina: {
+      repete: true,
+      cabe: function () { return true; },
+      grava: function (p) { return p.dry_run !== undefined && !sim(p.dry_run); },
+      args: function (p) { return ['pc_oficina_preencher', { gravar: this.grava(p) }]; }
+    }
+  };
+  var NAO_GRAVOU = { sem_sql: true, acesso: true, token: true, sem_usuario: true };   // recusas em que o banco não gravou nada
+
+  function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
+  function anotar(motivo, onde, pausar) {
+    X.motivo = onde + ': ' + motivo;
+    if (pausar) X.pausa = Date.now() + 3600000;
+    try { console.warn('[X1031F] ' + X.motivo); } catch (x) {}
+  }
+  function comPrazo(promessa, ms) {
+    var relogio, demora = new Promise(function (ok, erro) { relogio = setTimeout(function () { erro(new Error('o banco demorou demais')); }, ms); });
+    return Promise.race([promessa, demora]).finally(function () { clearTimeout(relogio); });
+  }
+  // o banco gravou: a leitura guardada da tela não vale mais, e a planilha recebe em 2º plano
+  function depois(action) {
+    try { if (typeof _pcConfigurar === 'function' && _pcConfigurar()) PCL.aposEscrita(action, { status: 'ok', espelho: { ok: true, abas: [], ms: 0 } }); } catch (e) {}
+    try { Promise.resolve(window.syncToGS('puxarClientesNovos', {})).catch(function () {}); } catch (e) {}
+  }
+  async function noBanco(action, params, peloGas) {
+    var A = ACOES[action], grava = A.grava ? A.grava(params) : true, pedido = A.args(params), r;
+    try { r = await comPrazo(_v200Rpc(pedido[0], { p: pedido[1] }, grava), X.prazo); }
+    catch (e) {
+      anotar((e && e.message) || e, action, e && e.v200 === 'sem_sql');
+      if (e && e.v200 === 'P0001') throw new Error(String(e.message).replace(/^NÃO foi gravada: /, '').replace(/^(Posse|Saída da oficina|TAG da frota): /, ''));
+      if (!grava || (e && NAO_GRAVOU[e.v200]) || A.repete) return peloGas();
+      throw new Error('Não tive resposta do banco. A gravação PODE ter acontecido');
+    }
+    if (r && r.ok === true && r.status === 'ok') {
+      if (A.volta) r = A.volta(r, params);
+      if (r) { X.n.banco++; if (grava) depois(action); return r; }
+      anotar('o banco não achou o item', action); return peloGas();
+    }
+    if (r && r.ok === false && r.motivo) { anotar(r.motivo, action, r.motivo === 'nao_graduado'); return peloGas(); }   // nada foi gravado
+    anotar('resposta sem status', action);
+    if (!grava || A.repete) return peloGas();
+    throw new Error('Não tive resposta do banco. A gravação PODE ter acontecido');
+  }
+  function porta(orig, nomes) {
+    return function (action, params) {
+      var eu = this, args = arguments, p = params || {};
+      if (nomes.indexOf(action) < 0 || off() || typeof SUPA_URL === 'undefined' || Date.now() < X.pausa || !ACOES[action].cabe(p)) return orig.apply(eu, args);
+      return noBanco(action, p, function () { X.n.gas++; return orig.apply(eu, args); });
+    };
+  }
+  // ⚠ SOBRESCREVE _v178Post e syncToGS
+  _v178Post = porta(_v178Post, ['custodiaRegistrar', 'frotaTagGerar']);
+  var s0 = window.syncToGS, s1 = porta(s0, ['baixarCustodiaItem', 'backfillCustodiaOficina']);
+  Object.keys(s0).forEach(function (k) { s1[k] = s0[k]; });   // as marcas dos embrulhos de antes
+  window.syncToGS = s1;
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1031 ████ -->
 
 </body>
 </html>
