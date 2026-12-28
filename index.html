@@ -6631,6 +6631,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   cadastro para a planilha e enviar o catalogo com a janela ja fechada acendiam o aviso sem ninguem esperar. Agora essas idas saem
   caladas (PWAIT.silencioso no fetch, tambem na repeticao). Quem clicou e espera continua avisado. Fechar o PCM com o catalogo ainda
   saindo pede confirmacao do navegador. Chave de volta: pcm_v552 = off.
+  PCM VNOVO712 — 27/12/2026 — ANEXAR NA OS: O PDF DO CLIENTE SOBE DIRETO (ProperCare-backlog#712, entrega 1). Sem SQL, sem GAS.
+  O PDF ia inteiro pelo Apps Script e a tela esperava o Drive. Agora sobe como arquivo para o deposito privado que o PDF dos
+  formularios ja usa, a tela diz Recebido e o Apps Script leva a pasta da OS em seguida (aparece em Documentos em alguns minutos).
+  Qualquer recusa volta ao caminho de antes, com a mesma identidade. Foto, Word, Excel e interno seguem como estavam.
+  Linhas antigas alteradas: o _v180Enviar e o _v180NomesDaOS. Chave de volta: pcm_vNOVO712 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V552)</title>
 <meta name="app-build" content="PCM_V552" data-date="2026-12-28">
@@ -44563,6 +44568,7 @@ function _v180NomesDaOS(num) {
   var s = {};
   try { (_docsCache || []).forEach(function (it) { if (String(it && it.OS_Numero || '') === String(num)) s[String(it.File_Name || '').toLowerCase()] = 1; }); } catch (e) {}
   try { if (window.V382 && V382.ativo()) { var b = V382.nomesDaOS(num); Object.keys(b).forEach(function (n) { s[n] = 1; }); } } catch (e) {}   // PCM V382 (ProperCare-backlog#304): os nomes da OS lidos do banco
+  try { if (window.X712) X712.nomes(num).forEach(function (n) { s[n] = 1; }); } catch (e) {}   // PCM VNOVO712 (ProperCare-backlog#712): os recebidos que ainda não chegaram lá
   return s;
 }
 // Nome ÚNICO dentro da OS para o que vai para o cliente: com o mesmo nome, o
@@ -44619,6 +44625,13 @@ async function _v180PostInterno(params) {
     return await _paPost(corpo);
   }
 }
+// PCM VNOVO712: o andamento escrito na própria linha, sem redesenhar a janela a cada passo
+function _v180Andamento(ctx, i, indo) {
+  return function (pct) {
+    var s = _v180Ctx === ctx && document.querySelector('[data-v180-arquivo="' + i + '"] span:last-child');
+    if (s && ctx.resultado[i]) s.textContent = ctx.resultado[i].txt = indo.replace('…', '') + ' · ' + pct + '%';
+  };
+}
 window._v180Enviar = async function () {
   var ctx = _v180Ctx; if (!ctx || ctx.enviando || !ctx.destino) return;
   var cat = (document.getElementById('v180Cat') || {}).value || ctx.cat; ctx.cat = cat;
@@ -44630,22 +44643,30 @@ window._v180Enviar = async function () {
     catch (e) { toast(_erroTela(e), 'error'); return; }
     var maq = ctx.maqs.filter(function (m) { return m.mk === ctx.maqSel; })[0] || null;
     var cliente = ctx.clienteOS || ctx.clienteArvore;
+    var vez = 0, quantos = ctx.arquivos.filter(function (x, k) { return !x.erro && !(ctx.resultado[k] && ctx.resultado[k].ok); }).length;   // PCM VNOVO712
     for (var i = 0; i < ctx.arquivos.length; i++) {
       var a = ctx.arquivos[i];
       if (a.erro || (ctx.resultado[i] && ctx.resultado[i].ok)) continue;
-      ctx.resultado[i] = { ico: '⏳', txt: 'enviando…', cor: 'var(--text-muted)' }; _v180Pintar();
+      var indo = quantos > 1 ? 'enviando ' + (++vez) + ' de ' + quantos : 'enviando…';
+      ctx.resultado[i] = { ico: '⏳', txt: indo, cor: 'var(--text-muted)' }; _v180Pintar();
       try {
-        var b64 = await _v180LerBase64(a.file);
-        var r;
-        if (ctx.destino === 'interno') {
+        var b64 = '', r = null, corpoPdf = null;
+        // PCM VNOVO712 (ProperCare-backlog#712): o PDF do cliente sobe direto; null = o caminho de antes, logo abaixo
+        if (ctx.destino === 'cliente' && a.pdf) {
+          corpoPdf = { os_id: ctx.os_id, os_numero: ctx.num, cliente: cliente,
+            maquina_id: maq ? maq.id : '', maquina_label: maq ? maq.label : '', fileName: a.nomeFinal || a.nome,
+            categoria: cat, caption: desc, createdBy: _v178Quem(), pdf_uid: 'pcm_' + a.uid };
+          if (window.X712) r = await X712.enviar(a, corpoPdf, _v180Andamento(ctx, i, indo));
+        }
+        if (!r) b64 = await _v180LerBase64(a.file);
+        if (r) { /* recebido */ }
+        else if (ctx.destino === 'interno') {
           r = await _v180PostInterno({ action: 'docInternoSalvar', os_id: ctx.os_id, os_numero: ctx.num,
             maquina_id: maq ? maq.id : '', maquina_label: maq ? maq.label : '', base64: b64, fileName: a.nome, mime: a.mime,
             categoria: cat, descricao: desc, client_uid: 'pcmi_' + a.uid });
           algumInterno = true;
         } else if (a.pdf) {
-          r = await _v178Post('salvarPdfDrive', { os_id: ctx.os_id, os_numero: ctx.num, cliente: cliente,
-            maquina_id: maq ? maq.id : '', maquina_label: maq ? maq.label : '', base64: b64, fileName: a.nomeFinal || a.nome,
-            categoria: cat, caption: desc, createdBy: _v178Quem(), pdf_uid: 'pcm_' + a.uid });
+          r = await _v178Post('salvarPdfDrive', Object.assign({ base64: b64 }, corpoPdf));
           algumCliente = true;
         } else {
           r = await _v178Post('salvarFotosDrivePGP', { clientName: cliente, os_id: ctx.os_id, osNumero: ctx.num,
@@ -44654,7 +44675,9 @@ window._v180Enviar = async function () {
             createdBy: _v178Quem(), client_uid: 'pcm_' + a.uid });
           algumCliente = true;
         }
-        ctx.resultado[i] = (r && r.duplicate)
+        ctx.resultado[i] = (r && r.recebido)
+          ? { ok: true, ico: '✅', txt: 'Recebido. Aparece em Documentos em alguns minutos', cor: '#166534' }
+          : (r && r.duplicate)
           ? { ok: true, ico: '✅', txt: 'já estava gravado — nada duplicado', cor: '#166534' }
           : { ok: true, ico: '✅', txt: ctx.destino === 'interno' ? 'gravado nos Internos Proper' : 'gravado', cor: '#166534' };
       } catch (e) {
@@ -153127,6 +153150,106 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V550 ████ -->
+<!-- ████ INICIO PCM VNOVO712 · 📎 ANEXAR NA OS: O PDF DO CLIENTE SOBE DIRETO, SEM ESPERAR O DRIVE (ProperCare-backlog#712) ████ -->
+<script id="x712Js">
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO712 · 27/12/2026 — 📎 ANEXAR NA OS: O PDF DO CLIENTE SOBE DIRETO (ProperCare-backlog#712, entrega 1; parte 3 da #1023).
+   O arquivo ia em base64 pelo Apps Script, que só respondia depois de gravar no Drive. Agora sobe como arquivo para o depósito privado
+   coleta-pdf, no caminho que o banco reserva (o mesmo do PDF dos formulários, #388): reservar → subir → confirmar ⇒ "Recebido".
+   O acionador do Apps Script leva à pasta da OS em seguida, pela mesma função de sempre e com a mesma identidade (pdf_uid): se o envio
+   cair no caminho de antes, o Drive não ganha dois. Só PDF do cliente; foto, Word e Excel vêm na entrega 2; 🔒 interno NUNCA passa aqui.
+   Falhou qualquer coisa (sem crachá, cota, rede, desligado no banco) ⇒ enviar() devolve null e o _v180Enviar segue pelo caminho de antes.
+   Chave de volta: localStorage pcm_vNOVO712 = off.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X712) return;
+  var CFG = { teto: 20971520, banco: 12000, parado: 60000, pausa: 1800000, nomes: 7200000 };
+  var X = window.X712 = { chave: 'pcm_vNOVO712', cfg: CFG, pausa: 0 };
+  function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
+  function prazo(p, ms) {
+    return new Promise(function (ok, erro) {
+      var t = setTimeout(function () { erro(new Error('o banco demorou demais')); }, ms);
+      Promise.resolve(p).then(function (r) { clearTimeout(t); ok(r); }, function (e) { clearTimeout(t); erro(e); });
+    });
+  }
+  function rpc(fn, p) { return prazo(_v200Rpc(fn, { p: p }), CFG.banco); }
+
+  // o arquivo no caminho reservado. A linha do arquivo já mostra o andamento: a pílula de espera fica calada só aqui.
+  function subir(file, d, tok, avisar) {
+    return new Promise(function (ok, erro) {
+      var x = new XMLHttpRequest(), t = 0;
+      function vivo() { clearTimeout(t); t = setTimeout(function () { x.abort(); erro(new Error('o envio parou no meio')); }, CFG.parado); }   // sem andar por 1 min; lento, mas andando, segue
+      x.open('POST', SUPA_URL + '/storage/v1/object/' + d.bucket + '/' + d.path);
+      x.setRequestHeader('apikey', SUPA_ANON); x.setRequestHeader('Authorization', 'Bearer ' + tok);
+      x.setRequestHeader('Content-Type', 'application/pdf'); x.setRequestHeader('x-upsert', 'false');
+      x.upload.onprogress = function (ev) { vivo(); if (ev.lengthComputable && ev.total) avisar(Math.min(99, Math.floor(ev.loaded * 100 / ev.total))); };
+      x.onerror = function () { clearTimeout(t); erro(new Error('o arquivo não subiu')); };
+      x.onload = function () {
+        clearTimeout(t);
+        var ja = x.status === 409 || (x.status === 400 && /"409"|duplicate|already exists/i.test(x.responseText || ''));   // a ida anterior chegou e a resposta se perdeu
+        if ((x.status >= 200 && x.status < 300) || ja) ok(); else erro(new Error('o depósito recusou (HTTP ' + x.status + ')'));
+      };
+      vivo();
+      if (window.PWAIT && typeof PWAIT.silencioso === 'function') PWAIT.silencioso(function () { x.send(file); }); else x.send(file);
+    });
+  }
+  async function direto(a, corpo, avisar) {
+    var uid = 'cm' + a.uid, meta = { acao: 'salvarPdfDrive' };
+    Object.keys(corpo).forEach(function (k) { meta[k] = String(corpo[k] == null ? '' : corpo[k]); });
+    var d = await rpc('pc_coleta_midia_reservar', { uid: uid, mime: 'application/pdf', bytes: a.bytes, meta: meta });
+    if (!d || d.ok !== true) {
+      if (d && d.motivo === 'desligado') X.pausa = Date.now() + CFG.pausa;
+      throw new Error('reserva: ' + ((d && d.motivo) || 'sem resposta'));
+    }
+    if (!d.ja) {
+      if (d.bucket !== 'coleta-pdf' || !/^[0-9a-z\/]+\.pdf$/.test(String(d.path || ''))) throw new Error('reserva: caminho inesperado');
+      await subir(a.file, d, await _v200Token(false), avisar);
+    }
+    var c = null;
+    for (var i = 0; i < 2 && !c; i++) {   // o arquivo já está lá: vale perguntar de novo antes de mandar tudo outra vez
+      try { c = await rpc('pc_coleta_midia_confirmar', { uid: uid, quem: 'pagina', vis: !document.hidden }); }
+      catch (e) { if (i) throw e; }
+    }
+    if (!c || c.ok !== true) throw new Error('confirmação: ' + ((c && c.motivo) || 'sem resposta'));
+    guardarNome(corpo.os_numero, corpo.fileName);
+    return { status: 'ok', recebido: true };
+  }
+  // corpo = o do salvarPdfDrive, sem o arquivo. Devolve { recebido: true }, ou null = vá pelo caminho de antes.
+  X.enviar = async function (a, corpo, avisar) {
+    try {
+      if (off() || Date.now() < X.pausa || typeof _v200Rpc !== 'function' || typeof _v200Token !== 'function' || typeof SUPA_URL === 'undefined') return null;
+      if (!a || !a.file || !(a.bytes > 0 && a.bytes <= CFG.teto) || !corpo.os_id || !/\.pdf$/i.test(corpo.fileName || '')) return null;
+      return await direto(a, corpo, avisar);
+    } catch (e) {
+      if (e && e.v200 === 'sem_sql') X.pausa = Date.now() + CFG.pausa;
+      try { console.warn('[X712] segue pelo caminho de antes:', (e && e.message) || e); } catch (x) {}
+      return null;
+    }
+  };
+
+  // ═══ o nome do que foi recebido e ainda não chegou a Documentos ═══
+  // com o mesmo nome na mesma OS o servidor SUBSTITUI o PDF anterior; até a cópia chegar, só este computador sabe que o nome já foi usado
+  function lerNomes() {
+    var o = {}, r = {}, lim = Date.now() - CFG.nomes;
+    try { o = JSON.parse(localStorage.getItem(X.chave + '_nomes') || '{}') || {}; } catch (e) { o = {}; }
+    Object.keys(o).forEach(function (os) { Object.keys(o[os] || {}).forEach(function (n) { if (o[os][n] > lim) (r[os] = r[os] || {})[n] = o[os][n]; }); });
+    return r;
+  }
+  function guardarNome(os, nome) {
+    try { var o = lerNomes(); (o[os] = o[os] || {})[String(nome).toLowerCase()] = Date.now(); localStorage.setItem(X.chave + '_nomes', JSON.stringify(o)); } catch (e) {}
+  }
+  X.nomes = function (os) { return Object.keys(lerNomes()[String(os)] || {}); };
+
+  // fechar o PCM com arquivo saindo perderia o resto: o navegador pergunta antes (menos no Sair, que já apagou a sessão)
+  window.addEventListener('beforeunload', function (ev) {
+    if (off() || !_v180Ctx || !_v180Ctx.enviando) return;
+    try { if (!localStorage.getItem('proper_session') && !sessionStorage.getItem('proper_session')) return; } catch (e) {}
+    ev.preventDefault(); ev.returnValue = '';
+  });
+})();
+</script>
+<!-- ████ FIM PCM VNOVO712 ████ -->
 
 </body>
 </html>
