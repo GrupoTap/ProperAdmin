@@ -16343,6 +16343,7 @@ async function deleteSub(modelId,subId){
     toast('Subsistema excluído','success');
   }catch(err){
     console.warn('deleteSubsystemParts falhou:',err);
+    if(window.X1028) X1028.faltou(modelId,(sub.parts||[]).map(p=>p.id).filter(Boolean),err);   // PCM VNOVO1028
     if(err && err.v218==='42501') return;   // PCM VNOVO1028 — recusada pelo perfil: o aviso é do X1028, que devolve o subsistema
     toast('Excluído localmente. Sincronização pendente/falhou.','error');
   }
@@ -16587,6 +16588,7 @@ async function deletePart(modelId,type,subId,partId){
       await syncToGS('deletePartMaster',{partId,modelId,deletedBy:'admin'},{fundo:true});
     }catch(e){
       console.warn('deletePartMaster falhou, continuando com reconcile:', e);
+      if(window.X1028) X1028.faltou(modelId,[partId],e);   // PCM VNOVO1028
     }
     await syncFullModelCatalogToGS(modelId,{fundo:true,pecas:[]});   // PCM VNOVO1028
   })());
@@ -19236,11 +19238,11 @@ async function promoverAoCatalogo(machineId){
 Deseja mesclar as referências?`:'Deseja abrir o modelo existente?');
     if((await CONFIRMA_V1.pergunta({ titulo: 'Este modelo já existe no catálogo', texto: msg.replace(/\n+/g,' '), sim: partsCount>0?'Mesclar referências':'Abrir modelo', nao: 'Voltar' }))&&partsCount>0){
       const partIdToName={filtro_oleo:'Filtro de Óleo',filtro_ar_prim:'Filtro de Ar Primário',filtro_ar_secu:'Filtro de Ar Secundário',separador:'Separador Ar/Óleo',oleo_lubrif:'Óleo Lubrificante',v_termostatica:'Válvula Termostática',v_admissao:'Válvula de Admissão',v_pressao_min:'Válvula Pressão Mínima',correia:'Correia'};
-      let merged=0;
+      let merged=0; const _r1028=new Map((existing.directParts||[]).map(p=>[p.id,p.ref]));   // PCM VNOVO1028
       Object.entries(eq.parts||{}).forEach(([pid,ps])=>{ if(!ps.ref) return; const partName=ps.name||partIdToName[pid]||pid; const catPart=existing.directParts?.find(p=>p.name.toLowerCase()===partName.toLowerCase()); if(catPart&&!catPart.ref){catPart.ref=ps.ref;merged++;} else if(!catPart){ if(!existing.directParts) existing.directParts=[]; existing.directParts.push({id:'dp-'+uid(),name:partName,ref:ps.ref,partBrand:ps.partBrand||'',supplierPrimary:'',interval:ps.interval||2000,qty:1,supplier:'',cost:0,criticality:'normal',similarities:[],obs:'',slot:''}); merged++; }});
       save(); renderSidebar(); renderCatalog();
       try{
-        await syncFullModelCatalogToGS(existing.id);
+        await syncFullModelCatalogToGS(existing.id,{pecas:(existing.directParts||[]).filter(p=>_r1028.get(p.id)!==p.ref).map(p=>p.id)});   // PCM VNOVO1028
         toast(`${merged} referência(s) mesclada(s) ao catálogo`,'success');
         closeModal('modalMachineParts');
       }catch(err){ toast('Erro ao salvar no Sheets: '+err.message+' (salvo localmente)','error'); return; }
@@ -153938,7 +153940,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 (function () {
   'use strict';
   if (typeof _v218Rpc !== 'function' || typeof syncFullModelCatalogToGS !== 'function') return;
-  var X = { chave: 'pcm_vNOVO1028', pausa: 0, ultimo: '', n: { direto: 0, antes: 0 }, pend: {}, seq: 0, fila: Promise.resolve() };
+  var X = { chave: 'pcm_vNOVO1028', pausa: 0, ultimo: '', n: { direto: 0, antes: 0 }, pend: {}, seq: 0, fila: Promise.resolve(), naoSaiu: {}, chegou: {} };
   var MODELO = 'salvarCatalogo';
   var GRAVA = { salvarCatalogo: 1, saveModel: 1, savePartMaster: 1, replacePartSimilarities: 1, reconcileModelParts: 1, saveSubsistemaLib: 1, saveSubLibPart: 1,
                 linkSubsistemaToModel: 1, saveSubsistemaCliente: 1 };
@@ -153982,6 +153984,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   X.gravar = async function (action, payload) {
     if (!tem(GRAVA, action) && !tem(APAGA, action)) return null;
     var t0 = Date.now(), p = payload || {}, j = null;
+    if (action === 'reconcileModelParts') X.chegou[p.modelId] = 1;                          // a última do envio de antes: as outras passaram
     if (X.atende()) {
       if (action === 'saveModel') p = { model: so(p.model, DO_MODELO) };                    // sem as fotos e as peças: só o cadastro
       if (action === 'savePartMaster') p = { part: so(p.part, DA_PECA) };
@@ -154001,6 +154004,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (j.status !== 'ok' && action === 'saveModel') cadastroFalhou(p.model);
     if (j.status !== 'ok') { var er = new Error(j.error || 'O banco recusou.'); er.gsAction = action; er.gsEnvelope = j; throw er; }
     X.n.direto++;
+    if (action === 'saveModel') quitar(p.model.id, 'cadastro');
     leituraVelha(action === MODELO ? 'saveModel' : action);
     if (action === 'saveSubsistemaCliente') { try { _m4mDepoisDeGravar(); } catch (e) {} }   // a máquina avulsa vai à planilha em 2º plano, como a do cadastro
     return j;
@@ -154021,7 +154025,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   }
   function voltar(msg) {
     db._deletedPartIds = {};
-    reler(1).catch(function (e) { console.warn('[X1028] reler:', e && e.message); }).then(function () { toast(msg, 'error'); });
+    reler(1).catch(function (e) { console.warn('[X1028] reler:', e && e.message); }).then(function () { if (msg) toast(msg, 'error'); });
   }
 
   // ═══ o modelo inteiro numa chamada ═══
@@ -154033,6 +154037,21 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (opts && Array.isArray(opts.pecas)) opts.pecas.forEach(function (p) { if (p) d.pecas[p] = n; });
     else d.todas = n;
   }
+  // gravou: deixa de estar pendente. ate = o que foi mexido até a saída (o de depois continua); 'cadastro' = só o cadastro do modelo
+  function quitar(id, ate) {
+    var d = X.pend[id]; if (!d) return;
+    if (ate === 'cadastro') d.cadastro = 0;
+    else {
+      Object.keys(d.pecas).forEach(function (x) { if (d.pecas[x] <= ate) delete d.pecas[x]; });
+      if (d.todas <= ate) d.todas = 0;
+      if (d.cadastro <= ate) d.cadastro = 0;
+    }
+    if (!d.todas && !d.cadastro && !Object.keys(d.pecas).length) delete X.pend[id];
+  }
+  // a exclusão que falhou na rede. Direto no banco ela vai no "excluir"; pelo envio de antes, vai de novo, uma a uma
+  X.faltou = function (modelId, ids, e) { if (!(e && (e.v218 === '42501' || e.gsEnvelope))) X.naoSaiu[modelId] = (X.naoSaiu[modelId] || []).concat(ids); };
+  // o perfil não deixa: nada foi gravado e repetir não adianta. Crachá vencido não é isto (a pessoa entra de novo e a mudança segue)
+  function perfil(e) { return !!e && e.v218 === '42501' && /O seu perfil não/.test(e.message || ''); }
   // lança: quem chama decide o aviso
   X.modelo = async function (id, opts) {
     var model = getModel(id); if (!model) return;
@@ -154050,15 +154069,14 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     try { j = await syncToGS(MODELO, corpo, opts); }
     catch (e) {
       if (!(e && e.v218 === '42501' && corpo.excluir.length)) throw e;
-      voltar(e.message);                                                                     // o perfil não exclui: o resto do modelo grava sem a exclusão
-      corpo.excluir = [];
+      corpo.excluir = [];                                                                    // o perfil não exclui: o resto do modelo grava sem a exclusão
       j = await syncToGS(MODELO, corpo, opts);
+      voltar(e.message);
     }
-    Object.keys(d.pecas).forEach(function (x) { if (d.pecas[x] <= ate) delete d.pecas[x]; });   // o que foi mexido durante o envio continua pendente
-    if (d.todas <= ate) d.todas = 0;
-    if (d.cadastro <= ate) d.cadastro = 0;
-    if (!d.todas && !d.cadastro && !Object.keys(d.pecas).length) delete X.pend[id];
-    corpo.excluir.forEach(function (x) { if (db._deletedPartIds) delete db._deletedPartIds[x]; });
+    quitar(id, ate);
+    var deOutro = (j && j.outro_modelo) || [];                                               // esta sai com o modelo dela
+    corpo.excluir.forEach(function (x) { if (db._deletedPartIds && deOutro.indexOf(x) < 0) delete db._deletedPartIds[x]; });
+    if (corpo.excluir.length) delete X.naoSaiu[id];
     save();
     if (j && j.puladas && j.puladas.length) {
       reler(1).catch(function () {});
@@ -154066,11 +154084,24 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     }
     return j;
   };
-  var antes = syncFullModelCatalogToGS;
+  var original = syncFullModelCatalogToGS;
+  async function antes(id, opts) {
+    var ate = X.seq, ids = X.naoSaiu[id] || [];
+    while (ids.length) {
+      try { await syncToGS('deletePartMaster', { partId: ids[0], modelId: id, deletedBy: 'admin' }, opts); }
+      catch (e) {
+        if (!(e && e.gsEnvelope)) { toast('Salvo localmente. Falha ao sincronizar catálogo.', 'error'); return; }   // sem rede: fica para a próxima
+      }
+      ids.shift();
+    }
+    X.chegou[id] = 0;
+    await original(id, opts);
+    if (X.chegou[id]) quitar(id, ate);
+  }
   // ⚠ SOBRESCREVE syncFullModelCatalogToGS
   window.syncFullModelCatalogToGS = function (modelId, opts) {
     marcar(modelId, opts);
-    if (!X.atende()) return antes.call(this, modelId, opts);
+    if (!X.atende()) return antes(modelId, opts);
     _pcmCatalogoSaindo++;
     // uma por vez: a gravação de trás leva a tela como ela está na hora de sair, nunca uma versão velha por cima da nova
     var vez = X.fila.then(async function () {
@@ -154078,7 +154109,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       catch (err) {
         if (err && err.x1028 === 'sem_banco') return antes(modelId, opts);
         console.warn('syncFullModelCatalogToGS falhou:', err);
-        if (!opts) throw err;                                                              // Promover ao catálogo espera e avisa
+        if (perfil(err)) { delete X.pend[modelId]; voltar(opts && opts.fundo ? err.message : ''); if (opts && opts.fundo) return; }
+        if (!(opts && opts.fundo)) throw err;                                              // Promover ao catálogo espera e avisa
         toast(err && err.gsEnvelope ? 'O catálogo não foi gravado: ' + err.message : 'Salvo localmente. Falha ao sincronizar catálogo.', 'error');
       } finally { _pcmCatalogoSaindo--; }
     });
