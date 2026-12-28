@@ -6653,6 +6653,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   quantas linhas), V383 (a OS que abre sozinha), V184 (filtro dos pedidos, Falta pedir, canal, vazio), V439 (contas, linha da busca, vazio),
   V180 (Internos) e quem abre A faturar inteira (V218, V358, V541).
   Chave de volta: localStorage pcm_v556 = off (so Financeiro e Documentos).
+  PCM VNOVO1030 — 28/12/2026 — DOCUMENTOS: CANCELAR O PEDIDO DO PORTAL E VERSOES SEM O APPS SCRIPT (ProperCare-backlog#1030, M5).
+  Precisa do SQL DOCS_ASSIN_ACOES (antes). Cancelar o pedido de assinatura do Portal grava direto no banco e Versoes le do banco; sem
+  resposta dele, segue pelo Apps Script, como antes. Anotar o lembrete por WhatsApp vai em segundo plano. Nenhuma linha antiga alterada.
+  Chave de volta: pcm_vNOVO1030 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V556)</title>
 <meta name="app-build" content="PCM_V556" data-date="2026-12-28">
@@ -153906,6 +153910,67 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })(window);
 </script>
 <!-- ████ FIM PCM V556 ████ -->
+<!-- ████ INICIO PCM VNOVO1030 · 🖊 DOCUMENTOS: CANCELAR O PEDIDO DO PORTAL E 🕘 VERSÕES DIRETO NO BANCO (ProperCare-backlog#1030) ████ -->
+<script id="x1030Js">
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1030 · 28/12/2026 — DOCUMENTOS: CANCELAR O PEDIDO DO PORTAL E 🕘 VERSÕES SEM O APPS SCRIPT (ProperCare-backlog#1030, M5).
+   · Cancelar o pedido de assinatura do Portal (painel ✍ Assinaturas e menu do documento) grava direto no banco (pc_assin_cancelar), que é
+     onde o pedido mora. 🕘 Versões lê do banco (pc_docs_versoes), com a régua das etiquetas: X1007 pausado ⇒ Apps Script.
+   · O banco não respondeu, recusou ou mandou perguntar ao Apps Script (status 'gas'): segue por ele, como antes. Repetir o cancelamento não
+     faz mal: só muda pedido em aberto.
+   · Anotar que o lembrete por WhatsApp foi aberto continua no Apps Script, em segundo plano: ninguém espera por isso e não acende o aviso de lento.
+   Chave de volta: X1030.chave = off (localStorage).
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X1030) return;
+  var X = window.X1030 = { versao: 'PCM VNOVO1030', chave: 'pcm_vNOVO1030', prazo: { ler: 6000, gravar: 15000 }, pausa: {}, n: { banco: 0, gas: 0 } };
+  var DO_BANCO = { documentoVersoes: 'pc_docs_versoes', assinaturaPortalCancelar: 'pc_assin_cancelar' };
+  function nota(e, onde) { try { console.warn('[X1030] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
+  function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
+
+  // a leitura espelhada depende da régua das etiquetas; o pedido do Portal só mora no banco
+  function podePerguntar(action) {
+    if (typeof SUPA_URL === 'undefined' || typeof _v200Rpc !== 'function' || Date.now() < (X.pausa[action] || 0)) return false;
+    return action !== 'documentoVersoes' || !!(window.X1007 && X1007.ligado());
+  }
+  // null = quem responde é o Apps Script
+  function perguntar(action, params) {
+    var grava = action === 'assinaturaPortalCancelar', relogio;
+    var demora = new Promise(function (ok, erro) { relogio = setTimeout(function () { erro(new Error('o banco demorou demais')); }, grava ? X.prazo.gravar : X.prazo.ler); });
+    return Promise.race([Promise.resolve().then(function () { return _v200Rpc(DO_BANCO[action], { p: params || {} }, grava); }), demora]).then(function (r) {
+      clearTimeout(relogio);
+      if (r && r.status === 'ok') return r;
+      if (!r || r.status !== 'gas') throw new Error('resposta sem status');
+      return null;
+    }).catch(function (e) {
+      clearTimeout(relogio);
+      if (e && e.v200 === 'sem_sql') X.pausa[action] = Date.now() + 3600000;
+      nota(e, DO_BANCO[action]);
+      return null;
+    });
+  }
+
+  if (typeof _v178Post !== 'function') return;
+  var post0 = _v178Post;
+  // ⚠ SOBRESCREVE _v178Post
+  _v178Post = function (action, params) {
+    var eu = this, args = arguments;
+    if (off()) return post0.apply(eu, args);
+    if (action === 'assinaturaLinkLembreteRegistrar') return syncToGS(action, Object.assign({ usuario: _v178Quem() }, params || {}), { fundo: true });
+    if (!DO_BANCO[action]) return post0.apply(eu, args);
+    function peloGas() { X.n.gas++; return post0.apply(eu, args); }
+    if (!podePerguntar(action)) return peloGas();
+    return perguntar(action, params).then(function (r) {
+      // uma troca de documento que não chegou ao banco enquanto ele respondia: vale o Apps Script
+      if (!r || !podePerguntar(action)) return peloGas();
+      X.n.banco++;
+      return r;
+    });
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1030 ████ -->
 
 </body>
 </html>
