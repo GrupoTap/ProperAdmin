@@ -153927,29 +153927,37 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 (function () {
   'use strict';
   if (window.X1033) return;
-  var X = window.X1033 = { versao: 'PCM VNOVO1033', chave: 'pcm_vNOVO1033', prazo: { ler: 8000, gravar: 20000 }, pausa: {}, ponto: {}, n: { banco: 0, gas: 0 } };
+  var X = window.X1033 = { versao: 'PCM VNOVO1033', chave: 'pcm_vNOVO1033', prazo: { ler: 8000, gravar: 20000 }, pausa: {}, ponto: {}, guarda: 'x1033_ponto', n: { banco: 0, gas: 0 } };
   function nota(e, onde) { try { console.warn('[X1033] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
   function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
 
   // a resposta do banco; null = quem responde é o Apps Script (nada foi gravado). Gravação sem resposta ou recusada pela regra: erro.
+  var DUVIDA = 'Não tive resposta do banco. A gravação PODE ter acontecido: atualize a tela e confira antes de repetir.';
+  function cracha() {                                                     // antes do relógio: esperar o crachá não é "sem resposta do banco"
+    if (typeof _v200Token !== 'function') return Promise.resolve();
+    return Promise.resolve().then(function () { return _v200Token(false); }).catch(function (e) { var x = new Error((e && e.message) || 'sem crachá'); x.v200 = 'token'; throw x; });
+  }
   function banco(fn, args, grava) {
     if (off() || typeof SUPA_URL === 'undefined' || typeof _v200Rpc !== 'function' || Date.now() < (X.pausa[fn] || 0)) return Promise.resolve(null);
     var relogio;
-    var demora = new Promise(function (ok, erro) {
-      relogio = setTimeout(function () { var e = new Error('o banco demorou demais'); e.v200 = 'rede'; erro(e); }, grava ? X.prazo.gravar : X.prazo.ler);
-    });
-    return Promise.race([Promise.resolve().then(function () { return _v200Rpc(fn, args || {}, !!grava); }), demora]).then(function (r) {
+    return (grava ? cracha() : Promise.resolve()).then(function () {
+      return Promise.race([Promise.resolve(_v200Rpc(fn, args || {}, !!grava)), new Promise(function (ok, erro) {
+        relogio = setTimeout(function () { var e = new Error('o banco demorou demais'); e.v200 = 'rede'; erro(e); }, grava ? X.prazo.gravar : X.prazo.ler);
+      })]);
+    }).then(function (r) {
       clearTimeout(relogio);
+      if (grava && !(r && r.status)) { var e = new Error('a resposta chegou vazia'); e.v200 = 'rede'; throw e; }   // o 200 veio, o corpo se perdeu: gravou
       if (!r || !r.status || r.status === 'gas') { X.n.gas++; return null; }
       X.n.banco++;
       return r;
-    }, function (e) {
+    }).catch(function (e) {
       clearTimeout(relogio); nota(e, fn);
-      var cod = e && e.v200;
+      var cod = e && e.v200, msg = String((e && e.message) || e).replace(/^NÃO foi gravada: /, '');
       if (cod === 'sem_sql') X.pausa[fn] = Date.now() + 3600000;
-      if (!grava || cod === 'sem_sql' || cod === 'acesso' || cod === 'token' || cod === 'sem_token') { X.n.gas++; return null; }
-      if (cod === 'rede') throw new Error('Não tive resposta do banco. A gravação PODE ter acontecido: atualize a tela e confira antes de repetir.');
-      throw new Error(String((e && e.message) || e).replace(/^NÃO foi gravada: /, ''));
+      if (!grava && cod === 'rede') X.pausa[fn] = Date.now() + 60000;     // banco lento: a próxima leitura não espera o prazo de novo
+      if (!grava || cod === 'sem_sql' || cod === 'acesso' || cod === 'token' || cod === 'sem_token' || cod === 'sem_usuario') { X.n.gas++; return null; }
+      if (cod === 'rede' || /^HTTP 5\d\d/.test(msg)) throw new Error(DUVIDA);
+      throw new Error(msg);
     });
   }
 
@@ -153985,11 +153993,15 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var lat = m && num(m[1]), lng = m && num(m[2]);
     return m && lat >= -35 && lat <= 7 && lng >= -75 && lng <= -30 ? { status: 'ok', lat: lat, lng: lng } : null;
   }
-  // o ponto que esta tela acabou de marcar ou tirar já chegou ao banco? (vale por 10 min: depois a cópia já passou)
+  // o ponto que este navegador acabou de marcar ou tirar já chegou ao banco? (vale por 10 min, também depois de F5 ou em outra aba)
+  function pontoAnotar(id, em) { pontoLer(); X.ponto[id] = { em: em, quando: Date.now() }; pontoGuardar(); }
+  function pontoGuardar() { try { localStorage.setItem(X.guarda, JSON.stringify(X.ponto)); } catch (e) {} }
+  function pontoLer() { try { X.ponto = JSON.parse(localStorage.getItem(X.guarda)) || {}; } catch (e) {} }
   function pontosEmDia(clientes) {
+    pontoLer();
     return Object.keys(X.ponto).every(function (id) {
       var w = X.ponto[id], c = clientes.filter(function (x) { return String(x.id) === id; })[0], em = (c && c.ponto && c.ponto.fixado_em) || '';
-      if (Date.now() - w.quando > 600000 || !c) { delete X.ponto[id]; return true; }
+      if (Date.now() - w.quando > 600000 || !c) { delete X.ponto[id]; pontoGuardar(); return true; }
       return w.em === '' ? !em : w.em !== '?' && em >= w.em;
     });
   }
@@ -154020,9 +154032,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
         return Promise.reject(new Error('Não achei coordenada nesse texto. Cole o link do ponto do Google Maps (o que tem @-20.1,-44.8) ou "-20.14, -44.88".'));
       }
       if ((action === 'localClienteSalvar' || action === 'localClienteLimpar') && String(p.tipo || 'CLIENTE') === 'CLIENTE') {
-        var id = String(p.entidade_id || ''); X.ponto[id] = { em: '?', quando: Date.now() };   // sem resposta, não se sabe: a próxima leitura é do Apps Script
+        var id = String(p.entidade_id || ''); pontoAnotar(id, '?');   // sem resposta, não se sabe: a próxima leitura é do Apps Script
         return peloGas().then(function (r) {
-          X.ponto[id] = { em: action === 'localClienteLimpar' ? '' : String((r && r.ponto && r.ponto.fixado_em) || '?'), quando: Date.now() };
+          pontoAnotar(id, action === 'localClienteLimpar' ? '' : String((r && r.ponto && r.ponto.fixado_em) || '?'));
           return r;
         });
       }
