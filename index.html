@@ -153165,7 +153165,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     return preparar(X.q);
   }
   X.abrir = abrir;
+  X.rascunho = {};                                                                       // por OS: o que foi digitado volta se o quadro fechar sem enviar
   function fechar() {
+    if (X.q && X.q.mexeu) X.rascunho[X.q.os] = X.q.f;
     if (X.ifr) { X.ifr.remove(); X.ifr = null; }
     if (X.el) { X.el.remove(); X.el = null; }
     X.q = null;
@@ -153186,7 +153188,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (X.q !== q) return;
     if (!d || !d.ok) { q.fase = 'caiu'; q.erro = (d && d.erro) || 'Não consegui ler a OS agora.'; return pintar(); }
     q.d = d; q.cliente = S(d.cliente); q.troca = false;
-    q.f.resp = S(d.recebeu); q.via = (d.emails || []).length ? 'portal' : 'link';
+    q.f.resp = S(d.recebeu); if (X.rascunho[q.os]) { q.f = Object.assign({}, X.rascunho[q.os]); q.mexeu = true; } q.via = (d.emails || []).length ? 'portal' : 'link';
     if (jaFoi(d)) { q.fase = 'ja'; if (!X.temPedido({ chave: q.chave, termo: d.termo })) X.mudou(); return pintar(); }
     q.novo = precisa(d); q.fase = 'pronto'; pintar();
     abrirForm(q);                                                                         // com o termo pronto também: se o fechamento da etapa ficou na fila deste computador, ele sai agora
@@ -153327,7 +153329,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     q.erro = ''; q.fase = 'pedindo'; q.via = 'link'; pintar();
     try { await pedirAssinatura(q); } catch (e) { nota(e, 'link'); if (X.q === q) { q.fase = 'ja'; q.erro = S(e && e.message) || 'O link não foi criado.'; pintar(); } }
   }
-  function depois(q) {
+  function depois(q) { q.mexeu = false; delete X.rascunho[q.os];
     try { if (typeof _invalidarCachePipeline === 'function') _invalidarCachePipeline(q.os); } catch (e) {}
     try { if (typeof _v178DocEsquecer === 'function') _v178DocEsquecer(q.d.termo.attachment_id); } catch (e) {}
     X.mudou();
@@ -153486,7 +153488,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (a === 'zap') return _docOpen('https://wa.me/?text=' + encodeURIComponent(q.link.msg));
     if (a === 'copiar') return navigator.clipboard.writeText(q.link.msg).then(function () { aviso('Mensagem copiada.', 'success'); }, function () { X.el.querySelector('textarea').select(); aviso('Não consegui copiar: use Ctrl+C.', 'warn'); });
   });
-  document.addEventListener('input', function (ev) { var k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-x535c'); if (k && X.q) { X.q.f[k] = ev.target.value; if (X.q.erro) { X.q.erro = ''; pintar(); } } });
+  document.addEventListener('input', function (ev) { var k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-x535c'); if (k && X.q) { X.q.f[k] = ev.target.value; X.q.mexeu = true; if (X.q.erro) { X.q.erro = ''; pintar(); } } });
   document.addEventListener('change', function (ev) { var k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-x535v'); if (k && X.q) { X.q.via = k; pintar(); } });
   if (typeof _v218Pintar === 'function') {
     var oPintar = _v218Pintar;
