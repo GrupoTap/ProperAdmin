@@ -12063,9 +12063,9 @@ window.pcmLento = function () { try { return (typeof PCL !== 'undefined' && PCL.
 //   ⚠ Gravação que segura a tela NUNCA entra aqui. O silêncio fica no fetch: PWAIT.silencioso só cala o que sai na hora, e antes do fetch
 //   há esperas (o motor, a reconexão). Chave de volta: localStorage pcm_vNOVO372 = off.
 const _PCM_ACOES_FUNDO = { puxarClientesNovos: 1, m3Sincronizar: 1 };
+function _pcmFundoLigado_() { try { return localStorage.getItem('pcm_vNOVO372') !== 'off'; } catch (e) { return true; } }
 function _pcmFetchFundo_(fundo, url, opts) {
-  var calar = false;
-  try { calar = !!fundo && localStorage.getItem('pcm_vNOVO372') !== 'off' && !!window.PWAIT && typeof PWAIT.silencioso === 'function'; } catch (e) {}
+  var calar = !!fundo && _pcmFundoLigado_() && !!window.PWAIT && typeof PWAIT.silencioso === 'function';
   return calar ? PWAIT.silencioso(function () { return fetch(url, opts); }) : fetch(url, opts);
 }
 async function _gsRequestComRetryGAS_(url, options, maxRetries, forcarTetoEscrita) {
@@ -16179,9 +16179,14 @@ function getAllModelPartsForSync(m){
 }
 
 // PCM VNOVO372 — opts.fundo: a janela já fechou, ninguém espera (cala o aviso). Fechar o PCM no meio perderia o resto do envio:
-//   enquanto houver catálogo saindo, o navegador pergunta antes de fechar.
+//   enquanto houver catálogo saindo, o navegador pergunta antes de fechar (menos no Sair, que já apagou a sessão).
 let _pcmCatalogoSaindo=0;
-window.addEventListener('beforeunload',function(ev){ if(_pcmCatalogoSaindo>0){ ev.preventDefault(); ev.returnValue=''; } });
+function _pcmCatalogoVai_(p){ _pcmCatalogoSaindo++; const fim=function(){ _pcmCatalogoSaindo--; }; Promise.resolve(p).then(fim,fim); return p; }
+window.addEventListener('beforeunload',function(ev){
+  if(_pcmCatalogoSaindo<1 || !_pcmFundoLigado_()) return;
+  try{ if(!localStorage.getItem('proper_session') && !sessionStorage.getItem('proper_session')) return; }catch(e){}
+  ev.preventDefault(); ev.returnValue='';
+});
 async function syncFullModelCatalogToGS(modelId,opts){
   const model=getModel(modelId);
   if(!model || !gsConnected || !gsUrl) return;
@@ -16230,14 +16235,14 @@ function saveModel(){
   };
   if(editModelId){
     Object.assign(getModel(editModelId),data);
-    _pcmEscritaOtimista_(syncToGS('saveModel',{ model:{ ...getModel(editModelId) } },{fundo:true}), 'Modelo');
+    _pcmEscritaOtimista_(_pcmCatalogoVai_(syncToGS('saveModel',{ model:{ ...getModel(editModelId) } },{fundo:true})), 'Modelo');
     editModelId=null;
     toast('Modelo atualizado','success');
   } else {
     const nm={id:uid(),...data,directParts:[],subsystems:[],photos:[]};
     db.models.push(nm); selModelId=nm.id;
     toast('Modelo criado','success');
-    _pcmEscritaOtimista_(syncToGS('saveModel',{model:nm},{fundo:true}), 'Modelo');
+    _pcmEscritaOtimista_(_pcmCatalogoVai_(syncToGS('saveModel',{model:nm},{fundo:true})), 'Modelo');
   }
   _captureFormSnapshot('modalModel');
   save(); closeModal('modalModel'); renderSidebar(); renderCatalog();
@@ -16249,7 +16254,7 @@ async function deleteModel(id){
   selModelId=db.models.length?db.models[0].id:null;
   save(); renderSidebar(); renderCatalog();
   toast('Modelo inativado');
-  _pcmEscritaOtimista_(syncToGS('deleteModel',{id, deletedBy:'admin'},{fundo:true}), 'Inativação do modelo');
+  _pcmEscritaOtimista_(_pcmCatalogoVai_(syncToGS('deleteModel',{id, deletedBy:'admin'},{fundo:true})), 'Inativação do modelo');
 }
 
 // ── SUBSYSTEM MODAL ──
@@ -16551,14 +16556,14 @@ async function deletePart(modelId,type,subId,partId){
   // Estratégia de delete em 2 camadas:
   // 1) deletePartMaster: marca Ativo=NÃO diretamente no GAS (incluindo duplicatas)
   // 2) syncFullModelCatalogToGS: reconcilia o estado completo do modelo e limpa tombstone
-  (async()=>{
+  _pcmCatalogoVai_((async()=>{
     try{
       await syncToGS('deletePartMaster',{partId,modelId,deletedBy:'admin'},{fundo:true});
     }catch(e){
       console.warn('deletePartMaster falhou, continuando com reconcile:', e);
     }
     await syncFullModelCatalogToGS(modelId,{fundo:true});
-  })();
+  })());
 }
 
 
@@ -141743,7 +141748,7 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
     // o MESMO caminho do formulário (saveModel): na lista local, salvo, e o Apps Script grava a aba (otimista, como lá)
     db.models.push(nm);
     try { save(); } catch (e) { nota(e, 'save'); }
-    try { if (typeof _pcmEscritaOtimista_ === 'function') _pcmEscritaOtimista_(syncToGS('saveModel', { model: nm }, { fundo: true }), 'Modelo'); else syncToGS('saveModel', { model: nm }, { fundo: true }); } catch (e) { nota(e, 'saveModel'); }
+    try { if (typeof _pcmEscritaOtimista_ === 'function') _pcmEscritaOtimista_(_pcmCatalogoVai_(syncToGS('saveModel', { model: nm }, { fundo: true })), 'Modelo'); else syncToGS('saveModel', { model: nm }, { fundo: true }); } catch (e) { nota(e, 'saveModel'); }
     if (!d.calado) aviso('Modelo «' + fab + ' ' + mod + '» cadastrado. Potência, pressão e as peças: na ficha que abriu.', 'success');
     return { ok: true, id: nm.id, nome: fab + ' ' + mod, sub: 'cadastrado agora' };
   }
