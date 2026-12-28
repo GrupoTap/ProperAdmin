@@ -506,7 +506,7 @@ window.AJUDA_BASE = {
   "ofc-adm-documentos": {
    "titulo": "Documentos do atendimento",
    "rev": 1,
-   "conferido": "PCM VNOVO1017",
+   "conferido": "PCM V551",
    "caminho": [
     "PCM",
     "Documentos",
