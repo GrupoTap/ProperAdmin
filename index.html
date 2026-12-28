@@ -153924,7 +153924,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
    Acessos do Portal e Chamados do portal pediam tudo ao Apps Script, que só conferia o PIN e repassava ao banco.
    · O _paPost continua a porta única das duas telas. As 14 ações da lista ACOES vão à função pc_portal_adm, com o mesmo corpo e o mesmo envelope.
    · O PIN continua o de sempre (15 min, só na memória). O login rápido troca o PIN por um crachá novo, que fica só aqui na memória e vale enquanto
-     o PIN valer; o banco confere que é de administrador e que o PIN foi digitado agora há pouco. O crachá da sessão não serve.
+     o PIN valer; o banco confere que é de administrador e que o PIN foi digitado agora há pouco. O crachá da sessão não é usado aqui.
    · As fotos: o banco diz o caminho e o Storage dá o link de 1 hora. Não deu link nenhum ⇒ a lista vem pelo caminho de antes, com as fotos.
    · Leitura que falha no banco vai pelo caminho de antes. Gravação só quando o banco diz que nada foi gravado (sem o SQL, sem o crachá): se a rede caiu
      no meio, a tela diz que não dá para saber, e nunca repete sozinha.
@@ -154017,12 +154017,15 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       X.ultimo = j ? j.motivo || String(j.status) : 'vazio';
       if (!j) throw new Error('O banco não respondeu. Atualize a tela antes de repetir.');
       if (j.motivo === 'sem_sql') return null;                         // o banco não tem a peça que faz isto: nada foi gravado
+      // o banco não aceitou o crachá (perfil que mudou há pouco, por exemplo): quem diz se o PIN vale é o caminho de antes, que confere de novo
+      if (_PA_MOTIVOS_PIN.indexOf(j.motivo) >= 0) { X.pausa = Date.now() + SEGUE.token; voo = null; return null; }
       if (j.status === 'ok' && !(await fotos(j.chamados || j.relatos || [], tok))) { X.ultimo = 'fotos sem link'; return null; }
       return j;
     } catch (e) {
       X.ultimo = (e && (e.v218 || e.message)) || 'erro';
       if (e && tem(SEGUE, e.v218)) { X.pausa = Date.now() + SEGUE[e.v218]; if (e.v218 !== 'sem_sql') voo = null; return null; }
       if (ler) return null;
+      if (e && /HTTP 5\d\d$/.test(e.message)) throw new Error('O banco não respondeu a tempo: não dá para saber se foi gravado. Atualize a tela antes de repetir.');
       throw e;
     }
   }
