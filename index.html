@@ -6663,6 +6663,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM V560 — 28/12/2026 — O AVISO NA TELA FICA O TEMPO INTEIRO (ProperCare-backlog#1035). Sem SQL, sem GAS.
   Um aviso que aparecia menos de 2,6 s depois de outro sumia antes da hora: o relogio do primeiro apagava o segundo. Agora cada aviso
   novo recomeca a contagem. Linha pre-existente alterada: a funcao toast().
+  PCM VNOVO1036 — 28/12/2026 — DOCUMENTOS: DESFAZER LOGO DEPOIS DE LIGAR DEVOLVE OS ARQUIVOS NO DRIVE (ProperCare-backlog#1036).
+  Sem SQL, sem GAS. Quem desfazia a ligacao com o Drive ainda movendo os arquivos (uns 12 s) deixava os arquivos na pasta da OS ate
+  alguem clicar em "Tentar de novo". Agora, com o PCM aberto, o pedido espera o primeiro terminar e sai sozinho.
+  Linhas pre-existentes alteradas: V383 (a funcao drive).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V560)</title>
 <meta name="app-build" content="PCM_V560" data-date="2026-12-28">
@@ -126237,6 +126241,7 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
   var B = null;          // o balão aberto: { k, n, uid, sel, ops, el, btn, enviando }
   var conf = '';         // o lote cujo "Desfazer" pede confirmação no painel
   var ocupado = {};      // lote → true enquanto o Apps Script move
+  var denovo = {};       // PCM VNOVO1036: lote → true quando a pessoa desfez com o Apps Script ainda movendo
   var laudos = {};       // attachment_id → { fid, url, nome } (o 👁 Ver e o ⬇ Baixar da linha)
 
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -126533,16 +126538,23 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
   // o Apps Script move os arquivos do lote no Drive (2º plano); o resultado volta pelo banco
   // PCM V552: fundo = depois de ligar ou desfazer ninguém espera (sem o aviso); no "Tentar de novo" a pessoa pediu e o aviso fica
   function drive(lote, fundo) {
-    if (!lote || ocupado[lote]) return Promise.resolve();
+    if (!lote) return Promise.resolve();
+    // PCM VNOVO1036: desfez com o Drive ainda movendo: o pedido espera o primeiro terminar e sai de novo (o banco já diz para onde voltar)
+    if (ocupado[lote]) { if (fundo) denovo[lote] = true; return Promise.resolve(); }
     ocupado[lote] = true;
     return Promise.resolve().then(function () { return syncToGS('docsLigarOS', { lote: lote, createdBy: quem() }, { fundo: !!fundo }); }).then(function (r) {
       if (!r || r.status !== 'ok') throw new Error((r && r.error) || 'sem resposta');
+      if (denovo[lote]) return;   // PCM VNOVO1036: já vai sair outro pedido, o aviso deste não vale mais
       if (+r.n_erro) toast(H().plural(+r.n_erro, 'arquivo não foi', 'arquivos não foram') + ' para a pasta da OS no Drive. Use "Tentar de novo" na aba 🗂 Sem OS.', 'error');
       else if (+r.resta) toast('Ainda faltam ' + r.resta + ' arquivos no Drive. Use "Tentar de novo" na aba 🗂 Sem OS.', 'warning');
     }).catch(function (e) {
       console.warn('[V383] docsLigarOS:', e && e.message);
-      toast('O Drive não acompanhou agora — a ligação vale. Use "Tentar de novo" na aba 🗂 Sem OS.', 'warning');
-    }).then(function () { delete ocupado[lote]; reler(); });
+      if (!denovo[lote]) toast('O Drive não acompanhou agora — a ligação vale. Use "Tentar de novo" na aba 🗂 Sem OS.', 'warning');
+    }).then(function () {
+      delete ocupado[lote];
+      if (denovo[lote]) { delete denovo[lote]; return drive(lote, true); }
+      reler();
+    });
   }
   function tentarDeNovo(lotes) {
     lotes = (lotes || []).filter(Boolean);
