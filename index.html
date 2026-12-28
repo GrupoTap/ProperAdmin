@@ -6653,6 +6653,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   quantas linhas), V383 (a OS que abre sozinha), V184 (filtro dos pedidos, Falta pedir, canal, vazio), V439 (contas, linha da busca, vazio),
   V180 (Internos) e quem abre A faturar inteira (V218, V358, V541).
   Chave de volta: localStorage pcm_v556 = off (so Financeiro e Documentos).
+  PCM VNOVO1029 — 28/12/2026 — PORTAL: ACESSOS, CHAMADOS, MARCAS E RELATOS DIRETO NO BANCO (ProperCare-backlog#1029; ordem #1023).
+  SQL PORTAL_ADM (roda ANTES) + GAS da mesma issue. As duas telas do Portal deixam de esperar o Apps Script; o PIN continua o mesmo.
+  Convidar e reenviar convite seguem em segundo plano: a janela fecha e a tela avisa no fim. Sem o SQL ou sem o cracha, segue pelo
+  caminho de antes. Linhas alteradas: _paPost, _paEnviar, _paReenviar e _v218Rpc. Chave de volta: localStorage pcm_vNOVO1029 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V556)</title>
 <meta name="app-build" content="PCM_V556" data-date="2026-12-28">
@@ -40352,6 +40356,7 @@ async function _paPost(params) {
     throw e;
   }
   try {
+    if (window.X1029) { const _x1029 = await X1029.tentar(params); if (_x1029) return _x1029; }   // PCM VNOVO1029 — direto no banco
     return await gsPost(Object.assign({}, params, { admin_pin_hash: _paPinHash }));
   } catch (e) {
     const motivo = e && e.gsEnvelope && e.gsEnvelope.motivo;
@@ -40858,6 +40863,11 @@ async function _paEnviar(soConceder) {
   }
 
   try {
+    if (!soConceder && window.X1029) {   // PCM VNOVO1029 — o convite sai do clique
+      const r1029 = X1029.convite(email, clienteId, escopoSel);
+      if (r1029 === true) return;
+      if (r1029 === 'conceder') soConceder = true;
+    }
     if (soConceder) {
       const u = _paLista.find(x => String(x.email || '').toLowerCase() === email);
       if (!u) { toast('Não achei esse usuário na lista. Atualize e tente de novo.', 'error'); return; }
@@ -40897,6 +40907,7 @@ async function _paRevogar(userId, escopo, alvoId, alvoNome, email) {
 
 async function _paReenviar(email) {
   if (!(await CONFIRMA_V1.pergunta({ titulo: 'Reenviar o convite para ' + email + '?', texto: 'O link anterior deixa de valer.', sim: 'Reenviar convite' }))) return;
+  if (window.X1029 && X1029.reenviar(email)) return;   // PCM VNOVO1029
   try {
     await _paPost({ action: 'portalReenviarConvite', email: email });
     toast('Convite reenviado.');
@@ -60807,9 +60818,9 @@ function _v218Quando(iso) {
 }
 
 // ── o banco, com o crachá do login com PIN (o mesmo das peças a trocar e da TURBO) ─────────────────
-async function _v218Rpc(fn, args, escrita) {
-  var tok = null;
-  try { tok = await _pcTokenTurbo(); } catch (e) { tok = null; }
+async function _v218Rpc(fn, args, escrita, cracha) {
+  var tok = cracha || null;   // PCM VNOVO1029: o crachá do PIN recém-digitado
+  if (!tok) try { tok = await _pcTokenTurbo(); } catch (e) { tok = null; }
   if (!tok) throw _v218Erro('Para ver a caixa de entrada, saia e entre de novo pelo ProperHub (login com PIN).', 'sem_token');
   var r = null, ult = null, tent = escrita ? 1 : 2;
   for (var i = 0; i < tent; i++) {
@@ -153906,6 +153917,160 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })(window);
 </script>
 <!-- ████ FIM PCM V556 ████ -->
+<!-- ████ INICIO PCM VNOVO1029 · ⚡ PORTAL: ACESSOS, CHAMADOS, MARCAS E RELATOS DIRETO NO BANCO, CONVITE EM SEGUNDO PLANO (ProperCare-backlog#1029) ████ -->
+<script id="x1029Js">
+/* ══════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1029 · 28/12/2026 — as telas do Portal falam direto com o banco (ProperCare-backlog#1029, ordem #1023).
+   Acessos do Portal e Chamados do portal pediam tudo ao Apps Script, que só conferia o PIN e repassava ao banco.
+   · O _paPost continua a porta única das duas telas. As 14 ações da lista ACOES vão à função pc_portal_adm, com o mesmo corpo e o mesmo envelope.
+   · O PIN continua o de sempre (15 min, só na memória). O login rápido troca o PIN por um crachá novo, que fica só aqui na memória e vale enquanto
+     o PIN valer; o banco confere que é de administrador e que o PIN foi digitado agora há pouco. O crachá da sessão não serve.
+   · As fotos: o banco diz o caminho e o Storage dá o link de 1 hora. Não deu link nenhum ⇒ a lista vem pelo caminho de antes, com as fotos.
+   · Leitura que falha no banco vai pelo caminho de antes. Gravação só quando o banco diz que nada foi gravado (sem o SQL, sem o crachá): se a rede caiu
+     no meio, a tela diz que não dá para saber, e nunca repete sozinha.
+   · Convidar e reenviar (e-mail, Apps Script) saem do clique: a janela fecha, o envio segue e a tela avisa no fim. Quem já entrou no portal recebe a
+     concessão direto pelo banco, sem convite.
+   Chave de volta: pcm_vNOVO1029 = off. Console: X1029.estado().
+   ══════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (typeof _v218Rpc !== 'function' || typeof _paPost !== 'function') return;
+  var X = { chave: 'pcm_vNOVO1029', edge: SUPA_URL + '/functions/v1/login', pausa: 0, ultimo: '', n: { direto: 0, antes: 0 }, saindo: {} };
+  var ACOES = { portalListarAcessos: 'ler', portalClientesConcediveis: 'ler', portalChamadosListar: 'ler', portalMarcaListar: 'ler', portalRelatosListar: 'ler',
+                portalConceder: 'gravar', portalRevogar: 'gravar', portalPodeAssinar: 'gravar', portalMarcaSalvar: 'gravar', portalMarcaApagar: 'gravar',
+                portalChamadoVincular: 'gravar', portalRelatoVirarChamado: 'gravar', portalRelatoJuntar: 'gravar', portalRelatoDescartar: 'gravar' };
+  // o banco disse que nada foi gravado: o caminho de antes pode seguir (e por quanto tempo nem se pergunta de novo)
+  var SEGUE = { sem_sql: 300000, sem_token: 0, token: 60000 };
+  function tem(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
+  function recusa(a, j) { var e = new Error(j.error || 'O banco recusou.'); e.gsAction = a; e.gsEnvelope = j; return e; }
+  X.estado = function () { return { ligado: !off(), pausado_ate: X.pausa > Date.now() ? new Date(X.pausa) : null, conta: X.n, ultimo: X.ultimo, cracha: !!(voo && voo.tok) }; };
+
+  // ═══ o PIN vira crachá ═══
+  // de = o PIN e a hora em que foi digitado: digitou de novo (mesmo igual), troca de novo
+  var voo = null;
+  function cracha() {
+    var de = _paPinHash + '|' + _paPinAte;
+    if (!voo || voo.de !== de) {
+      var v = voo = { de: de, tok: '' };
+      v.p = trocar(_paPinHash).then(function (t) { v.tok = t || ''; return v.tok; });
+      v.p.catch(function () { if (voo === v) voo = null; });
+    }
+    return voo.p;
+  }
+  function edge(corpo) {
+    // sem Content-Type: o pedido simples não paga a ida extra de conferência (como no Hub)
+    return fetch(X.edge, { method: 'POST', body: JSON.stringify(corpo), signal: _pcmSinalTimeout_(false) }).then(function (r) { return r.json(); });
+  }
+  function valeu(r) { return !!(r && r.status === 'ok' && r.valido === true && r.supa_token); }
+  async function trocar(hash) {
+    var prazo = new Promise(function (ok) { setTimeout(ok, 7000); });
+    var r = await Promise.race([edge({ acao: 'login', pin_hash: hash, aparelho: 'PCM' }).catch(function () { return null; }), prazo]);
+    if (valeu(r)) return r.supa_token;
+    // o login rápido só conhece quem ele já aprendeu: quem diz "PIN inválido" é o servidor
+    try { r = await _pcChamarGAS('POST', 'loginTecnico', { pin_hash: hash, sem_os: 1 }); } catch (e) { return ''; }
+    if (r && r.status === 'ok' && r.valido === false) {
+      throw recusa('loginTecnico', { status: 'error', motivo: r.travado ? 'pin_bloqueado' : 'pin_invalido', error: r.travado ? r.error : 'PIN inválido — ou o usuário desse PIN está inativo.' });
+    }
+    if (!valeu(r)) return '';
+    PWAIT.silencioso(function () { return edge({ acao: 'aprender', cracha: r.supa_token }); }).catch(function () {});
+    return r.supa_token;
+  }
+
+  // ═══ as fotos: o caminho que o banco deu vira link de 1 hora ═══  → false = nenhuma saiu
+  async function fotos(lista, tok) {
+    var com = [];
+    lista.forEach(function (x) { (x.midias || []).forEach(function (m) { if (m.path) com.push(m); }); });
+    if (!com.length) return true;
+    var links = {}, algum = false;
+    try {
+      var r = await fetch(SUPA_URL + '/storage/v1/object/sign/portal-midia', { method: 'POST', signal: _pcmSinalTimeout_(false),
+        headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expiresIn: 3600, paths: com.map(function (m) { return m.path; }) }) });
+      (r.ok ? await r.json() : []).forEach(function (s) { if (s && s.path && s.signedURL && !s.error) { links[s.path] = SUPA_URL + '/storage/v1' + s.signedURL; algum = true; } });
+    } catch (e) {}
+    com.forEach(function (m) { if (links[m.path]) { m.url = links[m.path]; m.so_drive = false; } delete m.path; });
+    return algum;
+  }
+
+  // ═══ o gancho do _paPost ═══  → a resposta do banco, ou null = siga pelo caminho de antes
+  X.tentar = async function (params) {
+    var a = params.action;
+    if (!tem(ACOES, a) || off()) return null;
+    var t0 = Date.now(), j = null;
+    if (t0 >= X.pausa) {
+      var tok = await cracha();                                       // PIN errado sobe daqui, com o motivo de sempre
+      if (!tok) { X.ultimo = 'sem crachá'; X.pausa = Date.now() + SEGUE.token; voo = null; }
+      else j = await noBanco(params, tok);
+    }
+    if (!j) { X.n.antes++; return null; }
+    try { PCL.anotar({ a: a, v: 'POST', f: 'postgres', ms: Date.now() - t0, m: j.status === 'ok' ? 'direto' : 'recusado' }); } catch (e) {}
+    if (j.status !== 'ok') throw recusa(a, j);
+    X.n.direto++;
+    if (ACOES[a] === 'gravar') try { _v173InvalidarPorEscrita(a); } catch (e) {}
+    return j;
+  };
+  async function noBanco(params, tok) {
+    var ler = ACOES[params.action] === 'ler';
+    try {
+      var j = await _v218Rpc('pc_portal_adm', { p: params }, !ler, tok);
+      X.ultimo = j ? j.motivo || String(j.status) : 'vazio';
+      if (!j) throw new Error('O banco não respondeu. Atualize a tela antes de repetir.');
+      if (j.motivo === 'sem_sql') return null;                         // o banco não tem a peça que faz isto: nada foi gravado
+      if (j.status === 'ok' && !(await fotos(j.chamados || j.relatos || [], tok))) { X.ultimo = 'fotos sem link'; return null; }
+      return j;
+    } catch (e) {
+      X.ultimo = (e && (e.v218 || e.message)) || 'erro';
+      if (e && tem(SEGUE, e.v218)) { X.pausa = Date.now() + SEGUE[e.v218]; if (e.v218 !== 'sem_sql') voo = null; return null; }
+      if (ler) return null;
+      throw e;
+    }
+  }
+
+  // ═══ convite e reenvio: fora do clique ═══
+  function enviar(action, email, mais, certo, titulo) {
+    X.saindo[email] = 1;
+    return syncToGS(action, Object.assign({ email: email, admin_pin_hash: _paPinHash }, mais), { fundo: true }).then(certo, function (e) {
+      var mot = e && e.gsEnvelope && e.gsEnvelope.motivo, pin = _PA_MOTIVOS_PIN.indexOf(mot) >= 0;
+      if (pin) _paPinEsquecer();
+      CONFIRMA_V1.aviso({ titulo: titulo, erro: true, texto: ((e && e.message) || 'erro desconhecido') +
+        (pin ? ' Digite o PIN e repita.' : e && e.gsEnvelope ? '' : ' Antes de repetir, atualize a lista: o convite pode ter saído.') });
+    }).then(function () { delete X.saindo[email]; });
+  }
+  // só a tabela: quem já está preenchendo outro convite não perde o que digitou
+  function relista() {
+    if (currentView !== 'portalAcessos' || _mkModo || !_paPinValido()) return;
+    return _paPost({ action: 'portalListarAcessos' }).then(function (r) { _paLista = (r && r.usuarios) || []; if (currentView === 'portalAcessos' && !_mkModo && _paPinValido()) _paPintarTabela(); }, function () {});
+  }
+  function ocupado(email) { if (X.saindo[email]) toast('Já estou enviando o convite de ' + email + '.', 'info'); return !!X.saindo[email]; }
+  // → true: o convite saiu daqui · 'conceder': a pessoa já tem conta, é só conceder · false: siga como antes
+  X.convite = function (email, alvo, escopo) {
+    if (off() || !_paPinValido()) return false;
+    if ((_paLista || []).some(function (u) { return String(u.email || '').toLowerCase() === email && u.confirmado_em; })) return 'conceder';
+    if (ocupado(email)) return true;
+    _paFecharConvite();
+    toast('Enviando o convite de ' + email + '. Pode continuar, eu aviso quando sair.', 'info');
+    enviar('portalConvidar', email, { alvo_id: alvo, escopo: escopo }, function (r) {
+      if (r && r.concedido === false) {
+        // o pior caso: o e-mail já saiu e a pessoa abriria um portal vazio
+        CONFIRMA_V1.aviso({ titulo: 'O convite de ' + email + ' foi enviado, mas a concessão falhou', erro: true,
+          texto: (r.erro_concessao || 'motivo desconhecido') + ' — conceda à mão antes que a pessoa abra o link.' });
+      } else toast(r && r.ja_existia ? email + ' já existia: acesso concedido.' : 'Convite enviado para ' + email + '.', 'success');
+      return relista();
+    }, 'O convite de ' + email + ' não foi confirmado');
+    return true;
+  };
+  X.reenviar = function (email) {
+    if (off() || !_paPinValido()) return false;
+    if (ocupado(email)) return true;
+    toast('Reenviando o convite de ' + email + '. Pode continuar, eu aviso quando sair.', 'info');
+    enviar('portalReenviarConvite', email, {}, function () { toast('Convite reenviado para ' + email + '.', 'success'); }, 'O convite de ' + email + ' não foi reenviado');
+    return true;
+  };
+  window.X1029 = X;
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1029 ████ -->
 
 </body>
 </html>
