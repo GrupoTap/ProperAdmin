@@ -16457,6 +16457,7 @@ function savePart(){
   };
   if(!_v183GasGuardaMedidas() && data.medidas) { toast('⚠ Medidas NÃO guardadas: o servidor ainda não guarda este campo (o resto foi salvo). Avise o administrador.','error'); console.warn('[V183] medidas: o GAS no ar é anterior ao v142'); }   // V183 (AVISO)
   let context=null;
+  const _eq1028=window.X1028&&editPartTarget?X1028.equivalentes(editPartTarget.modelId,editPartTarget.partId):'';   // PCM VNOVO1028
   if(editPartTarget){
     const{modelId,type,subId,partId}=editPartTarget;
     const m=getModel(modelId);
@@ -16477,7 +16478,7 @@ function savePart(){
     save(); closeModal('modalPart'); renderCatalog(); if(type==='sub')switchTab('subs');
     toast('Peça adicionada','success');
   }
-  if(context) syncFullModelCatalogToGS(context.modelId,{fundo:true,pecas:[context.partId||data.id]});   // PCM VNOVO1028
+  if(context) syncFullModelCatalogToGS(context.modelId,{fundo:true,pecas:[context.partId||data.id],equivalentes:!window.X1028||_eq1028!==X1028.equivalentes(context.modelId,context.partId||data.id)});   // PCM VNOVO1028
 }
 
 function checkPartRefDuplicate(ref) {
@@ -87519,11 +87520,11 @@ td .v271-an{font-size:10.5px;padding:3px 6px;max-width:260px}
       var pr = s0.apply(this, arguments);
       try {
         V271.esperas.slice().forEach(function (w) {
-          if (action === 'salvarCatalogo') {   // PCM VNOVO1028: o modelo inteiro numa chamada; a peça esperada vai dentro dela
+          if (action === 'salvarCatalogo') { var _exc = ((payload || {}).excluir || []).length;   // PCM VNOVO1028: o modelo inteiro numa chamada; a peça esperada vai dentro dela
             if (w.feito || w.casou || w.acao !== 'savePartMaster' || !((payload || {}).pecas || []).some(function (p) { return w.casa({ part: p }); })) return;
             w.casou = true;
             Promise.resolve(pr).then(function () { acabar(w, true); }, function (e) {
-              if (e && e.x1028 === 'sem_banco') { w.casou = false; return; }   // vai sair pelo envio de antes
+              if (e && (e.x1028 === 'sem_banco' || (e.v218 === '42501' && _exc))) { w.casou = false; return; }   // sai de novo: pelo envio de antes, ou sem a exclusão recusada
               acabar(w, false, (e && e.message) || String(e)); });
             return;
           }
@@ -154010,46 +154011,74 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     return j;
   };
 
-  // o catálogo do banco de volta à tela (a exclusão recusada, a peça que outra pessoa excluiu), na fila das gravações: alguém mexeu enquanto lia,
-  // grava primeiro e lê de novo, senão a leitura desfazia o que acabou de ser mexido
-  function reler(vez) {
+  // o catálogo do banco de volta à tela (a exclusão recusada, a peça que outra pessoa excluiu), na fila das gravações. O que a pessoa mexeu e ainda
+  // não gravou fica como está na tela, senão a leitura o desfazia
+  var DO_CONJUNTO = { subName: 'name', subCategory: 'category', subDesc: 'desc', subInterval: 'interval' };
+  function guardar() {
+    return Object.keys(X.pend).map(function (id) {
+      var m = getModel(id), d = X.pend[id];
+      return m && { id: id, cadastro: (d.cadastro || d.todas) && so(m, DO_MODELO), pecas: getAllModelPartsForSync(m).filter(function (p) { return d.todas || d.pecas[p.id]; }) };
+    }).filter(Boolean);
+  }
+  function repor(g) {
+    var m = getModel(g.id); if (!m) return;
+    if (g.cadastro) Object.assign(m, g.cadastro);
+    g.pecas.forEach(function (p) {
+      var lista = m.directParts, limpa = {};
+      if (p.scope === 'sub') {
+        var s = m.subsystems.find(function (x) { return x.id === p.subId; });
+        if (!s) m.subsystems.push(s = { id: p.subId, parts: [] });
+        Object.keys(DO_CONJUNTO).forEach(function (k) { s[DO_CONJUNTO[k]] = p[k]; });
+        lista = s.parts;
+      }
+      Object.keys(p).forEach(function (k) { if (['modelId', 'scope', 'subId'].indexOf(k) < 0 && !tem(DO_CONJUNTO, k)) limpa[k] = p[k]; });
+      var i = lista.findIndex(function (x) { return x.id === p.id; });
+      if (i < 0) lista.push(limpa); else lista[i] = limpa;
+    });
+  }
+  function reler() {
     var v = X.fila.then(async function () {
-      var r = await getCatalogFullSupabaseOrGAS();
-      if (vez < 5 && Object.keys(X.pend).length) return false;
+      var r = await getCatalogFullSupabaseOrGAS(), g = guardar();
       await syncCatalogFromGS(null, r);
+      g.forEach(repor);
       save(); renderSidebar(); renderCatalog();
-      return true;
     });
     X.fila = v.catch(function () {});
-    return v.then(function (ok) { return ok || reler(vez + 1); });
+    return v;
   }
   function voltar(msg) {
     db._deletedPartIds = {};
-    reler(1).catch(function (e) { console.warn('[X1028] reler:', e && e.message); }).then(function () { if (msg) toast(msg, 'error'); });
+    reler().catch(function (e) { console.warn('[X1028] reler:', e && e.message); }).then(function () { if (msg) toast(msg, 'error'); });
   }
 
   // ═══ o modelo inteiro numa chamada ═══
   // o que a pessoa mexeu e o banco ainda não confirmou: falhou, vai junto na próxima gravação do modelo
-  function pendente(id) { return X.pend[id] || (X.pend[id] = { pecas: {}, todas: 0, cadastro: 0 }); }
+  function pendente(id) { return X.pend[id] || (X.pend[id] = { pecas: {}, sims: {}, todas: 0, cadastro: 0 }); }
   function cadastroFalhou(m) { if (m && m.id) pendente(m.id).cadastro = ++X.seq; }
   function marcar(id, opts) {
     var d = pendente(id), n = ++X.seq;
-    if (opts && Array.isArray(opts.pecas)) opts.pecas.forEach(function (p) { if (p) d.pecas[p] = n; });
+    if (opts && Array.isArray(opts.pecas)) opts.pecas.forEach(function (p) { if (p) { d.pecas[p] = n; if (opts.equivalentes) d.sims[p] = n; } });
     else d.todas = n;
   }
+  // os equivalentes da peça como a tela os tem: o Salvar compara o antes e o depois, e só a lista mexida troca a do banco (o campo também acrescenta)
+  X.equivalentes = function (id, pid) {
+    var p = getAllModelPartsForSync(getModel(id) || {}).find(function (x) { return x.id === pid; });
+    return JSON.stringify(((p && p.similarities) || []).map(function (s) { return typeof s === 'string' ? [s, '', ''] : [s.ref || '', s.brand || '', s.obs || '']; }));
+  };
   // gravou: deixa de estar pendente. ate = o que foi mexido até a saída (o de depois continua); 'cadastro' = só o cadastro do modelo
   function quitar(id, ate) {
     var d = X.pend[id]; if (!d) return;
     if (ate === 'cadastro') d.cadastro = 0;
     else {
-      Object.keys(d.pecas).forEach(function (x) { if (d.pecas[x] <= ate) delete d.pecas[x]; });
+      Object.keys(d.pecas).forEach(function (x) { if (d.pecas[x] <= ate) { delete d.pecas[x]; delete d.sims[x]; } });
       if (d.todas <= ate) d.todas = 0;
       if (d.cadastro <= ate) d.cadastro = 0;
     }
     if (!d.todas && !d.cadastro && !Object.keys(d.pecas).length) delete X.pend[id];
   }
   // a exclusão que falhou na rede. Direto no banco ela vai no "excluir"; pelo envio de antes, vai de novo, uma a uma
-  X.faltou = function (modelId, ids, e) { if (!(e && (e.v218 === '42501' || e.gsEnvelope))) X.naoSaiu[modelId] = (X.naoSaiu[modelId] || []).concat(ids); };
+  function deVez(e) { var j = e && e.gsEnvelope; return !!e && (e.v218 === '42501' || (!!j && j.motivo !== 'banco' && !/ocupado/i.test(j.error || ''))); }   // recusa: repetir não adianta
+  X.faltou = function (modelId, ids, e) { if (!deVez(e)) X.naoSaiu[modelId] = (X.naoSaiu[modelId] || []).concat(ids); };
   // o perfil não deixa: nada foi gravado e repetir não adianta. Crachá vencido não é isto (a pessoa entra de novo e a mudança segue)
   function perfil(e) { return !!e && e.v218 === '42501' && /O seu perfil não/.test(e.message || ''); }
   // lança: quem chama decide o aviso
@@ -154063,7 +154092,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       return p;
     });
     var corpo = { modelo: so(model, DO_MODELO), pecas: pecas, excluir: Object.keys(db._deletedPartIds || {}).filter(function (x) { return !ativos[x]; }) };
-    if (!d.todas) corpo.tocadas = Object.keys(d.pecas);
+    if (!d.todas) { corpo.tocadas = Object.keys(d.pecas); corpo.equivalentes = Object.keys(d.sims); }
     if (!d.todas && !d.cadastro) corpo.cabecalho = false;                                    // o cadastro do modelo tem a gravação dele (saveModel)
     var j;
     try { j = await syncToGS(MODELO, corpo, opts); }
@@ -154079,18 +154108,19 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (corpo.excluir.length) delete X.naoSaiu[id];
     save();
     if (j && j.puladas && j.puladas.length) {
-      reler(1).catch(function () {});
+      reler().catch(function () {});
       toast((j.puladas.length === 1 ? 'Uma peça já tinha sido excluída' : j.puladas.length + ' peças já tinham sido excluídas') + ' por outra pessoa e não voltou ao catálogo.', 'info');
     }
     return j;
   };
   var original = syncFullModelCatalogToGS;
   async function antes(id, opts) {
-    var ate = X.seq, ids = X.naoSaiu[id] || [];
+    var ate = X.seq, ativos = getAllModelPartsForSync(getModel(id) || {}).map(function (p) { return p.id; });
+    var ids = X.naoSaiu[id] = (X.naoSaiu[id] || []).filter(function (x) { return ativos.indexOf(x) < 0; });      // voltou à tela numa releitura: não se exclui mais
     while (ids.length) {
       try { await syncToGS('deletePartMaster', { partId: ids[0], modelId: id, deletedBy: 'admin' }, opts); }
       catch (e) {
-        if (!(e && e.gsEnvelope)) { toast('Salvo localmente. Falha ao sincronizar catálogo.', 'error'); return; }   // sem rede: fica para a próxima
+        if (!deVez(e)) { toast('Salvo localmente. Falha ao sincronizar catálogo.', 'error'); return; }   // fica para a próxima
       }
       ids.shift();
     }
@@ -154105,11 +154135,12 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     _pcmCatalogoSaindo++;
     // uma por vez: a gravação de trás leva a tela como ela está na hora de sair, nunca uma versão velha por cima da nova
     var vez = X.fila.then(async function () {
+      var ate = X.seq;
       try { await X.modelo(modelId, opts); }
       catch (err) {
         if (err && err.x1028 === 'sem_banco') return antes(modelId, opts);
         console.warn('syncFullModelCatalogToGS falhou:', err);
-        if (perfil(err)) { delete X.pend[modelId]; voltar(opts && opts.fundo ? err.message : ''); if (opts && opts.fundo) return; }
+        if (perfil(err)) { quitar(modelId, ate); voltar(opts && opts.fundo ? err.message : ''); if (opts && opts.fundo) return; }
         if (!(opts && opts.fundo)) throw err;                                              // Promover ao catálogo espera e avisa
         toast(err && err.gsEnvelope ? 'O catálogo não foi gravado: ' + err.message : 'Salvo localmente. Falha ao sincronizar catálogo.', 'error');
       } finally { _pcmCatalogoSaindo--; }
