@@ -6621,6 +6621,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Os pedidos de exclusao ao Apps Script (OS, cliente, unidade, maquina, catalogo, tipo de OS, demanda, romaneio, ponto no mapa)
   levam o cracha do login com PIN. Um ponto so: o gcBody. Se o servidor recusar, o aviso diz o motivo. Par: GAS da mesma issue
   (publica antes). Chave de volta: pcm_v550 = off.
+  PCM VNOVO372 — 27/12/2026 — O AVISO "SERVIDOR LENTO" SO PARA QUEM ESTA ESPERANDO (ProperCare-backlog#372, parte 0 da #1023). Sem SQL, sem GAS.
+  O PWAIT conta toda ida a rede que nasce ate 1,5 s depois de um toque; mover arquivos no Drive depois de ligar a OS, levar o
+  cadastro para a planilha e enviar o catalogo com a janela ja fechada acendiam o aviso sem ninguem esperar. Agora essas idas saem
+  caladas (PWAIT.silencioso no fetch, tambem na repeticao). Quem clicou e espera continua avisado. Fechar o PCM com o catalogo ainda
+  saindo pede confirmacao do navegador. Chave de volta: pcm_vNOVO372 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V550)</title>
 <meta name="app-build" content="PCM_V550" data-date="2026-12-27">
@@ -12048,6 +12053,16 @@ function _v211Anotar(pc, t0, json, erro) {
   } catch (e) {}
 }
 window.pcmLento = function () { try { return (typeof PCL !== 'undefined' && PCL.historico) ? PCL.historico() : []; } catch (e) { return []; } };
+// PCM VNOVO372 (ProperCare-backlog#372) — O QUE NINGUÉM ESTÁ ESPERANDO SAI CALADO (nem barra, nem "servidor lento").
+//   Duas portas: a ação que é SEMPRE de segundo plano (a lista abaixo) e o syncToGS(ação, dados, { fundo: true }) de quem já soltou a tela.
+//   ⚠ Gravação que segura a tela NUNCA entra aqui. O silêncio fica no fetch: PWAIT.silencioso só cala o que sai na hora, e antes do fetch
+//   há esperas (o motor, a reconexão). Chave de volta: localStorage pcm_vNOVO372 = off.
+const _PCM_ACOES_FUNDO = { puxarClientesNovos: 1, m3Sincronizar: 1 };
+function _pcmFetchFundo_(fundo, url, opts) {
+  var calar = false;
+  try { calar = !!fundo && localStorage.getItem('pcm_vNOVO372') !== 'off' && !!window.PWAIT && typeof PWAIT.silencioso === 'function'; } catch (e) {}
+  return calar ? PWAIT.silencioso(function () { return fetch(url, opts); }) : fetch(url, opts);
+}
 async function _gsRequestComRetryGAS_(url, options, maxRetries, forcarTetoEscrita) {
   if (maxRetries === undefined) maxRetries = 2;
   var lastErr;
@@ -12059,7 +12074,7 @@ async function _gsRequestComRetryGAS_(url, options, maxRetries, forcarTetoEscrit
       // disparado, e reusá-lo faria o retry abortar instantaneamente.
       const _sinal = _pcmSinalTimeout_(_ehEscrita);
       const _opts = _sinal ? Object.assign({}, options, { signal: _sinal }) : options;
-      const r = await fetch(url, _opts);
+      const r = await _pcmFetchFundo_(options && options.__fundo, url, _opts);   // PCM VNOVO372
       const txt = await r.text();
       if (txt.trim().startsWith('<')) {
         throw new Error('GAS retornou HTML — verifique a publicação do Web App');
@@ -12161,6 +12176,7 @@ async function syncToGS(action,payload,opts){
   const _v173Ida = (async function(){
     const json = await _gsRequestComRetry_(gsUrl, {
       __semPC: _pcJaTentou,   // V203
+      __fundo: !!(opts && opts.fundo) || _PCM_ACOES_FUNDO[action] === 1,   // PCM VNOVO372
       method:'POST',
       body: gcBody({action,key:_AUTH_HASH,...payload})
     });
@@ -16157,21 +16173,26 @@ function getAllModelPartsForSync(m){
   return [...direct,...subParts];
 }
 
-async function syncFullModelCatalogToGS(modelId){
+// PCM VNOVO372 — opts.fundo: a janela já fechou, ninguém espera (cala o aviso). Fechar o PCM no meio perderia o resto do envio:
+//   enquanto houver catálogo saindo, o navegador pergunta antes de fechar.
+let _pcmCatalogoSaindo=0;
+window.addEventListener('beforeunload',function(ev){ if(_pcmCatalogoSaindo>0){ ev.preventDefault(); ev.returnValue=''; } });
+async function syncFullModelCatalogToGS(modelId,opts){
   const model=getModel(modelId);
   if(!model || !gsConnected || !gsUrl) return;
+  _pcmCatalogoSaindo++;
   try{
-    await syncToGS('saveModel',{model:{...model}});
+    await syncToGS('saveModel',{model:{...model}},opts);
     const parts=getAllModelPartsForSync(model);
     const activePartIds=parts.map(p=>p.id).filter(Boolean);
     for(const p of parts){
-      await syncToGS('savePartMaster',{part:p});
+      await syncToGS('savePartMaster',{part:p},opts);
     }
     for(const p of parts){
       const sims=(p.similarities||[]).map(s=>typeof s==='string'?{ref:s,brand:'',obs:''}:s);
-      await syncToGS('replacePartSimilarities',{partId:p.id,modelId:model.id,similarities:sims});
+      await syncToGS('replacePartSimilarities',{partId:p.id,modelId:model.id,similarities:sims},opts);
     }
-    await syncToGS('reconcileModelParts',{modelId:model.id,activePartIds,deletedBy:'admin'});
+    await syncToGS('reconcileModelParts',{modelId:model.id,activePartIds,deletedBy:'admin'},opts);
     // GAS confirmou o reconcile — remove tombstones das peças deste modelo
     // (apenas as que não fazem parte da lista ativa, ou seja, foram deletadas)
     if(db._deletedPartIds){
@@ -16184,7 +16205,7 @@ async function syncFullModelCatalogToGS(modelId){
   }catch(err){
     console.warn('syncFullModelCatalogToGS falhou:', err);
     toast('Salvo localmente. Falha ao sincronizar catálogo.','error');
-  }
+  }finally{ _pcmCatalogoSaindo--; }
 }
 
 function saveModel(){
@@ -16204,14 +16225,14 @@ function saveModel(){
   };
   if(editModelId){
     Object.assign(getModel(editModelId),data);
-    _pcmEscritaOtimista_(syncToGS('saveModel',{ model:{ ...getModel(editModelId) } }), 'Modelo');
+    _pcmEscritaOtimista_(syncToGS('saveModel',{ model:{ ...getModel(editModelId) } },{fundo:true}), 'Modelo');
     editModelId=null;
     toast('Modelo atualizado','success');
   } else {
     const nm={id:uid(),...data,directParts:[],subsystems:[],photos:[]};
     db.models.push(nm); selModelId=nm.id;
     toast('Modelo criado','success');
-    _pcmEscritaOtimista_(syncToGS('saveModel',{model:nm}), 'Modelo');
+    _pcmEscritaOtimista_(syncToGS('saveModel',{model:nm},{fundo:true}), 'Modelo');
   }
   _captureFormSnapshot('modalModel');
   save(); closeModal('modalModel'); renderSidebar(); renderCatalog();
@@ -16223,7 +16244,7 @@ async function deleteModel(id){
   selModelId=db.models.length?db.models[0].id:null;
   save(); renderSidebar(); renderCatalog();
   toast('Modelo inativado');
-  _pcmEscritaOtimista_(syncToGS('deleteModel',{id, deletedBy:'admin'}), 'Inativação do modelo');
+  _pcmEscritaOtimista_(syncToGS('deleteModel',{id, deletedBy:'admin'},{fundo:true}), 'Inativação do modelo');
 }
 
 // ── SUBSYSTEM MODAL ──
@@ -16265,7 +16286,7 @@ function saveSub(){
   }
   _captureFormSnapshot('modalSub');
   save(); closeModal('modalSub'); renderCatalog(); switchTab('subs');
-  syncFullModelCatalogToGS(editSubModelId);
+  syncFullModelCatalogToGS(editSubModelId,{fundo:true});
 }
 
 async function deleteSub(modelId,subId){
@@ -16419,7 +16440,7 @@ function savePart(){
     save(); closeModal('modalPart'); renderCatalog(); if(type==='sub')switchTab('subs');
     toast('Peça adicionada','success');
   }
-  if(context) syncFullModelCatalogToGS(context.modelId);
+  if(context) syncFullModelCatalogToGS(context.modelId,{fundo:true});
 }
 
 function checkPartRefDuplicate(ref) {
@@ -16527,11 +16548,11 @@ async function deletePart(modelId,type,subId,partId){
   // 2) syncFullModelCatalogToGS: reconcilia o estado completo do modelo e limpa tombstone
   (async()=>{
     try{
-      await syncToGS('deletePartMaster',{partId,modelId,deletedBy:'admin'});
+      await syncToGS('deletePartMaster',{partId,modelId,deletedBy:'admin'},{fundo:true});
     }catch(e){
       console.warn('deletePartMaster falhou, continuando com reconcile:', e);
     }
-    await syncFullModelCatalogToGS(modelId);
+    await syncFullModelCatalogToGS(modelId,{fundo:true});
   })();
 }
 
@@ -63192,7 +63213,7 @@ table.r2a-tab col.c-os{width:25%}table.r2a-tab col.c-cli{width:25%}table.r2a-tab
     }
     var vv = d.v || {}, falta = ['endereco', 'numero', 'bairro', 'cep', 'cidade', 'uf'].filter(function (k) { return !T(vv[k]); });
     if (falta.length) { N.erro = 'Complete o endereço do cliente (falta ' + falta.join(', ').replace('endereco', 'rua') + ') — é para onde o técnico vai.'; return false; }
-    if (N.cli.novo && R2A.levando) await R2A.levando;
+    if (N.cli.novo && R2A.levando) { aviso('Aguarde: levando o cliente novo para a planilha…', ''); await R2A.levando; }   // PCM VNOVO372
     var idx = (db.clients || []).findIndex(function (c) { return T(c.id) === T(N.cli.id); });
     if (idx < 0) { N.erro = 'O cliente novo ainda não chegou à planilha — tente de novo em instantes (o acionador de 5 min também leva).'; return false; }
     var upd = Object.assign({}, db.clients[idx], { endereco: T(vv.endereco), numero: T(vv.numero), bairro: T(vv.bairro), cep: T(vv.cep), cidade: T(vv.cidade), uf: T(vv.uf).toUpperCase().slice(0, 2), updatedAt: new Date().toISOString() });
@@ -126259,13 +126280,14 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
     toast(H().plural(+r.n_visiveis || +r.n || 0, 'arquivo ligado', 'arquivos ligados') + ' à OS ' + os + '. Movendo no Drive…', 'success');
     try { if (V381.S.sel === k) V381.fechar(); } catch (e) {}
     reler();
-    drive(r.lote);
+    drive(r.lote, true);
   }
   // o Apps Script move os arquivos do lote no Drive (2º plano); o resultado volta pelo banco
-  function drive(lote) {
+  // PCM VNOVO372: fundo = depois de ligar ou desfazer ninguém espera (sem o aviso); no "Tentar de novo" a pessoa pediu e o aviso fica
+  function drive(lote, fundo) {
     if (!lote || ocupado[lote]) return Promise.resolve();
     ocupado[lote] = true;
-    return Promise.resolve().then(function () { return syncToGS('docsLigarOS', { lote: lote, createdBy: quem() }); }).then(function (r) {
+    return Promise.resolve().then(function () { return syncToGS('docsLigarOS', { lote: lote, createdBy: quem() }, { fundo: !!fundo }); }).then(function (r) {
       if (!r || r.status !== 'ok') throw new Error((r && r.error) || 'sem resposta');
       if (+r.n_erro) toast(H().plural(+r.n_erro, 'arquivo não foi', 'arquivos não foram') + ' para a pasta da OS no Drive. Use "Tentar de novo" na aba 🗂 Sem OS.', 'error');
       else if (+r.resta) toast('Ainda faltam ' + r.resta + ' arquivos no Drive. Use "Tentar de novo" na aba 🗂 Sem OS.', 'warning');
@@ -126325,7 +126347,7 @@ body:has(> .v383-pdf) .toast{z-index:10080!important;transition-property:opacity
     toast(H().plural(+r.n || 0, 'arquivo voltou', 'arquivos voltaram') + ' para a fila 🗂 Sem OS.', 'success');
     try { V381.fechar(); } catch (e) {}
     reler();
-    drive(lote);
+    drive(lote, true);
   }
 
   // ═══ 4 · OS GESTOS (o delegado do V381 passa os data-v381="v383-…" e "ligar" para cá) ════════════════════════════
@@ -141696,7 +141718,7 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
     // o MESMO caminho do formulário (saveModel): na lista local, salvo, e o Apps Script grava a aba (otimista, como lá)
     db.models.push(nm);
     try { save(); } catch (e) { nota(e, 'save'); }
-    try { if (typeof _pcmEscritaOtimista_ === 'function') _pcmEscritaOtimista_(syncToGS('saveModel', { model: nm }), 'Modelo'); else syncToGS('saveModel', { model: nm }); } catch (e) { nota(e, 'saveModel'); }
+    try { if (typeof _pcmEscritaOtimista_ === 'function') _pcmEscritaOtimista_(syncToGS('saveModel', { model: nm }, { fundo: true }), 'Modelo'); else syncToGS('saveModel', { model: nm }, { fundo: true }); } catch (e) { nota(e, 'saveModel'); }
     if (!d.calado) aviso('Modelo «' + fab + ' ' + mod + '» cadastrado. Potência, pressão e as peças: na ficha que abriu.', 'success');
     return { ok: true, id: nm.id, nome: fab + ' ' + mod, sub: 'cadastrado agora' };
   }
