@@ -6653,6 +6653,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   quantas linhas), V383 (a OS que abre sozinha), V184 (filtro dos pedidos, Falta pedir, canal, vazio), V439 (contas, linha da busca, vazio),
   V180 (Internos) e quem abre A faturar inteira (V218, V358, V541).
   Chave de volta: localStorage pcm_v556 = off (so Financeiro e Documentos).
+  PCM VNOVO440 — 28/12/2026 — PROPOSTA: A VALIDADE DA PREVIA NAO ADIANTA UM DIA DEPOIS DAS 21H (ProperCare-backlog#440, so a validade).
+  Sem SQL, sem GAS. A previa do PDF calculava a data em UTC. Agora a Conferencia, a previa da tela Revisar e emitir e o Pre-visualizar
+  PDF contam os dias a partir de hoje em Brasilia, como o banco faz ao emitir. A versao emitida nunca teve o erro.
+  Linhas pre-existentes alteradas: V204 (painel de emitir e _v204VerPrevia) e V262 (_v262Objeto).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V556)</title>
 <meta name="app-build" content="PCM_V556" data-date="2026-12-28">
@@ -56337,6 +56341,8 @@ function _v204Url(u) { u = String(u || '').trim(); return /^https:\/\/[a-z0-9.-]
 function _v204Link(u, rot, cls) { var x = _v204Url(u); return x ? '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + _v204E(x) + '" target="_blank" rel="noopener noreferrer">' + rot + '</a>' : ''; }
 function _v204Uid() { try { return crypto.randomUUID(); } catch (e) { return 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } }
 function _v204Dia(d) { if (!d) return '—'; var x = new Date(String(d).length === 10 ? d + 'T12:00:00' : d); return isNaN(x) ? String(d) : x.toLocaleDateString('pt-BR'); }
+// PCM VNOVO440: a validade antes de emitir = hoje em Brasília + os dias, a conta que o banco faz ao emitir (em UTC, depois das 21h dava um dia a mais)
+function _v204ValidadeAte(dias) { var d = new Date(_v218Hoje() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (Number(dias) || 15)); return d.toISOString().slice(0, 10); }
 function _v204Demorado(fn, msg) { try { if (window.PWAIT && typeof PWAIT.demorado === 'function') return PWAIT.demorado(fn, msg); } catch (e) {} return fn(); }
 function _v204SemSql(e) { return e && e.v200 === 'sem_sql'; }
 var V204_AVISO_SQL = 'Tela indisponível — avise o administrador.';
@@ -56772,7 +56778,6 @@ function _v204PainelHtml() {
     var temDesl = ED.linhas.some(function (l) { return l.incluida !== false && /desloc|frete|mobiliz|visita t/i.test(l.bloco + ' ' + l.descricao); });
     var revisar = ED.linhas.filter(function (l) { return l.incluida !== false && l.veio_ref && l.veio_ref.revisar; }).length;
     var semCond = ['pagamento', 'prazo'].filter(function (x) { return !String(cond[x] || '').trim(); });
-    var ate = new Date(); ate.setDate(ate.getDate() + (Number(ED.cab.validade_dias) || 15));
     var li = function (ok, txt) { return '<li>' + (ok === true ? '✓' : ok === false ? '✖' : '⚠') + ' ' + txt + '</li>'; };
     var semMaq231 = typeof _v231SemMaq === 'function' ? _v231SemMaq(ED.linhas) : 0;   // V231 (1d.1): proposta de 2+ máquinas
     var bloqueia = t.pesq > 0 || t.n === 0 || t.invalidas > 0 || semMaq231 > 0;
@@ -56784,7 +56789,7 @@ function _v204PainelHtml() {
       (String(c2.os_local || '').toLowerCase() === 'externo' ? li(temDesl ? true : null, temDesl ? 'Deslocamento em bloco próprio' : 'OS em campo e nenhuma linha de deslocamento') : '') +
       (revisar ? li(null, revisar + ' serviço(s) marcado(s) "revisar" — a proposta sai; a nota da etapa 5 vai precisar do código corrigido') : '') +
       li(semCond.length ? null : true, semCond.length ? 'Sem texto de ' + semCond.join(', ') + ' — essas linhas não saem no PDF (✎ Condições ou ⚙)' : 'Condições preenchidas') +
-      li(true, 'Validade: ' + (Number(ED.cab.validade_dias) || 15) + ' dias, até ' + ate.toLocaleDateString('pt-BR')) +
+      li(true, 'Validade: ' + (Number(ED.cab.validade_dias) || 15) + ' dias, até ' + _v204Dia(_v204ValidadeAte(ED.cab.validade_dias))) +
       li(true, 'Total: <b>' + _v204R(t.total) + '</b> (peças ' + _v204R(t.pecas) + ' · serviços ' + _v204R(t.servicos) + ')') + '</ul>' +
       '<label>Mostrar ao cliente</label><select id="v204EmModo">' + V204_MODOS.map(function (m) { return '<option value="' + m[0] + '"' + (ED.cab.modo === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>' +
       '<label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text)"><input type="checkbox" id="v204EmOS" style="width:auto"' + (temOS ? ' checked' : ' disabled') + '> ' +
@@ -57334,14 +57339,14 @@ async function _v204GerarPdf(v, previa) {
 }
 async function _v204VerPrevia() {
   var ED = V204.ed; if (!ED || !ED.rasc) return;
-  var t = _v204Totais(ED.linhas), c = ED.card, hoje = new Date(), ate = new Date(); ate.setDate(ate.getDate() + (Number(ED.cab.validade_dias) || 15));
+  var t = _v204Totais(ED.linhas), c = ED.card, hoje = new Date();
   var linhas = ED.linhas.filter(function (l) { return l.incluida !== false; }).map(function (l, n) {
     var p = l.incluso ? 0 : (Number(l.preco_unit) || 0);
     return { ordem: n + 1, maquina_id: l.maquina_id, bloco: l.bloco, natureza: l.natureza, descricao: l.descricao, codigo: l.codigo, qtd: l.qtd, unidade: l.unidade,
       preco_unit: p, incluso: l.incluso, total: _v204Val(l.qtd, p), ...(typeof _v237PreviaLinha === 'function' ? _v237PreviaLinha(l, p) : {}) };
   });
   var v = { id: ED.rasc.id, conteudo: { proposta: ED.prop.id, versao: ED.rasc.versao, emitida_em: hoje.toISOString(), emitida_por: _v200UsuarioId(),
-    validade_ate: ate.toISOString().slice(0, 10), validade_dias: Number(ED.cab.validade_dias) || 15, modo: ED.cab.modo, condicoes: ED.cab.condicoes,
+    validade_ate: _v204ValidadeAte(ED.cab.validade_dias), validade_dias: Number(ED.cab.validade_dias) || 15, modo: ED.cab.modo, condicoes: ED.cab.condicoes,
     cliente: { nome: c.cliente, cnpj: c.cnpj, cidade: c.cidade, uf: c.uf }, os: c.os_id ? { id: c.os_id, numero: c.numero_os } : null,
     maquinas: (c.maquinas || []).filter(function (m) { return !ED.cab.maquinas.length || ED.cab.maquinas.indexOf(m.id) >= 0; }),
     linhas: linhas, totais: Object.assign({ pecas: t.pecas, servicos: t.servicos, total: t.total }, typeof _v237PreviaTot === 'function' ? _v237PreviaTot(t) : {}) } };
@@ -85255,7 +85260,7 @@ function _v262Voltar() {
 // ── a prévia do PDF ──────────────────────────────────────────────────────────────────────────────────────────────────
 // o MESMO objeto do _v204VerPrevia (cópia literal do corpo dele, V204 + V237), com o "Mostrar ao cliente" que está na tela
 function _v262Objeto(ED) {
-  var t = _v204Totais(ED.linhas), c = ED.card, hoje = new Date(), ate = new Date(); ate.setDate(ate.getDate() + (Number(ED.cab.validade_dias) || 15));
+  var t = _v204Totais(ED.linhas), c = ED.card, hoje = new Date();
   var linhas = ED.linhas.filter(function (l) { return l.incluida !== false; }).map(function (l, n) {
     var p = l.incluso ? 0 : (Number(l.preco_unit) || 0);
     return Object.assign({ ordem: n + 1, maquina_id: l.maquina_id, bloco: l.bloco, natureza: l.natureza, descricao: l.descricao, codigo: l.codigo, qtd: l.qtd, unidade: l.unidade,
@@ -85263,7 +85268,7 @@ function _v262Objeto(ED) {
   });
   var sel = document.getElementById('v204EmModo'), modo = (sel && sel.value) || ED.cab.modo;
   return { id: ED.rasc.id, conteudo: { proposta: ED.prop.id, versao: ED.rasc.versao, emitida_em: hoje.toISOString(), emitida_por: _v200UsuarioId(),
-    validade_ate: ate.toISOString().slice(0, 10), validade_dias: Number(ED.cab.validade_dias) || 15, modo: modo, condicoes: ED.cab.condicoes,
+    validade_ate: _v204ValidadeAte(ED.cab.validade_dias), validade_dias: Number(ED.cab.validade_dias) || 15, modo: modo, condicoes: ED.cab.condicoes,
     cliente: { nome: c.cliente, cnpj: c.cnpj, cidade: c.cidade, uf: c.uf }, os: c.os_id ? { id: c.os_id, numero: c.numero_os } : null,
     maquinas: (c.maquinas || []).filter(function (m) { return !ED.cab.maquinas.length || ED.cab.maquinas.indexOf(m.id) >= 0; }),
     linhas: linhas, totais: Object.assign({ pecas: t.pecas, servicos: t.servicos, total: t.total }, typeof _v237PreviaTot === 'function' ? _v237PreviaTot(t) : {}) } };
