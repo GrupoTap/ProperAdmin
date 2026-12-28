@@ -6680,6 +6680,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   termo, guarda na pasta da OS e pede a assinatura pelo Portal ou pelo link do WhatsApp, com 3 dias uteis de prazo. Assinado, a etapa Termo
   aprovado fecha sozinha em ate 5 minutos; vencido ou recusado volta em vermelho, com Enviar de novo, Enviar outro termo ou Devolver sem desmontar.
   Linhas antigas alteradas: V541 (o botao e a nota do termo na linha). Embrulha _v218Pintar. Chave de volta: localStorage pcm_v564 = off.
+  PCM VNOVO712 — 28/12/2026 — ANEXAR NA OS: FOTO, WORD E EXCEL TAMBEM SOBEM DIRETO (ProperCare-backlog#712, entrega 2).
+  SQL ANEXO_PCM e Apps Script da mesma issue. O arquivo sobe para um deposito privado proprio, a tela diz Recebido e o Apps
+  Script leva a pasta da OS em seguida. Sem o Apps Script novo no ar, o banco diz e a tela segue sozinha pelo caminho de antes.
+  Nome igual ao de um arquivo que outro computador acabou de mandar para a mesma OS: vai como (2), e a linha diz.
+  Linhas antigas alteradas: o bloco X712 (V554) e o _v180Enviar. Interno segue como estava. Chave de volta: pcm_v554 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V564)</title>
 <meta name="app-build" content="PCM_V564" data-date="2026-12-28">
@@ -44740,13 +44745,19 @@ window._v180Enviar = async function () {
       var indo = quantos > 1 ? 'enviando ' + (++vez) + ' de ' + quantos : 'enviando…';
       ctx.resultado[i] = { ico: '⏳', txt: indo, cor: 'var(--text-muted)' }; _v180Pintar();
       try {
-        var b64 = '', r = null, corpoPdf = null;
+        var b64 = '', r = null, corpoPdf = null, corpoArq = null;
         // PCM V554 (ProperCare-backlog#712): o PDF do cliente sobe direto; null = o caminho de antes, logo abaixo
         if (ctx.destino === 'cliente' && a.pdf) {
           corpoPdf = { os_id: ctx.os_id, os_numero: ctx.num, cliente: cliente,
             maquina_id: maq ? maq.id : '', maquina_label: maq ? maq.label : '', fileName: a.nomeFinal || a.nome,
             categoria: cat, caption: desc, createdBy: _v178Quem(), pdf_uid: 'pcm_' + a.uid };
           if (window.X712) r = await X712.enviar(a, corpoPdf, _v180Andamento(ctx, i, indo));
+        } else if (ctx.destino === 'cliente') {   // PCM VNOVO712: foto, Word e Excel, pelo mesmo caminho
+          corpoArq = { clientName: cliente, os_id: ctx.os_id, osNumero: ctx.num,
+            maquina_id: maq ? maq.id : '', maquina_label: maq ? maq.label : '', mime: a.mime,
+            fileName: a.nomeFinal || a.nome, attachmentType: 'anexo_pcm', caption: desc, entityType: 'os', entityId: ctx.os_id,
+            createdBy: _v178Quem(), client_uid: 'pcm_' + a.uid };
+          if (window.X712) r = await X712.enviar(a, corpoArq, _v180Andamento(ctx, i, indo));
         }
         if (!r) b64 = await _v180LerBase64(a.file);
         if (r) { /* recebido */ }
@@ -44759,17 +44770,15 @@ window._v180Enviar = async function () {
           r = await _v178Post('salvarPdfDrive', Object.assign({ base64: b64 }, corpoPdf));
           algumCliente = true;
         } else {
-          r = await _v178Post('salvarFotosDrivePGP', { clientName: cliente, os_id: ctx.os_id, osNumero: ctx.num,
-            maquina_id: maq ? maq.id : '', maquina_label: maq ? maq.label : '', dataBase64: b64, mime: a.mime,
-            fileName: a.nomeFinal || a.nome, attachmentType: 'anexo_pcm', caption: desc, entityType: 'os', entityId: ctx.os_id,
-            createdBy: _v178Quem(), client_uid: 'pcm_' + a.uid });
+          r = await _v178Post('salvarFotosDrivePGP', Object.assign({ dataBase64: b64 }, corpoArq));
           algumCliente = true;
         }
+        var como = a.trocou ? ' como “' + a.trocou + '”, porque o nome já estava em uso nesta OS' : '';   // PCM VNOVO712
         ctx.resultado[i] = (r && r.recebido)
-          ? { ok: true, ico: '✅', txt: 'Recebido. Aparece em Documentos em alguns minutos', cor: '#166534' }
+          ? { ok: true, ico: '✅', txt: 'Recebido' + como + '. Aparece em Documentos em alguns minutos', cor: '#166534' }
           : (r && r.duplicate)
           ? { ok: true, ico: '✅', txt: 'já estava gravado — nada duplicado', cor: '#166534' }
-          : { ok: true, ico: '✅', txt: ctx.destino === 'interno' ? 'gravado nos Internos Proper' : 'gravado', cor: '#166534' };
+          : { ok: true, ico: '✅', txt: ctx.destino === 'interno' ? 'gravado nos Internos Proper' : 'gravado' + como, cor: '#166534' };
       } catch (e) {
         ctx.resultado[i] = a.talvez
           ? { ok: false, ico: '⚠️', txt: 'Sem confirmação. Clique em Tentar de novo; se desistir, ele ainda pode aparecer em Documentos', cor: '#92400e' }
@@ -153399,7 +153408,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
    O arquivo ia em base64 pelo Apps Script, que só respondia depois de gravar no Drive. Agora sobe como arquivo para o depósito privado
    coleta-pdf, no caminho que o banco reserva (o mesmo do PDF dos formulários, #388): reservar → subir → confirmar ⇒ "Recebido".
    O acionador do Apps Script leva à pasta da OS em seguida, pela mesma função de sempre e com a mesma identidade (pdf_uid): se o envio
-   cair no caminho de antes, o Drive não ganha dois. Só PDF do cliente; foto, Word e Excel vêm na entrega 2; 🔒 interno NUNCA passa aqui.
+   cair no caminho de antes, o Drive não ganha dois. 🔒 Interno NUNCA passa aqui.
+   PCM VNOVO712 (entrega 2): foto, Word e Excel também, pelo depósito pcm-anexo, com o corpo e o client_uid do salvarFotosDrivePGP. O banco só
+   recebe se o Apps Script que sabe copiar passou na última hora ("sem_copia" = caminho de antes) e diz quando o nome já está em uso na OS.
    Falhou qualquer coisa (sem crachá, cota, rede, desligado no banco) ⇒ enviar() devolve null e o _v180Enviar segue pelo caminho de antes.
    Chave de volta: localStorage pcm_v554 = off.
    ═══════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -153407,8 +153418,18 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   'use strict';
   if (window.X712) return;
   var CFG = { teto: 20971520, banco: 12000, parado: 60000, pausa: 1800000, nomes: 7 * 86400000,
-              voltas: [180000, 180000, 240000, 300000, 600000, 900000], folga: 90000, vez: 30000 };
-  var X = window.X712 = { chave: 'pcm_v554', cfg: CFG, pausa: 0 };
+              voltas: [180000, 180000, 240000, 300000, 600000, 900000], folga: 90000, vez: 30000, semCopia: 600000 };
+  var X = window.X712 = { chave: 'pcm_v554', cfg: CFG, pausa: 0, pausaArq: 0 };
+  // os formatos que o banco recebe (a lista do depósito pcm-anexo). Fora dela: o caminho de antes
+  var MS = 'application/vnd.ms-excel', OX = 'application/vnd.openxmlformats-officedocument.', XM = MS + '.sheet.macroenabled.12';
+  X.formatos = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'application/msword', OX + 'wordprocessingml.document', MS, OX + 'spreadsheetml.sheet', XM, 'text/csv'];
+  var EXT = { doc: 'application/msword', docx: OX + 'wordprocessingml.document', xls: MS, xlsx: OX + 'spreadsheetml.sheet', xlsm: XM, csv: 'text/csv' };
+  function formato(a) {
+    if (a.pdf) return 'application/pdf';
+    var t = String(a.mime || '').toLowerCase().split(';')[0].trim();
+    if (!t || t === 'application/octet-stream') t = EXT[(/\.([a-z]+)$/i.exec(a.nome || '') || ['', ''])[1].toLowerCase()] || '';   // computador sem o Office não diz o tipo
+    return X.formatos.indexOf(t) >= 0 ? t : '';
+  }
   function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
   function prazo(p, ms) {
     return new Promise(function (ok, erro) {
@@ -153419,13 +153440,13 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function rpc(fn, p) { return prazo(_v200Rpc(fn, { p: p }, true), CFG.banco); }   // as duas gravam (PCM V562)
 
   // o arquivo no caminho reservado. A linha do arquivo já mostra o andamento: a pílula de espera fica calada só aqui.
-  function subir(file, d, tok, avisar) {
+  function subir(file, tipo, d, tok, avisar) {
     return new Promise(function (ok, erro) {
       var x = new XMLHttpRequest(), t = 0;
       function vivo() { clearTimeout(t); t = setTimeout(function () { x.abort(); erro(new Error('o envio parou no meio')); }, CFG.parado); }   // sem andar por 1 min; lento, mas andando, segue
       x.open('POST', SUPA_URL + '/storage/v1/object/' + d.bucket + '/' + d.path);
       x.setRequestHeader('apikey', SUPA_ANON); x.setRequestHeader('Authorization', 'Bearer ' + tok);
-      x.setRequestHeader('Content-Type', 'application/pdf'); x.setRequestHeader('x-upsert', 'false');
+      x.setRequestHeader('Content-Type', tipo); x.setRequestHeader('x-upsert', 'false');
       x.upload.onprogress = function (ev) { vivo(); if (ev.lengthComputable && ev.total) avisar(Math.min(99, Math.floor(ev.loaded * 100 / ev.total))); };
       x.onerror = function () { clearTimeout(t); erro(new Error('o arquivo não subiu')); };
       x.onload = function () {
@@ -153438,20 +153459,34 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       if (window.PWAIT && typeof PWAIT.silencioso === 'function') PWAIT.silencioso(function () { x.send(file); }); else x.send(file);
     });
   }
-  async function direto(a, corpo, avisar) {
-    var uid = 'cm' + a.uid, meta = { acao: 'salvarPdfDrive' };
-    Object.keys(corpo).forEach(function (k) { meta[k] = String(corpo[k] == null ? '' : corpo[k]); });
-    var d = await rpc('pc_coleta_midia_reservar', { uid: uid, mime: 'application/pdf', bytes: a.bytes, meta: meta });
+  // outro computador acabou de mandar um arquivo com este nome para a mesma OS: este vai como (2), em qualquer caminho que siga
+  function outroNome(a, corpo, os) {
+    guardarNome(os, corpo.fileName);
+    var usados = _v180NomesDaOS(os), i = 2, nome, p = a.nome.lastIndexOf('.'), base = p > 0 ? a.nome.slice(0, p) : a.nome, ext = p > 0 ? a.nome.slice(p) : '';
+    ((_v180Ctx && _v180Ctx.arquivos) || []).forEach(function (x) { if (x !== a && !x.erro) usados[String(x.nomeFinal || x.nome).toLowerCase()] = 1; });
+    usados[String(corpo.fileName).toLowerCase()] = 1;
+    do { nome = base + ' (' + (i++) + ')' + ext; } while (usados[nome.toLowerCase()]);
+    corpo.fileName = a.nomeFinal = a.trocou = nome;
+  }
+  async function direto(a, corpo, avisar, tipo) {
+    var uid = 'cm' + a.uid, os = corpo.os_numero || corpo.osNumero, d, vez = 0, meta;
+    do {
+      if (d) outroNome(a, corpo, os);
+      meta = { acao: a.pdf ? 'salvarPdfDrive' : 'salvarFotosDrivePGP' };
+      Object.keys(corpo).forEach(function (k) { meta[k] = String(corpo[k] == null ? '' : corpo[k]); });
+      d = await rpc('pc_coleta_midia_reservar', { uid: uid, mime: tipo, bytes: a.bytes, meta: meta, nome_unico: true });
+    } while (d && d.motivo === 'nome_em_uso' && ++vez < 25);
     if (!d || d.ok !== true) {
       if (d && d.motivo === 'desligado') X.pausa = Date.now() + CFG.pausa;
+      if (d && d.motivo === 'sem_copia') X.pausaArq = Date.now() + CFG.semCopia;
       throw new Error('reserva: ' + ((d && d.motivo) || 'sem resposta'));
     }
     if (!d.ja) {
-      if (d.bucket !== 'coleta-pdf' || !/^[0-9a-z\/]+\.pdf$/.test(String(d.path || ''))) throw new Error('reserva: caminho inesperado');
+      if (d.bucket !== (a.pdf ? 'coleta-pdf' : 'pcm-anexo') || !(a.pdf ? /^[0-9a-z\/]+\.pdf$/ : /^pcm\/[0-9a-z\/]+\.[a-z]+$/).test(String(d.path || ''))) throw new Error('reserva: caminho inesperado');
       var tok = await _v200Token(false);
-      guardarNome(corpo.os_numero, corpo.fileName);   // antes de subir: sem a confirmação, o arquivo ainda pode chegar a Documentos mais tarde
+      guardarNome(os, corpo.fileName);   // antes de subir: sem a confirmação, o arquivo ainda pode chegar a Documentos mais tarde
       a.talvez = true;
-      try { await subir(a.file, d, tok, avisar); } catch (e) { if (e && e.recusou) a.talvez = false; throw e; }
+      try { await subir(a.file, tipo, d, tok, avisar); } catch (e) { if (e && e.recusou) a.talvez = false; throw e; }
     }
     var c = null;
     for (var i = 0; i < 2 && !c; i++) {   // o arquivo já está lá: vale perguntar de novo antes de mandar tudo outra vez
@@ -153462,12 +153497,13 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     vigiar(uid);
     return { status: 'ok', recebido: true };
   }
-  // corpo = o do salvarPdfDrive, sem o arquivo. Devolve { recebido: true }, ou null = vá pelo caminho de antes.
+  // corpo = o do salvarPdfDrive (PDF) ou o do salvarFotosDrivePGP (o resto), sem o arquivo. Devolve { recebido: true }, ou null = vá pelo caminho de antes.
   X.enviar = async function (a, corpo, avisar) {
     try {
       if (off() || Date.now() < X.pausa || typeof _v200Rpc !== 'function' || typeof _v200Token !== 'function' || typeof SUPA_URL === 'undefined') return null;
-      if (!a || !a.file || !(a.bytes > 0 && a.bytes <= CFG.teto) || !corpo.os_id || !/\.pdf$/i.test(corpo.fileName || '')) return null;
-      return await direto(a, corpo, avisar);
+      if (!a || !a.file || !(a.bytes > 0 && a.bytes <= CFG.teto) || !corpo.os_id || (a.pdf ? !/\.pdf$/i.test(corpo.fileName || '') : Date.now() < X.pausaArq)) return null;
+      var tipo = formato(a);
+      return tipo ? await direto(a, corpo, avisar, tipo) : null;
     } catch (e) {
       if (e && e.v200 === 'sem_sql') X.pausa = Date.now() + CFG.pausa;
       try { console.warn('[X712] segue pelo caminho de antes:', (e && e.message) || e); } catch (x) {}
