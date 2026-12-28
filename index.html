@@ -6684,7 +6684,7 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Na Nova OS e no Editar (computador e celular), quando falta um campo obrigatorio a gaveta rola ate ele, poe um contorno vermelho e
   escreve ali o que falta; resolvido, o contorno e o aviso do pe saem. A mensagem do orcamento diz se falta a resposta, o motivo ou o
   texto do Outro, e explica quando a pergunta nao tinha aparecido. Nenhuma conferencia nova: o que e obrigatorio nao mudou.
-  Linhas pre-existentes alteradas: V441 (a mensagem da trava do orcamento). Chave de volta: localStorage pcm_vNOVO1075 = off.
+  Linhas pre-existentes alteradas: V441 (a mensagem da trava do orcamento) e V513 (a comparacao da faixa). Chave de volta: localStorage pcm_vNOVO1075 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V564)</title>
 <meta name="app-build" content="PCM_V564" data-date="2026-12-28">
@@ -149516,7 +149516,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       if (R.painel.tipo !== 'nova' || !R.nova) return;
       var f = document.getElementById('x617Faixa'), tmp = document.createElement('div'); tmp.innerHTML = faixaHtml(R.nova);
       var novo = tmp.firstChild, box = document.getElementById('r2aNAjBox');
-      if (f && novo && f.outerHTML === novo.outerHTML) return;            // igual: não fecha a lista aberta
+      if (f && novo && (window.X1075 ? X1075.semMarca(f) : f.outerHTML) === novo.outerHTML) return;            // igual: não fecha a lista aberta
       if (f && novo) f.replaceWith(novo); else if (f) f.remove(); else if (novo && box && !box.contains(a)) box.insertBefore(novo, box.firstChild);
       return;
     }
@@ -154626,7 +154626,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
    · A frase e o contorno acompanham o que a pessoa responde; resolvido o campo, saem os dois e o aviso do pé.
    · A pergunta do orçamento que não estava na tela na hora do clique (os tipos ainda não tinham sido lidos) vem com a explicação.
    Vale na Nova OS, no Editar e no celular (a mesma gaveta). O observador só existe entre a recusa e o acerto. Chamadas: nenhuma.
-   Linhas pré-existentes alteradas: V441 (a mensagem diz o que falta de fato). Chave de volta: localStorage pcm_vNOVO1075 = off.
+   Linhas pré-existentes alteradas: V441 (a mensagem diz o que falta de fato) e V513 (a faixa se compara sem o destaque). Chave de volta: localStorage pcm_vNOVO1075 = off.
    ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -154654,7 +154654,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     { k: 'tipo', casa: /^Escolha o tipo de OS/, foco: '[data-r2a="tipo"]',
       onde: function () { return document.querySelector('#r2aNTiposBox > div'); },
       falta: function (N) { return N.tipo ? '' : 'Falta escolher o tipo de OS.'; } },
-    { k: 'orcamento', casa: /vai ter orçamento|"Sem orçamento"/, foco: 'input,.o622-mot button,button',
+    { k: 'orcamento', casa: /vai ter orçamento|"Sem orçamento"/, foco: ['input', '.o622-mot button', 'button'],
       onde: function () { return el('o622_r2a'); },
       falta: function (N) {
         var O = window.O622; if (!O || !O.gera(N.tipo)) return '';
@@ -154669,7 +154669,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
         if (!N.end || !N.end.faltando) return '';
         if (N.end.tipo === 'UNIDADE') return 'Falta completar o endereço da unidade: ' + N.end.faltando.join(', ') + '.';
         var f = partesVazias(N).map(function (p) { return p[1]; });
-        return f.length ? 'Falta no endereço: ' + f.join(', ') + '.' : '';
+        if (f.length) return 'Falta no endereço: ' + f.join(', ') + '.';
+        return X.ped && X.ped.cheio ? 'Confira o endereço que veio da Receita e clique de novo em Abrir OS.' : '';
       } },
     { k: 'pagador', casa: /quem paga/i, foco: 'select',
       onde: function () { var c = cob(); return c && (c.closest('#r2aNCobWrap') || c.parentElement); },
@@ -154685,7 +154686,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       falta: function (N) { return T(N.hora) && !T(N.prazo) ? 'Falta o dia: há horário sem prazo.' : ''; } },
     { k: 'hora', casa: /^(Horário inválido|Duração sem horário)/, foco: 'input',
       onde: function () { return pai('v676Hora'); },
-      falta: function (N) { return !T(N.hora) && T(N.dur) ? 'Falta o horário: há duração sem horário.' : T(N.hora) && typeof _v151Hora === 'function' && !_v151Hora(N.hora) ? 'Horário inválido: use HH:MM.' : ''; } }
+      falta: function (N) { return !T(N.hora) && T(N.dur) ? 'Falta o horário: há duração sem horário.' : T(N.hora) && typeof _v151Hora === 'function' && !_v151Hora(N.hora) ? 'Horário inválido: use HH:MM.' : ''; } },
+    { k: 'observacao', casa: /observação de fechamento/, foco: 'textarea',
+      onde: function () { return pai('v676bObs'); },
+      falta: function () { var o = el('v676bObs'); return o && !T(o.value) ? 'Falta a observação de fechamento.' : ''; } }
   ];
   function campoDe(erro) { return CAMPOS.filter(function (c) { return c.casa.test(erro.replace(/^(A OS NÃO foi aberta|Nada foi gravado): /, '')); })[0] || null; }
   X.campoDe = campoDe;
@@ -154708,7 +154712,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (m.textContent !== texto) m.textContent = texto;
   }
   function levar(caixa, campo) {
-    var f = campo.foco === '#r2aNCli' ? el('r2aNCli') : caixa.querySelector(campo.foco);
+    var f = campo.foco === '#r2aNCli' ? el('r2aNCli') : [].concat(campo.foco).reduce(function (a, q) { return a || caixa.querySelector(q); }, null);
     if (campo.k === 'endereco') f = Array.prototype.filter.call(caixa.querySelectorAll('[data-r2a-end]'), function (i) { return !T(i.value); })[0] || f;
     if (f) { try { f.focus({ preventScroll: true }); } catch (e) {} }
     // rola só a gaveta (a página atrás fica onde estava); campo mais alto que a vista: o começo dele. O scrollIntoView só age se ela não rola sozinha
@@ -154733,6 +154737,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       if (!T(N.erro)) return;                          // ainda sem resposta do clique
       P.erro = N.erro; P.campo = campoDe(N.erro);
       if (!P.campo) return encerrar();                 // recusa que não é de campo: o aviso do pé basta
+      P.cheio = P.campo.k === 'endereco' && !!N.end && N.end.tipo !== 'UNIDADE' && !partesVazias(N).length;      // já veio preenchido: pede só a conferência
       P.surgiu = P.campo.k === 'orcamento' && !P.via;
     }
     var texto = P.campo.falta(N);
@@ -154742,6 +154747,16 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (!P.foi) { P.foi = true; X.foi++; levar(caixa, P.campo); }
   }
   X.conferir = conferir;
+  // a faixa do projeto (V513) compara a si mesma com a leitura nova: sem isto, o destaque a faria trocar e fechar a lista aberta
+  X.semMarca = function (e) {
+    var c = e.cloneNode(true); c.classList.remove('x1075-falta');
+    c.querySelectorAll('.x1075-msg').forEach(function (x) { x.remove(); });
+    // o tamanho de letra (LETRA_V1) também põe classe no nó que está na tela, e o recém-montado não a tem
+    [c].concat([].slice.call(c.querySelectorAll('[class*="letra-v1-"]'))).forEach(function (x) {
+      var v = x.className.replace(/\s*letra-v1-\w+/g, '').trim(); if (v) x.className = v; else x.removeAttribute('class');
+    });
+    return c.outerHTML;
+  };
   function seguro() { try { conferir(); } catch (e) { nota(e, 'mostrar o campo'); try { encerrar(); } catch (x) {} } }
 
   // ═══ 3 · QUANDO: do clique que confere até o campo resolvido ═══════════════════════════════════════════════════════════════════
