@@ -153917,7 +153917,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
    · Cancelar o pedido de assinatura do Portal (painel ✍ Assinaturas e menu do documento) grava direto no banco (pc_assin_cancelar), que é
      onde o pedido mora. 🕘 Versões lê do banco (pc_docs_versoes), com a régua das etiquetas: X1007 pausado ⇒ Apps Script.
    · O banco não respondeu, recusou ou mandou perguntar ao Apps Script (status 'gas'): segue por ele, como antes. Repetir o cancelamento não
-     faz mal: só muda pedido em aberto.
+     faz mal: só muda pedido em aberto. Se o banco pode ter cancelado sem a resposta chegar, a tela confere com ele antes de dizer "já não estava".
+   · Quem não tem acesso ao PCM (#356-D2) é recusado de verdade: o erro aparece, não segue pelo Apps Script.
    · Anotar que o lembrete por WhatsApp foi aberto continua no Apps Script, em segundo plano: ninguém espera por isso e não acende o aviso de lento.
    Chave de volta: X1030.chave = off (localStorage).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -153934,7 +153935,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (typeof SUPA_URL === 'undefined' || typeof _v200Rpc !== 'function' || Date.now() < (X.pausa[action] || 0)) return false;
     return action !== 'documentoVersoes' || !!(window.X1007 && X1007.ligado());
   }
-  // null = quem responde é o Apps Script
+  // null = quem responde é o Apps Script; 'duvida' = idem, mas o banco pode ter gravado sem a resposta chegar
   function perguntar(action, params) {
     var grava = action === 'assinaturaPortalCancelar', relogio;
     var demora = new Promise(function (ok, erro) { relogio = setTimeout(function () { erro(new Error('o banco demorou demais')); }, grava ? X.prazo.gravar : X.prazo.ler); });
@@ -153947,7 +153948,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       clearTimeout(relogio);
       if (e && e.v200 === 'sem_sql') X.pausa[action] = Date.now() + 3600000;
       nota(e, DO_BANCO[action]);
-      return null;
+      var cod = e && e.v200;
+      if (grava && cod === 'P0001') throw new Error(String(e.message).replace(/^NÃO foi gravada: /, ''));
+      return grava && cod !== 'sem_sql' && cod !== 'acesso' ? 'duvida' : null;
     });
   }
 
@@ -153960,10 +153963,13 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (action === 'assinaturaLinkLembreteRegistrar') return syncToGS(action, Object.assign({ usuario: _v178Quem() }, params || {}), { fundo: true });
     if (!DO_BANCO[action]) return post0.apply(eu, args);
     function peloGas() { X.n.gas++; return post0.apply(eu, args); }
+    // o Apps Script não achou pedido em aberto: foi a nossa primeira tentativa que cancelou?
+    function conferir(g) { return perguntar(action, params).then(function (r) { return r && r.estado === 'cancelado' ? Object.assign({}, g, { canceladas: 1 }) : g; }); }
     if (!podePerguntar(action)) return peloGas();
     return perguntar(action, params).then(function (r) {
       // uma troca de documento que não chegou ao banco enquanto ele respondia: vale o Apps Script
       if (!r || !podePerguntar(action)) return peloGas();
+      if (r === 'duvida') return peloGas().then(function (g) { return g && g.canceladas === 0 ? conferir(g) : g; });
       X.n.banco++;
       return r;
     });
