@@ -107311,7 +107311,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   function msgErro(e) {
     if (e && e.v200 === 'sem_sql') return 'Parte indisponível, avise o administrador. O resto do Comercial segue normal.';
     if (e && e.v200 === 'acesso') return 'O banco recusou o seu acesso. Entre de novo pelo ProperHub; se continuar, fale com o administrador.';
-    if (!e || ['P0001', '57014', 'rede', 'token', 'desligado'].indexOf(e.v200) < 0) {   // PCM VNOVO1080 (#1080): o texto técnico fica no console
+    if (!e || ['P0001', '57014', 'rede', 'token', 'sem_usuario', 'desligado'].indexOf(e.v200) < 0) {   // PCM VNOVO1080 (#1080): o texto técnico fica no console
       console.warn('[V327]', e);
       return 'O banco não conseguiu responder agora. Tente de novo; se continuar, avise o administrador.';
     }
@@ -107323,18 +107323,18 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   function ficha(chave) { return _v200Rpc('pc_produto_ficha', { p_chave: chave }); }
   // PCM VNOVO1080 (#1080): uma busca por vez em cada lugar (a aba, o Ctrl K). Quem digita devagar pedia uma a cada pausa, todas juntas no banco, e elas
   //   se atrasavam até o corte de 8 s. Agora a próxima espera a que está no banco, e só a última digitada vai.
-  var VEZ = {};
+  var VEZ = {}; V327.VEZ_MS = 10000;
   function porVez(lugar, faz) {
     var v = VEZ[lugar] || (VEZ[lugar] = { anda: false, prox: null });
     function rodar(x) {
-      v.anda = true;
-      var fim = function () { v.anda = false; x.ok(); var n = v.prox; v.prox = null; if (n) rodar(n); };
-      Promise.resolve().then(x.faz).then(fim, fim);
+      var foi = false, passar = function () { if (foi) return; foi = true; clearTimeout(t); v.anda = false; var n = v.prox; v.prox = null; if (n) rodar(n); };
+      var t = setTimeout(passar, V327.VEZ_MS), fim = function () { passar(); x.ok(true); };   // ida pendurada (conexão morta) não segura as outras: o banco corta em 8 s
+      v.anda = true; Promise.resolve().then(x.faz).then(fim, fim);
     }
     return new Promise(function (ok) {
       var x = { faz: faz, ok: ok };
       if (!v.anda) { rodar(x); return; }
-      if (v.prox) v.prox.ok();
+      if (v.prox) v.prox.ok(false);   // perdeu a vez para a mais nova
       v.prox = x;
     });
   }
@@ -107676,7 +107676,8 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       return buscar(T(q), 6).then(function (r) { K.cache[ch] = { em: Date.now(), r: r || { itens: [] } }; }, function (e) {
         K.cache[ch] = { em: Date.now(), erro: (e && e.v200) || 'erro', msg: msgErro(e) };
       });
-    }).then(function () {
+    }).then(function (foi) {
+      if (foi === false) return;                     // perdeu a vez: quem repinta é a mais nova
       if (K.procurando === ch) K.procurando = null;
       var inp = document.getElementById('m1BuscaQ');
       if (inp && kChave(inp.value) === ch) { try { if (M1 && M1.repintarBusca) M1.repintarBusca(); } catch (e) {} }   // só repinta se a caixa ainda pergunta isto
