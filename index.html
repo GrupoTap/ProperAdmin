@@ -6680,6 +6680,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   termo, guarda na pasta da OS e pede a assinatura pelo Portal ou pelo link do WhatsApp, com 3 dias uteis de prazo. Assinado, a etapa Termo
   aprovado fecha sozinha em ate 5 minutos; vencido ou recusado volta em vermelho, com Enviar de novo, Enviar outro termo ou Devolver sem desmontar.
   Linhas antigas alteradas: V541 (o botao e a nota do termo na linha). Embrulha _v218Pintar. Chave de volta: localStorage pcm_v564 = off.
+  PCM VNOVO1080 — 28/12/2026 — A BUSCA DE PRODUTOS NAO CAI MAIS POR TEMPO (ProperCare-backlog#1080). SQL BUSCA_PRODUTOS (roda ANTES), sem GAS.
+  Digitar com pausas mandava varias buscas juntas ao banco e elas passavam do limite de 8 s. Agora vai uma por vez, e so a ultima digitada.
+  Se o banco falhar, a tela diz isso em portugues com o botao Tentar de novo. Linhas pre-existentes alteradas: _v200Rpc (V200), V327.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V564)</title>
 <meta name="app-build" content="PCM_V564" data-date="2026-12-28">
@@ -55073,6 +55076,8 @@ async function _v200Rpc(fn, args, escrita, _jaTentou) {
     throw _v200Erro('Tela indisponível — avise o administrador.', 'sem_sql');
   if (cod === '42501' || r.status === 403) throw _v200Erro('O banco recusou o seu acesso ao quadro comercial.', 'acesso');
   var msg = String((j && (j.message || j.hint)) || ('HTTP ' + r.status)).replace(/^CRM:\s*/, '');
+  if (cod === '57014') throw _v200Erro(escrita ? 'NÃO foi gravada: o banco demorou demais e interrompeu a operação. Tente de novo.'   /* PCM VNOVO1080 */
+                                               : 'O banco demorou demais para responder. Tente de novo em instantes.', '57014');
   if (/desligado/i.test(msg)) throw _v200Erro('O quadro está DESLIGADO — nada foi gravado. Ligue em ⚙ Configurações.', 'desligado');
   throw _v200Erro((escrita ? 'NÃO foi gravada: ' : '') + msg, cod || 'erro');
 }
@@ -107306,12 +107311,33 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   function msgErro(e) {
     if (e && e.v200 === 'sem_sql') return 'Parte indisponível, avise o administrador. O resto do Comercial segue normal.';
     if (e && e.v200 === 'acesso') return 'O banco recusou o seu acesso. Entre de novo pelo ProperHub; se continuar, fale com o administrador.';
-    return String((e && e.message) || e || 'erro').replace(/^Produtos: /, '');
+    if (!e || ['P0001', '57014', 'rede', 'token', 'desligado'].indexOf(e.v200) < 0) {   // PCM VNOVO1080 (#1080): o texto técnico fica no console
+      console.warn('[V327]', e);
+      return 'O banco não conseguiu responder agora. Tente de novo; se continuar, avise o administrador.';
+    }
+    return String(e.message || 'O banco não conseguiu responder agora.').replace(/^Produtos: /, '');
   }
 
   // ═══ 1 · O BANCO ═══════════════════════════════════════════════════════════════════════════════════
   function buscar(q, lim) { return _v200Rpc('pc_produto_consultar', { p_q: q, p_limite: lim || 60 }); }
   function ficha(chave) { return _v200Rpc('pc_produto_ficha', { p_chave: chave }); }
+  // PCM VNOVO1080 (#1080): uma busca por vez em cada lugar (a aba, o Ctrl K). Quem digita devagar pedia uma a cada pausa, todas juntas no banco, e elas
+  //   se atrasavam até o corte de 8 s. Agora a próxima espera a que está no banco, e só a última digitada vai.
+  var VEZ = {};
+  function porVez(lugar, faz) {
+    var v = VEZ[lugar] || (VEZ[lugar] = { anda: false, prox: null });
+    function rodar(x) {
+      v.anda = true;
+      var fim = function () { v.anda = false; x.ok(); var n = v.prox; v.prox = null; if (n) rodar(n); };
+      Promise.resolve().then(x.faz).then(fim, fim);
+    }
+    return new Promise(function (ok) {
+      var x = { faz: faz, ok: ok };
+      if (!v.anda) { rodar(x); return; }
+      if (v.prox) v.prox.ok();
+      v.prox = x;
+    });
+  }
 
   // ═══ 2 · A ABA (lista + ficha) ═══════════════════════════════════════════════════════════════════════
   function saldoHtml(it, cfg, longo) {
@@ -107347,7 +107373,8 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   }
   function resHtml() {
     var q = T(S.q);
-    if (S.cod === 'sem_sql' || S.cod === 'acesso' || (S.erro && !S.carregando)) return '<div class="v327-aviso erro">' + E(S.erro) + '</div>';
+    if (S.cod === 'sem_sql' || S.cod === 'acesso' || (S.erro && !S.carregando)) return '<div class="v327-aviso erro">' + E(S.erro) +
+      (S.cod === 'sem_sql' || S.cod === 'acesso' ? '' : ' <button type="button" class="v327-bt" data-v327="tentar" data-pw-off="1">Tentar de novo</button>') + '</div>';   // PCM VNOVO1080
     if (q.length < 2) return '<div class="v327-vazio">Digite pelo menos 2 letras: a referência (com ou sem ponto, traço e espaço — "C1140", "c-1140"), o part number, o código do Omie ("3474") ou palavras da descrição ("filtro ar").<br>A busca não abre proposta e não grava nada.</div>';
     if (S.carregando && !S.d) return '<div class="v327-esq"></div><div class="v327-esq"></div><div class="v327-esq"></div>';
     var d = S.d || {}, its = Array.isArray(d.itens) ? d.itens : [], cfg = d.saldo || {};
@@ -107469,14 +107496,17 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     var q = T(S.q), g = ++S.voo;
     if (q.length < 2) { S.carregando = false; S.d = null; S.erro = ''; S.cod = ''; if (naAba()) pintarRes(); return Promise.resolve(); }
     S.carregando = true; if (naAba()) pintarRes();
-    return buscar(q, 60).then(function (r) {
-      if (g !== S.voo) return;                       // a resposta de uma busca VELHA não aparece na nova
-      S.carregando = false; S.erro = ''; S.cod = ''; S.d = r || { itens: [] };
-      if (naAba()) pintarRes();
-    }, function (e) {
-      if (g !== S.voo) return;
-      S.carregando = false; S.cod = (e && e.v200) || ''; S.erro = msgErro(e); S.d = null;
-      if (naAba()) pintarRes();
+    return porVez('aba', function () {               // PCM VNOVO1080
+      if (g !== S.voo) return;                       // enquanto esperava a vez, a pessoa digitou outra coisa
+      return buscar(q, 60).then(function (r) {
+        if (g !== S.voo) return;                     // a resposta de uma busca VELHA não aparece na nova
+        S.carregando = false; S.erro = ''; S.cod = ''; S.d = r || { itens: [] };
+        if (naAba()) pintarRes();
+      }, function (e) {
+        if (g !== S.voo) return;
+        S.carregando = false; S.cod = (e && e.v200) || ''; S.erro = msgErro(e); S.d = null;
+        if (naAba()) pintarRes();
+      });
     });
   }
   V327.carregar = carregar;
@@ -107616,6 +107646,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     var t = ev.target && ev.target.closest ? ev.target.closest('#v327 [data-v327]') : null; if (!t || off()) return;
     var a = t.getAttribute('data-v327');
     if (a === 'abrir') { ev.preventDefault(); abrirFicha(t.getAttribute('data-chave')); return; }
+    if (a === 'tentar') { ev.preventDefault(); carregar(); return; }   // PCM VNOVO1080
     if (a === 'fechar') { ev.preventDefault(); fecharFicha(false); try { var bi = document.getElementById('v327Busca'); if (bi) bi.focus({ preventScroll: true }); } catch (e) {} return; }
     if (a === 'conc') { ev.preventDefault(); try { _v240IrRef(t.getAttribute('data-ref')); } catch (e) { try { toast('Não consegui abrir Peças × Omie: ' + (e.message || e), 'error'); } catch (e2) {} } return; }
   });
@@ -107640,8 +107671,11 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   function kChave(q) { return semAcento(T(q)).replace(/\s+/g, ' '); }
   function kBuscar(q) {
     var ch = kChave(q), g = ++K.voo;
-    buscar(T(q), 6).then(function (r) { K.cache[ch] = { em: Date.now(), r: r || { itens: [] } }; }, function (e) {
-      K.cache[ch] = { em: Date.now(), erro: (e && e.v200) || 'erro', msg: msgErro(e) };
+    porVez('k', function () {                        // PCM VNOVO1080
+      var c = K.cache[ch]; if (c && !c.erro && Date.now() - c.em < K_VALIDADE) return;   // a mesma pergunta já voltou enquanto esta esperava
+      return buscar(T(q), 6).then(function (r) { K.cache[ch] = { em: Date.now(), r: r || { itens: [] } }; }, function (e) {
+        K.cache[ch] = { em: Date.now(), erro: (e && e.v200) || 'erro', msg: msgErro(e) };
+      });
     }).then(function () {
       if (K.procurando === ch) K.procurando = null;
       var inp = document.getElementById('m1BuscaQ');
