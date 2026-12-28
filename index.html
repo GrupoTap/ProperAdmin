@@ -6675,6 +6675,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Sem SQL, sem GAS. Quem desfazia a ligacao com o Drive ainda movendo os arquivos (uns 12 s) deixava os arquivos na pasta da OS ate
   alguem clicar em "Tentar de novo". Agora, com o PCM aberto, o pedido espera o primeiro terminar e sai sozinho.
   Linhas pre-existentes alteradas: V383 (a funcao drive).
+  PCM VNOVO1024 — 28/12/2026 — CRIAR E EDITAR OS SEM ESPERAR O APPS SCRIPT (ProperCare-backlog#1024, 1a entrega; ordem #1023). SQL OS_DIRETO (roda ANTES) e GAS.
+  O banco grava a OS, as maquinas, os ajudantes e o roteiro numa transacao e responde na hora; o Apps Script copia na planilha em segundo plano. Entra ligado (o Apps Script novo
+  liga); sem o interruptor, sem o cracha ou com o banco fora, tudo segue pelo caminho de antes, com o mesmo client_uid. As telas nao mudam. Embrulha _pcChamarGAS.
+  Linhas pre-existentes alteradas: 3 (o gancho dentro do syncToGS; V523: a ida de segundo plano entra no placar de tempos com nome proprio). Chave de volta: localStorage pcm_vNOVO1024 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V563)</title>
 <meta name="app-build" content="PCM_V563" data-date="2026-12-28">
@@ -12200,6 +12204,7 @@ async function syncToGS(action,payload,opts){
       return _pcR;
     }
   }
+  if (action === 'saveOS' && window.X1024) { var _x1024 = await X1024.gravar(payload, opts); if (_x1024) return _x1024; }   // PCM VNOVO1024: o banco grava e responde
   // V108 [item 9b] — antes: `return null` mudo. Caller sem null-check seguia o
   // fluxo COMO SE tivesse gravado. Agora falha alto e o motivo aparece.
   if(gsUrl && !gsConnected){
@@ -150885,6 +150890,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   // novo; a leitura que a pessoa pede nesse meio-tempo continua sendo dela
   function conferencia(m, u, o) {
     if (!m || m.cam !== 'gas') return m;
+    if (o && o.__fundo && X.copia && X.copia[m.acao]) { m.conf = m.acao; m.acao += ':copia'; return m; }   // PCM VNOVO1024: a cópia de quem o banco já respondeu; ninguém espera
     var c = X.confDe[m.acao], k = c ? chave(u, o) : '';
     if (c && (X.conf === m.acao || (c.v && c.k === k))) { c.k = k; c.v = false; marcar(m); }
     return m;
@@ -150957,7 +150963,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var a = nome(o.a), lim = agora() - o.ms - 3000;
     for (var i = X.fila.length - 1; i >= 0; i--) {
       var l = X.fila[i];
-      if (l.ts < lim || l.cam !== 'gas' || l.acao !== a || l.c) continue;      // PCM V544: a fila é por hora de CHEGADA; uma ida longa no meio não encerra a busca
+      if (l.ts < lim || l.cam !== 'gas' || (l.acao !== a && l.acao !== a + ':copia') || l.c) continue;      // PCM V544: a fila é por hora de CHEGADA; uma ida longa no meio não encerra a busca
       l.c = 1;
       if (typeof o.tm === 'number' && o.tm >= 0 && o.tm <= 3600000) l.srv = Math.round(o.tm);
       if (o.m === 'recusado' && l.res === 'ok') l.res = 'recusa';
@@ -154161,6 +154167,95 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V561 ████ -->
+<!-- ████ INICIO PCM VNOVO1024 · ⚡ CRIAR E EDITAR OS SEM ESPERAR O APPS SCRIPT (ProperCare-backlog#1024) ████ -->
+<script id="x1024Js">
+/* ══════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1024 · 28/12/2026 — criar e editar OS respondem direto do banco (ProperCare-backlog#1024, ordem #1023).
+   As telas não mudam: todo saveOS do PCM desemboca no syncToGS, e é lá dentro que ele pergunta aqui (os embrulhos de fora, que trabalham antes e
+   depois do saveOS, seguem iguais).
+   1 · o banco grava a OS, as máquinas, os ajudantes e o roteiro, tudo ou nada, e responde (pc_os_gravar): a tela segue na hora;
+   2 · o Apps Script recebe um aviso em segundo plano (saveOS com direto: true): copia na planilha e roda o que é dele (prazo, Registro, sino), sem
+       gravar de novo. Perdeu-se? A próxima ação dele que mexe em OS, ou o acionador de 5 min, faz o mesmo;
+   3 · sem crachá, sem o SQL, interruptor desligado, banco fora ou ocupado: o caminho de antes, com o MESMO client_uid (repetir não cria outra OS).
+   Chave de volta: pcm_vNOVO1024 = off. Console: X1024.estado().
+   ══════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (typeof syncToGS !== 'function' || typeof _v218Rpc !== 'function' || typeof _gsRequestComRetry_ !== 'function') return;
+  var X = window.X1024 = { chave: 'pcm_vNOVO1024', prazo: 8000, pausa: 0, voo: 0, ultimo: '', n: { direto: 0, antes: 0 }, fila: Promise.resolve() };
+  X.estado = function () { return { ligado: ligado(), leitura_no_banco: noBanco(), pausado_ate: X.pausa > Date.now() ? new Date(X.pausa) : null, copias_em_voo: X.voo, conta: X.n, ultimo: X.ultimo }; };
+  function ligado() { try { return localStorage.getItem(X.chave) !== 'off'; } catch (e) { return true; } }
+  function espera(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  function guarda(ms) { try { if (ms) localStorage.setItem(X.chave + '_copia', String(Date.now() + ms)); else localStorage.removeItem(X.chave + '_copia'); } catch (e) {} }
+  function guardada() { try { return Number(localStorage.getItem(X.chave + '_copia') || 0) > Date.now(); } catch (e) { return false; } }
+  // a OS e o roteiro estão sendo lidos do banco? (lendo da planilha, a tela não veria o que acabou de gravar). A janela depois de escrita (V217) manda a
+  // leitura ao Apps Script por uns minutos: enquanto ela durar, a gravação também vai por lá
+  function noBanco() {
+    try { return !!(!(Number(localStorage.getItem('pc_janela_ate') || 0) > Date.now()) && _pcConfigurar() && PCL.disponivel() && PCL.atende('GET', 'getOS', {}) && PCL.atende('POST', 'getPipelineByOS', { os_id: 'x' })); }
+    catch (e) { return false; }
+  }
+  // quanto tempo o caminho novo descansa depois de um "desligada" (0 = só este pedido vai pelo Apps Script)
+  var DESCANSO = { interruptor: 300000, m5: 300000, montar: 300000, presa: 60000, copia_parada: 60000, espelho_atrasado: 60000 };
+  // chamado de dentro do syncToGS → a resposta do saveOS, ou null = siga pelo caminho de antes. A recusa (número repetido, falta a observação de
+  // fechamento…) sobe como erro, no mesmo formato da do Apps Script
+  X.gravar = async function (payload, opts) {
+    if (!payload || payload.direto || (opts && opts.fundo) || Date.now() < X.pausa || !ligado() || !noBanco()) return null;
+    var p = Object.assign({}, payload), t0 = Date.now(), j = null;
+    delete p.action; delete p.key;
+    try {
+      j = await Promise.race([_v218Rpc('pc_os_gravar', { p: p }, true), espera(X.prazo).then(function () { return { status: 'demorou' }; })]);
+    } catch (e) {
+      X.ultimo = (e && (e.v218 || e.message)) || 'erro'; X.n.antes++;
+      X.pausa = Date.now() + (e && e.v218 === 'sem_sql' ? 300000 : !e || !e.v218 || e.v218 === 'rede' ? 90000 : 0);     // sem rede até o banco: não faz cada clique esperar
+      return null;
+    }
+    X.ultimo = j ? j.status + (j.motivo ? ': ' + j.motivo : '') : 'vazio';
+    if (!j || j.status === 'demorou' || j.status === 'desligada' || (j.status !== 'ok' && !j.error)) {
+      X.n.antes++; X.pausa = Date.now() + (j && j.status === 'demorou' ? 90000 : (j && DESCANSO[j.motivo]) || 0);
+      return null;
+    }
+    try { PCL.anotar({ a: 'saveOS', v: 'POST', f: 'postgres', ms: Date.now() - t0, m: j.status === 'ok' ? 'direto' : 'recusado' }); } catch (e) {}
+    if (j.status !== 'ok') { var er = new Error(j.error); er.gsAction = 'saveOS'; er.gsEnvelope = j; throw er; }
+    X.n.direto++;
+    try { PCL.aposEscrita('saveOS', { status: 'ok', espelho: { ok: true, abas: [], ms: 0 } }); } catch (e) {}
+    try { _v173InvalidarPorEscrita('saveOS'); } catch (e) {}
+    if (!j.duplicate) copiar(j.id_os || p.id_os, p.client_uid);
+    return j;
+  };
+  // o aviso ao Apps Script, um por vez e pelo transporte (não passa pelos embrulhos: para eles o saveOS já terminou)
+  function copiar(id, uid) {
+    X.voo++; guarda(480000);
+    if (window.X981) X981.copia = Object.assign({}, X981.copia, { saveOS: 1 });   // o placar de tempos conta a ida de segundo plano com nome próprio
+    X.fila = X.fila.then(function () {
+      return _gsRequestComRetry_(gsUrl, { method: 'POST', __fundo: true, body: gcBody({ action: 'saveOS', key: _AUTH_HASH, id_os: id, client_uid: uid || '', direto: true }) });
+    }).then(function (r) {
+      if (!r || r.status !== 'ok') throw new Error((r && r.error) || 'sem resposta');
+      if (X.voo === 1) guarda(0);       // a última da fila copiou, e ela leva tudo o que o banco tinha guardado: a planilha está em dia
+    }).catch(function (e) {             // o acionador do Apps Script refaz em até 5 min (a marca dura 8)
+      console.warn('[X1024] a cópia ficou para o acionador:', e && e.message);
+    }).then(function () { X.voo--; if (!X.voo) reler(); });
+  }
+  // o prazo da OS sai na segunda ida: quem está com a lista ou o painel aberto o vê sem clicar (sem repintar debaixo do dedo: o R2A segura)
+  function reler() {
+    if (!window.R2A || typeof R2A.ativo !== 'function' || !R2A.ativo()) return;
+    Promise.resolve(R2A.carregar(true)).then(function () { R2A.pend.painel = true; R2A.pedirLista(); R2A.soltarPendentes(); }).catch(function () {});
+  }
+
+  // A sentinela da leitura compara o banco com a planilha: enquanto a cópia não termina ela espera, senão acusaria uma diferença que não é defeito
+  // (a marca fica no aparelho: vale para outra aba e depois do F5)
+  if (typeof _pcChamarGAS !== 'function') return;
+  var gas0 = _pcChamarGAS;
+  // ⚠ SOBRESCREVE _pcChamarGAS
+  window._pcChamarGAS = async function (verbo, action) {
+    var conf = false; try { conf = PCL.conhece(action); } catch (e) {}   // só a conferência chama com leitura do motor
+    if (conf && X.voo) await Promise.race([X.fila, espera(60000)]);
+    if (conf && (X.voo || guardada())) return { status: 'adiada' };
+    var n = X.n.direto, r = await gas0.apply(this, arguments);
+    return conf && X.n.direto !== n ? { status: 'adiada' } : r;      // gravou direto no meio da conferência: ela não vale
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1024 ████ -->
 
 </body>
 </html>
