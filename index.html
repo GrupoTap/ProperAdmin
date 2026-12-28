@@ -6634,6 +6634,13 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM V553 — 27/12/2026 — A LEITURA NO SERVIDOR LEVA A IDENTIFICACAO DE QUEM ENTROU (ProperCare-backlog#356).
   Os pedidos de leitura ao Apps Script que so o PCM faz (e a lista de usuarios) levam o cracha do login com PIN, por POST.
   Um ponto so: o _gsRequestComRetryGAS_. Par: GAS da mesma issue (publica antes). Chave de volta: pcm_v553 = off.
+  PCM VNOVO228 — 28/12/2026 — BUSCA E FILTROS IGUAIS EM COMERCIAL E CATALOGO (ProperCare-backlog#228, area 6; Foco 6 #674).
+  Sem SQL, sem GAS. A faixa FILTRO_V1 em Perdidas, Carteira, Orcamentos, Pecas a trocar, Servicos, Produtos, Itens adicionados em campo,
+  Pecas x Omie e Pendencias de cadastro, logo abaixo do titulo; os botoes de situacao contam so o achado. O Quadro nao muda.
+  Linhas pre-existentes alteradas: V200 (pintar, Perdidas, Carteira, numeros), V204 (Servicos), V208 (chips, itens, vazio, corpo, pintar),
+  V209 (pintar), V218 (o botao que leva a Pecas a trocar), V230 (faixa da selecao e a busca do Quadro, que aparecia em Servicos), V240 (lista), V310 (sem servico no Omie),
+  V327 (pintar, lista, busca, irPara), V335 (chips, filtro, vazio, avisos), V338 (leitura, chips, avisos, vazio) e V425 (busca, abrir a ficha).
+  Chave de volta: localStorage pcm_vNOVO228 = off (so Comercial e Catalogo).
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V553)</title>
 <meta name="app-build" content="PCM_V553" data-date="2026-12-28">
@@ -55143,6 +55150,9 @@ function _v200Pintar() {
   if (eg.qtd_7d > 0) h += '<div class="v200-aviso verm">⚠ <b>' + eg.qtd_7d + ' oportunidade(s) não nasceram</b> nos últimos 7 dias por erro no gatilho automático. ' +
     'A gravação original seguiu normal. Último: ' + _v200E(_v200Data((eg.ultimos && eg.ultimos[0] && eg.ultimos[0].gerado_em), true)) +
     ' — ' + _v200E(JSON.stringify((eg.ultimos && eg.ultimos[0] && eg.ultimos[0].dados) || {}).slice(0, 160)) + '</div>';
+  // PCM VNOVO228 (#228): com a lista lida, a faixa entra abaixo das abas
+  var F228 = window.X228 && (_v200.aba === 'perdidas' || _v200.aba === 'contas') ? X228.faixa(_v200.aba) : null, l228 = F228 ? _v200[_v200.aba] : null;
+  if (Array.isArray(l228) && l228.length) { F228.escrever(el, h + '<div data-fos-lugar="1"></div>' + (_v200.aba === 'perdidas' ? _v200PerdidasHtml() : _v200ContasHtml()), l228); return; }
   if (_v200.aba === 'perdidas') { el.innerHTML = h + _v200PerdidasHtml(); return; }
   if (_v200.aba === 'contas') { el.innerHTML = h + _v200ContasHtml(); return; }
   h += _v200NumerosHtml(q);
@@ -55194,6 +55204,8 @@ function _v200PerdidasHtml() {
   if (p === null) return '<div class="v200-vazio" style="padding:30px">⏳ Carregando as perdidas…</div>';
   if (p && p.erro) return '<div class="v200-aviso verm">' + _v200E(p.erro) + '</div>';
   if (!p.length) return '<div class="empty"><div class="empty-title">Nenhuma oportunidade perdida</div><div class="empty-sub">Quando uma oportunidade for marcada perdida, ela fica aqui com o motivo.</div></div>';
+  if (window.X228) p = X228.passam('perdidas', p);   // PCM VNOVO228 (#228)
+  if (!p.length) return '<div class="v200-vazio" style="padding:30px">' + X228.com.nada('perdidas', 0) + '</div>';
   return '<div style="overflow:auto;max-height:70vh"><table class="v200-tab" id="v200Perdidas"><thead><tr><th>Conta</th><th>Título</th><th>Motivo</th><th>Concorrente</th><th>Perdida em</th></tr></thead><tbody>' +
     p.map(function (x) { return '<tr data-v200="card" data-id="' + _v200E(x.id) + '"><td>' + _v200E(x.cliente) + '</td><td>' + _v200E(x.titulo) + '</td><td>' + _v200E(x.motivo) +
       '</td><td>' + _v200E(x.concorrente || '') + '</td><td data-cfx-val="' + _v200E(x.perdida_em) + '">' + _v200E(_v200Data(x.perdida_em)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
@@ -55201,8 +55213,10 @@ function _v200PerdidasHtml() {
 function _v200ContasHtml() {
   if (_v200.contasErro) return '<div class="v200-aviso verm">' + _v200E(_v200.contasErro) + '</div>';
   if (!_v200.contas) return '<div class="v200-vazio" style="padding:30px">⏳ Carregando as contas (percorre todo o cadastro)…</div>';
-  var lista = _v200.contas.filter(function (c) { return !_v200.filtroEtq || c.etiqueta === _v200.filtroEtq; });
-  return (_v200.filtroEtq ? '<div class="v200-filtros">Mostrando só: <b>' + _v200E(V200_ETQ[_v200.filtroEtq]) + '</b> (' + lista.length + ') <button type="button" class="btn btn-secondary btn-sm" data-v200="limpar">mostrar todas</button></div>' : '') +
+  var F228 = window.X228 ? X228.faixa('contas') : null;   // PCM VNOVO228 (#228): a etiqueta do Quadro não corta mais a Carteira
+  var lista = _v200.contas.filter(function (c) { return F228 ? F228.passa(c) : !_v200.filtroEtq || c.etiqueta === _v200.filtroEtq; });
+  if (F228 && F228.ativo() && !lista.length) return '<div class="v200-vazio" style="padding:30px">' + X228.com.nada('contas', 0) + '</div>';
+  return (_v200.filtroEtq && !F228 ? '<div class="v200-filtros">Mostrando só: <b>' + _v200E(V200_ETQ[_v200.filtroEtq]) + '</b> (' + lista.length + ') <button type="button" class="btn btn-secondary btn-sm" data-v200="limpar">mostrar todas</button></div>' : '') +
     '<div style="overflow:auto;max-height:70vh"><table class="v200-tab" id="v200Contas"><thead><tr><th>Conta</th><th>Etiqueta</th><th>Por quê</th><th>Sob contrato</th><th>Dono</th><th>Abertas</th></tr></thead><tbody>' +
     lista.map(function (c) { return '<tr data-v200="conta" data-cli="' + _v200E(c.cliente_id) + '"><td>' + _v200E(c.cliente) + '</td><td>' + _v200E(V200_ETQ[c.etiqueta] || c.etiqueta) +
       '</td><td>' + _v200E(c.motivo) + '</td><td>' + (c.sob_contrato ? 'sim' : '') + '</td><td>' + _v200E(_v200NomeUsu(c.dono_id)) + '</td><td>' + (c.abertas || 0) + '</td></tr>'; }).join('') +
@@ -55621,8 +55635,8 @@ async function _v200Clique(ev) {
   if (a === 'num') {
     var mapa = { em_pe: -6, com_cliente: 5, aprovadas: 6, faturar: 8 };
     if (k === 'parados') _v200.soParados = !_v200.soParados;
-    else if (k === 'ganhas') { _v200.aba = 'perdidas'; return _v200CarregarPerdidas(); }
-    else if (k === 'dormentes') { _v200.aba = 'contas'; _v200.filtroEtq = 'dormente'; if (!_v200.contas) _v200CarregarContas(); }
+    else if (k === 'ganhas') { if (window.X228 && X228.com) X228.com.abrir('perdidas'); _v200.aba = 'perdidas'; return _v200CarregarPerdidas(); }
+    else if (k === 'dormentes') { _v200.aba = 'contas'; if (!(window.X228 && X228.com && X228.com.dormentes())) _v200.filtroEtq = 'dormente'; if (!_v200.contas) _v200CarregarContas(); }
     else if (mapa[k] !== undefined) { _v200.filtroCol = _v200.filtroCol === mapa[k] ? 0 : mapa[k]; if (_v200.aba !== 'quadro' && _v200.aba !== 'lista') _v200.aba = 'quadro'; }
     return _v200Pintar();
   }
@@ -57321,7 +57335,8 @@ function _v204PintarServicos() {
   h += '<div class="v200-abas">' + aba('quadro', 'Quadro') + aba('lista', 'Lista') + aba('perdidas', '🗄 Perdidas') + aba('contas', 'Carteira') + aba('servicos', '🔧 Serviços') + '</div>';
   if (V204.srvErro) { el.innerHTML = h + '<div class="v200-aviso verm">' + V204.srvErro + '</div>'; return; }
   if (!V204.srv) { el.innerHTML = h + '<div class="v200-vazio" style="padding:30px">⏳ Carregando o catálogo de serviços…</div>'; if (!V204.srvVoo) { V204.srvVoo = true; _v204CarregarServicos().finally(function () { V204.srvVoo = false; }); } return; }
-  var S = V204.srv.servicos || [];
+  var F228 = window.X228 ? X228.faixa('servicos') : null;   // PCM VNOVO228 (#228): os botões contam só o achado
+  var S = V204.srv.servicos || []; if (F228) { S = X228.com.srvLidos(S); h += '<div data-fos-lugar="1"></div>'; }
   var nRev = S.filter(function (s) { return s.situacao === 'revisar'; }).length, nPcm = S.filter(function (s) { return s.so_pcm; }).length,
       nNbs = S.filter(function (s) { return !s.nbs && s.situacao !== 'inativo'; }).length, nIn = S.filter(function (s) { return s.situacao === 'inativo'; }).length;
   var f = V204.srvFiltro;
@@ -57359,9 +57374,9 @@ function _v204PintarServicos() {
       return '<tr data-v204="srvEd" data-id="' + _v204E(s.id) + '"><td>' + _v204E(s.nome) + (s.so_pcm ? ' <span class="v204-chip az">só no PCM</span>' : '') + '</td><td>' + _v204E(gr[s.grupo] || s.grupo) + '</td>' +
         '<td>' + _v204E(V204_UN[s.unidade] || s.unidade) + '</td><td>—</td><td data-cfx-val="' + (s.preco_ref === null ? -1 : s.preco_ref) + '">' + (s.preco_ref === null || s.preco_ref === undefined ? '' : _v204N2(s.preco_ref)) + '</td>' +
         '<td>' + _v204E(s.nbs || 'falta') + '</td><td>' + (s.situacao === 'revisar' ? '<span title="' + _v204E(s.revisar_motivo || '') + '">⚠ revisar</span>' : _v204E(s.situacao)) + '</td><td>' + (s.no_erp ? 'sim' : 'não') + '</td></tr>';
-    }).join('') : '<tr><td colspan="8"><div class="v200-vazio">' + (f !== 'todos' ? '<b>Nenhum serviço neste filtro.</b> <button type="button" class="btn btn-secondary btn-sm" data-v204="srvFiltro" data-k="todos" data-pw-off="1">Ver os serviços ativos</button>' : '<b>Nenhum serviço cadastrado.</b> <button type="button" class="btn btn-primary btn-sm" data-v204="srvNovo" data-pw-off="1">＋ Cadastrar serviço</button>') + '</div></td></tr>') + '</tbody></table></div>' +
+    }).join('') : '<tr><td colspan="8"><div class="v200-vazio">' + (F228 && F228.ativo() ? X228.com.srvNada() : f !== 'todos' ? '<b>Nenhum serviço neste filtro.</b> <button type="button" class="btn btn-secondary btn-sm" data-v204="srvFiltro" data-k="todos" data-pw-off="1">Ver os serviços ativos</button>' : '<b>Nenhum serviço cadastrado.</b> <button type="button" class="btn btn-primary btn-sm" data-v204="srvNovo" data-pw-off="1">＋ Cadastrar serviço</button>') + '</div></td></tr>') + '</tbody></table></div>' +
     '<div class="v200-sub" style="margin-top:6px">Editar um serviço nunca muda proposta já emitida — a versão guarda o nome e o preço do dia. Serviço novo nasce "só no PCM" e sobe ao ERP na etapa 5 (com o NBS).</div>';
-  el.innerHTML = h;
+  if (F228) { F228.escrever(el, h, V204.srv.servicos || []); X228.com.srvConta(); } else el.innerHTML = h;   // PCM VNOVO228 (#228)
 }
 function _v204SrvForm(s, familia) {
   s = s || {};
@@ -58358,7 +58373,8 @@ function _v208CabHtml() {
 }
 function _v208PintarChips() {
   var box = document.getElementById('v208Chips'); if (!box) return;
-  var c = _v208.cont;
+  var c = _v208.cont, F228 = window.X228 ? X228.faixa('pecas') : null;   // PCM VNOVO228 (#228): com filtro, os botões contam só o achado
+  if (F228 && F228.ativo() && _v208.dados) c = X228.com.pecasConta();
   var chip = function (f, rot, n, dica, extra) {
     return '<button type="button" class="v208-chip' + (extra || '') + '" data-v208="filtro" data-f="' + f + '" aria-pressed="' +
       (_v208.filtro === f ? 'true' : 'false') + '" title="' + _v208E(dica) + '">' + rot + (n != null ? '<b>' + n + '</b>' : '') + '</button>';
@@ -58366,12 +58382,13 @@ function _v208PintarChips() {
   box.innerHTML =
     chip('pendentes', 'Pendentes', c ? c.pendentes : null, 'Abertas, em proposta ou compradas — o que ainda pede ação') +
     chip('urgentes', '🔴 Urgentes', c ? c.urgentes : null, 'Só as pendentes marcadas como urgentes', c && c.urgentes > 0 ? ' v208-tem-urg' : '') +
-    chip('todas', 'Todas', null, 'Todas as marcas dos últimos 180 dias, inclusive resolvidas e descartadas');
+    chip('todas', 'Todas', c && c.todas != null ? c.todas : null, 'Todas as marcas dos últimos 180 dias, inclusive resolvidas e descartadas');
 }
 function _v208Itens() {
   var d = _v208.dados; if (!d || !Array.isArray(d.itens)) return [];
   var l = d.itens;
   if (_v208.filtro === 'urgentes') l = l.filter(function (it) { return it && it.urgencia === 'urgente'; });
+  var F228 = window.X228 ? X228.faixa('pecas') : null; if (F228) return l.filter(F228.passa);   // PCM VNOVO228 (#228)
   var q = _v208Norm(_v208.busca);
   if (q) {
     l = l.filter(function (it) {
@@ -58429,6 +58446,7 @@ function _v208LinhaHtml(it, pode) {
   return h + '</tr>';
 }
 function _v208VazioHtml() {
+  var F228 = window.X228 ? X228.faixa('pecas') : null; if (F228 && F228.ativo()) return X228.com.pecasNada();   // PCM VNOVO228 (#228)
   if (_v208.busca && _v208.dados && _v208.dados.itens.length)
     return '<div class="v208-vazio">Nenhuma marca bate com a busca <b>“' + _v208E(_v208.busca) + '”</b>' +
       (_v208.filtro === 'urgentes' ? ' entre as urgentes' : '') + '. Apague a busca ou troque o filtro.</div>';
@@ -58467,8 +58485,9 @@ function _v208PintarCorpo() {
   var pode = _v208.dados.pode_gerir === true;
   var l = _v208Itens();
   if (info) {
-    info.textContent = (_v208.carregando ? '⏳ Atualizando… · ' : '') + l.length + (l.length === 1 ? ' marca' : ' marcas') +
-      (_v208.dadosEm ? ' · lida às ' + _v208Hora(_v208.dadosEm) : '') +
+    var F228 = window.X228 ? X228.faixa('pecas') : null;
+    info.textContent = (_v208.carregando ? '⏳ Atualizando… · ' : '') + (F228 && F228.ativo() ? 'lista' : l.length + (l.length === 1 ? ' marca' : ' marcas') + ' ·') +
+      (_v208.dadosEm ? ' lida às ' + _v208Hora(_v208.dadosEm) : '') +
       (pode ? '' : ' · você pode consultar; mudar o status é do administrador ou de quem tem o módulo PCM – Completo/Comercial');
   }
   if (!l.length) { c.innerHTML = _v208VazioHtml(); return; }
@@ -58481,6 +58500,7 @@ function _v208Pintar() {
   var el = document.getElementById('viewPecasTrocar'); if (!el || !_v208Pode()) return;
   if (!document.getElementById('v208Corpo')) el.innerHTML = _v208CabHtml();   // o cabeçalho é pintado UMA vez: a busca não perde o cursor
   _v208PintarChips();
+  if (window.X228 ? X228.faixa('pecas') : null) X228.com.pecasFaixa(el);   // PCM VNOVO228 (#228)
   _v208PintarCorpo();
 }
 
@@ -58751,6 +58771,7 @@ function _v209Pintar() {
     return '<button type="button" class="v208-chip" data-v209="aba" data-a="' + a[0] + '" aria-pressed="' + (_v209.aba === a[0]) + '">' + a[1] + '</button>'; }).join('');
   var c = document.getElementById('v209Corpo'), info = document.getElementById('v209Info'); if (!c) return;
   var lista = _v209.dados[_v209.aba + '|' + _v209.dias];
+  var F228 = window.X228 && X228.com ? X228.faixa(X228.com.itensVista()) : null; if (F228) X228.com.itensFaixa(el, lista);   // PCM VNOVO228 (#228)
   if (_v209.carregando && !lista) { info.textContent = ''; c.innerHTML = '<div class="v208-vazio">⏳ Lendo do banco…</div>'; return; }
   if (_v209.erro) {
     info.textContent = '';
@@ -58760,11 +58781,12 @@ function _v209Pintar() {
   }
   if (!lista) { c.innerHTML = ''; return; }
   var q = _v209Norm(_v209.busca);
-  var l = !q ? lista : lista.filter(function (it) {
+  var l = F228 ? lista.filter(F228.passa) : !q ? lista : lista.filter(function (it) {
     return _v209Norm([it.nome, it.maquina, it.cliente, it.os_numero, it.tecnico, it.obs, it.medicao, it.serie, it.tag].join(' ')).indexOf(q) >= 0; });
   info.textContent = (_v209.carregando ? '⏳ atualizando… · ' : '') + l.length + (_v209.aba === 'resumo' ? ' item(ns) diferentes' : ' registro(s)') + (q ? ' (de ' + lista.length + ')' : '');
+  if (F228 && F228.ativo()) info.textContent = _v209.carregando ? '⏳ atualizando…' : '';
   if (!l.length) {
-    c.innerHTML = '<div class="v208-vazio">' + (q ? 'Nada bate com a busca <b>“' + _v209E(_v209.busca) + '”</b>.' :
+    c.innerHTML = '<div class="v208-vazio">' + (F228 && F228.ativo() ? X228.com.nada(X228.com.itensVista(), 0) : q ? 'Nada bate com a busca <b>“' + _v209E(_v209.busca) + '”</b>.' :
       '<b>Nenhum item adicionado em campo neste período.</b><br>Quando um técnico usar o “＋ Adicionar item” numa inspeção ou preventiva, ele aparece aqui.') + '</div>';
     return;
   }
@@ -61026,7 +61048,7 @@ async function _v218Acao(ev) {
   if (a === 'fechar') { delete V218.aberto[g('k')]; _v218Esquecer(g('k')); return _v218Pintar(true); }
   if (a === 'novaDemanda') { try { _v139NovaDemanda(); } catch (e) { toast('Não consegui abrir a nova demanda: ' + e.message, 'error'); } return; }
   if (a === 'novaOS') { try { await openModalOS(); } catch (e) { toast('Não consegui abrir a nova OS: ' + e.message, 'error'); } return; }
-  if (a === 'ir') { if (!_v218Pode(g('k'))) { toast('Esta tela não está no seu perfil.', 'warning'); return; } showView(g('k')); return; }
+  if (a === 'ir') { if (!_v218Pode(g('k'))) { toast('Esta tela não está no seu perfil.', 'warning'); return; } if (window.X228 && X228.com) X228.com.abrir(g('k')); showView(g('k')); return; }   // PCM VNOVO228 (#228)
   if (a === 'os') { showView('os'); try { openOSDetail(g('os')); } catch (e) {} return; }
   if (a === 'maq') { try { openMachineDetail(g('mid')); } catch (e) {} return; }
   if (a === 'form') { try { _tadmAbrirForm(g('os'), g('tar'), g('num'), g('cli'), g('url')); } catch (e) { toast(_erroTela(e), 'error'); } return; }
@@ -70962,6 +70984,7 @@ _v200Pintar = function () {
 };
 function _v230BuscaCrmInjetar(foco, s0, s1) {
   var f = document.querySelector('#viewComercial .v200-filtros'); if (!f) return;
+  if (_v200.aba === 'servicos' && window.X228 && X228.faixa('servicos')) return;   // PCM VNOVO228 (#228): a busca de oportunidade não procura serviço
   if (!document.getElementById('v230BuscaCrm')) {
     f.insertAdjacentHTML('afterbegin', '<label class="v230-blab" for="v230BuscaCrm">🔎<input type="search" id="v230BuscaCrm" class="v230-busca" name="v230_busca_crm_nofill" autocomplete="off" data-lpignore="true" data-1p-ignore="true" readonly onfocus="this.removeAttribute(\'readonly\')" ' +
       'placeholder="Buscar oportunidade: cliente, título, OPO, OS, dono, máquina…" aria-label="Buscar oportunidades"></label>' +
@@ -71112,10 +71135,11 @@ function _v230PintarFaixa() {
   var el = _v230Caixa('v230Faixa'); if (!el) return;
   var sel = _v230Selecionadas();
   if (!sel.length) { el.innerHTML = ''; el.className = ''; V230.pc.escolha = null; return; }
+  var fora228 = window.X228 ? sel.length - X228.passam('pecas', sel).length : 0;   // PCM VNOVO228 (#228): a selecionada que o filtro escondeu continua valendo, e a faixa diz
   var clis = {}; sel.forEach(function (it) { clis[_v230Norm(it.cliente)] = it.cliente || '—'; });
   var nCli = Object.keys(clis).length;
   var maqs = {}; sel.forEach(function (it) { var k = it.maquina || it.machine_id; maqs[k] = (maqs[k] || 0) + 1; });
-  var h = '<b>☑ ' + sel.length + (sel.length === 1 ? ' peça selecionada' : ' peças selecionadas') + '</b>' +
+  var h = '<b>☑ ' + sel.length + (sel.length === 1 ? ' peça selecionada' : ' peças selecionadas') + (fora228 ? ' (' + fora228 + ' fora dos filtros)' : '') + '</b>' +
     '<span>' + _v230E(Object.keys(clis).map(function (k) { return clis[k]; }).join(' · ')) + '</span>' +
     '<small style="color:var(--text-muted)">' + _v230E(Object.keys(maqs).map(function (k) { return k + (maqs[k] > 1 ? ' (' + maqs[k] + ')' : ''); }).join(', ')) + '</small><span class="v230-sp"></span>';
   if (nCli > 1) {
@@ -78633,7 +78657,7 @@ async function _v240Carregar(silencioso) {
 }
 function _v240PintarLista() {
   var box = document.getElementById('v240Lista'), msg = document.getElementById('v240Msg'); if (!box) return;
-  var st = V240.st, d = V240.dados;
+  var st = V240.st, d = V240.dados, F228 = window.X228 ? X228.faixa('conciliacao') : null; if (F228) X228.com.concFaixa();   // PCM VNOVO228 (#228)
   if (msg) msg.innerHTML = st.chave ? '<div class="v240-aviso azul">Mostrando só a referência <b>' + _v240E(st.chave) + '</b>. <button type="button" class="btn btn-secondary btn-sm" data-v240a="verTudo" data-pw-off="1">Ver a fila inteira</button></div>' : '';
   if (V240.semSql) { box.innerHTML = '<div class="v240-aviso amar">Parte indisponível, avise o administrador. Até lá a conciliação continua em Administração › Configurações › Omie.</div>'; return; }
   if (V240.erro) { box.innerHTML = '<div class="v240-aviso verm">' + _v240E(V240.erro) + ' <button type="button" class="btn btn-secondary btn-sm" data-v240a="recarregar" data-pw-off="1">Tentar de novo</button></div>'; return; }
@@ -78645,7 +78669,8 @@ function _v240PintarLista() {
     setTimeout(function () { _v240Carregar(true); }, 0); return;
   }
   if (!its.length) {
-    h += '<div class="v240-vazio">' + (st.busca ? 'Nada com "' + _v240E(st.busca) + '" neste filtro (' + _v240E(V240_EST[st.estado] || st.estado) + '). Tente "Todas".' :
+    h += '<div class="v240-vazio">' + (st.busca && F228 ? '<b>Nenhuma referência com “' + _v240E(st.busca) + '” em ' + _v240E(V240_EST[st.estado] || st.estado) + '.</b><br><br>' +
+         (st.estado !== 'todas' ? '<button type="button" class="btn btn-secondary btn-sm" data-v240a="estado" data-k="todas" data-pw-off="1">Procurar em Todas</button> ' : '') + X228.botao('conciliacao') : st.busca ? 'Nada com "' + _v240E(st.busca) + '" neste filtro (' + _v240E(V240_EST[st.estado] || st.estado) + '). Tente "Todas".' :
          st.estado === 'pendentes' ? 'Nada pendente aqui. ✅' : 'Nenhuma referência neste filtro.') + '</div>';
     box.innerHTML = h; return;
   }
@@ -101345,11 +101370,12 @@ var V295 = window.V295 = { versao: 'PCM_V295', of: { rol: {}, escritas: 0, h: 0,
       return r;
     };
   }
+  V310.falta228 = function (s) { var mp = V310.mapa && V310.mapa.mapa; return !mp || (s.situacao !== 'inativo' && !(mp[s.id] && mp[s.id].codigo)); };   // PCM VNOVO228 (#228)
   function decorar() {
     V310.nDecorar = (V310.nDecorar || 0) + 1;   // a prova conta quantas vezes rodou (não pode ficar em laço)
     var tab = document.getElementById('v204Servicos'); if (!tab || !V204.srv || !V310.mapa || !V310.mapa.mapa) return;
     var S_ = V204.srv.servicos || [], mp = V310.mapa.mapa;
-    var sem = S_.filter(function (s) { return s.situacao !== 'inativo' && !(mp[s.id] && mp[s.id].codigo); });
+    var F228 = window.X228 ? X228.faixa('servicos') : null, sem = (F228 ? X228.passam('servicos', S_) : S_).filter(function (s) { return s.situacao !== 'inativo' && !(mp[s.id] && mp[s.id].codigo); });
     var fil = document.querySelector('#viewComercial .v200-filtros');
     if (fil && !fil.querySelector('[data-v310="fSem"]')) {
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-v310', 'fSem'); b.setAttribute('data-pw-off', '1');
@@ -101379,7 +101405,13 @@ var V295 = window.V295 = { versao: 'PCM_V295', of: { rol: {}, escritas: 0, h: 0,
       if (ativo && faltam) linhas++;
     });
     var vz = tab.querySelector('.v310-vazio');
-    if (ativo && !linhas) { if (!vz) tab.querySelector('tbody').insertAdjacentHTML('beforeend', '<tr class="v310-vazio"><td colspan="8"><div class="v200-vazio">Todos os serviços ativos já estão ligados ao Omie ✔</div></td></tr>'); }
+    if (F228) X228.com.srvConta();   // PCM VNOVO228 (#228)
+    if (ativo && !linhas && F228 && F228.ativo()) {
+      var nd = tab.querySelector('tbody tr[data-v204]') ? X228.com.srvNada() : '';   // só mexe se mudou (o observador)
+      if (vz && vz.getAttribute('data-x228') !== nd) { vz.remove(); vz = null; }
+      if (nd && !vz) { tab.querySelector('tbody').insertAdjacentHTML('beforeend', '<tr class="v310-vazio"><td colspan="8"><div class="v200-vazio">' + nd + '</div></td></tr>'); tab.querySelector('.v310-vazio').setAttribute('data-x228', nd); }
+    }
+    else if (ativo && !linhas) { if (!vz) tab.querySelector('tbody').insertAdjacentHTML('beforeend', '<tr class="v310-vazio"><td colspan="8"><div class="v200-vazio">Todos os serviços ativos já estão ligados ao Omie ✔</div></td></tr>'); }
     else if (vz) vz.remove();
   }
 
@@ -107247,13 +107279,15 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (S.carregando && !S.d) return '<div class="v327-esq"></div><div class="v327-esq"></div><div class="v327-esq"></div>';
     var d = S.d || {}, its = Array.isArray(d.itens) ? d.itens : [], cfg = d.saldo || {};
     if (!its.length) return '<div class="v327-vazio">Nada encontrado para “' + E(q) + '”. Tente a referência sem pontuação, só o número, ou uma palavra da descrição.</div>' + (window.V425 ? V425.cadFim(q, d, 0) : '');   /* V425 (ProperCare-backlog#289) */
-    var h = '';
+    var h = '', F228 = faixa228(), todas228 = its;   // PCM VNOVO228 (#228): marca e situação cortam as que o banco devolveu
+    if (F228) its = its.filter(F228.passa);
+    if (!its.length) return '<div class="v327-vazio">' + X228.com.nada('produtos', 0) + (d.mais ? '<br><br>Os filtros olham só as ' + todas228.length + ' primeiras: escreva mais da referência ou da descrição.' : '') + '</div>';
     if (S.carregando) h += '<div class="v327-nota" role="status">⏳ Buscando “' + E(q) + '”… a lista abaixo ainda é a de “' + E(d.q || '') + '”.</div>';
     if (!cfg.mostrar && cfg.aviso) h += '<div class="v327-aviso">Saldo do Omie: ' + E(cfg.aviso) + '</div>';
     h += '<div class="v327-wrap"><table class="v327-tab" id="v327Tab"><thead><tr><th>Descrição</th><th>Referência</th><th>Código Omie</th><th class="v327-op">Marca</th><th class="v327-op">Un.</th><th>Preço de venda</th><th>Saldo' +
       (cfg.mostrar && cfg.tipo === 'vendavel' ? ' (vendável)' : '') + '</th></tr></thead><tbody>' + its.map(function (it) { return linhaHtml(it, cfg); }).join('') + '</tbody></table></div>';
     h += '<div class="v327-nota">' + pl(its.length, 'peça', 'peças') + (d.mais ? ' — há mais: escreva mais da referência ou da descrição para estreitar.' : '') + ' Toque numa linha para ver a ficha.</div>';
-    if (window.V425) h += V425.cadFim(q, d, its.length);   /* V425 (ProperCare-backlog#289) */
+    if (window.V425) h += V425.cadFim(q, d, todas228.length);   /* V425 (ProperCare-backlog#289) */
     return h;
   }
   function usoTxt(u) {
@@ -107327,24 +107361,27 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     return '<div class="v200-abas">' + aba('quadro', 'Quadro') + aba('lista', 'Lista') + aba('perdidas', '🗄 Perdidas') + aba('contas', 'Carteira') +
       aba('servicos', '🔧 Serviços') + aba('produtos', '🔩 Produtos') + '</div>';
   }
+  function faixa228() { return window.X228 ? X228.faixa('produtos') : null; }   // PCM VNOVO228 (#228): com a faixa, S.q é a busca dela
   function pintar() {
-    var el = document.getElementById('viewComercial'); if (!el) return;
+    var el = document.getElementById('viewComercial'), F228 = faixa228(); if (!el) return;
     semV292(el);
     var raiz = document.getElementById('v327');
     if (!raiz || !el.contains(raiz)) {
       el.innerHTML = '<div class="v200-top"><div><div class="page-title" style="font-size:20px;font-weight:700">🤝 Comercial</div>' +
         '<div class="v200-sub">🔩 Produtos — consulte uma peça ou produto sem abrir proposta: preço, saldo, equivalentes e onde é usada. Só consulta.</div></div></div>' +
-        abas() + '<div id="v327"><div class="v327-barra"><input type="text" class="v327-busca" id="v327Busca" data-v327foco="busca" ' +
+        abas() + '<div id="v327"><div class="v327-barra">' + (F228 ? '' : '<input type="text" class="v327-busca" id="v327Busca" data-v327foco="busca" ' +
         'placeholder="Referência, part number, código do Omie ou descrição…" autocomplete="off" spellcheck="false" name="v327_busca_nofill" data-lpignore="true" data-1p-ignore ' +
-        'readonly onfocus="this.removeAttribute(\'readonly\')" aria-label="Buscar peça ou produto" value="' + E(S.q) + '">' +
+        'readonly onfocus="this.removeAttribute(\'readonly\')" aria-label="Buscar peça ou produto" value="' + E(S.q) + '">') +
         '<span class="v327-dica">2 letras ou mais · sem acento · com ou sem pontuação</span></div>' +
         '<div class="v327-grade" id="v327Grade"><div class="v327-lista" id="v327Res"></div><div id="v327Lado"></div></div></div>';
+      if (F228) X228.com.prodFaixa();
       try { var bi = document.getElementById('v327Busca'); if (bi && !S.chave) setTimeout(function () { try { if (naAba() && document.activeElement !== bi && !document.querySelector('.overlay.open')) { bi.removeAttribute('readonly'); bi.focus({ preventScroll: true }); } } catch (e) {} }, 0); } catch (e) {}
       pintarRes(); pintarFicha();
+      if (F228) X228.com.prodAbriu();
     }
     // já montada (a repintura periódica do Comercial passa por aqui): nada mudou nesta aba — a lista, a ficha e a rolagem ficam (auditoria B9)
   }
-  function pintarRes() { var r = document.getElementById('v327Res'); if (r) r.innerHTML = resHtml(); }
+  function pintarRes() { var r = document.getElementById('v327Res'); if (r) r.innerHTML = resHtml(); if (r && faixa228()) X228.com.prodFaixa(); }
   function pintarFicha() {
     var l = document.getElementById('v327Lado'), g = document.getElementById('v327Grade'); if (!l || !g) return;
     g.classList.toggle('com-ficha', !!S.chave);
@@ -107424,10 +107461,12 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     var veio = !lerHash();
     if (veio) { try { history.pushState({ v327: 1 }, '', base() + '#comercial/produtos' + (ch ? '/' + encodeURIComponent(ch) : '')); S.empilhou = !!ch; } catch (e) {} }
     else S.empilhou = false;
+    if (veio && ch && faixa228()) X228.com.prodDeFora();   // PCM VNOVO228 (#228): a ficha aberta de outra tela não traz a busca de antes
     _v200.aba = 'produtos';
     S.chave = ch || null; S.f = null; S.fErro = '';
     try { if (typeof currentView === 'undefined' || currentView !== 'comercial') showView('comercial'); } catch (e) {}
     _v200Pintar();
+    if (veio && ch && faixa228()) pintarRes();
     if (S.chave) carregarFicha();
   }
   V327.irPara = irPara;
@@ -107496,7 +107535,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
 
   // ── os cliques, a busca e o teclado ──────────────────────────────────────────────────────────────────────────────
   document.addEventListener('input', function (ev) {
-    var t = ev.target; if (!t || t.id !== 'v327Busca' || off()) return;
+    var t = ev.target; if (!t || t.id !== 'v327Busca' || off() || faixa228()) return;
     S.q = String(t.value || '');
     clearTimeout(S.t); S.t = setTimeout(carregar, 250);
   });
@@ -111211,8 +111250,10 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
   V335.carregar = carregar;
 
   // ═══ 3 · A PINTURA ═══════════════════════════════════════════════════════════════════════════════════════════════
+  function faixa228() { return window.X228 ? X228.faixa('orcamentos') : null; }   // PCM VNOVO228 (#228)
   function passa(x, termos) {
     if (S.filtro !== 'todos' && x.motivo !== S.filtro) return false;
+    if (faixa228()) return faixa228().passa(x);
     if (!termos.length) return true;
     var txt = norm([x.cliente, x.titulo, x.oportunidade_id, x.rotulo, x.proposta_id, x.numero_os, x.pela_os, x.dono, x.detalhe].join(' '));
     return termos.every(function (q) { return txt.indexOf(q) >= 0; });
@@ -111246,7 +111287,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
   }
   function pintarChips() {
     var el = document.getElementById('v335Chips'); if (!el) return;
-    var c = (S.d && S.d.contagem) || {}, h = '';
+    var c = (S.d && (faixa228() ? X228.com.orcConta(S) : S.d.contagem)) || {}, h = '';
     MOT.forEach(function (m) {
       var n = 0, tot = 0;
       if (m[0] === 'todos') Object.keys(c).forEach(function (k) { n += (c[k] && c[k].n) || 0; tot += Number((c[k] && c[k].total) || 0); });
@@ -111274,9 +111315,11 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
     if (S.segurando) { S.pend = true; return; }                // o dedo está na linha: repintar agora engoliria o clique
     S.pend = false;
     pintarChips(); pintarLido();
+    var F228 = faixa228(); if (F228) X228.com.orcFaixa(raiz, S);
     var av = document.getElementById('v335Aviso'), corpo = document.getElementById('v335Corpo'); if (!corpo) return;
     var a = '';
     if (S.erro && S.d) a = '<div class="v335-aviso erro" role="alert">' + esc(S.erro) + ' <button type="button" class="v335-bt" data-v335="atualizar">Tentar de novo</button></div>';
+    else if (S.d && S.d.cortado && F228 && F228.ativo()) a = '<div class="v335-aviso">Os filtros procuram nos ' + Number(S.d.max || 0).toLocaleString('pt-BR') + ' mais urgentes de ' + Number(S.d.n || 0).toLocaleString('pt-BR') + ' trabalhos.</div>';
     else if (S.d && S.d.cortado && S.filtro === 'todos') a = '<div class="v335-aviso">A lista mostra os ' + Number(S.d.max || 0).toLocaleString('pt-BR') + ' mais urgentes de ' + Number(S.d.n || 0).toLocaleString('pt-BR') + ' trabalhos. <button type="button" class="v335-bt" data-v335-f="revisao">Ver só 🔁 Revisão</button></div>';
     if (av && av.innerHTML !== a) av.innerHTML = a;
     var h;
@@ -111304,6 +111347,7 @@ html:not(.v331-off) #v238Jan input[data-v238sel], html:not(.v331-off) #v238Jan i
   V335.pintar = pintar;
   function cssEsc(s) { try { return CSS.escape(s); } catch (e) { return String(s).replace(/["\\]/g, '\\$&'); } }
   function vazio(comBusca) {
+    if (faixa228() && faixa228().ativo()) return '<div class="v335-vazio">' + X228.com.orcNada(S) + '</div>';
     if (comBusca) return '<div class="v335-vazio"><b>Nada com essa busca</b>Tente outra palavra.<br><button type="button" class="v335-bt" data-v335="limpar">Limpar a busca</button></div>';
     if (S.filtro === 'todos') return '<div class="v335-vazio"><b>Nada esperando proposta</b>Laudo pronto, rascunho ou proposta a enviar aparecem aqui.<br><button type="button" class="v335-bt" data-v335="quadro">Ver o quadro</button></div>';
     return '<div class="v335-vazio"><b>Nada com esse motivo</b>Os outros estão em Todos.<br><button type="button" class="v335-bt" data-v335-f="todos">Ver todos</button></div>';
@@ -112686,13 +112730,15 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
     try { console.warn('[V338] cad_pendencias:', e && e.message); } catch (x) {}
     return ['erro', 'A fila não carregou. Tente de novo; se continuar, avise o administrador.'];   // o texto do banco vai só para o console
   }
+  function faixa228() { return window.X228 ? X228.faixa('pendencias') : null; }   // PCM VNOVO228 (#228): com a faixa, S.busca é a dela
   function carregar() {
     if (typeof _v200Rpc !== 'function') { S.erro = 'Tela indisponível — avise o administrador.'; S.tipoErro = 'sem_sql'; pintar(); return Promise.resolve(); }
     var g = ++S.ger, p = { max: S.tipo ? 300 : 60 };
     if (S.tipo) p.tipo = S.tipo;
     if (S.busca) p.busca = S.busca;
     S.carregando = true; pintar();
-    return (typeof V338.ler === 'function' ? V338.ler(p) : _v200Rpc('cad_pendencias', { p: p }, false)).then(function (d) {   /* PCM V418 (#62): linha mudada — a leitura pode juntar outra fila */
+    var ler228 = function (p) { return typeof V338.ler === 'function' ? V338.ler(p) : _v200Rpc('cad_pendencias', { p: p }, false); };   // PCM VNOVO228 (#228)
+    return (faixa228() ? X228.com.pendLer(ler228) : ler228(p)).then(function (d) {   /* PCM V418 (#62): linha mudada — a leitura pode juntar outra fila */
       if (g !== S.ger) return;
       S.carregando = false; S.erro = ''; S.tipoErro = '';
       S.d = d || {}; S.d.__lido = Date.now();
@@ -112712,6 +112758,7 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
   // ═══ 3 · A PINTURA ═══════════════════════════════════════════════════════════════════════════════════════════════
   function contar(t) {
     try {
+      if (faixa228() && X228.com.pendLocal()) return X228.com.pendLinhas(S, t).length;
       var c = (S.d && S.d.contagem) || {};
       if (!t) return N(c.todos);
       return N(c[t]);
@@ -112762,7 +112809,7 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
   function cortado() {
     try {
       var c = (S.d && S.d.cortado) || {}, fora = [];
-      Object.keys(c).forEach(function (k) { if (c[k]) fora.push(rotuloTipo(k)); });
+      Object.keys(c).forEach(function (k) { if (c[k] && !(faixa228() && S.tipo && k !== S.tipo)) fora.push(rotuloTipo(k)); });
       return fora;
     } catch (e) { return []; }
   }
@@ -112770,6 +112817,8 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
     if (S.d && !meus().length)
       return '<div class="v338-vazio"><b>Nada aqui para o seu perfil</b>Esta fila mostra o cadastro que o seu perfil pode arrumar.<br>' +
              '<button type="button" class="v338-bt" data-v338="catalogo">Ver Modelos e peças</button></div>';
+    if (faixa228() && faixa228().ativo())
+      return X228.com.pendProcurando(S) ? '<div aria-busy="true"><div class="v338-esq"></div><div class="v338-esq"></div></div>' : '<div class="v338-vazio">' + X228.com.nada('pendencias', S.tipo ? contar('') : 0, 'data-v338-t=""') + '</div>';
     if (S.busca)
       return '<div class="v338-vazio"><b>Nada com essa busca</b>Tente outra palavra, o número da OS ou a referência.<br>' +
              '<button type="button" class="v338-bt" data-v338="limpar">Limpar a busca</button></div>';
@@ -112784,10 +112833,12 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
     if (S.segurando) { S.pend = true; return; }                // o dedo está na linha: repintar agora engoliria o clique
     S.pend = false;
     pintarChips(); pintarLido();
+    var F228 = faixa228(); if (F228) X228.com.pendFaixa(raiz, S, contar);
     var av = document.getElementById('v338Aviso'), corpo = document.getElementById('v338Corpo'); if (!corpo) return;
     var a = '', fora = cortado(), caiu = (S.d && Array.isArray(S.d.falhou) ? S.d.falhou : []).map(rotuloTipo);
     if (S.erro && S.d) a = '<div class="v338-aviso erro" role="alert">' + esc(S.erro) + ' <button type="button" class="v338-bt" data-v338="atualizar">Tentar de novo</button></div>';
     else if (caiu.length) a = '<div class="v338-aviso erro" role="alert">' + esc(caiu.join(', ')) + ': o banco não respondeu agora. O resto da fila está aqui. <button type="button" class="v338-bt" data-v338="atualizar">Tentar de novo</button></div>';
+    else if (fora.length && F228 && X228.com.pendLocal()) a = X228.com.pendAviso(S, rotuloTipo);
     else if (fora.length) a = '<div class="v338-aviso">A fila mostra as ' + N(S.d.max) + ' primeiras de ' + esc(fora.join(', ')) +
       '. Use a busca ou escolha o tipo para ver o resto.' + (S.tipo ? '' : ' <button type="button" class="v338-bt" data-v338-t="' +
       esc(Object.keys((S.d && S.d.cortado) || {}).filter(function (k) { return S.d.cortado[k]; })[0] || '') + '">Abrir esse tipo</button>') + '</div>';
@@ -112797,7 +112848,7 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
       if (S.erro) h = '<div class="v338-vazio" role="alert"><b>' + esc(S.erro) + '</b>' + (S.tipoErro === 'rede' || S.tipoErro === 'erro' ? '<button type="button" class="v338-bt" data-v338="atualizar">Tentar de novo</button>' : '') + '</div>';
       else h = '<div aria-busy="true"><div class="v338-esq"></div><div class="v338-esq"></div><div class="v338-esq"></div></div>';
     } else {
-      var ls2 = S.d.linhas || [];
+      var ls2 = F228 ? X228.com.pendLinhas(S, S.tipo) : S.d.linhas || [];
       if (!ls2.length) h = vazio();
       else h = '<div class="v338-wrap"><table class="v338-tab"><thead><tr><th>Tipo</th><th>O que falta arrumar</th><th>Quem pediu</th>' +
                '<th class="n" title="Dias desde que a pendência apareceu">Dias</th><th class="acao">Resolver</th></tr></thead><tbody>' +
@@ -112885,7 +112936,7 @@ html.v337-on .cros-omie-topo [data-cros-o="filtro"][data-f="fornecedor"]{display
       }
     });
     el.addEventListener('input', function (ev) {
-      if (ev.target && ev.target.id === 'v338Busca') { S.busca = ev.target.value; pedirDeNovo(); }
+      if (ev.target && ev.target.id === 'v338Busca' && !faixa228()) { S.busca = ev.target.value; pedirDeNovo(); }
     });
     el.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' && ev.target && ev.target.id === 'v338Busca') { ev.preventDefault(); clearTimeout(S.tb); carregar(); }
@@ -134036,7 +134087,7 @@ document.addEventListener('focusin', function (ev) {
     if (a === 'produtos') barraProdutos();
     return true;
   }
-  V.cabecalho = cabecalho;
+  V.cabecalho = cabecalho; V.barraProdutos = barraProdutos;   // PCM VNOVO228 (#228)
 
   // ═══ 3 · 🔩 PRODUTOS: "📦 A completar (N)" (só quem completa) e o "＋ Cadastrar produto" no fim da busca ═══════════════════
   function barraProdutos() {
@@ -134086,7 +134137,7 @@ document.addEventListener('focusin', function (ev) {
   }
   function alternarACompletar() {
     V.ac.on = !V.ac.on; barraProdutos();
-    if (V.ac.on) { lerACompletar(); pintarACompletar(); }
+    if (V.ac.on) { lerACompletar(); pintarACompletar(); if (window.X228 ? X228.faixa('produtos') : null) X228.com.prodFaixa(); }
     else { try { V327.pintarRes(); } catch (e) { /* nada */ } }
   }
   // o fim da lista da busca (o V327 chama em resHtml, com itens e sem itens): "＋ Cadastrar produto “termo”"
@@ -134121,7 +134172,7 @@ document.addEventListener('focusin', function (ev) {
     if (termo) { S7.q = termo; var bi = document.getElementById('v327Busca'); if (bi) bi.value = termo; }
     if (chave) V327.irPara(chave);
     else if (aba() !== 'produtos') V327.irPara(null);
-    if (termo) V327.carregar();
+    if (termo) { S7.q = termo; V327.carregar(); }   // PCM VNOVO228 (#228): o irPara de outra tela limpa a busca
     try { barraProdutos(); } catch (e) { /* nada */ }
   }
   function depois(p, par) {
@@ -134172,15 +134223,15 @@ document.addEventListener('focusin', function (ev) {
   function buscaServicos() {
     if (off() || aba() !== 'servicos') return;
     var tab = document.getElementById('v204Servicos'), fil = document.querySelector('#viewComercial .v200-filtros'); if (!tab || !fil) return;
-    var cx = document.getElementById('v425SBusca');
-    if (!cx) {
+    var cx = document.getElementById('v425SBusca'), F228 = window.X228 ? X228.faixa('servicos') : null;   // PCM VNOVO228 (#228): a busca é a da faixa
+    if (!cx && !F228) {
       fil.insertAdjacentHTML('afterbegin', '<span class="v425-sb"><input type="text" id="v425SBusca" placeholder="Buscar serviço (nome, grupo, NBS)…" value="' + E(V.sq) + '"' +
         ' autocomplete="off" spellcheck="false" name="v425_srv_nofill" data-lpignore="true" data-1p-ignore readonly onfocus="this.removeAttribute(\'readonly\')" aria-label="Buscar serviço">' +
         '<span class="v425-n" id="v425SN" role="status"></span></span>');
     }
     // a legenda de baixo da lista sai do corpo (§5.10: o texto foi para o ⓘ da tela)
     Array.prototype.forEach.call(document.querySelectorAll('#viewComercial > .v200-sub'), function (d) { if (/^Editar um serviço/.test(d.textContent || '') && !d.hidden) d.hidden = true; });
-    filtrarServicos();
+    if (!F228) filtrarServicos();
   }
   function filtrarServicos() {
     var tab = document.getElementById('v204Servicos'); if (!tab) return;
@@ -153174,6 +153225,266 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V550 ████ -->
+<!-- ████ INICIO PCM VNOVO228 · 🔎 BUSCA E FILTROS IGUAIS EM COMERCIAL E CATÁLOGO (ProperCare-backlog#228, área 6) ████ -->
+<style id="x228kCss">
+/* PCM VNOVO228 (#228, área 6) */
+.x228k-dir{margin-left:auto;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:400}
+.x228k-dir select{margin:0}
+.v240-topo:has(.x228k-dir){flex-wrap:nowrap}
+@media(max-width:700px){.v240-topo:has(.x228k-dir){flex-wrap:wrap}}
+@media print{#viewComercial .fos-v1,#viewV335Orcamentos .fos-v1,#viewPecasTrocar .fos-v1,#viewItensCampo .fos-v1,#viewConciliacao .fos-v1,#viewV338Pendencias .fos-v1{display:none}}
+</style>
+<script id="x228kJs">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO228 · ProperCare-backlog#228, área 6 — a mesma faixa (FILTRO_V1) nas listas de Comercial e Catálogo, logo abaixo do título; os botões de
+   situação ficam embaixo e contam só o achado. Cada lista guarda o seu filtro neste computador, também no F5. O Quadro e a Lista dele não mudam.
+   · Perdidas: cliente, motivo, perdida em, concorrente. · Carteira: etiqueta, dono, contrato, com oportunidade aberta.
+   · Orçamentos: cliente, dono, sem preço, dias parada. · Peças a trocar: cliente, máquina, técnico, andamento, marcada em.
+   · Itens adicionados em campo: as duas abas dividem o que está escolhido; o que só vale em Últimos aparece cinza em Mais adicionados.
+   · Serviços: grupo e unidade; a família de faixas de HP aparece inteira.
+   · Produtos, Peças × Omie e Pendências: quem procura é o banco. Produtos: marca e situação cortam as peças recebidas (até 60). Peças × Omie: só a busca, e
+     os botões contam tudo (a conta vem pronta do banco). Pendências: quem pediu e dias cortam a fila lida, pedida então com até 300 de cada tipo.
+   · "Vencendo em até", o período dos Itens e a Ordem mudam o que se pede ao banco, não são filtro: ficam na linha do título.
+   Quem abre uma lista inteira de fora (o Início, os números do Quadro) limpa a faixa.
+   Chamadas novas: Pendências com busca lê 1 vez o total. Chave de volta: localStorage pcm_vNOVO228 = off (as telas de antes, na recarga).
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  var X = G.X228;
+  if (!X || !X.registrar || X.com) return;
+  var LIGADO = true; try { LIGADO = localStorage.getItem('pcm_vNOVO228') !== 'off'; } catch (e) {}
+  var C = X.com = { on: LIGADO };
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function N(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+  function E(x) { return escHtml(T(x)); }
+  function el(id) { return document.getElementById(id); }
+  function some(id) { var x = el(id); if (x) x.remove(); }
+
+  // ═══ 1 · OS CAMPOS ═════════════════════════════════════════════════════════════════════════════
+  function busca(dica, id) { return { k: 'q', tipo: 'busca', dica: dica, id: id }; }
+  function lista(k, rot, todos, mais, nome) { return { k: k, tipo: 'lista', rot: rot, todos: todos, mais: !!mais, nome: nome }; }
+  function escolha(k, rot, todos, opcoes, mais) { return { k: k, tipo: 'escolha', rot: rot, todos: todos, opcoes: opcoes, mais: !!mais, passa: function (x, v) { return [].concat(x[k]).indexOf(v) >= 0; } }; }
+  function marca(k, rot, mais) { return { k: k, tipo: 'marca', rot: rot, mais: !!mais, de: function (x) { return x[k]; } }; }
+  function periodo(k, rot, todos) { return { k: k, tipo: 'periodo', rot: rot, todos: todos, mais: true, de: function (x) { return x[k]; } }; }
+  function dias(rot) { return { k: 'dias', tipo: 'dias', rot: [rot, 'dias'], mais: true, de: function (x) { return x.dias; } }; }
+  function cliente() { return lista('cliente', 'Cliente', 'Todos os clientes'); }
+  function rotDe(l, v) { return (l.filter(function (o) { return o[0] === v; })[0] || ['', ''])[1]; }
+  var SEM = '(sem)', OPO = ['oportunidade', 'oportunidades'];
+  function dono(v) { return v === SEM ? 'Sem dono' : _v200NomeUsu(v) || v; }
+  var ESTADO = [['ok', 'Ok'], ['nok', 'NOK'], ['trocada', 'Trocada'], ['na', 'N.A.'], [SEM, 'Sem estado']], VISITA = [['preventiva', 'Preventiva'], ['inspecao', 'Inspeção']], SO_ULT = 'só em Últimos';
+  var PROD = [['omie', 'Com produto no Omie'], ['inativo', 'Inativo no Omie'], ['sempar', 'Sem par no Omie'], ['ambiguo', '2+ produtos no Omie'], ['prov', 'Falta criar no Omie'], ['eqv', 'Tem equivalente']];
+  var srvFam = {};
+
+  function lerItem(i) {                                                         // resumo e últimos: o mesmo item, com mais dados no segundo
+    return { maquina: T(i.maquina), cliente: T(i.cliente), tecnico: T(i.tecnico), estado: T(i.estado) || SEM, visita: i.tipo_visita === 'preventiva' ? 'preventiva' : 'inspecao',
+      texto: [i.nome, i.maquina, i.cliente, i.os_numero, i.tecnico, i.obs, i.medicao, i.serie, i.tag] };
+  }
+  function modelo() { return lista('maquina', 'Modelo da máquina', 'Todos os modelos'); }
+
+  X.registrar({
+    perdidas: function () { return { campos: [busca('Buscar cliente, oportunidade, motivo ou concorrente'), cliente(), lista('motivo', 'Motivo', 'Todos os motivos'), periodo('em', 'Perdida', 'Perdida em qualquer data'),
+        lista('concorrente', 'Concorrente', 'Todos os concorrentes', true)], unidade: OPO,
+      ler: function (p) { return { cliente: T(p.cliente), motivo: T(p.motivo), concorrente: T(p.concorrente), em: FILTRO_V1.dia(p.perdida_em), texto: [p.id, p.cliente, p.titulo, p.motivo, p.concorrente] }; },
+      aoMudar: function () { _v200Pintar(); } }; },
+
+    contas: function () { return { campos: [busca('Buscar cliente, dono ou o porquê'), escolha('etiqueta', 'Etiqueta', 'Todas as etiquetas', ['prospecto', 'cliente', 'dormente'].map(function (k) { return [k, V200_ETQ[k]]; })),
+        lista('dono', 'Dono', 'Todos os donos', false, dono), marca('contrato', 'Só sob contrato', true), marca('aberta', 'Só com oportunidade aberta', true)], unidade: ['conta', 'contas'],
+      ler: function (c) { return { etiqueta: T(c.etiqueta), dono: T(c.dono_id) || SEM, contrato: !!c.sob_contrato, aberta: N(c.abertas) > 0, texto: [c.cliente, V200_ETQ[c.etiqueta], c.motivo, c.dono_id && dono(c.dono_id)] }; },
+      aoMudar: function () { _v200Pintar(); } }; },
+
+    orcamentos: function () { return { campos: [busca('Buscar cliente, oportunidade, proposta, OS ou dono'), cliente(), lista('dono', 'Dono', 'Todos os donos'), marca('semPreco', 'Só com item sem preço', true), dias('Parada há mais de')],
+      unidade: ['trabalho', 'trabalhos'],
+      ler: function (x) { return { cliente: T(x.cliente), dono: T(x.dono) || 'Sem dono', semPreco: N(x.a_pesquisar) > 0, dias: N(x.dias), texto: [x.cliente, x.titulo, x.oportunidade_id, x.rotulo, x.proposta_id, x.numero_os, x.pela_os, x.dono, x.detalhe] }; },
+      aoMudar: function () { V335.pintar(); } }; },
+
+    pecas: function () { return { campos: [busca('Buscar peça, cliente, máquina, OS, técnico'), cliente(), lista('maquina', 'Máquina', 'Todas as máquinas'), lista('tecnico', 'Técnico', 'Todos os técnicos'),
+        escolha('status', 'Andamento', 'Qualquer andamento', Object.keys(V208_ST).map(function (k) { return [k, V208_ST[k][1]]; }), true), periodo('em', 'Marcada', 'Marcada em qualquer data')], unidade: ['marca', 'marcas'],
+      ler: function (i) {
+        return { cliente: T(i.cliente), maquina: [T(i.maquina), T(i.serie)].filter(Boolean).join(' · '), tecnico: T(i.tecnico), status: T(i.status), em: FILTRO_V1.dia(i.criado_em),
+          texto: [i.part_nome, i.ref, i.cliente, i.maquina, i.serie, i.tag, i.os_numero, i.tecnico, i.obs, (V208_ST[i.status] || ['', i.status])[1], i.status_obs, i.status_por_nome, i.urgencia === 'urgente' ? 'urgente' : 'proxima visita'] };
+      },
+      aoMudar: function () { _v208Pintar(); } }; },
+
+    itensResumo: function () { return { guarda: 'filtro_v1:itensCampo', campos: [busca('Buscar item ou modelo'), modelo()], unidade: ['item', 'itens'], ler: lerItem,
+      fora: [['cliente', T], ['tecnico', T], ['estado', function (v) { return rotDe(ESTADO, v); }], ['visita', function (v) { return rotDe(VISITA, v); }]].map(function (f) { return { k: f[0], motivo: SO_ULT, txt: f[1] }; }),
+      aoMudar: function () { _v209Pintar(); } }; },
+    itensUltimos: function () { return { guarda: 'filtro_v1:itensCampo', campos: [busca('Buscar item, modelo, cliente, OS, técnico'), modelo(), cliente(), lista('tecnico', 'Técnico', 'Todos os técnicos'),
+        escolha('estado', 'Estado', 'Qualquer estado', ESTADO, true), escolha('visita', 'Tipo de visita', 'Inspeção e preventiva', VISITA, true)], unidade: ['registro', 'registros'], ler: lerItem,
+      aoMudar: function () { _v209Pintar(); } }; },
+
+    // a família de faixas de HP é uma linha só: acha-se por qualquer faixa e aparece inteira
+    servicos: function () { return { campos: [busca('Buscar serviço, grupo ou NBS'), lista('grupo', 'Grupo', 'Todos os grupos'), lista('unidade', 'Unidade', 'Todas as unidades')], unidade: ['serviço', 'serviços'],
+      ler: function (s) { return { grupo: rotDe(V204_GRUPOS, s.grupo) || T(s.grupo), unidade: T(V204_UN[s.unidade] || s.unidade), texto: srvFam[C.fam(s)] || C.srvTexto(s) }; },
+      aoMudar: function () { _v204PintarServicos(); } }; },
+
+    produtos: function () { return { campos: [busca('Buscar referência, código do Omie ou descrição', 'v327Busca'), lista('marca', 'Marca', 'Todas as marcas'), escolha('sit', 'Situação', 'Qualquer situação', PROD)], unidade: ['peça', 'peças'],
+      ler: function (i) { return { marca: T(i.marca), sit: [i.tipo === 'prov' ? 'prov' : i.tipo === 'ref' ? (i.situacao === 'ambiguo' ? 'ambiguo' : 'sempar') : i.inativo ? 'inativo' : 'omie'].concat(i.equivalente || i.eqv ? 'eqv' : []), texto: X.faixa('produtos').estado.q }; },
+      aoMudar: function () { C.prodMudou(); } }; },
+
+    conciliacao: function () { return { campos: [busca('Buscar referência, nome da peça ou código do Omie')], unidade: ['referência', 'referências'],
+      ler: function () { return { texto: X.faixa('conciliacao').estado.q }; },
+      aoMudar: function () { var s = V240.st; s.pagina = 1; s.chave = null; _v240Hash(); pedir('conc', function () { _v240Carregar(); }); C.concFaixa(); } }; },
+
+    pendencias: function () { return { campos: [busca('Buscar cliente, OS, referência, marca', 'v338Busca'), lista('quem', 'Quem pediu', 'Qualquer pessoa'), dias('Pendente há mais de')], unidade: ['pendência', 'pendências'],
+      ler: function (x) { return { quem: T(x.quem), dias: x.dias == null || x.dias === '' ? -1 : N(x.dias), texto: X.faixa('pendencias').estado.q }; },
+      aoMudar: function () { if (C.pendPedido().chave !== PEND.chave) pedir('pend', function () { V338.carregar(); }); V338.pintar(); } }; }
+  }, LIGADO);
+
+  // ═══ 2 · O QUE AS TELAS USAM ═════════════════════════════════════════════════════════════════════════════
+  var esperas = {};                                                             // quem digita numa busca que vai ao banco: espera parar
+  function pedir(k, f) { clearTimeout(esperas[k]); esperas[k] = setTimeout(function () { esperas[k] = 0; f(); }, 210); }   // + os 140 ms da faixa = os 350 de antes
+  // nada achado: diz, oferece as outras situações (quantas há lá: bt leva a elas) e limpar
+  var VAZIO = { perdidas: 'Nenhuma oportunidade perdida', contas: 'Nenhuma conta', orcamentos: 'Nenhum trabalho', pecas: 'Nenhuma peça a trocar', itensResumo: 'Nenhum item', itensUltimos: 'Nenhum registro', servicos: 'Nenhum serviço',
+    produtos: 'Nenhuma peça', pendencias: 'Nenhuma pendência' };
+  C.nada = function (vista, n, bt, rot) {
+    return '<b>' + VAZIO[vista] + ' com estes filtros' + (n ? ' nesta situação' : '') + '.</b><br><br>' + (n || rot ? '<button type="button" class="btn btn-secondary btn-sm" data-pw-off="1" ' + bt + '>' +
+      (rot || (n === 1 ? 'Ver em outra situação (1)' : 'Ver em outras situações (' + n.toLocaleString('pt-BR') + ')')) + '</button> ' : '') + X.botao(vista);
+  };
+  // a faixa mora num lugar fixo da tela, logo depois do cabeçalho; arrumar() tira os campos velhos na primeira vez
+  function por(id, depoisDe, no, arrumar) {
+    var l = el(id);
+    if (!l) { l = document.createElement('div'); l.id = id; depoisDe.insertAdjacentElement('afterend', l); if (arrumar) arrumar(); }
+    if (no.parentNode !== l) { l.textContent = ''; l.appendChild(no); }
+    return l;
+  }
+  function conta(f, mostra) { if (!mostra) f.no.querySelector('.fos-conta').hidden = true; }
+  // quem manda para a lista inteira: o filtro de antes esconderia o que a pessoa foi ver
+  C.abrir = function (tela) { var f = X.faixa({ pecasTrocar: 'pecas', perdidas: 'perdidas' }[tela]); if (f) f.limpar(true); };
+  C.dormentes = function () { var f = X.faixa('contas'); if (!f) return false; f.limpar(true); f.por('etiqueta', 'dormente'); return true; };
+
+  // 🧮 Orçamentos
+  C.orcConta = function (S) {
+    var f = X.faixa('orcamentos'), c = {};
+    if (!f || !S.d || !f.ativo()) return S.d && S.d.contagem;
+    (S.d.linhas || []).filter(f.passa).forEach(function (x) { var k = c[x.motivo] || (c[x.motivo] = { n: 0, total: 0 }); k.n++; k.total += N(x.total); });
+    return c;
+  };
+  C.orcFaixa = function (raiz, S) {
+    var f = X.faixa('orcamentos'), l = (S.d && S.d.linhas) || [], u = l.filter(function (x) { return S.filtro === 'todos' || x.motivo === S.filtro; });
+    por('x228Orc', raiz.querySelector('h2'), f.pintar(l, u.filter(f.passa).length, u), function () {
+      raiz.querySelector('.v335-lido').insertAdjacentElement('afterbegin', el('v335Venc')); raiz.querySelector('.v335-filtros').remove();
+    }).hidden = !S.d;
+  };
+  C.orcNada = function (S) { return C.nada('orcamentos', S.d.linhas.filter(X.faixa('orcamentos').passa).length, 'data-v335-f="todos"'); };
+
+  // 🔁 Peças a trocar: Todas só tem número quando está aberta (o banco corta em 180 dias)
+  var pendentes = [];
+  function pend(i) { return ['aberta', 'em_proposta', 'comprada'].indexOf(i.status) >= 0; }
+  C.pecasConta = function () {
+    var f = X.faixa('pecas'), d = _v208.dados, todas = _v208.dadosFiltro === 'todas', l = d.itens, tem = {};
+    if (todas) { l.forEach(function (i) { tem[i.id] = 1; }); l = l.concat(pendentes.filter(function (i) { return !tem[i.id]; })); }   // a pendente com mais de 180 dias não vem em Todas
+    l = l.filter(pend).filter(f.passa);
+    return { pendentes: l.length, urgentes: l.filter(function (i) { return i.urgencia === 'urgente'; }).length, todas: todas ? d.itens.filter(f.passa).length : null };
+  };
+  C.pecasFaixa = function (raiz) {
+    var f = X.faixa('pecas'), d = _v208.dados, u = d ? d.itens.filter(function (i) { return _v208.filtro !== 'urgentes' || i.urgencia === 'urgente'; }) : [];
+    if (d && _v208.dadosFiltro === 'pendentes') pendentes = d.itens;
+    por('x228Pecas', raiz.querySelector('.v208-exp'), f.pintar(d ? d.itens : [], u.filter(f.passa).length, u), function () { raiz.querySelector('.v208-barra .v208-busca').remove(); }).hidden = !d;
+  };
+  C.pecasNada = function () {
+    var n = _v208.filtro === 'urgentes' ? C.pecasConta().pendentes : 0, t = _v208.filtro === 'pendentes';   // em Todas as resolvidas só se sabe perguntando
+    return '<div class="v208-vazio">' + C.nada('pecas', n, 'data-v208="filtro" data-f="' + (t ? 'todas' : 'pendentes') + '"', t ? 'Procurar em Todas' : '') + '</div>';
+  };
+
+  // 📋 Itens adicionados em campo
+  C.itensVista = function () { return _v209.aba === 'resumo' ? 'itensResumo' : 'itensUltimos'; };
+  C.itensFaixa = function (raiz, l) {
+    var no = X.faixa(C.itensVista()).pintar(l || []);
+    por('x228Itens', raiz.querySelector('.v208-exp'), no, function () {
+      var d = document.createElement('span'); d.className = 'x228k-dir';
+      d.appendChild(el('v209Dias')); d.appendChild(raiz.querySelector('[data-v209="recarregar"]')); raiz.querySelector('.v208-h1').appendChild(d); some('v209Busca');
+    }).hidden = !l;
+  };
+
+  // 🔧 Serviços
+  C.fam = function (s) { return s.familia && s.hp_max != null ? '=' + s.familia : ''; };
+  C.srvTexto = function (s) { return [s.nome, s.familia, rotDe(V204_GRUPOS, s.grupo), V204_UN[s.unidade], s.nbs, s.hp_max != null ? s.hp_max + ' HP' : '', s.so_pcm ? 'só no PCM' : ''].map(T).join(' '); };
+  C.srvLidos = function (l) { srvFam = {}; l.forEach(function (s) { var k = C.fam(s); if (k) srvFam[k] = (srvFam[k] || '') + ' ' + C.srvTexto(s); }); return X.passam('servicos', l); };
+  function srvNo(s, b) {                                                        // o serviço está neste botão? (as mesmas regras da lista)
+    if (b === 'inativo' || s.situacao === 'inativo') return b === 'inativo' && s.situacao === 'inativo';
+    return b === 'revisar' ? s.situacao === 'revisar' : b === 'pcm' ? !!s.so_pcm : b === 'nbs' ? !s.nbs : b === 'semomie' && G.V310 && V310.falta228 ? V310.falta228(s) : true;
+  }
+  C.srvUni = function () { return V204.srv.servicos.filter(function (s) { return srvNo(s, V204.srvFiltro); }); };
+  C.srvConta = function () { var f = X.faixa('servicos'), u; if (f && f.no && V204.srv) { u = C.srvUni(); f.pintar(V204.srv.servicos, u.filter(f.passa).length, u); } };
+  C.srvNada = function () {
+    var f = X.faixa('servicos'), a = V204.srv.servicos.filter(f.passa), at = a.filter(function (s) { return srvNo(s, 'todos'); }).length, q = T(f.estado.q), k = at && V204.srvFiltro !== 'todos' ? 'todos' : 'inativo';
+    var n = V204.srvFiltro === k ? 0 : k === 'todos' ? at : a.length - at;
+    return C.nada('servicos', n, 'data-v204="srvFiltro" data-k="' + k + '"') + (q && !n ? ' <button type="button" class="btn btn-primary btn-sm" data-v204="srvNovo" data-q="' + E(q) + '" data-pw-off="1">＋ Cadastrar serviço “' + E(q) + '”</button>' : '');
+  };
+
+  // 🔩 Produtos: o banco procura; marca e situação cortam as que ele devolveu
+  var prodQ = null;
+  function completando() { return !!(G.V425 && V425.ac && V425.ac.on); }
+  C.prodLocal = function () { var e = X.faixa('produtos').estado; return !!(T(e.marca) || T(e.sit)); };
+  C.prodMudou = function () {
+    if (completando()) { V425.ac.on = false; V425.barraProdutos(); }             // procurar ou filtrar volta à lista da busca
+    var q = V327.S.q; if (q !== prodQ) { prodQ = q; pedir('prod', function () { V327.carregar(); }); }
+    V327.pintarRes();
+  };
+  C.prodFaixa = function () {
+    var raiz = el('v327'), f = X.faixa('produtos'), l = (V327.S.d && V327.S.d.itens) || []; if (!raiz) return;
+    var no = f.pintar(l), b = raiz.querySelector('.v327-barra');
+    if (no.parentNode !== raiz) raiz.insertBefore(no, b);
+    conta(f, C.prodLocal() && l.length && !completando());
+  };
+  C.prodAbriu = function () { prodQ = V327.S.q; if (prodQ.length > 1 && !V327.S.d && !V327.S.carregando) V327.carregar(); };   // depois do F5 a busca guardada se refaz
+  C.prodDeFora = function () { X.faixa('produtos').limpar(true); prodQ = ''; V327.S.voo++; V327.S.d = null; V327.S.carregando = false; V327.S.erro = V327.S.cod = ''; };
+
+  // 🔗 Peças × Omie: uma página por vez, tudo no banco
+  C.concFaixa = function () {
+    var raiz = el('viewConciliacao'), topo = raiz && raiz.querySelector('.v240-topo'), f = X.faixa('conciliacao'), d = V240.dados, s = V240.st; if (!topo) return;
+    var y = d && d.contagens && d.contagens[s.estado], no = f.pintar([], N(d && d.total), N(y));
+    por('x228Conc', topo, no, function () {
+      var d = document.createElement('span'); d.className = 'x228k-dir';
+      d.appendChild(el('v240Ordem').closest('label')); d.appendChild(topo.querySelector('[data-v240a="recarregar"]'));
+      topo.replaceChild(d, topo.querySelector('.v240-sp')); topo.parentNode.querySelector('.v240-barra').remove();
+      no.querySelector('.fos-busca').maxLength = 80;
+    });
+    conta(f, y != null && !s.chave && !V240.carregando && !esperas.conc);
+  };
+
+  // 🧹 Pendências: a fila vem do banco já procurada e cortada por tipo
+  var PEND = { chave: null, total: null, antes: null };
+  C.pendLocal = function () { var e = X.faixa('pendencias').estado; return !!T(e.quem) || /^\s*\d+\s*$/.test(T(e.dias)); };
+  // com um tipo escolhido (ou quem pediu, ou dias) pede até 300 de cada um: assim os botões dos outros tipos também contam
+  C.pendPedido = function () { var q = V338.S.busca, p = { max: V338.S.tipo || C.pendLocal() ? 300 : 60 }; if (q) p.busca = q; return { p: p, chave: p.max + '|' + q }; };
+  C.pendLer = function (ler) {
+    var o = C.pendPedido(), antes = Promise.resolve();
+    // com busca, o "de Y" é a fila sem ela: pergunta quando ainda não sabe, ou quando a mesma pergunta se repete (releitura)
+    if (o.p.busca && (!PEND.total || PEND.antes === o.chave)) antes = ler({ max: 1 }).then(function (d) { PEND.total = d && d.contagem; }, function (e) { console.warn('[X228] total das pendências:', e && e.message); });
+    PEND.chave = PEND.antes = o.chave;
+    return antes.then(function () { return ler(o.p); }).then(function (d) { if (!o.p.busca) PEND.total = d && d.contagem; return d; });
+  };
+  C.pendLinhas = function (S, tipo) { var f = X.faixa('pendencias'); return ((S.d && S.d.linhas) || []).filter(function (x) { return (!tipo || x.tipo === tipo) && f.passa(x); }); };
+  C.pendFaixa = function (raiz, S, contar) {
+    var f = X.faixa('pendencias'), t = PEND.total, no = f.pintar((S.d && S.d.linhas) || [], contar(S.tipo), N(t && t[S.tipo || 'todos']));
+    por('x228Pend', raiz.querySelector('h2'), no, function () { raiz.querySelector('.v338-filtros').remove(); no.querySelector('.fos-busca').maxLength = 80; }).hidden = !S.d;
+    conta(f, t && !S.carregando && !esperas.pend);
+  };
+  // o tipo que o banco cortou: os filtros não olham a fila inteira dele (o que não traz quem pediu nem dias nunca entraria, então não avisa)
+  C.pendAviso = function (S, rotulo) {
+    var l = Object.keys(S.d.cortado || {}).map(function (k) {
+      var x = S.d.linhas.filter(function (y) { return y.tipo === k; });
+      return S.d.cortado[k] && (!S.tipo || k === S.tipo) && x.some(function (y) { return T(y.quem) || y.dias != null; }) ? rotulo(k) + ' (só ' + x.length + ' de ' + N((S.d.contagem || {})[k]).toLocaleString('pt-BR') + ')' : '';
+    }).filter(Boolean);
+    return l.length ? '<div class="v338-aviso">Os filtros não olham a fila inteira de ' + E(l.join(', ')) + '. Use a busca para achar as outras.</div>' : '';
+  };
+  C.pendProcurando = function (S) { return !!(esperas.pend || S.carregando); };
+  if (!LIGADO) return;
+
+  // a busca que estas telas mandam ao banco passa a ser a da faixa
+  [[V327.S, 'q', 'produtos'], [V240.st, 'busca', 'conciliacao'], [V338.S, 'busca', 'pendencias']].forEach(function (p) {
+    Object.defineProperty(p[0], p[1], { configurable: true, enumerable: true, get: function () { return T(X.faixa(p[2]).estado.q); }, set: function (v) { X.faixa(p[2]).por('q', T(v)); } });
+  });
+
+  // página aberta direto numa destas: se a lista chegou antes deste bloco, ganha a faixa agora
+  try {
+    ({ comercial: function () { if (['perdidas', 'contas', 'servicos'].indexOf(_v200.aba) >= 0) _v200Pintar(); else if (_v200.aba === 'produtos' && el('v327')) { some('v327Busca'); V327.pintarRes(); C.prodAbriu(); } },
+       v335Orcamentos: V335.pintar, pecasTrocar: _v208Pintar, itensCampo: _v209Pintar, conciliacao: function () { if (el('v240Lista')) _v240Carregar(); }, v338Pendencias: V338.carregar }[currentView] || function () {})();
+  } catch (e) { console.warn('[X228] área 6:', e); }
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO228 ████ -->
 
 </body>
 </html>
