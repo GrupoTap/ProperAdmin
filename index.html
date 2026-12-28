@@ -6646,6 +6646,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   V209 (pintar), V218 (o botao que leva a Pecas a trocar), V230 (faixa da selecao e a busca do Quadro, que aparecia em Servicos), V240 (lista), V310 (sem servico no Omie),
   V327 (pintar, lista, busca, irPara), V335 (chips, filtro, vazio, avisos), V338 (leitura, chips, avisos, vazio) e V425 (busca, abrir a ficha).
   Chave de volta: localStorage pcm_v555 = off (so Comercial e Catalogo).
+  PCM VNOVO1027 — 28/12/2026 — TIPOS DE OS, ROTEIROS, TURNO E MEDIDAS SEM ESPERAR O APPS SCRIPT + TIPOS INATIVOS NA TELA (ProperCare-backlog#1027 e #607; ordem #1023).
+  SQL CONFIG_BANCO (roda ANTES) + GAS da mesma issue. As 6 gravacoes e a leitura dos roteiros desativados vao direto ao banco, com o mesmo corpo e a mesma resposta.
+  Nasce desligado no banco: enquanto nao liga, sem o SQL ou sem o cracha, tudo segue pelo caminho de antes. Tipos de OS ganha "Inativos (N)" com Reativar.
+  Embrulha syncToGS e _renderTiposOSListUI. Linhas pre-existentes alteradas: 3 (o aviso de erro dos tipos de OS diz o motivo). Chave de volta: localStorage pcm_vNOVO1027 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V555)</title>
 <meta name="app-build" content="PCM_V555" data-date="2026-12-28">
@@ -33782,7 +33786,7 @@ async function saveTipoOSModal() {
     renderTiposOSList();
   } catch(e) {
     if (e.message && e.message.includes('AUTH_GOOGLE')) { hubLogout(); return; }
-    toast('Erro ao salvar tipo.', 'error');
+    toast('Tipo não salvo: ' + e.message, 'error');   // PCM VNOVO1027: diz o motivo
   }
 }
 
@@ -33805,7 +33809,7 @@ async function toggleTipoOS(tipoId, ativoAtual) {
     else toast('Tipo reativado.', 'success');
   } catch(e) {
     if (e.message && e.message.includes('AUTH_GOOGLE')) { hubLogout(); return; }
-    toast('Erro ao alterar status.', 'error');
+    toast('Não mudei o tipo: ' + e.message, 'error');   // PCM VNOVO1027: diz o motivo
   }
 }
 
@@ -33818,7 +33822,7 @@ async function deleteTipoOSAction(tipoId, nome) {
     renderTiposOSList();
   } catch(e) {
     if (e.message && e.message.includes('AUTH_GOOGLE')) { hubLogout(); return; }
-    toast('Erro ao excluir tipo.', 'error');
+    toast('Tipo não excluído: ' + e.message, 'error');   // PCM VNOVO1027: diz o motivo
   }
 }
 
@@ -153642,6 +153646,157 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })(window);
 </script>
 <!-- ████ FIM PCM V555 ████ -->
+<!-- ████ INICIO PCM VNOVO1027 · ⚡ TIPOS DE OS, ROTEIROS, TURNO E MEDIDAS SEM ESPERAR O APPS SCRIPT + TIPOS INATIVOS NA TELA (ProperCare-backlog#1027, #607) ████ -->
+<script id="x1027Js">
+/* ══════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1027 · 28/12/2026 — salvar tipo de OS, roteiro, turno e tipo de medida grava direto no banco (ProperCare-backlog#1027, ordem #1023).
+   As telas não mudam: todas gravam pelo syncToGS, e estas 7 actions passam por aqui com o mesmo corpo e a mesma resposta (pc_cfg_gravar, pc_cfg_ler).
+   · O Apps Script copia do banco para a planilha quando ele mesmo for ler (GAS da #1027): não há segunda ida.
+   · O caminho de antes só quando o banco diz que nada foi gravado: ainda não ligado ("nao_graduado"), sem o SQL, sem o crachá.
+   · A rede caiu no meio: repete UMA vez com o mesmo client_uid (o banco devolve a mesma resposta, não grava duas vezes). Caiu de novo: erro na tela.
+     Nunca vai ao Apps Script nesse caso, porque o pedido pode ter sido gravado.
+   · #607: Administração › Tipos de OS ganha "Inativos (N)", com Reativar. A OS nova segue só com os ativos (_tiposOS não muda). O visual é o dos
+     roteiros desativados (vn532-sec e tpl-list-card): cartão tipo-os-card aqui ganharia os controles de cobrança e orçamento.
+   Chave de volta: pcm_vNOVO1027 = off. Console: X1027.estado().
+   ══════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (typeof syncToGS !== 'function' || typeof _v218Rpc !== 'function') return;
+  var X = window.X1027 = { chave: 'pcm_vNOVO1027', pausa: 0, ultimo: '', n: { direto: 0, antes: 0 }, inativos: null, em: 0, ger: 0, erro: '', ocupado: {} };
+  var GRAVA = { saveTipoOS: 1, deleteTipoOS: 1, saveTemplate: 1, roteiroAtivo: 1, saveParametrosTurno: 1, saveTipoMedida: 1 };
+  // o banco disse que nada foi gravado: o caminho de antes pode seguir
+  var SEGUE = { sem_sql: 300000, sem_token: 0, token: 0 };
+  function off() { try { return localStorage.getItem(X.chave) === 'off'; } catch (e) { return false; } }
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function uid() { try { return crypto.randomUUID(); } catch (e) { return 'c' + Date.now() + '-' + Math.random().toString(36).slice(2, 12); } }
+  function anotar(action, t0, m) { try { PCL.anotar({ a: action, v: 'POST', f: 'postgres', ms: Date.now() - t0, m: m }); } catch (e) {} }
+  X.estado = function () { return { ligado: !off(), pausado_ate: X.pausa > Date.now() ? new Date(X.pausa) : null, conta: X.n, ultimo: X.ultimo }; };
+
+  // → a resposta do banco, ou null = siga pelo caminho de antes. Erro que pode ter gravado (rede) sobe para a tela.
+  async function noBanco(action, p) {
+    var corpo = Object.assign({}, p, { action: action, client_uid: uid() });
+    for (var vez = 1; ; vez++) {
+      try {
+        var j = await _v218Rpc('pc_cfg_gravar', { p: corpo }, true);
+        X.ultimo = j ? S(j.status) : 'vazio';
+        if (!j) throw new Error('O banco não respondeu. Atualize a tela antes de repetir.');
+        if (j.status !== 'nao_graduado') return j;
+        X.pausa = Date.now() + 300000;
+        return null;
+      } catch (e) {
+        X.ultimo = (e && (e.v218 || e.message)) || 'erro';
+        if (e && Object.prototype.hasOwnProperty.call(SEGUE, e.v218)) { if (SEGUE[e.v218]) X.pausa = Date.now() + SEGUE[e.v218]; return null; }
+        if (e && e.v218 === 'rede' && vez === 1) continue;
+        throw e;
+      }
+    }
+  }
+  // roteiros desativados: lê do banco quando a lista dos ativos também está vindo de lá
+  async function lerRoteiros() {
+    try {
+      if (!(_pcConfigurar() && PCL.disponivel() && PCL.atende('POST', 'getTemplates', {}))) return null;
+      var j = await _v218Rpc('pc_cfg_ler', { p: { op: 'roteiros' } });
+      return j && j.status === 'ok' ? j : null;
+    } catch (e) { X.ultimo = (e && (e.v218 || e.message)) || 'erro'; return null; }
+  }
+
+  var sync0 = syncToGS;
+  // ⚠ SOBRESCREVE syncToGS
+  window.syncToGS = async function (action, payload, opts) {
+    var grava = Object.prototype.hasOwnProperty.call(GRAVA, action), t0 = Date.now(), j;
+    if ((!grava && action !== 'roteirosDesativados') || off()) return sync0.apply(this, arguments);
+    if (!grava) {
+      j = await lerRoteiros();
+      if (!j) return sync0.apply(this, arguments);
+      anotar(action, t0, 'direto');
+      return j;
+    }
+    var p = Object.assign({}, payload);
+    // o tipo inativo não está em _tiposOS: o Desfazer e o Reativar mandavam o nome vazio e o apagavam
+    if (action === 'saveTipoOS' && p.tipo_id && !S(p.nome).trim()) delete p.nome;
+    j = Date.now() < X.pausa ? null : await noBanco(action, p);
+    if (!j) {
+      X.n.antes++;
+      j = await sync0.call(this, action, p, opts);
+    } else {
+      anotar(action, t0, j.status === 'ok' ? 'direto' : 'recusado');
+      if (j.status !== 'ok') { var er = new Error(j.error || 'O banco recusou.'); er.gsAction = action; er.gsEnvelope = j; throw er; }
+      X.n.direto++;
+      try { PCL.aposEscrita(action, { status: 'ok', espelho: { ok: true, abas: [], ms: 0 } }); } catch (e) {}
+      try { _v173InvalidarPorEscrita(action); } catch (e) {}
+    }
+    if (action === 'saveTipoOS' || action === 'deleteTipoOS') X.em = 0;
+    return j;
+  };
+
+  // ═══ #607 · os tipos de OS inativos ═══
+  if (typeof _renderTiposOSListUI !== 'function') return;
+  function lerInativos() {
+    var g = ++X.ger;
+    X.em = Date.now();                                     // a lista pinta duas vezes seguidas: uma leitura só
+    return _v218Rpc('pc_cfg_ler', { p: { op: 'tipos' } }).then(function (j) {
+      if (g !== X.ger) return;
+      if (!j || j.status !== 'ok') throw new Error('sem resposta');
+      X.inativos = j.inativos || []; X.erro = '';
+    }).catch(function (e) {
+      if (g !== X.ger) return;
+      X.em = 0;
+      X.erro = e && Object.prototype.hasOwnProperty.call(SEGUE, e.v218) ? '' : 'Não consegui ler os tipos inativos.';   // sem o SQL ou sem o crachá: a tela de antes
+      console.warn('[X1027] tipos inativos:', e && e.message);
+    });
+  }
+  function cartao(t) {
+    var id = S(t.Tipo_ID), rot = t.Roteiro || (t.Template_ID_Padrao ? t.Template_ID_Padrao + ' (roteiro não encontrado)' : '—');
+    return '<div class="tpl-list-card" data-x1027-id="' + E(id) + '"><div class="tpl-list-card-info"><div class="tpl-list-card-name">' + E(t.Nome || id) + '</div>'
+      + '<div class="tpl-list-card-meta">' + E(id) + ' · Roteiro padrão: ' + E(rot) + '</div></div>'
+      + '<button type="button" class="btn btn-secondary btn-sm vn532-rea" style="flex-shrink:0" data-x1027="reativar" data-id="' + E(id) + '"' + (X.ocupado[id] ? ' disabled' : '') + '>Reativar</button></div>';
+  }
+  function pintar() {
+    var el = document.getElementById('viewTiposOS'); if (!el || off()) return;
+    var velha = el.querySelector('#x1027Inativos'), aberta = !!(velha && velha.open), l = X.inativos || [];
+    if (velha) velha.remove();
+    if (!el.querySelector('[onclick="openTipoOSModal(null)"]') || (!l.length && !X.erro)) return;   // "Carregando…" ou erro da lista: a seção não entra solta
+    var no = document.createElement(X.erro ? 'div' : 'details');
+    no.id = 'x1027Inativos'; no.className = 'vn532-sec';
+    if (X.erro) no.innerHTML = '<span style="font-size:13px;color:var(--text2)">' + E(X.erro) + '</span> <button type="button" class="btn btn-secondary btn-sm" data-x1027="reler">Tentar de novo</button>';
+    else { no.open = X.abrir === undefined ? aberta : X.abrir; no.innerHTML = '<summary>Inativos (' + l.length + ')</summary>' + l.map(cartao).join(''); }
+    el.appendChild(no);
+  }
+  X.pintar = pintar;
+  var pinta0 = _renderTiposOSListUI;
+  // ⚠ SOBRESCREVE _renderTiposOSListUI
+  window._renderTiposOSListUI = function () {
+    var velha = document.getElementById('x1027Inativos'); X.abrir = !!(velha && velha.open);
+    var r = pinta0.apply(this, arguments);
+    if (off()) return r;
+    pintar(); X.abrir = undefined;
+    if (Date.now() - X.em > 60000) lerInativos().then(pintar);
+    return r;
+  };
+  async function reativar(id) {
+    if (X.ocupado[id]) return;
+    X.ocupado[id] = 1; pintar();
+    try {
+      await syncToGS('saveTipoOS', { tipo_id: id, ativo: true });
+      X.ger++;                                             // uma leitura que saiu antes não o traz de volta
+      X.inativos = (X.inativos || []).filter(function (t) { return S(t.Tipo_ID) !== id; });
+      toast('Tipo reativado: volta à lista da OS nova.', 'success');
+      await renderTiposOSList();
+    } catch (e) {
+      if (/AUTH_GOOGLE/.test(S(e && e.message))) { hubLogout(); return; }
+      toast('Não reativei o tipo: ' + S(e && e.message), 'error');
+    } finally { delete X.ocupado[id]; pintar(); }
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('#viewTiposOS [data-x1027]');
+    if (!b || off()) return;
+    if (b.getAttribute('data-x1027') === 'reler') { X.erro = ''; lerInativos().then(pintar); return; }
+    reativar(b.getAttribute('data-id'));
+  });
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1027 ████ -->
 
 </body>
 </html>
