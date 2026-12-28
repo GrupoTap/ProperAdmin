@@ -154080,10 +154080,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
    PCM VNOVO1009 · 28/12/2026 — A FICHA DE FATURAMENTO SEMPRE OUVE O ESC (ProperCare-backlog#1009). Sem SQL, sem GAS.
    · A ficha (V235) se repinta quando chega cada leitura e troca todos os botões. O botão que tinha o foco sumia, o foco caía na página e a
      ficha deixava de ouvir o teclado: o Esc não fechava nada até a pessoa clicar.
-   · Agora, depois de qualquer repintura (inteira ou de uma seção), foco caído na página volta ao mesmo botão ou campo, com o cursor onde
-     estava; se ele não existe mais, vai para a janela da ficha. Quem já põe o foco em outro lugar (a 1ª nota, o campo aberto) segue igual.
+   · Agora, depois de qualquer repintura (inteira ou de uma seção), foco caído na página volta ao mesmo botão ou campo; se ele não existe
+     mais, vai para a janela da ficha, NUNCA para o botão de outro documento (o Enter agiria nele). Quem já põe o foco em outro lugar (a 1ª nota, o campo aberto) segue igual.
    · Enquanto a ficha se monta, o foco já entra nela: o Esc fecha sem esperar a resposta.
-   · Balão ou lista aberta por cima da ficha: o foco não é tocado.
+   · Balão ou janela aberta por cima da ficha: o foco não é tocado. Quem saiu do campo de propósito não volta a ele (teclado do celular).
    Chave de volta: X1009.chave = off (localStorage).
    ═══════════════════════════════════════════════════════════════════════════════ */
 (function () {
@@ -154095,10 +154095,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function solto() { var a = document.activeElement; return !a || a === document.body || a === document.documentElement; }
   function focar(el) { try { el.focus({ preventScroll: true }); } catch (e) { /* segue sem foco */ } return document.activeElement === el; }
 
-  // o mesmo botão na pintura seguinte: pelo id; sem id, pelo que ele faz (data-*); sem nenhum dos dois, pelo texto
+  // o mesmo botão na pintura seguinte: pelo id; sem id, pelo que ele faz E em quem (todo data-*); sem nenhum dos dois, pelo texto
   function marca(el) {
     if (el.id) return el.tagName + '#' + el.id;
-    var ds = Array.prototype.filter.call(el.attributes, function (a) { return /^data-v/.test(a.name); }).map(function (a) { return a.name + '=' + a.value; }).sort();
+    var ds = Array.prototype.filter.call(el.attributes, function (a) { return /^data-(?!pw|pcm)/.test(a.name); }).map(function (a) { return a.name + '=' + a.value; }).sort();
     return el.tagName + '|' + (ds.length ? ds.join('|') : String(el.textContent || '').trim());
   }
   function iguais(jan, el, m) { return Array.prototype.filter.call(jan.getElementsByTagName(el.tagName), function (x) { return marca(x) === m; }); }
@@ -154106,9 +154106,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (el === jan) { ultimo = null; return; }
     var m = marca(el); ultimo = { el: el, marca: m, pos: iguais(jan, el, m).indexOf(el) };
   }
-  function porCima(jan) {                                   // balão da ficha (V317, V352) ou a lista de gravações no Omie (V304)
-    var gr = document.getElementById('v304Gr');
-    return !!(gr && !gr.hidden) || Array.prototype.some.call(jan.parentNode.children, function (x) { return x !== jan; });
+  function porCima(jan) {                                   // um balão da ficha (V317, V352) ou uma janela que a cobre (V304, V309, V310…)
+    var ov = jan.parentNode, topo = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    return !!(topo && !ov.contains(topo)) || Array.prototype.some.call(ov.children, function (x) { return x !== jan; });
   }
   function devolver(jan) {
     if (off() || !V235.ov || !solto() || porCima(jan)) return;
@@ -154120,6 +154120,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function vigiar(jan) {
     if (jan.__x1009) return; jan.__x1009 = true;
     jan.addEventListener('focusin', function (ev) { lembrar(jan, ev.target); });
+    // saiu do campo por querer (ele continua na tela e o foco está solto): esquece. Se foi a repintura que o tirou, ele já não está na tela
+    jan.addEventListener('focusout', function (ev) { var el = ev.target; setTimeout(function () { if (ultimo && ultimo.el === el && el.isConnected && solto()) ultimo = null; }, 0); });
     // o observador roda depois da tarefa que pintou: quem põe o foco logo após pintar já o pôs
     new MutationObserver(function () { devolver(jan); }).observe(jan, { childList: true, subtree: true });
   }
