@@ -6699,6 +6699,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   SQL CATALOGO_GRAVA (roda ANTES) + GAS da mesma issue. Modelo, pecas, equivalentes, Biblioteca, vinculo e subsistema avulso vao direto ao banco.
   Salvar uma peca muda so aquela peca, tudo ou nada; excluir tira so o que a pessoa excluiu. Sem o SQL ou sem o cracha, segue pelo caminho de antes.
   Embrulha syncFullModelCatalogToGS; gancho no topo do syncToGS. Chave de volta: localStorage pcm_v569 = off.
+  PCM VNOVO440 — 29/12/2026 — COMERCIAL: A HORA E SEMPRE A DE BRASILIA (ProperCare-backlog#440, a hora do aviso da previa).
+  Sem SQL, sem GAS. Com o computador em outro fuso (Manaus, Cuiaba) o "Previa de HH:MM", a Trilha e as datas do Comercial saiam 1 h
+  atrasados. Em computador no fuso de Brasilia nada muda. Linhas pre-existentes alteradas: _v200Hora, _v200Data, _v204Dia, _v262EstOk.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V569)</title>
 <meta name="app-build" content="PCM_V569" data-date="2026-12-30">
@@ -55038,10 +55041,11 @@ function _v200EhAdmin() { return _v200Sessao().is_admin === true; }
 function _v200UsuarioId() { var s = _v200Sessao(); return String(s.id_tecnico || (s.tecnico && s.tecnico.id) || s.id || '').trim(); }
 function _v200E(v) { return escHtml(v == null ? '' : String(v)); }
 function _v200Erro(msg, cod) { var e = new Error(msg); e.v200 = cod || 'erro'; return e; }
-function _v200Hora(v) { if (!v) return '—'; var d = new Date(v); return isNaN(d) ? '—' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+// PCM VNOVO440: a hora e o dia são os de Brasília, também com o computador em outro fuso (Manaus mostrava 1 h a menos)
+function _v200Hora(v) { if (!v) return '—'; var d = new Date(v); return isNaN(d) ? '—' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }); }
 function _v200Data(v, comHora) {
   if (!v) return '—'; var d = new Date(v); if (isNaN(d)) return String(v);
-  return d.toLocaleDateString('pt-BR') + (comHora ? ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+  return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + (comHora ? ' ' + _v200Hora(d) : '');
 }
 function _v200Norm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
 
@@ -56393,7 +56397,7 @@ function _v204SemPreco(l) { var p = l.preco_unit; return !l.incluso && (p === nu
 function _v204Url(u) { u = String(u || '').trim(); return /^https:\/\/[a-z0-9.-]+\.google\.com\//i.test(u) ? u : ''; }
 function _v204Link(u, rot, cls) { var x = _v204Url(u); return x ? '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + _v204E(x) + '" target="_blank" rel="noopener noreferrer">' + rot + '</a>' : ''; }
 function _v204Uid() { try { return crypto.randomUUID(); } catch (e) { return 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } }
-function _v204Dia(d) { if (!d) return '—'; var x = new Date(String(d).length === 10 ? d + 'T12:00:00' : d); return isNaN(x) ? String(d) : x.toLocaleDateString('pt-BR'); }
+function _v204Dia(d) { if (!d) return '—'; var x = new Date(String(d).length === 10 ? d + 'T12:00:00-03:00' : d); return isNaN(x) ? String(d) : x.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }); }
 // PCM V559: a validade antes de emitir = hoje em Brasília + os dias, a conta que o banco faz ao emitir (em UTC, depois das 21h dava um dia a mais)
 function _v204ValidadeAte(dias) { var d = new Date(_v218Hoje() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (Number(dias) || 15)); return d.toISOString().slice(0, 10); }
 function _v204Demorado(fn, msg) { try { if (window.PWAIT && typeof PWAIT.demorado === 'function') return PWAIT.demorado(fn, msg); } catch (e) {} return fn(); }
@@ -85336,8 +85340,7 @@ function _v262Agendar(ED, ms) {
   V262.t = setTimeout(function () { _v262Gerar(ED); }, ms == null ? 350 : ms);
 }
 function _v262EstOk() {
-  var h = V262.em || new Date();
-  _v262Est('Prévia de ' + ('0' + h.getHours()).slice(-2) + ':' + ('0' + h.getMinutes()).slice(-2) + ' — é o PDF que sai ao emitir (o carimbo "PRÉVIA" some na versão emitida).');
+  _v262Est('Prévia de ' + _v200Hora(V262.em || new Date()) + ' — é o PDF que sai ao emitir (o carimbo "PRÉVIA" some na versão emitida).');
 }
 function _v262Est(txt, erro) { var e = document.getElementById('v262PdfEst'); if (e) { e.textContent = txt; e.classList.toggle('erro', !!erro); } }
 function _v262Msg(html) {
