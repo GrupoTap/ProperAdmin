@@ -6706,7 +6706,7 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM VNOVO808 — 30/12/2026 — VENDA DE PECAS FATURADA FICA NA SEPARACAO ATE SEPARAR OU DAR BAIXA (ProperCare-backlog#808).
   SQL ALM_SEP_FATURADA (roda ANTES), sem GAS. Embaixo da venda ja faturada, o botao Ja entregue, sem separar tira ela da fila com o nome
   de quem deu a baixa; Desfazer na hora, ou depois na lista Ja entregues do topo. Linhas pre-existentes alteradas: a pintura do V323
-  (dois ganchos). Chave de volta: localStorage pcm_vNOVO808 = off.
+  (dois ganchos e o Nao achei, que some na oportunidade encerrada). Chave de volta: localStorage pcm_vNOVO808 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V570)</title>
 <meta name="app-build" content="PCM_V570" data-date="2026-12-30">
@@ -104601,7 +104601,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       '</div><div class="v323-qtd"><b>' + Q(l.qtd) + '</b>' + E(l.unidade || 'un') + (N(l.separado) && !feita ? (off351() || N(l.qtd) <= 1 ? '<br>separado ' + Q(l.separado) : '<span class="v351-parc">separados ' + Q(l.separado) + ' de ' + Q(l.qtd) + '</span><span class="v351-bar"><i style="width:' + Math.min(100, Math.round(100 * N(l.separado) / N(l.qtd))) + '%"></i></span>') : '') + (l.saldo != null ? '<br>tem ' + Q(l.saldo) : '') + '</div>';
     var acs = '';
     if (!feita && !(window.V388 && V388.bloq(g))) acs += '<button type="button" class="v323-bt ok" data-v323="sepAbrir" data-g="' + E(g.chave) + '" data-l="' + E(l.linha) + '">✔ Separei</button>';
-    if (!feita && l.sit !== 'nao_achei') acs += '<button type="button" class="v323-bt" data-v323="naoAbrir" data-g="' + E(g.chave) + '" data-l="' + E(l.linha) + '">Não achei</button>';
+    if (!feita && l.sit !== 'nao_achei' && !g.encerrada) acs += '<button type="button" class="v323-bt" data-v323="naoAbrir" data-g="' + E(g.chave) + '" data-l="' + E(l.linha) + '">Não achei</button>';
     if (N(l.separado) > 0 && l.sit !== 'usada') acs += '<button type="button" class="v323-bt" data-v323="desfAbrir" data-g="' + E(g.chave) + '" data-l="' + E(l.linha) + '">↩ Desfazer</button>';
     acs += '<button type="button" class="v323-bt mini" data-v323="endAbrir" data-g="' + E(g.chave) + '" data-l="' + E(l.linha) + '">📍 ' + (l.endereco ? 'Mudar endereço' : 'Definir endereço') + '</button>';
     acs += '<button type="button" class="v323-bt mini" data-v323="etqPeca" data-g="' + E(g.chave) + '" data-l="' + E(l.linha) + '">🏷 Etiqueta de peça</button>';
@@ -155249,15 +155249,18 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 </style>
 <script id="x808Js">
 /* ══════════════════════════════════════════════════════════════════════════════════
-   PCM VNOVO808 · 30/12/2026 — "Já entregue, sem separar" (ProperCare-backlog#808; decisões #802-D2 e #808-a).
+   PCM VNOVO808 · 30/12/2026 — "Já entregue, sem separar" (ProperCare-backlog#808; decisão #802-D2).
    A venda de peças (sem OS) já faturada fica na 🧺 Separação até alguém separar a peça ou dar a baixa por aqui.
    · Embaixo da linha dela: "💵 Faturada em …, falta separar" e o botão "📦 Já entregue, sem separar" (pergunta junto do botão). O banco diz quais peças são
      (alm_fila › "faturada"); venda ainda não faturada ou com OS não traz isso, e o botão não existe.
+   · Oportunidade encerrada no pós-venda sem ninguém separar: a venda continua na fila ("encerrada"), sem ✔ Separei nem "Não achei"; só resta a baixa.
+   · "Não achei" › 🛒 Comprar numa peça faturada: a peça não entra sozinha na requisição de Compras; a tela diz isso em vez de prometer.
    · A baixa manda as peças que a pessoa VIU: mudou no meio, o banco recusa e a tela relê. Vai com o nome de quem deu.
    · Clique errado: Desfazer na barra de 5 s ou, depois, no "📦 Já entregues" do topo (quem deu, quando, quem desfez).
    · Só quem separa abre esta tela; o banco confere de novo em cada chamada.
    Chamadas: nenhuma nova ao abrir a Separação. A lista (alm_sep_entregue_lista) só quando o painel abre. Precisa do SQL ALM_SEP_FATURADA.
-   Embrulha V374.kitNaLinha (por fora do V379); dois ganchos na pintura do V323 (o botão do topo e o painel).
+   Embrulha V374.kitNaLinha (por fora do V379); e o V388 (o que a linha sem OS diz); na pintura do V323, dois
+   ganchos (o botão do topo e o painel) e o "Não achei" que some na encerrada.
    ══════════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -155287,10 +155290,19 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   var linha = V374.kitNaLinha;
   V374.kitNaLinha = function (g) {
     var h = linha.apply(this, arguments) || '', f = fat(g); if (!f) return h;
-    return h + '<div class="x808-fx" data-x808="faixa"><span>💵 Faturada' + (f.em ? ' em ' + E(quando(f.em, true)) : '') + ', falta separar</span>' +
+    return h + '<div class="x808-fx" data-x808="faixa"><span>💵 Faturada' + (f.em ? ' em ' + E(quando(f.em, true)) : '') + (g.encerrada ? ', oportunidade encerrada: falta só confirmar a entrega' : ', falta separar') + '</span>' +
       '<button type="button" class="v323-bt" data-x808="baixa" data-g="' + E(g.chave) + '"' + (X.gravando ? ' disabled data-pcm-enviando="1"' : '') + ' title="A peça já saiu daqui: tira a venda da fila com o seu nome">' +
       (X.gravando === g.chave ? '⏳ Dando baixa…' : '📦 Já entregue, sem separar') + '</button></div>';
   };
+
+  // a encerrada não se separa: a situação e o cabeçalho dizem isso, no lugar do texto da oportunidade de serviço (V388)
+  if (window.V388) {
+    var sit = V388.sit, semOs = V388.semOsHtml;
+    V388.sit = function (g) { return g && g.encerrada ? ['<span class="v323-tag ambar">📁 oportunidade encerrada</span>'] : sit.apply(this, arguments); };
+    V388.semOsHtml = function (g) {
+      return g && g.encerrada ? '<span class="v388-opo" data-x808="enc">📁 A oportunidade foi encerrada sem separar esta venda. Se a peça já saiu, dê a baixa em "📦 Já entregue, sem separar".</span>' : semOs.apply(this, arguments);
+    };
+  }
 
   // ═══ 2 · A BAIXA E O DESFAZER ═════════════════════════════════════════════════════════════════════
   function grupo(chave) { return ((V323.S.d && V323.S.d.grupos) || []).find(function (x) { return x.chave === chave; }); }
@@ -155356,6 +155368,15 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (!d.itens.length) return h + '<div class="v323-vazio">Nenhuma baixa até agora. A venda faturada que ninguém separou mostra o botão "📦 Já entregue, sem separar" na linha dela.</div></div>';
     return h + '<div class="x808-lista">' + d.itens.map(itemHtml).join('') + '</div>' + (d.itens.length >= 100 ? '<div class="v323-sub">As 100 mais novas.</div>' : '') + '</div>';
   };
+  // "🛒 Comprar" na peça não achada de uma venda faturada: a requisição de Compras não a vê (já saiu da conta); não prometer o que não acontece
+  window.addEventListener('click', function (ev) {
+    var bt = ev.target && ev.target.closest && ev.target.closest('#viewSeparacao [data-v323="pendRes"][data-r="comprar"]'); if (!bt) return;
+    var d = ((V323.S.pend && V323.S.pend.pendencias) || []).find(function (x) { return String(x.id) === bt.getAttribute('data-id'); });
+    if (!d || !((V323.S.d && V323.S.d.grupos) || []).some(function (g) { var f = fat(g); return f && f.linhas.indexOf(d.linha) >= 0; })) return;
+    ev.preventDefault(); ev.stopPropagation();
+    dizer('Esta venda já foi faturada: a peça não entra sozinha na requisição de compra. Combine a compra com Compras e feche esta pendência em "Outro", com a observação.', true);
+    V323.pintar();
+  }, true);
   document.addEventListener('click', function (ev) {
     var bt = ev.target && ev.target.closest && ev.target.closest('#viewSeparacao [data-x808]'); if (!bt || bt.disabled) return;
     var a = bt.getAttribute('data-x808');
