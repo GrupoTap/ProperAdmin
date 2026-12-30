@@ -6722,6 +6722,12 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   perdida; o pedido de compra sem mudanca pede a Compras enviar ou cancelar. Sem resposta em mais 5, sobe para o Lider. A acao de sempre tira
   o item da lista. Linhas pre-existentes alteradas: as do bloco V547 que passam a chamar este (X537.com). Embrulha _v200Rpc.
   Chave de volta: localStorage pcm_v575 = off.
+  PCM VNOVO506 — 30/12/2026 — A MESA DO ADM ENTRA NA "SUA VEZ" (ProperCare-backlog#506, parte 3; frente #674). SQL VEZ_MESA (roda ANTES). Sem GAS.
+  O que so a Mesa mostrava vira linha da "Sua vez", com o mesmo botao e a mesma ordem; maquina a identificar e ficha ja no Omie viram aviso
+  na linha que ja existe. "De todos" ganha o filtro por area. A aba Mesa do ADM sai do menu: quem a chamar cai no Inicio em "De todos".
+  Agenda, Reunioes, Maquinas na oficina e o modo celular nao mudam. A medicao de uso das caixas (V412) termina.
+  Linhas pre-existentes alteradas: V541 (3: a leitura anda junto, o aviso na linha, o corte das 10), V328 (4), V330 (1), V329 (3 textos) e
+  4 textos que mandavam a pessoa para a Mesa. Embrulha _v218Cards, _v218Pintar e showView. Chave de volta: localStorage pcm_vNOVO506 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V575)</title>
 <meta name="app-build" content="PCM_V575" data-date="2026-12-30">
@@ -25277,7 +25283,7 @@ function _gosChipTarefaAtual(c) {
     const ex = String(t.executor || '');
     e = (ex === 'adm' || ex === 'ambos')
       ? { ic:'🏢', lbl:'aguardando administração', cor:'#2563eb', peso:600,
-          tt:'A próxima tarefa desta OS é de escritório. Ela aparece em Mesa do ADM.' }
+          tt:'A próxima tarefa desta OS é de escritório. Ela aparece no Início.' }
       : { ic:'🔧', lbl:'na fila do técnico', cor:'', peso:0,
           tt:'A próxima tarefa está liberada e esperando um técnico assumir.' };
   }
@@ -26659,7 +26665,7 @@ function _v127ToggleFechamento() {
           <span style="color:var(--text-muted)">· na oficina há ${it.dias_na_oficina ?? '?'}d</span></span>
       </label>`).join('') +
       `<div style="font-size:11px;color:var(--text-muted)">Marque o que JÁ SAIU com o cliente. O que ficar desmarcado
-       continua na oficina e some da lista só quando alguém der baixa em <b>Mesa do ADM</b>.</div>`;
+       continua na oficina e some da lista só quando alguém der baixa em <b>Ordens de serviço › Máquinas na oficina</b>.</div>`;
   }
 }
 
@@ -46789,8 +46795,8 @@ _v178Embrulhar('_renderTarefasAdmUI', function (orig) {
     if (!el) return orig.apply(this, arguments);
     if (_v190Aba() === 'inventario') {
       const F228 = window.X228 ? X228.faixa('itens') : null, h228 = `<div class="gos-topbar">
-          <div class="gos-page-title">Mesa do ADM</div>
-          <div class="gos-page-sub">Tudo que está esperando a administração, em todas as OSs abertas</div>
+          <div class="gos-page-title">${window.X506 && X506.on() ? 'Máquinas na oficina' : 'Mesa do ADM'}</div>
+          <div class="gos-page-sub">${window.X506 && X506.on() ? 'As máquinas que estão com a gente' : 'Tudo que está esperando a administração, em todas as OSs abertas'}</div>
         </div>` + _v190InventarioHtml();
       if (F228) F228.escrever(el, h228, _v190Itens()); else el.innerHTML = h228;   // PCM V522 (#228)
       return;
@@ -61032,7 +61038,7 @@ function _v218Pintar(forcar) {
   if (V218.errCod === 'sem_sql') h += '<div class="v218-aviso amar">Parte indisponível, avise o administrador: esta caixa mostra só o que vem pelo caminho antigo (tarefas do Adm, calibração e as suas demandas).</div>';
   else if (V218.errCod === 'sem_token' || V218.errCod === 'token') h += '<div class="v218-aviso amar">' + _v218E(V218.erro) + '</div>';
   else if (V218.erro) h += '<div class="v218-aviso verm">Não consegui ler a caixa de entrada: ' + _v218E(V218.erro) + ' <button type="button" class="btn btn-secondary btn-sm" data-v218="recarregar">Tentar de novo</button></div>';
-  if (V218.tadm && V218.tadm.erro) h += '<div class="v218-aviso verm">A Mesa do ADM não carregou: ' + _v218E(V218.tadm.erro) + '</div>';
+  if (V218.tadm && V218.tadm.erro) h += '<div class="v218-aviso verm">As tarefas da Administração não carregaram: ' + _v218E(V218.tadm.erro) + '</div>';
   h += '<div class="v218-chips" role="toolbar" aria-label="Filtrar a caixa">' + V218_GRUPOS.filter(function (g) { return g[0] === 'tudo' || cont[g[0]]; }).map(function (g) {
     return '<button type="button" class="v218-chip" data-v218="filtro" data-k="' + g[0] + '" aria-pressed="' + (V218.filtro === g[0]) + '">' + g[1] + ' <b>' + (cont[g[0]] || 0) + '</b></button>';
   }).join('') + '</div>';
@@ -107938,6 +107944,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
   function conta(f) { return itens().filter(f).length; }
   function mostraPipe() { return (S.grupo === 'todos' || S.grupo === 'operacao') && S.urg !== 'vh'; }   /* PCM V432: o número do menu não conta o roteiro */
   async function carregar() {
+    if (window.X506 && X506.on()) return;   /* PCM VNOVO506 (#506): só Máquinas na oficina usa esta tela, e ela não mostra a Mesa */
     var g = ++S.ger; S.carregando = !S.d; S.erro = ''; pintar();
     try {
       var r = await rpc('pc_mesa_adm', {});
@@ -108050,7 +108057,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     V328.encaixando = false;
   }
   V328.encaixar = encaixar;
-  V328.agir = agir;   /* V329: a pauta das reuniões usa os mesmos botões da Mesa */
+  V328.agir = agir; V328.rotAcao = rotAcao;   /* V329: a pauta das reuniões usa os mesmos botões da Mesa */
 
   // ═══ 3 · OS CLIQUES (um ouvinte na tela) ════════════════════════════════════════════════════════════
   function irPara(view) {
@@ -108079,6 +108086,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
         if (!ac.ficha && !ac.card) { toast('Esta gravação não é de uma ficha (é do cadastro do cliente no Omie): abra Clientes › 🔶 Só no Omie.', 'info'); showView('clients'); return; }   // auditoria B4
         if (typeof _v235Abrir === 'function') _v235Abrir(ac.ficha ? { id: ac.ficha } : { card: ac.card }); else abrirCard(ac.card); return;
       }
+      if (t === 'inventario' && window.X506 && X506.on()) { showView('v330Oficina'); return; }   /* PCM VNOVO506 (#506) */
       if (t === 'inventario') { S.grupo = 'operacao'; pintar(); var p = document.getElementById('v328Pipe'); var inv = p && Array.prototype.filter.call(p.querySelectorAll('div'), function (d) { return /Inventário|Máquinas na oficina/.test(d.textContent || '') && d.children.length; })[0]; if (inv) inv.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (t === 'frota') { if (!irPara('frota')) irPara('parqueTags'); return; }
       // o financeiro é uma PÁGINA À PARTE (financeiro.html, do Bruno), sem tela dentro do PCM — por isso a exceção à regra "aba nova só para
@@ -108130,7 +108138,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     } catch (e) {}
   }
   function lerIni() {
-    if (off() || !podeSessao()) return Promise.resolve(null);
+    if (off() || (window.X506 && X506.on()) || !podeSessao()) return Promise.resolve(null);   /* PCM VNOVO506 (#506) */
     if (V328.iniVoo) return V328.iniVoo;
     if (V328.ini && Date.now() - V328.iniEm < 60000) return Promise.resolve(V328.ini);
     V328.iniVoo = rpc('pc_mesa_adm', { resumo: true }).then(function (r) { V328.ini = r; V328.iniEm = Date.now(); contador(); return r; },
@@ -108147,7 +108155,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       var out = V328.orig.cards.apply(this, arguments);
       try {
         var rs = V328.ini && V328.ini.resumo, n = N(rs && rs.vencido);
-        if (!off() && Array.isArray(out) && n > 0) {
+        if (!off() && !(window.X506 && X506.on()) && Array.isArray(out) && n > 0) {   /* PCM VNOVO506 (#506) */
           out.push({ k: 'mesa:' + n + ':' + N(rs.total), g: 'mesa', ordem: 1.02, t: 0,
                      html: '<div class="v218-cab" data-v328ini="1"><span class="v218-tp">Mesa do ADM</span><span>' + E(n + ' ite' + (n > 1 ? 'ns' : 'm') + ' vencido' + (n > 1 ? 's' : '') +
                            (N(rs.hoje) ? ' e ' + N(rs.hoje) + ' para hoje' : '') + ' (de ' + N(rs.total) + ' na Mesa)') + '</span></div>' +
@@ -108431,7 +108439,7 @@ body.v329-proj-on .toast{z-index:10080!important;transition-property:opacity,tra
       if (g !== S.ger) return;
       if (e && e.v200 === 'sem_sql') S.semSql = true;
       else if (e && e.v200 === 'acesso' && S.reu && S.reu !== '') {
-        if (S.vindo === S.reu) S.aviso = 'O compromisso que você abriu na 🗂 Mesa é da reunião ' + (REUS.filter(function (x) { return x[0] === S.reu; })[0] || [0, S.reu])[1] +
+        if (S.vindo === S.reu) S.aviso = 'O compromisso que você abriu é da reunião ' + (REUS.filter(function (x) { return x[0] === S.reu; })[0] || [0, S.reu])[1] +
           ', que o seu perfil não abre. Para dar baixa, peça a quem o registrou ou ao administrador.';
         S.vindo = ''; S.reu = ''; S.ref = ''; S.carregando = false; return carregar();
       }   // a reunião lembrada não é mais do perfil: a 1ª dele
@@ -108574,7 +108582,7 @@ body.v329-proj-on .toast{z-index:10080!important;transition-property:opacity,tra
       (pa.length ? '<div class="v329-pauta" id="v329Pauta">' + pa.map(pauta).join('') + '</div>' : '<div class="v329-vazio">Nenhuma exceção nesta reunião: nada atrasado, parado ou vencendo.</div>');
     // (4) compromissos
     var cs = d.compromissos || [], ult = cs.filter(function (c) { return c.da_ultima; }), nov = cs.filter(function (c) { return !c.da_ultima; });
-    h += '<div class="v329-h3">✅ Compromissos<small>o que se decidiu, quem e até quando — vira item na 🗂 Mesa de quem ficou com ele</small></div><div class="v329-comps" id="v329Comps">';
+    h += '<div class="v329-h3">✅ Compromissos<small>o que se decidiu, quem e até quando — vira linha na “Sua vez” do Início de quem ficou com ele</small></div><div class="v329-comps" id="v329Comps">';
     if (ult.length) h += '<div class="v329-lido" style="margin:2px 0 0;font-weight:600">O que ficou das reuniões anteriores</div>' + ult.map(comp).join('');
     if (nov.length) h += '<div class="v329-lido" style="margin:6px 0 0;font-weight:600">Desta reunião</div>' + nov.map(comp).join('');
     if (!cs.length) h += '<div class="v329-vazio">Nenhum compromisso ainda. Registre abaixo o que for decidido.</div>';
@@ -108632,7 +108640,7 @@ body.v329-proj-on .toast{z-index:10080!important;transition-property:opacity,tra
       if (ac.t === 'os') { showView('os'); if (typeof openOSDetail === 'function') openOSDetail(ac.os); return; }
       if (ac.t === 'cliente') { showView('clients'); return; }
       if (ac.card) { abrirCard(ac.card); return; }
-      toast('Abra pela 🗂 Mesa do ADM.', 'info');
+      toast('Abra pelo Início.', 'info');
     } catch (e) { console.warn('[V329] ação:', e); }
   }
   function acao(alvo) {
@@ -108951,7 +108959,7 @@ html.v330-on #viewTarefasAdm.v330-inv > #v328Pipe{display:block!important}
     if (r2a()) osAbas.push(['osOficina', 'Oficina']);
     osAbas.push(['chamadosPortal', 'Chamados do portal'], ['v330Oficina', 'Máquinas na oficina']);
     var L = [
-      { k: 'inicio', rot: 'Início', ico: 'inbox', abas: [['inicio', 'Caixa de entrada'], ['tarefasAdm', '🗂 Mesa do ADM']] },
+      { k: 'inicio', rot: 'Início', ico: 'inbox', abas: [['inicio', 'Caixa de entrada']].concat(window.X506 && X506.on() ? [] : [['tarefasAdm', '🗂 Mesa do ADM']]) },   // PCM VNOVO506 (#506)
       { k: 'comercial', rot: 'Comercial', ico: 'brief', abas: [['comercial', 'Quadro'], ['v335Orcamentos', '🧮 Orçamentos'], ['pecasTrocar', 'Peças a trocar']] },   // PCM V335 (ProperCare-backlog#118): 🧮 Orçamentos
       { k: 'os', rot: 'Ordens de serviço', ico: 'os', abas: osAbas },
       { k: 'agenda', rot: 'Agenda', ico: 'calendar', abas: [[viewAgenda(), 'Agenda da equipe'], ['campo', 'Presença e locais']] },
@@ -151507,6 +151515,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function ler(forcar) {
     var quem = meuId();
     if (off() || noApp() || !quem) return Promise.resolve();
+    if (G.X506) X506.ler(forcar);                                                          // PCM VNOVO506 (#506): as linhas que vieram da Mesa
     if (X.voo && X.voo.quem === quem && X.voo.todos === X.todos) { if (forcar) X.voo.deNovo = true; return X.voo.p; }
     if (!forcar && minha() && Date.now() - X.em < IDADE) return Promise.resolve();
     if (X.uid !== quem) { X.d = null; X.uid = ''; X.todos = false; X.ate = PRIM; X.esp = false; X.form = {}; X.aberto = {}; }   // outra pessoa entrou neste computador
@@ -151620,7 +151629,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (a === 'pos') b = [['satisfeito', '✅ Satisfeito'], ['reclamacao', '⚠ Com ressalva'], ['sem_retorno', '📵 Sem retorno']].map(function (x, i) { return bt('desfecho', x[1], it, !i, ' data-k="' + x[0] + '"'); }).join('');
     else if (a && !(a === 'falei' && X.form[it.id])) b = bt('ir', rotulo(it, a), it, true);
     var h = '<div class="x678-l"><div class="x678-t"><div class="x678-c">' + E([it.cliente, it.numero_os ? 'OS ' + it.numero_os : 'Oportunidade', it.maquina].filter(Boolean).join(' · ')) + '</div>' +
-      '<div class="x678-f">' + E(it.frase) + '</div><div class="x678-d' + (it.atrasado ? ' v' : '') + '">' + E(quando(it)) + '</div>' +
+      '<div class="x678-f">' + E(it.frase) + '</div><div class="x678-d' + (it.atrasado ? ' v' : '') + '">' + E(quando(it)) + '</div>' + (G.X506 ? X506.aviso(it) : '') +   // PCM VNOVO506 (#506)
       (X.d && X.d.todos ? '<div class="x678-c">com ' + E(it.quem) + '</div>' : '') + '</div>' +
       '<div class="x678-b">' + b + (G.ACOES_V1 ? ACOES_V1.botao('vez', it.id, [it.cliente, it.frase].filter(Boolean).join(': ')) : '') + '</div></div>';
     if (X.form[it.id]) h += formHtml(it);
@@ -151705,6 +151714,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var grade = document.querySelector('#viewInicio .v218-grade > div'), box = grade && grade.querySelector(':scope > .x678'); if (!box) return;
     var busca = !!(G.X587 && S(X587.q).trim()) && !!document.querySelector('#viewInicio .x587-b'), acha = function (c) { return !c.classList.contains('x587-fora'); };
     var dentro = Array.prototype.slice.call(box.querySelectorAll(':scope > .v218-card')), esp = box.querySelector('[data-x678-esp]'), be = box.querySelector('.x678-esp'), pm = box.querySelector('[data-x678-pe="mais"]');
+    if (G.X506) { box.classList.toggle('x506-tudo', busca); if (!busca) dentro = dentro.filter(function (c) { return !X506.fora(c); }); }              // PCM VNOVO506 (#506): só a área escolhida
     dentro.forEach(function (c, i) { c.classList.toggle('x678-alem', !busca && i >= X.ate); });
     if (pm) { pm.hidden = busca || dentro.length <= X.ate; pm.firstChild.textContent = 'Mostrar mais (' + (dentro.length - X.ate) + ')'; }
     var nEsp = esp ? Array.prototype.filter.call(esp.children, acha).length : 0;
@@ -155684,6 +155694,217 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })(window);
 </script>
 <!-- ████ FIM PCM V575 ████ -->
+<!-- ████ INICIO PCM VNOVO506 · 🗂 A MESA DO ADM ENTRA NA "SUA VEZ" (ProperCare-backlog#506, parte 3) ████ -->
+<style id="x506-css">
+/* PCM VNOVO506 (ProperCare-backlog#506). Chave de volta: localStorage pcm_vNOVO506 = off */
+.x506-av{font-size:12.5px;color:#93370D;font-weight:600;margin-top:1px}
+.x506-areas{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
+.x506-areas button{border:1px solid var(--border-strong,#DADADA);background:transparent;color:inherit;font:inherit;font-size:12.5px;border-radius:999px;padding:4px 11px;min-height:30px;cursor:pointer}
+.x506-areas button[aria-pressed="true"]{background:var(--text,#262626);color:var(--surface,#fff);border-color:var(--text,#262626);font-weight:600}
+.v218 .x678:not(.x506-tudo) .x506-fora,.v218 .x506-tudo .x506-areas{display:none!important}
+@media (max-width:820px){.x506-areas button{min-height:40px}}
+</style>
+<script id="x506Js">
+/* ═════════════════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO506 · ProperCare-backlog#506, parte 3 — uma caixa só: o que só a Mesa do ADM mostrava passa para a "Sua vez" (V541) do Início.
+   · Linhas novas (pc_vez_mesa): os itens da Mesa que não têm linha, cartão nem Agenda, na mesma ordem (vencido primeiro, depois o mais antigo),
+     com o mesmo botão que tinham lá. O banco diz de quem é cada uma; quem vê tudo as acha em "De todos".
+   · Avisos na linha que já existe: máquina a identificar; ficha já enviada ao Omie, falta a NF.
+   · "De todos" ganha o filtro por área. A aba Mesa do ADM sai do menu; o que ainda a chamar abre o Início em "De todos".
+   · Não mudam: Agenda, Reuniões, Ordens de serviço › Máquinas na oficina (a mesma tela de antes) e o modo app do celular.
+   · Chamadas: a pc_vez_mesa entra no lugar do resumo da Mesa, junto da leitura da "Sua vez"; quem não tem a Mesa faz uma por sessão. Nada é gravado,
+     e a medição de uso das caixas (V412) termina.
+   Embrulha _v218Cards, _v218Pintar e showView. Sem o SQL VEZ_MESA, ou com a chave de volta: a Mesa volta ao menu, como era.
+   Chave de volta: localStorage pcm_vNOVO506 = off.
+   ═════════════════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  if (G.X506 || !G.X678 || typeof _v218Cards !== 'function' || typeof _v218Pintar !== 'function' || typeof showView !== 'function') return;
+  var IDADE = 60000, V = G.X678;
+  var X = G.X506 = { chave: 'pcm_vNOVO506', d: null, uid: '', todos: false, em: 0, voo: null, sem: false, erro: false, area: '', avisos: {}, quer: false, menu: null, orig: {} };
+  function S(v) { return String(v == null ? '' : v); }
+  function E(v) { return S(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nota(e, onde) { try { console.warn('[X506] ' + onde + ':', (e && e.message) || e); } catch (x) {} }
+  function mesaOff() { try { return !G.V328 || !G.V330 || localStorage.getItem('pcm_v328') === 'off' || localStorage.getItem('pcm_v330') === 'off'; } catch (e) { return false; } }
+  X.on = function () { try { return !X.sem && !mesaOff() && !V.off() && localStorage.getItem(X.chave) !== 'off'; } catch (e) { return !X.sem; } };
+  function noApp() { return !!(document.body && document.body.classList.contains('mob-on')); }
+  function naCaixa() { try { return currentView === 'inicio'; } catch (e) { return false; } }
+  function meuId() { var s = G.PROPER_SESSION || {}; return S(s.id_tecnico || (s.tecnico && s.tecnico.id)).trim(); }
+  function minha() { return X.on() && X.d && X.uid && X.uid === meuId() ? X.d : null; }
+  function achar(id) { var d = minha(); return d ? d.linhas.filter(function (l) { return l.id === id; })[0] || null : null; }
+  function repintar() { if (naCaixa()) try { _v218Pintar(); } catch (e) { nota(e, 'repintar'); } }
+
+  // ═══ 1 · A LEITURA: anda com a da "Sua vez" (a V541 chama aqui a cada leitura dela) ═══════════════════════════════
+  function assina() { return JSON.stringify([X.d && X.d.linhas, X.d && X.d.avisos, X.d && X.d.n, X.d && X.d.erros, X.erro]); }
+  X.ler = function (forcar) {
+    var quem = meuId();
+    if (!X.on() || noApp() || !quem) return Promise.resolve();
+    if (X.uid !== quem) { X.d = null; X.uid = ''; X.area = ''; X.erro = false; X.em = 0; }            // outra pessoa entrou neste computador
+    var todos = V.uid === quem && !!V.todos, d = minha();
+    if (d && !d.mesa) return Promise.resolve();                                                      // não tem a Mesa: uma leitura basta
+    if (X.voo && X.voo.quem === quem && X.voo.todos === todos) { if (forcar) X.voo.deNovo = true; return X.voo.p; }
+    if (!forcar && d && !X.erro && X.todos === todos && V.em && Date.now() - X.em < IDADE) return Promise.resolve();
+    var voo = X.voo = { quem: quem, todos: todos, deNovo: false }, antes = assina();
+    voo.p = _v218Rpc('pc_vez_mesa', { p: { todos: todos } }).then(function (r) {
+      if (X.voo !== voo || quem !== meuId()) return;
+      if (!r || !r.ok || !Array.isArray(r.linhas)) throw new Error('resposta vazia');
+      X.d = r; X.uid = quem; X.todos = todos; X.em = Date.now(); X.erro = false;
+      X.avisos = {}; (r.avisos || []).forEach(function (a) { (X.avisos[a.linha] = X.avisos[a.linha] || []).push(a.aviso); });
+    }).catch(function (e) {
+      nota(e, 'pc_vez_mesa'); if (X.voo !== voo) return;
+      if (e && e.v218 === 'sem_sql') { X.sem = true; menu(); } else { X.erro = true; X.em = 0; }
+    }).then(function () {
+      if (X.voo !== voo) return;
+      X.voo = null;
+      if (assina() !== antes || X.sem) repintar();
+      if (voo.deNovo) return X.ler(true);                                                            // gravou no meio desta leitura
+    });
+    return voo.p;
+  };
+
+  // ═══ 2 · A LINHA ═══════════════════════════════════════════════════════════════════════════════════
+  X.aviso = function (it) { var a = minha() && X.avisos[it.id]; return a ? '<div class="x506-av">⚠ ' + a.map(E).join(' · ') + '</div>' : ''; };   // na linha da V541
+  function dia(iso) { var m = /^\d{4}-(\d{2})-(\d{2})/.exec(S(iso)); return m ? m[2] + '/' + m[1] : ''; }
+  function reais(v) { return v == null ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  function quando(l) {
+    var n = Number(l.dias), hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    return [l.dias == null ? '' : n <= 0 ? 'hoje' : n === 1 ? 'há 1 dia' : 'há ' + n + ' dias',
+            !l.vence ? '' : l.atrasado ? 'venceu em ' + dia(l.vence) : l.vence === hoje ? 'vence hoje' : 'vence em ' + dia(l.vence), l.valor ? reais(l.valor) : ''].filter(Boolean).join(' · ');
+  }
+  function noPedido(l) { return !!(l.card && l.acao && l.acao.t === 'compras' && typeof _v238Abrir === 'function'); }
+  function saida(l) { return l.tipo === 'saida_sem_aviso' && !!(l.acao && l.acao.os && G.V357 && !V357.off() && !V357.semSql); }   // avisar o cliente: o painel da Saída, como na Mesa
+  function linha(l) {
+    var rot = saida(l) ? '🚚 Saída' : noPedido(l) ? '🛒 Abrir o pedido' : V328.rotAcao(l.acao || {});
+    return '<div class="x678-l"><div class="x678-t">' + (l.sub ? '<div class="x678-c">' + E(l.sub) + '</div>' : '') + '<div class="x678-f">' + E(l.frase) + '</div>' +
+      '<div class="x678-d' + (l.atrasado ? ' v' : '') + '">' + E(quando(l)) + '</div>' + (V.d && V.d.todos && l.quem ? '<div class="x678-c">com ' + E(l.quem) + '</div>' : '') + '</div>' +
+      '<div class="x678-b"><button type="button" class="btn btn-primary btn-sm" data-x506="ir" data-id="' + E(l.id) + '" aria-label="' + E(rot.replace(/^\S+ /, '') + ': ' + l.frase) + '">' + E(rot) + '</button></div></div>';
+  }
+  function antes(l, it) {   // a mesma ordem do banco: vencido primeiro, depois o mais antigo
+    if (!!l.atrasado !== !!it.atrasado) return !!l.atrasado;
+    return (Date.parse(l.desde) || Infinity) < (Date.parse(it.desde) || Infinity);
+  }
+  X.orig.cards = _v218Cards;
+  // ⚠ SOBRESCREVE _v218Cards
+  _v218Cards = function () {
+    var out = X.orig.cards.apply(this, arguments);
+    try {
+      var d = minha(); if (!d || !V.d || !V.ks || noApp()) return out;
+      var novas = d.linhas.filter(function (l) { return V.d.todos || l.minha; }).map(function (l) { return { k: 'vz:' + l.id, g: 'vez', ordem: 0, t: 0, m506: l, html: linha(l) }; });
+      if (!novas.length) return out;
+      novas.forEach(function (c) { V.ks[c.k] = c.m506.id; });
+      var naLista = function (c) { return !!(c && c.g === 'vez' && c.it && !c.it.espera); }, ult = -1, r = [];
+      out.forEach(function (c, i) { if (naLista(c)) ult = i; });
+      if (ult < 0) r = novas.splice(0);
+      out.forEach(function (c, i) {   // outro bloco pode ter posto um cartão no meio da lista: ele não encerra a conta
+        if (naLista(c)) while (novas.length && antes(novas[0].m506, c.it)) r.push(novas.shift());
+        r.push(c);
+        if (i === ult) while (novas.length) r.push(novas.shift());                                    // o que sobrou vai no fim da lista, antes do que aguarda
+      });
+      r.forEach(function (c, i) { if (c && c.g === 'vez') c.t = i; });                                    // quem junta cartões (V420) reordena por t
+      return r;
+    } catch (e) { nota(e, 'linhas'); return out; }
+  };
+
+  // ═══ 3 · A ÁREA (só em "De todos") ═════════════════════════════════════════════════════════════════════
+  var AREAS = [['comercial', 'Comercial'], ['compras', 'Compras'], ['operacao', 'Operação'], ['faturamento', 'Faturamento'], ['financeiro', 'Financeiro']];
+  var DO_PAPEL = { comercial: 'comercial', orcamento: 'comercial', compras: 'compras', almox: 'operacao', lider: 'operacao', tecnico: 'operacao', financeiro: 'faturamento' };
+  function areaDe(c) {
+    var k = c.getAttribute('data-v218k'), id = V.ks && V.ks[k], l = id && achar(id);
+    if (l) return l.area === 'financeiro' ? 'financeiro' : DO_PAPEL[l.papel] || l.area || '';
+    var it = id && V.d && V.d.itens.concat(V.d.aguardando).filter(function (x) { return x.id === id; })[0];
+    return it ? DO_PAPEL[it.papel] || '' : '';
+  }
+  function cartoes(box) { return Array.prototype.slice.call(box.querySelectorAll('.v218-card')); }
+  X.fora = function (c) { return c.classList.contains('x506-fora'); };                              // a V541 pergunta antes de contar as 10 primeiras
+  function filtrar(box) {
+    var d = V.d, tem = {}, cs = cartoes(box), area = d && d.todos ? X.area : '';
+    cs.forEach(function (c) { c._a506 = areaDe(c); tem[c._a506] = (tem[c._a506] || 0) + 1; });
+    if (area && !tem[area]) area = X.area = '';
+    cs.forEach(function (c) { c.classList.toggle('x506-fora', !!area && c._a506 !== area); });
+    var h = box.querySelector('.x678-n'), esp = box.querySelector('[data-x678-esp]'), be = box.querySelector('.x678-esp');
+    if (h) h.textContent = cs.filter(function (c) { return !X.fora(c) && !(esp && esp.contains(c)); }).length;
+    if (be && esp) {
+      if (!be._t506) be._t506 = be.textContent.replace(/^[▾▸] /, '');
+      var n = cartoes(esp).filter(function (c) { return !X.fora(c); }).length;
+      be.textContent = (/^▾/.test(be.textContent) ? '▾ ' : '▸ ') + (area ? 'Aguardando retorno: ' + n : be._t506);
+      be.classList.toggle('x506-fora', !!area && !n);
+    }
+    return tem;
+  }
+  function chips(box, tem) {
+    var a = AREAS.filter(function (x) { return tem[x[0]]; }), velho = box.querySelector('.x506-areas'); if (velho) velho.remove();
+    if (a.length < 2) return;
+    box.querySelector('.x678-h').insertAdjacentHTML('afterend', '<div class="x506-areas" role="group" aria-label="Área">' + [['', 'Todas']].concat(a).map(function (x) {
+      return '<button type="button" data-x506="area" data-k="' + x[0] + '" aria-pressed="' + (X.area === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>');
+  }
+  function montar() {
+    var css = document.getElementById('x506-css'); if (css) css.disabled = !X.on();
+    var box = document.querySelector('#viewInicio .v218-grade > div > .x678'), d = minha();
+    if (!X.on() || !box || !V.d || box._m506) return;
+    box._m506 = true;
+    var seg = box.querySelector('.x678-seg [data-k="1"]');
+    if (seg && d && d.n && d.n.todos != null) seg.textContent = 'De todos ' + ((Number(V.d.n && V.d.n.todos) || 0) + Number(d.n.todos));
+    if (X.erro || (d && d.erros && d.erros.length)) {
+      var rot = X.erro ? 'Não consegui ler parte da lista (Compras, oficina e faturamento).' : 'Uma parte da lista não respondeu: ' + d.erros.map(function (x) {
+        return x.fonte || (AREAS.filter(function (a) { return a[0] === x.grupo; })[0] || [0, x.grupo])[1]; }).filter(function (x, i, t) { return x && t.indexOf(x) === i; }).join(', ') + '.';
+      box.querySelector('.x678-h').insertAdjacentHTML('afterend', '<div class="x678-z" data-x506-erro="1">' + E(rot) + ' O resto está completo. <button type="button" class="btn btn-secondary btn-sm" data-x678="reler">Tentar de novo</button></div>');
+    }
+    var tot = d && d.n ? Number(V.d.todos ? d.n.todos : d.n.minha) : 0, vem = d ? d.linhas.filter(function (l) { return V.d.todos || l.minha; }).length : 0;
+    if (X.todos === !!V.d.todos && tot > vem) box.insertAdjacentHTML('beforeend', '<div class="x678-pe" data-x506-corte="1">De Compras, oficina e faturamento, mostrando ' + vem + ' de ' + tot + ': as mais urgentes. As outras aparecem conforme estas forem resolvidas.</div>');
+    var tem = filtrar(box);
+    if (V.d.todos) chips(box, tem);
+    V.arrumar();
+  }
+  X.orig.pintar = _v218Pintar;
+  // ⚠ SOBRESCREVE _v218Pintar
+  G._v218Pintar = function () {
+    var r = X.orig.pintar.apply(this, arguments);
+    try { if (X.menu !== X.on()) menu(); montar(); pedirTodos(); } catch (e) { nota(e, 'montar'); }
+    return r;
+  };
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null; if (!t || !X.on()) return;
+    if (t.closest('.x678-seg')) X.quer = false;                                                       // escolheu de quem é: vale a escolha
+    var b = t.closest('#viewInicio [data-x506]'); if (!b) return;
+    ev.preventDefault();
+    if (b.getAttribute('data-x506') === 'area') {
+      var box = b.closest('.x678'), k = S(b.getAttribute('data-k')); X.area = k; V.ate = 10;
+      chips(box, filtrar(box)); V.arrumar();
+      var f = box.querySelector('[data-x506="area"][data-k="' + k + '"]'); if (f) f.focus({ preventScroll: true });
+      return;
+    }
+    var l = achar(b.getAttribute('data-id')); if (!l) return repintar();
+    V.em = 0;                                                                                          // foi mexer num item: a próxima abertura do Início relê
+    if (saida(l)) return V357.abrir(l.acao.os, '');
+    if (noPedido(l)) return _v238Abrir(l.card, '');
+    return V328.agir({ acao: l.acao, sub: l.sub });
+  });
+
+  // ═══ 4 · A MESA SAI DO MENU: quem a chamar cai no Início, em "De todos" ══════════════════════════════════════
+  function menu() { X.menu = X.on(); try { if (G.V330 && typeof V330.aplicar === 'function') V330.aplicar(); } catch (e) { nota(e, 'menu'); } }   // o desenho do menu (V330) pergunta a X506.on()
+  X.deTodos = function () { X.quer = true; V.ler(false); pedirTodos(); };
+  function pedirTodos() {   // a lista pode ainda não ter chegado (o PCM abriu agora): a pintura seguinte pergunta de novo
+    if (!X.quer || !V.d || V.uid !== meuId()) return;
+    X.quer = false;
+    if (V.d.pode_todos && !V.todos) { V.todos = true; V.ler(true); repintar(); }
+  }
+  X.orig.showView = showView;
+  // ⚠ SOBRESCREVE showView
+  showView = function (v) {
+    if (v !== 'tarefasAdm' || !X.on() || noApp()) return X.orig.showView.apply(this, arguments);     // OS › Máquinas na oficina chama a tela por dentro da V330: não passa aqui
+    var args = Array.prototype.slice.call(arguments); args[0] = 'inicio';
+    var r = X.orig.showView.apply(this, args);
+    X.deTodos();
+    return r;
+  };
+  if (X.on()) {
+    menu();
+    if (G.V412) { V412.desistiu = true; V412.fila = []; }                                               // a medição de uso das caixas cumpriu o papel
+    if (naCaixa()) { X.ler(false); repintar(); }
+  }
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO506 ████ -->
 
 </body>
 </html>
