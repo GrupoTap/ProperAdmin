@@ -6726,6 +6726,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   O banco grava a OS, as maquinas, os ajudantes e o roteiro numa transacao e responde na hora; o Apps Script copia na planilha em segundo plano. Entra ligado (o Apps Script novo
   liga); sem o interruptor, sem o cracha ou com o banco fora, tudo segue pelo caminho de antes, com o mesmo client_uid. As telas nao mudam. Embrulha _pcChamarGAS.
   Linhas pre-existentes alteradas: 1 (o gancho dentro do syncToGS). Chave de volta: localStorage pcm_v576 = off.
+  PCM VNOVO1024 — 30/12/2026 — EXCLUIR OS SEM ESPERAR O APPS SCRIPT (ProperCare-backlog#1024, 2a entrega; ordem #1023). SQL OS_EXCLUIR (roda ANTES). Sem GAS.
+  O banco tira a OS, as maquinas, as tarefas e os sinos numa transacao e responde na hora; o deleteOS de sempre vai em segundo plano (planilha e anexos), anotado no aparelho ate
+  responder. Quem pode e o cracha quem diz (#356). As telas nao mudam. Sem o SQL, sem o cracha ou com o banco fora, tudo segue pelo caminho de antes.
+  Linhas pre-existentes alteradas: 0. Acrescentadas 2 (o gancho dentro do syncToGS; V576: o que o bloco novo usa dele). Chave de volta: localStorage pcm_vNOVO1024 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V576)</title>
 <meta name="app-build" content="PCM_V576" data-date="2026-12-30">
@@ -12252,6 +12256,7 @@ async function syncToGS(action,payload,opts){
       return _pcR;
     }
   }
+  if (action === 'deleteOS' && window.X1024 && X1024.excluir) { var _x1024e = await X1024.excluir(payload, opts); if (_x1024e) return _x1024e; }   // PCM VNOVO1024: o banco exclui e responde
   if (action === 'saveOS' && window.X1024) { var _x1024 = await X1024.gravar(payload, opts); if (_x1024) return _x1024; }   // PCM V576: o banco grava e responde
   // V108 [item 9b] — antes: `return null` mudo. Caller sem null-check seguia o
   // fluxo COMO SE tivesse gravado. Agora falha alto e o motivo aparece.
@@ -155718,6 +155723,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   }
   // quanto tempo o caminho novo descansa depois de um "desligada" (0 = só este pedido vai pelo Apps Script)
   var DESCANSO = { interruptor: 300000, m5: 300000, montar: 300000, presa: 60000, copia_parada: 60000, espelho_atrasado: 60000 };
+  X.dentro = { ligado: ligado, noBanco: noBanco, espera: espera, guarda: guarda, reler: reler, DESCANSO: DESCANSO };   // PCM VNOVO1024: o excluir usa os mesmos
   // chamado de dentro do syncToGS → a resposta do saveOS, ou null = siga pelo caminho de antes. A recusa (número repetido, falta a observação de
   // fechamento…) sobe como erro, no mesmo formato da do Apps Script
   X.gravar = async function (payload, opts) {
@@ -155778,6 +155784,79 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V576 ████ -->
+<!-- ████ INICIO PCM VNOVO1024 · ⚡ EXCLUIR OS SEM ESPERAR O APPS SCRIPT (ProperCare-backlog#1024) ████ -->
+<script id="x1024exJs">
+/* ══════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1024 · 30/12/2026 — excluir OS responde direto do banco (ProperCare-backlog#1024, 2ª entrega; ordem #1023).
+   As telas não mudam: o deleteOS delas passa pelo syncToGS, e é lá dentro que ele pergunta aqui.
+   1 · o banco tira a OS, as máquinas, as tarefas e os sinos dela, tudo ou nada, e responde (pc_os_excluir). Quem pode é o crachá quem diz;
+   2 · o Apps Script recebe o MESMO deleteOS de sempre em segundo plano: copia na planilha e termina os anexos. Repetir não muda nada. Ele fica anotado
+       no aparelho até responder: a tela fechou ou a rede caiu ⇒ vai de novo na próxima abertura (o resto, o acionador de 5 min já leva sozinho);
+   3 · sem crachá, sem o SQL, interruptor desligado, banco fora ou ocupado: o caminho de antes.
+   Usa a fila, a conferência e o interruptor do criar e editar (X1024, V576). Chave de volta: pcm_vNOVO1024 = off. Console: X1024.estado().
+   ══════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var C = window.X1024, D = C && C.dentro;
+  if (!D) return;
+  var X = C.ex = { chave: 'pcm_vNOVO1024', pausa: 0, n: 0, ultimo: '', refaz: 180000, abre: 20000, tentou: 0 };
+  function ligado() { try { return localStorage.getItem(X.chave) !== 'off'; } catch (e) { return true; } }
+  function eu() { var s = window.PROPER_SESSION || {}; return String((s.tecnico && s.tecnico.id) || s.id_tecnico || ''); }
+  // o que o Apps Script ainda não respondeu: [{id, por, quem, em}]. Só quem excluiu manda de novo (o crachá é o dele), por até 30 dias
+  function lista() { try { return (JSON.parse(localStorage.getItem(X.chave + '_falta') || '[]') || []).filter(function (z) { return z && z.id && z.em > Date.now() - 2592000000; }); } catch (e) { return []; } }
+  function grava(l) { try { if (l.length) localStorage.setItem(X.chave + '_falta', JSON.stringify(l.slice(-50))); else localStorage.removeItem(X.chave + '_falta'); } catch (e) {} }
+  function tira(id) { grava(lista().filter(function (z) { return z.id !== id; })); }
+  X.falta = lista;
+  // de dentro do syncToGS → a resposta do deleteOS, ou null = siga pelo caminho de antes
+  C.excluir = async function (payload, opts) {
+    var id = String((payload && payload.id_os) || '').trim(), j = null, t0 = Date.now();
+    if (!id || (opts && opts.fundo) || Date.now() < Math.max(X.pausa, C.pausa) || !ligado() || !D.ligado() || !D.noBanco()) return null;
+    try {
+      j = await Promise.race([_v218Rpc('pc_os_excluir', { p: { id_os: id } }, true), D.espera(C.prazo).then(function () { return { status: 'demorou' }; })]);
+    } catch (e) {
+      X.ultimo = (e && (e.v218 || e.message)) || 'erro';
+      X.pausa = Date.now() + (e && e.v218 === 'sem_sql' ? 300000 : !e || !e.v218 || e.v218 === 'rede' ? 90000 : 0);
+      return null;
+    }
+    X.ultimo = j ? j.status + (j.motivo ? ': ' + j.motivo : '') : 'vazio';
+    if (!j || j.status === 'demorou' || j.status === 'desligada' || (j.status !== 'ok' && !j.error)) {
+      X.pausa = Date.now() + (j && j.status === 'demorou' ? 90000 : (j && D.DESCANSO[j.motivo]) || 0);
+      return null;
+    }
+    try { PCL.anotar({ a: 'deleteOS', v: 'POST', f: 'postgres', ms: Date.now() - t0, m: j.status === 'ok' ? 'direto' : 'recusado' }); } catch (e) {}
+    if (j.status !== 'ok') { var er = new Error(j.error); er.gsAction = 'deleteOS'; er.gsEnvelope = j; throw er; }
+    X.n++; C.n.direto++;                                   // (a conferência em andamento não vale: a lista mudou)
+    try { PCL.aposEscrita('deleteOS', { status: 'ok', espelho: { ok: true, abas: [], ms: 0 } }); } catch (e) {}
+    try { _v173InvalidarPorEscrita('deleteOS'); } catch (e) {}
+    var z = { id: id, por: String(payload.updated_by || ''), quem: eu(), em: Date.now() };
+    grava(lista().filter(function (y) { return y.id !== id; }).concat([z]));
+    levar(z);
+    return j;
+  };
+  // na mesma fila do criar e editar: a edição de antes chega primeiro
+  function levar(z) {
+    C.voo++; D.guarda(480000);
+    if (window.X981) X981.copia = Object.assign({}, X981.copia, { deleteOS: 1 });
+    C.fila = C.fila.then(function () {
+      return _gsRequestComRetry_(gsUrl, { method: 'POST', __fundo: true, body: gcBody({ action: 'deleteOS', key: _AUTH_HASH, id_os: z.id, updated_by: z.por }) });
+    }).then(function (r) {
+      if (!r || (r.status !== 'ok' && r.error !== 'OS não encontrada')) throw new Error((r && r.error) || 'sem resposta');
+      tira(z.id); if (C.voo === 1) D.guarda(0);
+    }).catch(function (e) {
+      console.warn('[X1024] a exclusão está feita; os anexos dela vão na próxima tentativa:', e && e.message);
+      if (X.tentou < 3) { X.tentou++; setTimeout(X.refazer, X.refaz); }
+    }).then(function () { C.voo--; if (!C.voo) D.reler(); });
+  }
+  X.refazer = function () {
+    if (!ligado() || C.voo) return 0;
+    if (!gsUrl || !eu()) return 0;
+    var minhas = lista().filter(function (z) { return z.quem === eu(); });
+    minhas.forEach(levar); return minhas.length;
+  };
+  setTimeout(X.refazer, X.abre);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1024 ████ -->
 
 </body>
 </html>
