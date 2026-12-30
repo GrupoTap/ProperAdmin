@@ -92,7 +92,13 @@
   O cartão da OS sem máquina diz "⚠ sem máquina" em vermelho no lugar da linha da máquina, e a faixa ⛔ Paradas também.
   Só leitura: quem resolve é o PCM, no Quadro da Oficina. ZERO SQL, ZERO GAS.
 -->
-<title>Proper · Mural da Oficina · build MURAL_V8</title>
+<!--
+  MURAL_VNOVO192 — 30/12/2026 — PARADA ÚNICA DA OS (ProperCare-backlog#192)
+  A OS parada diz o motivo, quem resolve e até quando. Dentro da previsão o cartão mostra "parada há N dias" e não conta na meta;
+  vencida, volta a contar e a faixa avisa em vermelho. O "não consigo" de antes (sem quem resolve) continua como era. Precisa do SQL
+  PARADA_UNICA; sem ele, a leitura não traz os campos e nada muda. ZERO GAS.
+-->
+<title>Proper · Mural da Oficina · build MURAL_VNOVO192</title>
 <!-- ═══════════════════════════════════════════════════════════════════════════
      MURAL DA OFICINA — build MURAL_V1 · 25/08/2026
      Arquivo servido em: GrupoTap/ProperAdmin/mural.html
@@ -736,6 +742,11 @@ function proximoPasso(it){
   for (var i = 0; i < f.length; i++) if (f[i] && f[i].ok !== true && f[i].txt) return String(f[i].txt);
   return '';
 }
+// MURAL_VNOVO192 (#192): a parada com dono e data (tem id); null = a de antes
+function paradaUnica(it){ var p = it && it.parada; return p && p.id ? p : null; }
+function haDias(n){ n = N(n); return n <= 0 ? 'hoje' : n === 1 ? 'há 1 dia' : 'há ' + n + ' dias'; }
+function dataCurta(d){ var m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? m[2] + '/' + m[1] : ''; }
+function ateQuando(p){ return !p.previsao ? 'sem previsão' : p.vencida ? 'previsão venceu ' + dataCurta(p.previsao) : 'até ' + dataCurta(p.previsao); }
 function diasTxt(n){ if (!temNum(n)) return '— d úteis'; n = N(n); return n + (n === 1 ? ' d útil' : ' d úteis'); }
 function metaCurta(m){ return !temNum(m) ? 'sem meta' : 'meta ' + String(N(m)).replace('.', ',') + ' d'; }
 function nomeEstacao(d, n){
@@ -857,11 +868,13 @@ function pintarEstacoes(){
     document.getElementById('faixaS').textContent = 'continuam na estação — o serviço está travado';
     document.getElementById('faixaL').innerHTML = par.slice(0, 6).map(function(it){
       var p = it.parada || {};
-      var dd = (p.dias != null && p.dias !== '') ? '<span class="d">há ' + esc(diasTxt(p.dias)) + '</span>' : '';
+      var u = paradaUnica(it);
+      var dd = u ? '<span class="d">' + esc(haDias(u.corridos)) + '</span>' : (p.dias != null && p.dias !== '') ? '<span class="d">há ' + esc(diasTxt(p.dias)) + '</span>' : '';
       var l2 = [it.maquina || '⚠ sem máquina', it.numero_os || it.os_id, nomeEstacao(d, it.estacao)].filter(Boolean).join(' · ');
       return '<div class="bq" data-os="' + esc(it.numero_os || it.os_id) + '"><div class="l1">' + esc(it.cliente || '—') + dd + '</div>' +
              '<div class="l2">' + esc(l2) + '</div>' +
-             '<div class="l3">' + esc(p.motivo || 'sem motivo escrito') + (p.tarefa ? ' · ' + esc(p.tarefa) : '') + '</div></div>';
+             (u ? '<div class="l3"' + (u.vencida ? ' style="color:#fca5a5"' : '') + '>' + esc([u.motivo, u.quem, ateQuando(u)].filter(Boolean).join(' · ')) + '</div></div>' :
+             '<div class="l3">' + esc(p.motivo || 'sem motivo escrito') + (p.tarefa ? ' · ' + esc(p.tarefa) : '') + '</div></div>');
     }).join('');
     fx.classList.add('on');
   } else {
@@ -877,10 +890,11 @@ function pintarEstacoes(){
 function cardEstacao(it){
   var atr = it.atrasada === true, par = !!it.parada;
   var du = diasTxt(it.dias) + (temNum(it.meta) ? ' / ' + String(N(it.meta)).replace('.', ',') : '');
+  var pu = paradaUnica(it); if (pu && !pu.vencida) du = 'parada ' + haDias(pu.corridos);
   var prox = proximoPasso(it), b = it.bola || {}, ft = [];
   ft.push('<span class="dias' + (atr ? ' ruim' : '') + '">' + esc(du) + '</span>');
   if (b.nome || b.papel) ft.push('<span class="quem">🎯 ' + esc(b.nome || b.papel) + '</span>');
-  if (par) ft.push('<span class="par">⛔ parada</span>');
+  if (par) ft.push('<span class="par">⛔ ' + esc(pu ? ateQuando(pu) : 'parada') + '</span>');
   if (String(it.prioridade || '').toLowerCase() === 'urgente') ft.push('<span style="color:#fca5a5">URGENTE</span>');
   if (N(it.maquinas) > 1) ft.push('<span>' + N(it.maquinas) + ' máquinas</span>');
   return '<div class="mc' + (atr ? ' s-atr' : '') + (par ? ' trav' : '') + '" data-os="' + esc(it.numero_os || it.os_id) + '" data-est="' + N(it.estacao) + '">' +
