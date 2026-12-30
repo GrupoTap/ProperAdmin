@@ -146383,7 +146383,7 @@ body.mob-on .p630n-bt{min-height:36px;display:inline-flex;align-items:center}
   var ACOES = [
     { k: 'editar', rot: '✏️ Editar' },
     { k: 'parar', rot: '⛔ Parar a OS…', quando: function (o) { return !!window.X192 && X192.podeMenu(o, 'parar'); }, fazer: function (o) { return X192.abrir(S(o.id_os), num(o), 'parar'); } },   // PCM VNOVO192 (#192)
-    { k: 'parada', rot: '▶ Retomar ou mudar a previsão…', quando: function (o) { return !!window.X192 && X192.podeMenu(o, 'parada'); }, fazer: function (o) { return X192.abrir(S(o.id_os), num(o), ''); } },
+    { k: 'parada', rot: '⛔ Parada: ver, retomar ou mudar…', quando: function (o) { return !!window.X192 && X192.podeMenu(o, 'parada'); }, fazer: function (o) { return X192.abrir(S(o.id_os), num(o), ''); } },
     { k: 'etiqueta', rot: '🏷 Etiqueta da máquina', quando: function () { return fn('_etqAbrir'); } },
     { k: 'cartao', rot: '🃏 Cartão de bancada', quando: function (o) { return !!(window.CBAN && CBAN.botaoPainel(o)); } },
     { k: 'reabrir', rot: '↩ Reabrir', quando: function (o) { return fn('_reabrirOsElegivel') && _reabrirOsElegivel(o); } },
@@ -156448,6 +156448,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     var inteira = d.vivas.some(function (v) { return v.escopo === 'maquina'; });
     if (d.para && !inteira) h += f && f.modo === 'parar' ? form(os, d, f) : bt('parar', '⛔ Parar a OS');
     else if (onde === 'jan' && !d.vivas.length) h += '<div class="pp-nota">Quem para esta OS é o Líder, o administrativo ou o Comercial dono da conta.</div>';
+    if (d.vivas.length && !d.para && !d.vivas.some(function (v) { return v.retomar; })) h += '<div class="pp-nota">' + NAO_PODE.retomar + '</div>';
     return h + (f && f.modo === 'parar' ? '' : histHtml(T(os), d));
   }
   X.caixa = caixa;
@@ -156512,9 +156513,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     os = T(os); if (!on() || !os) return;
     if (!noPainelAberto(os)) janela(os, num);
     else { var fora = document.getElementById('x192Jan'); if (fora) fechar(); }
-    if (modo && X.f[os] && (X.f[os].modo !== modo || (id && X.f[os].id !== id))) delete X.f[os];
+    if (modo && X.f[os] && (X.f[os].modo !== modo || (id && X.f[os].id !== Number(id)))) delete X.f[os];
     var d = await ler(os, true), C = X.os[os];
     if (!d || !(noPainelAberto(os) || (X.jan && X.jan.os === os))) return C && C.err ? pintar(os, true) : undefined;
+    if (X.f[os] && X.f[os].modo && !acertar(d, X.f[os])) delete X.f[os];                        // o que ficou digitado de antes: só se ainda couber
     if (modo && !X.f[os]) iniciar(os, modo, id);
     pintar(os, true);
     var n = noPainelAberto(os) || document.querySelector('#x192Jan .x192'), b = n && (n.querySelector('.pp-cx button,.pp-cx input') || n.querySelector('button') || n);
@@ -156532,7 +156534,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   }
   function fechar(semFoco) {
     var j = document.getElementById('x192Jan'), J = X.jan; if (j) j.remove(); X.jan = null;
-    if (J) delete X.f[J.os];
+    if (J && !(X.f[J.os] || {}).mexeu) delete X.f[J.os];                                      // Esc ou × sem querer: o digitado espera a próxima abertura
     if (J && !semFoco && J.volta && J.volta.isConnected) try { J.volta.focus({ preventScroll: true }); } catch (e) {}
   }
   X.fechar = fechar;
@@ -156585,7 +156587,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (!f.previsao) return 'Diga a previsão: até quando a OS fica parada.';
     var max = limite(d, f);
     if (f.previsao !== f.era && (f.previsao < d.hoje || f.previsao > max)) return 'A previsão vai de hoje até ' + dm(max) + '.';
-    if (f.era && f.previsao === f.era && f.previsao < d.hoje) return 'A previsão já venceu: escolha uma data nova, até ' + dm(max) + '.';
+    var t = f.id && d.vivas.some(function (v) { return v.id === f.id && v.terceira; });      // a terceira data é do Líder: aqui só o motivo e quem resolve
+    if (!t && f.era && f.previsao === f.era && f.previsao < d.hoje) return 'A previsão já venceu: escolha uma data nova, até ' + dm(max) + '.';
     if (f.motivo === 'outro' && T(f.obs).length < 3) return 'Em “Outro”, escreva o que falta.';
     if (mudouData(f) && T(f.porque).length < 3) return 'Escreva por que a data mudou.';
     return '';
@@ -156603,10 +156606,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   }
   async function enviar(os, p, okTxt) {
     os = T(os); if (X.gravando) return false;
-    X.gravando = os; pintar(os, true); if (vista() === 'inicio') caixaInicio();
+    var quem = meuId(); X.gravando = os; pintar(os, true); if (vista() === 'inicio') caixaInicio();
     var r = null, err = null;
     try { r = await _v200Rpc('pc_parada_gravar', { p: marca(os, p) }, true); if (!r || !r.ok) throw new Error('Não consegui confirmar a gravação. Confira antes de repetir.'); } catch (e) { err = e; }
-    X.gravando = '';
+    X.gravando = ''; if (quem !== meuId()) return false;                                     // outra pessoa entrou neste computador
     if (err) {
       var m = msgErro(err, p.acao), f = X.f[os]; nota(err, 'pc_parada_gravar');
       if (err.v200 !== 'rede') { await ler(os, true); f = X.f[os]; var d = X.os[os] && X.os[os].d; if (f && f.modo && d && !acertar(d, f)) { delete X.f[os]; f = null; } }
@@ -156618,7 +156621,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     delete X.env[os]; delete X.f[os];
     X.os[os] = { d: r, em: Date.now(), err: '', voo: null };
     if (X.jan && X.jan.os === os) fechar();
-    aviso(typeof okTxt === 'function' ? okTxt(r) : okTxt, 'success');
+    // repetiu um envio que já tinha entrado, e a parada terminou no meio: não dizer que está parada
+    if (r.repetida && p.acao !== 'retomar' && !r.vivas.some(function (v) { return p.id ? v.id === p.id : p.tarefa_id ? S(v.tarefa_id) === p.tarefa_id : v.escopo === 'maquina'; })) aviso('Já tinha sido gravada antes, e a parada já terminou: veja em “Paradas anteriores”.', 'warning');
+    else aviso(typeof okTxt === 'function' ? okTxt(r) : okTxt, 'success');
     var f0 = foco(); guardar(os, r); pintar(os, true); if (f0) nos(os).forEach(function (n) { if (n.getAttribute('data-onde') === f0.onde) repor(n, f0); });
     var p0 = noPainelAberto(os); if (p0) { if (!p0.contains(document.activeElement)) p0.focus({ preventScroll: true }); mostrar(os); }
     depois(os); return true;
@@ -156657,13 +156662,13 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (a === 'cancelar') { var modo = f && f.modo; delete X.f[os]; if (X.jan && X.jan.os === os && !d.vivas.length) return fechar(); pintar(os, true); var q = (noPainelAberto(os) || document.querySelector('#x192Jan .x192')), z = q && (q.querySelector('[data-x192="' + modo + '"]') || q); if (z) z.focus({ preventScroll: true }); mostrar(os); return; }
     if (a === 'retomar') { var v = d.vivas.filter(function (x) { return S(x.id) === k; })[0]; if (v) return X.retomar(os, v.id, v.rev); return; }
     if (!f) return;
-    if (a === 'motivo') { escolherMotivo(d, f, k); f.err = ''; return pintar(os, true); }
-    if (a === 'escopo') { f.tarefa = k; f.err = ''; return pintar(os, true); }
+    if (a === 'motivo') { escolherMotivo(d, f, k); f.err = ''; f.mexeu = true; return pintar(os, true); }
+    if (a === 'escopo') { f.tarefa = k; f.err = ''; f.mexeu = true; return pintar(os, true); }
     if (a === 'gravar') return gravar(os);
   });
   function digitou(ev) {
     var c = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-x192c'), n = c && ev.target.closest('[data-x192os]'), os = n && n.getAttribute('data-x192os'), f = os && X.f[os]; if (!f) return;
-    f[c] = ev.target.value; if (c === 'resolve') f.tocou = true;
+    f[c] = ev.target.value; f.mexeu = true; if (c === 'resolve') f.tocou = true;
     if (c === 'previsao') { var q = n.querySelector('[data-x192pq]'); if (q) q.hidden = !mudouData(f); }
   }
   document.addEventListener('input', digitou); document.addEventListener('change', digitou);
