@@ -6703,6 +6703,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Sem SQL, sem GAS. Com o computador em outro fuso (Manaus, Cuiaba) o aviso da previa e a Trilha da oportunidade saiam 1 h atrasados. Em
   computador no fuso de Brasilia nada muda; as horas digitadas (contato, aceite, envio) seguem as do campo.
   Linhas pre-existentes alteradas: _v262EstOk, a Trilha do V200 e os Ultimos do Resumo do V288.
+  PCM VNOVO1119 — 29/12/2026 — CELULAR: "VER COMO NO COMPUTADOR" ABRE COM O MENU INTEIRO (ProperCare-backlog#1119). Sem SQL, sem GAS.
+  O botao abria o menu antigo, sem Compras, Almoxarifado, Financeiro e Gestao, ate recarregar a pagina. Agora ele mesmo recarrega, como o
+  "Voltar ao app". So no celular; tablet, computador e so-agenda: nada muda. Linhas pre-existentes alteradas: o _mobDesktop do V459.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V570)</title>
 <meta name="app-build" content="PCM_V570" data-date="2026-12-30">
@@ -141616,6 +141619,10 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
      que já fazia (pcm_mob_off, o app de computador acorda) e, além disso, troca a <meta viewport> para width=1280: a tela do
      computador inteira, reduzida à largura do celular, sem rolar de lado; amplia com os dedos.
    · Celular (toque e lado menor da tela ≤ 560 px) que abre na versão completa (pcm_mob_off de antes, ?mobile=0) também abre assim.
+   · PCM VNOVO1119 (ProperCare-backlog#1119): o toque agora GUARDA a escolha e RECARREGA, como o "Voltar ao app". Vários blocos
+     decidem uma vez só, na abertura, se estão no modo app (o menu por área, a Agenda, a ajuda, os treinamentos): sem recarregar,
+     o menu vinha antigo, sem Compras, Almoxarifado, Financeiro e Gestão. Sem rede, ou se o aparelho não guarda a escolha, a tela
+     abre na hora, como antes.
    · "📱 Voltar ao app" fica preso no canto: tira o pcm_mob_off, devolve a viewport e recarrega (o boot volta ao modo app).
    · Tablet e computador (tela larga): nada muda. Só-agenda: nada muda (o modo app é forçado).
    Linha pré-existente alterada: nenhuma (troca _mobDesktop por um que faz o mesmo sem o aviso; tela larga e só-agenda chamam o de antes). Zero chamada nova. Chave: localStorage pcm_v459 = off (vale para o bloco todo).
@@ -141680,14 +141687,32 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
   if (estreito()) try { new MutationObserver(function () { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; renomear(); }); })
     .observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   if (estreito()) renomear();
-  // ⚠ SOBRESCREVE _mobDesktop: faz o mesmo que ele (fecha a folha, guarda pcm_mob_off, acorda o app de computador) SEM o aviso
-  //   "Recarregue para voltar ao modo app" — o botão preso diz como voltar — e abre como no computador. Só-agenda: o de antes.
+  // PCM VNOVO1119 — a página abre de novo, já na versão completa: cada bloco decide de novo e o menu nasce inteiro.
+  var indo = false;
+  function reabrir() {
+    var u = location.href.replace(/([?&])mobile=1(?=&|#|$)&?/, '$1').replace(/[?&](?=#|$)/, '');   // ?mobile=1 mandaria de volta ao app
+    if (u !== location.href) location.replace(u); else location.reload();
+  }
+  function abrirDeNovo() {
+    var foi = false, ja = function () { if (foi) return; foi = true; window.removeEventListener('popstate', ja); setTimeout(reabrir, 0); };
+    indo = true;
+    try { if (typeof toast === 'function') toast('Abrindo como no computador…', 'success'); } catch (e) {}
+    window.addEventListener('popstate', ja);   // a folha que fechou desfaz o "voltar" dela depois: recarregar antes disso brigaria com ele
+    setTimeout(ja, 300);
+    setTimeout(function () { indo = false; }, 8000);   // a pessoa disse "ficar" (havia arquivo saindo): o botão volta a valer
+  }
+  // ⚠ SOBRESCREVE _mobDesktop: fecha a folha, guarda pcm_mob_off e reabre a página na versão completa, SEM o aviso
+  //   "Recarregue para voltar ao modo app" — o botão preso diz como voltar. Tela larga e só-agenda: o de antes.
   var orig = window._mobDesktop;
   if (typeof orig === 'function' && !orig.__vn689c) {
     var f = function () {
       if (window._PCM_SO_AGENDA === true || !estreito()) return orig.apply(this, arguments);
+      if (indo) return;
+      var guardou = false;
+      try { localStorage.setItem('pcm_mob_off', '1'); guardou = localStorage.getItem('pcm_mob_off') === '1'; } catch (e) {}
+      if (guardou && navigator.onLine !== false) abrirDeNovo();   // antes de fechar a folha: o aviso de volta dela já tem quem o ouça
       try { if (typeof window._mobFechaSheet === 'function') window._mobFechaSheet(); } catch (e) {}
-      try { localStorage.setItem('pcm_mob_off', '1'); } catch (e) {}
+      if (indo) return;
       document.body.classList.remove('mob-on', 'mob-forced');
       try { comoPC(); } catch (e) { try { console.warn('[vn689c]', e); } catch (e2) {} }
     };
