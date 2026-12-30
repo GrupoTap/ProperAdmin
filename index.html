@@ -6753,6 +6753,9 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   O banco grava e responde na hora; o Apps Script copia na planilha em segundo plano, pela mesma fila do criar e editar OS (V576). O aviso do sino lido, igual. Entra ligado, no
   mesmo interruptor da #1024. Tarefa que troca de fila entre o escritorio e o campo (#502) segue pelo Apps Script. As telas nao mudam.
   Linhas pre-existentes alteradas: 1 (V576: a fila da copia aberta para este bloco) + 1 linha nova no syncToGS. Chave de volta: localStorage pcm_v582 = off.
+  PCM VNOVO1025 — 30/12/2026 — TROCAR E EMPILHAR ROTEIRO SEM ESPERAR O APPS SCRIPT (ProperCare-backlog#1025, 3a entrega, a ultima; ordem #1023). SQL ROTEIRO_DIRETO (roda ANTES) + GAS.
+  O banco monta, arquiva as antigas, reabre a OS encerrada e responde na hora; o Apps Script copia na planilha em segundo plano e roda prazo, sinos e Registro. Entra ligado, no
+  mesmo interruptor da #1024. As telas nao mudam. Linhas pre-existentes alteradas: 0. Chave de volta: localStorage pcm_vNOVO1025 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V582)</title>
 <meta name="app-build" content="PCM_V582" data-date="2026-12-30">
@@ -156523,6 +156526,59 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V582 ████ -->
+<!-- ████ INICIO PCM VNOVO1025 · ⚡ TROCAR E EMPILHAR ROTEIRO SEM ESPERAR O APPS SCRIPT (ProperCare-backlog#1025) ████ -->
+<script id="x1025cJs">
+/* ══════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1025 · 30/12/2026 — trocar o roteiro (e montar o primeiro) e empilhar a execução respondem direto do banco (ProperCare-backlog#1025, 3ª entrega;
+   ordem #1023). As telas não mudam: tudo isso passa pelo syncToGS, e é lá dentro que ele pergunta aqui.
+   1 · o banco monta (a montagem da #221), arquiva as antigas, reabre a OS encerrada, tudo ou nada, e responde (pc_roteiro_gravar);
+   2 · o Apps Script recebe um aviso em segundo plano, pela fila do criar e editar OS (X1024, V576): copia na planilha e roda o que é dele (prazo, sinos,
+       Registro). Perdeu-se? A próxima ação dele, ou o acionador de 5 min, faz o mesmo;
+   3 · sem crachá, sem o SQL, interruptor desligado, banco fora ou ocupado, conclusão ainda a caminho da planilha: o caminho de antes, com o MESMO client_uid
+       (o que o banco já fez volta como repetido, e o roteiro não é trocado duas vezes).
+   Chave de volta: pcm_vNOVO1025 = off. Console: X1024.ro e X1024.estado().
+   ══════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var C = window.X1024, D = C && C.dentro, antes = C && C.tarefa;
+  if (!D || !D.copiar || !antes) return;
+  var X = C.ro = { chave: 'pcm_vNOVO1025', pausa: 0, cracha: 8000, ultimo: '', n: { direto: 0, antes: 0 } };
+  var OP = { instanciarPipeline: 'instanciar', empilharTemplate: 'empilhar' }, CAMPOS = ['os_id', 'template_id', 'client_uid', 'usuario', 'servicos'];
+  function ligado() { try { return localStorage.getItem(X.chave) !== 'off'; } catch (e) { return true; } }
+  C.tarefa = async function (action, payload, opts) {
+    var op = Object.prototype.hasOwnProperty.call(OP, action) ? OP[action] : '', j = null, t0 = Date.now();
+    if (!op) return antes.apply(this, arguments);
+    if (!payload || (opts && opts.fundo) || !ligado()) return null;
+    if (!payload.client_uid) payload.client_uid = pgpUid();                             // no pedido da tela: se ele seguir pelo Apps Script, é o mesmo
+    if (Date.now() < Math.max(X.pausa, C.pausa) || !D.ligado() || !D.noBanco()) return null;
+    if (!Object.keys(payload).every(function (k) { return CAMPOS.indexOf(k) >= 0; })) return null;                         // campo a mais é outra gravação
+    var p = Object.assign({}, payload, { op: op }); delete p.usuario;                                                      // quem fez é o crachá quem diz
+    // o crachá antes do relógio: pedido que a tela abandonou esperando o crachá não pode sair depois
+    var tk = null; try { tk = await Promise.race([_pcTokenTurbo(), D.espera(X.cracha)]); } catch (e) {}
+    if (!tk) { X.n.antes++; X.ultimo = 'sem crachá'; return null; }
+    try {
+      j = await Promise.race([_v218Rpc('pc_roteiro_gravar', { p: p }, true), D.espera(C.prazo).then(function () { return { status: 'demorou' }; })]);
+    } catch (e) {
+      X.ultimo = (e && (e.v218 || e.message)) || 'erro'; X.n.antes++;
+      X.pausa = Date.now() + (e && e.v218 === 'sem_sql' ? 300000 : !e || !e.v218 || e.v218 === 'rede' ? 90000 : 0);     // sem rede até o banco: não faz cada clique esperar
+      return null;
+    }
+    X.ultimo = j ? j.status + (j.motivo ? ': ' + j.motivo : '') : 'vazio';
+    if (!j || j.status === 'demorou' || j.status === 'desligada' || (j.status !== 'ok' && !j.error)) {
+      X.n.antes++; X.pausa = Date.now() + (j && j.status === 'demorou' ? 90000 : (j && D.DESCANSO[j.motivo]) || 0);
+      return null;
+    }
+    try { PCL.anotar({ a: action, v: 'POST', f: 'postgres', ms: Date.now() - t0, m: j.status === 'ok' ? 'direto' : 'recusado' }); } catch (e) {}
+    if (j.status !== 'ok') { var er = new Error(j.error); er.gsAction = action; er.gsEnvelope = j; throw er; }
+    X.n.direto++; C.n.direto++;                            // (a conferência em andamento não vale: a lista mudou)
+    try { PCL.aposEscrita(action, { status: 'ok', espelho: { ok: true, abas: [], ms: 0 } }); } catch (e) {}
+    try { _v173InvalidarPorEscrita(action); } catch (e) {}
+    if (!j.duplicate) D.copiar(payload.os_id);
+    return j;
+  };
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1025 ████ -->
 
 </body>
 </html>
