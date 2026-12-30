@@ -6710,6 +6710,11 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM V572 — 29/12/2026 — CELULAR: "VER COMO NO COMPUTADOR" ABRE COM O MENU INTEIRO (ProperCare-backlog#1119). Sem SQL, sem GAS.
   O botao abria o menu antigo, sem Compras, Almoxarifado, Financeiro e Gestao, ate recarregar a pagina. Agora ele mesmo recarrega, como o
   "Voltar ao app". So no celular; tablet, computador e so-agenda: nada muda. Linhas pre-existentes alteradas: o _mobDesktop do V459.
+  PCM VNOVO537 — 30/12/2026 — PROPOSTA VENCIDA E PEDIDO EM RASCUNHO PEDEM DECISAO (ProperCare-backlog#537, segunda entrega; Foco 5 #633).
+  SQL VALIDADE_COMERCIAL (roda ANTES). Sem GAS. Na Caixa de entrada: a proposta vencida ha 5 dias uteis pede ao vendedor renovar ou dar como
+  perdida; o pedido de compra sem mudanca pede a Compras enviar ou cancelar. Sem resposta em mais 5, sobe para o Lider. A acao de sempre tira
+  o item da lista. Linhas pre-existentes alteradas: as do bloco V547 que passam a chamar este (X537.com). Embrulha _v200Rpc.
+  Chave de volta: localStorage pcm_vNOVO537 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V572)</title>
 <meta name="app-build" content="PCM_V572" data-date="2026-12-30">
@@ -152747,6 +152752,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 .x537-selo.sobe{background:#912018;border-color:#912018;color:#fff}
 .x537{margin-top:8px;font-size:12.5px;color:var(--text,#262626);cursor:default;text-align:left;white-space:normal}
 .x537-q{color:#475467;overflow-wrap:anywhere;margin:0 0 6px}
+.x537-n{margin-top:8px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.x537-n + .x537{margin-top:2px}
 .x537-b{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .x537-f{border:1px solid var(--border-strong,#DADADA);border-radius:12px;background:var(--surface,#fff);padding:12px 14px;margin-top:8px;max-width:440px;box-sizing:border-box}
 .x537-f b{display:block;font-size:13.5px;margin:0 0 6px;overflow-wrap:anywhere}
@@ -152804,7 +152811,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (!forcar && minha() && Date.now() - X.em < IDADE) return Promise.resolve();
     if (X.uid !== quem) { X.d = null; X.uid = ''; X.form = {}; X.aberto = {}; X.feitos = {}; X.filtro = ''; }     // outra pessoa entrou neste computador
     var voo = X.voo = { quem: quem, deNovo: false }, antes = JSON.stringify(X.d && X.d.itens);
-    voo.p = _v218Rpc('pc_validade_lista', { p: {} }).then(function (r) {
+    voo.p = _v218Rpc('pc_validade_lista', { p: X.pedir || {} }).then(function (r) {
       if (X.voo !== voo || quem !== meuId()) return;
       if (!r || !r.ok || !Array.isArray(r.itens)) throw new Error('resposta vazia');
       if (voo.deNovo) return;                                                             // gravou no meio desta leitura: a de baixo é que vale
@@ -152841,19 +152848,19 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 
   // ═══ 2 · A FAIXA: o selo, a frase e os botões ═══════════════════════════════════════════════════════════════════
   function selo(it) {
-    return '<span class="x537-selo' + (it.situacao === 'lider' ? ' sobe' : '') + '">⏰ ' + (it.pedido ? 'pediram para dispensar' : 'vencido há ' + dias(it.uteis)) + '</span>';
+    return '<span class="x537-selo' + (it.situacao === 'lider' ? ' sobe' : '') + '">⏰ ' + (it.mais ? X.com.selo(it) : it.pedido ? 'pediram para dispensar' : 'vencido há ' + dias(it.uteis)) + '</span>';
   }
   function de(it) { var d = (it.donos || []).join(', '), p = PAPEL[it.papel] || ''; return p && d ? p + ' (' + d + ')' : p || d; }
   function frase(it) {
     if (it.pedido) return (it.pedido.por || 'O dono') + ' pediu para dispensar: “' + S(it.pedido.motivo) + '”.' + (it.vence ? ' Venceu ' + dm(it.vence) + '.' : '');
-    var p = ['Venceu ' + dm(it.vence)];
+    var p = [it.mais ? X.com.quando(it) : 'Venceu ' + dm(it.vence)];
     if (it.situacao === 'lider') {
       if (!(it.donos || []).length) p.push('sem ninguém responsável');
       else if (it.dono) p.push('subiu para o Líder em ' + dm(it.subiu));
       else { p.push('é de ' + de(it)); p.push('com o Líder desde ' + dm(it.subiu)); }
     } else if (!it.dono) p.push('é de ' + de(it));
     if (it.remarcacoes) p.push(it.remarcacoes === 1 ? 'já teve 1 data nova' : 'já teve ' + it.remarcacoes + ' datas novas');
-    return p.join(' · ') + (it.dono && !it.pode_data ? ' · a próxima data é com o Líder' : '');
+    return p.join(' · ') + (it.dono && !it.pode_data && !it.mais ? ' · a próxima data é com o Líder' : '');
   }
   function bt(a, rot, it, pri) {
     return '<button type="button" class="btn ' + (pri ? 'btn-primary' : 'btn-secondary') + ' btn-sm" data-x537="' + a + '" data-k="' + E(it.item) + '"' + (X.gravando ? ' disabled' : '') + '>' + rot + '</button>';
@@ -152865,7 +152872,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   // extra = os botões que só este lugar tem (Ver a OS)
   function faixa(it, extra, comSelo) {
     var f = X.form[it.item], b = '';
-    if (!f) {
+    if (!f && it.mais) b = X.com.botoes(it);
+    else if (!f) {
       if (it.pode_data) b += bt('data', '📅 Nova data', it, !it.pedido);
       if (!pergunta(it)) b += bt('feito', '✓ Já foi feito', it, !it.pode_data && !it.pedido) + bt('dispensar', it.pedido ? '✕ Dispensar a etapa' : '✕ Não precisa mais', it, !!it.pedido);
       if (mandaEu()) b += bt('passar', '👤 Passar para outra pessoa', it);
@@ -152876,6 +152884,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   X.faixa = faixa;
   function campo(it, f, c, rot, html) { return '<label>' + rot + html.replace(/^<(\w+)/, '<$1 data-x537c="' + c + '" data-k="' + E(it.item) + '"') + '</label>'; }
   function formHtml(it, f) {
+    if (it.mais) return X.com.form(it, f);
     var c = '', tit = '', ok = '', nome = '“' + E(it.nome) + '”', peso = !mandaEu() && it.tipo === 'etapa';
     if (f.dec === 'data' || f.dec === 'passar') {
       tit = f.dec === 'data' ? 'Nova data para ' + nome : 'Passar ' + nome + ' para outra pessoa'; ok = f.dec === 'data' ? 'Gravar a data' : 'Passar';
@@ -152901,7 +152910,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     });
     if (foco) { var a = campoAVista(it.item); if (a) a.focus({ preventScroll: true }); }
   }
-  function extraDe(n) { return Array.prototype.map.call(n.querySelectorAll('.x537-b > [data-v218="os"]'), function (b) { return b.outerHTML; }).join(''); }
+  function extraDe(n) { return Array.prototype.map.call(n.querySelectorAll('.x537-b > [data-v218="os"],.x537-b > [data-x537="card"]'), function (b) { return b.outerHTML; }).join(''); }
 
   // ═══ 3 · GRAVAR ═════════════════════════════════════════════════════════════════════════
   var DEC = { data: 'nova_data', feito: 'feito', dispensar: 'dispensar', passar: 'passar' };
@@ -152924,6 +152933,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     return x;
   }
   async function gravar(it) {
+    if (it.mais) return X.com.gravar(it);
     var f = X.form[it.item]; if (!f || X.gravando) return;
     var mot = S(f.motivo).trim();
     f.err = f.dec === 'passar' && !f.quem ? 'Escolha a pessoa.' : (f.dec === 'data' || f.dec === 'passar') && !/^\d{4}-\d{2}-\d{2}$/.test(S(f.para)) ? 'Escolha a data.' :
@@ -152973,11 +152983,11 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   function cartao(it) {
     var tp = it.situacao === 'lider' && !it.dono ? ['eta', 'Subiu para o Líder'] : it.tipo === 'demanda' ? ['ag', 'Agenda'] : ['eta', PAPEL[it.papel] || 'Etapa'];
     return '<div class="v218-cab"><span class="v218-tp ' + tp[0] + '">' + E(tp[1]) + '</span><span>' + E([it.numero_os, it.cliente].filter(Boolean).join(' · ')) + '</span>' + selo(it) + '</div>' +
-      '<div class="v218-tit">' + E(it.nome) + '</div>' + faixa(it, verOS(it));
+      '<div class="v218-tit">' + E(it.nome) + '</div>' + faixa(it, it.mais ? X.com.extra(it) : verOS(it));
   }
   // o cartão que já existe ganha o selo e a faixa; na etapa comum a faixa toma o lugar dos botões (o ✓ dela é o "Já foi feito")
   function noCartao(c, it) {
-    if (c.it) { c.html += faixa(it, '', true); return; }                                   // a linha de "Sua vez" (V541) guarda os botões dela
+    if (c.it) { c.html += (it.tipo === 'pedido' ? '<div class="x537-n">' + E(it.nome) + '</div>' : '') + faixa(it, '', true); return; }                                   // a linha de "Sua vez" (V541) guarda os botões dela
     var i = c.html.lastIndexOf('<div class="v218-acoes">'), aberto = V218.aberto && V218.aberto[c.k];
     var h = /^ta:/.test(c.k) && !pergunta(it) && !aberto && i > 0 ? c.html.slice(0, i) + faixa(it, verOS(it)) : c.html + faixa(it, '');
     c.html = h.replace('</div>', function () { return selo(it) + '</div>'; });
@@ -152993,10 +153003,12 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       if (c.it && c.it.tarefa) porK['ta:' + c.it.os + ':' + c.it.tarefa.id] = c;             // a linha ganha do cartão da mesma etapa
       if (!porK[c.k]) porK[c.k] = c;
     });
+    if (X.com) out = X.com.semRepetir(out, meus);
     meus.forEach(function (it, i) {
-      var ks = it.tipo === 'etapa' ? ['ta:' + it.os + ':' + it.ref, 'pa:' + it.os + ':' + it.ref] : ['dm:' + it.ref], c = porK[ks[0]] || porK[ks[1]];
+      var ks = it.mais ? [] : it.tipo === 'etapa' ? ['ta:' + it.os + ':' + it.ref, 'pa:' + it.os + ':' + it.ref] : ['dm:' + it.ref], c = it.mais ? X.com.linha(it, out) : porK[ks[0]] || porK[ks[1]];
       if (c) noCartao(c, it); else { c = { k: 'val:' + it.item, g: 'val', ordem: 0.5, t: i, html: cartao(it) }; novos.push(c); }
-      X.naCaixa[c.k] = 1; X.nCaixa++;
+      if (!X.naCaixa[c.k]) X.nCaixa++;
+      X.naCaixa[c.k] = 1;
     });
     return out.slice(0, ate).concat(novos, out.slice(ate));
   }
@@ -153041,6 +153053,8 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       return '<button type="button" class="v218-chip" data-x537="filtro" data-k="' + c[0] + '" aria-pressed="' + (X.filtro === c[0]) + '">' + c[1] + ' <b>' + n[c[0]] + '</b></button>'; }).join('') + '</div>';
   }
 
+  X.kit = { S: S, E: E, bt: bt, dm: dm, dias: dias, campo: campo, redesenhar: redesenhar, repintar: repintar, aviso: aviso, nota: nota, vista: vista };   // PCM VNOVO537
+
   // ═══ 7 · OS CLIQUES E OS EMBRULHOS ═══════════════════════════════════════════════════════════════════════
   document.addEventListener('click', function (ev) {
     var b = ev.target && ev.target.closest && ev.target.closest('[data-x537]'); if (!b || b.disabled) return;
@@ -153051,6 +153065,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (a === 'cancelar') { delete X.form[k]; return redesenhar(it); }
     if (a === 'gravar') return gravar(it);
     if (a === 'form') { try { _tadmAbrirForm(it.os, it.ref, S(it.numero_os), S(it.cliente), S(it.form)); X.em = 0; } catch (e) { aviso(typeof _erroTela === 'function' ? _erroTela(e) : 'Não consegui abrir o formulário.', 'error'); } return; }
+    if (it.mais) return X.com.clique(a, it);
     X.form[k] = { dec: a, para: '', quem: '', motivo: '', err: '' }; redesenhar(it, true);
   });
   ['input', 'change'].forEach(function (n) {
@@ -155383,6 +155398,112 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V571 ████ -->
+<!-- ████ INICIO PCM VNOVO537 · ⏰ PROPOSTA VENCIDA E PEDIDO DE COMPRA EM RASCUNHO TAMBÉM PEDEM DECISÃO (ProperCare-backlog#537, segunda entrega) ████ -->
+<script id="x537bJs">
+/* ═════════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO537 · ProperCare-backlog#537 (D5; a régua é a da D1 e da D2) — dois tipos novos na faixa do item vencido (V547), só na Caixa de entrada.
+   · Proposta: vencida e sem aceite. 🔄 Renovar abre a versão seguinte (a mesma ação do editor) e já mostra o editor; com a versão nova em rascunho,
+     📝 Abrir o rascunho. ✕ Dar como perdida abre o formulário de sempre da oportunidade.
+   · Pedido de compra: rascunho sem mudança. 🛒 Abrir o pedido (é lá que se envia) · ✕ Cancelar o pedido, com motivo.
+   · Aqui não há "já foi feito" nem data nova: a ação de sempre tira o item da lista. Nada se grava no registro das decisões.
+   · O item que já tem linha em "Sua vez" recebe a faixa nela. O cartão "N rascunhos de pedido parados" sai quando todos já estão pedindo decisão aqui.
+   A V547 chama este bloco pelo X537.com. A lista só traz os dois tipos porque ele os pede (X537.pedir). Sem o SQL: tudo como antes.
+   Chave de volta: localStorage pcm_vNOVO537 = off.
+   ═════════════════════════════════════════════════════════════════════════════════════ */
+(function (G) {
+  'use strict';
+  var X = G.X537, K = X && X.kit, CHAVE = 'pcm_vNOVO537';
+  if (!K || X.com || typeof _v200Rpc !== 'function') return;
+  try { if (localStorage.getItem(CHAVE) === 'off') return; } catch (e) {}
+  var S = K.S, E = K.E, bt = K.bt, dm = K.dm, C = { chave: CHAVE, orig: {}, naLinha: {} };
+  function prop(it) { return it.tipo === 'proposta'; }
+  function rasc(it) { return prop(it) && it.mais.rascunho; }
+  // parado no rascunho: a conta é a dele; o rascunho aberto antes de vencer conta pela validade
+  function peloRasc(it) { return rasc(it) && S(it.mais.rascunho_em) === S(it.vence); }
+
+  C.selo = function (it) { return !prop(it) ? 'parado desde ' + dm(it.mais.parado_em) : (peloRasc(it) ? 'rascunho parado há ' : 'vencida há ') + K.dias(it.uteis); };
+  C.quando = function (it) {
+    if (!prop(it)) return 'Em rascunho, sem mudança desde ' + dm(it.mais.parado_em);
+    return 'Venceu ' + dm(it.mais.validade) + (rasc(it) ? ' · a versão ' + it.mais.rascunho + ' está em rascunho desde ' + dm(it.mais.rascunho_em) : '');
+  };
+  C.botoes = function (it) {   // na linha de "Sua vez", o botão principal já é o da linha
+    var pri = !C.naLinha[it.item];
+    if (!prop(it)) return bt('pedido', '🛒 Abrir o pedido', it, pri) + bt('cancelped', '✕ Cancelar o pedido', it);
+    return (rasc(it) ? bt('editor', '📝 Abrir o rascunho', it, pri) : bt('renovar', '🔄 Renovar', it, pri)) + bt('perdida', '✕ Dar como perdida', it);
+  };
+  C.extra = function (it) { return it.card && prop(it) ? bt('card', 'Ver a oportunidade', it) : ''; };
+  C.form = function (it, f) {   // só estes dois perguntam alguma coisa: o motivo
+    var ren = f.dec === 'renovar', g = X.gravando === it.item;
+    return '<div class="x537-f"><b>' + (ren ? 'Renovar “' : 'Cancelar “') + E(it.nome) + '”</b><div class="x537-q">' + (ren ? 'Abre a versão ' + (Number(it.mais.versao) + 1) + ' em rascunho, com os mesmos itens, para você conferir preço e validade.' : 'As peças voltam a ficar livres para outro pedido.') + '</div>' +
+      K.campo(it, f, 'motivo', ren ? 'Motivo (fica só no histórico interno)' : 'Motivo', '<input type="text" maxlength="300" autocomplete="off" name="x537_m_nofill" data-lpignore="true" data-1p-ignore value="' + E(f.motivo) + '">') +
+      '<div class="x537-b">' + (f.err ? '<span class="x537-err" role="alert">' + E(f.err) + '</span>' : '') + bt('cancelar', 'Voltar', it) +
+      '<button type="button" class="btn btn-primary btn-sm" data-x537="gravar" data-k="' + E(it.item) + '"' + (X.gravando ? ' disabled' : '') + (g ? ' data-pcm-enviando="1"' : '') + '>' + (g ? '⏳ Gravando…' : ren ? '🔄 Renovar' : '✕ Cancelar o pedido') + '</button></div></div>';
+  };
+  C.gravar = async function (it) {
+    var f = X.form[it.item]; if (!f || X.gravando) return;
+    var mot = S(f.motivo).trim(), ren = f.dec === 'renovar';
+    f.err = mot.length < 3 ? 'Escreva o motivo.' : '';
+    if (f.err) return K.redesenhar(it, true);
+    X.gravando = it.item; K.redesenhar(it);
+    var err = null;
+    try {   // repetir não duplica: a versão em rascunho é uma só, e o pedido cancelado não se cancela de novo
+      if (ren) await _v200Rpc('crm_proposta_nova_versao', { p_proposta: it.ref, p_motivo: mot }, true);
+      else await _v200Rpc('com_pedido_acao', { p_id: it.ref, p_acao: 'cancelar', p_motivo: mot }, true);
+    } catch (e) { err = e; }
+    X.gravando = '';
+    if (err) { K.nota(err, f.dec); f.err = S(err.message || 'Não consegui gravar. Tente de novo.').replace(/^(CRM|Compras):\s*/, ''); return K.redesenhar(it, true); }
+    delete X.form[it.item]; X.feitos[it.item] = 1; K.repintar(true);
+    K.aviso(ren ? 'Versão ' + (Number(it.mais.versao) + 1) + ' aberta em rascunho.' : 'Pedido ' + it.ref + ' cancelado.', 'success');
+    if (ren) return editor(it);
+  };
+  function editor(it) { return _v204AbrirEditor(it.card, false); }
+  async function perdida(it) {   // o formulário de verdade da oportunidade: espera ele aparecer e abre uma vez
+    await _v200AbrirCard(it.card);
+    var aberta = function () { try { return !!(_v200.modal && _v200.modal.tipo === 'card' && _v200.modal.id === it.card && _v200.modal.d); } catch (e) { return false; } };
+    if (!aberta()) return;
+    if (G.V288 && typeof V288.irPara === 'function' && !(V288.off && V288.off())) V288.irPara('acoes');
+    for (var i = 0; i < 40 && aberta(); i++) {
+      var b = document.querySelector('#v200ModalBody .v200-acoes [data-v200="form"][data-k="perder"]');
+      if (b && !b.disabled) return b.click();
+      await new Promise(function (r) { setTimeout(r, 200); });
+    }
+  }
+  C.clique = function (a, it) {   // devolve true quando a ação é daqui
+    if (a === 'renovar') X.form[it.item] = { dec: a, motivo: 'Renovar: a validade venceu em ' + dm(it.mais.validade), err: '' };
+    else if (a === 'cancelped') X.form[it.item] = { dec: a, motivo: '', err: '' };
+    else {
+      var p = a === 'editor' ? editor(it) : a === 'perdida' ? perdida(it) : a === 'card' ? _v200AbrirCard(it.card) : a === 'pedido' ? V337.abrirPedido(it.ref, it.card) : null;
+      if (p && p.catch) p.catch(function (e) { K.nota(e, a); K.aviso(typeof _erroTela === 'function' ? _erroTela(e) : 'Não consegui abrir.', 'error'); });
+      return true;
+    }
+    K.redesenhar(it, true);
+    return true;
+  };
+  // a linha de "Sua vez" que fala da mesma proposta ou do mesmo pedido
+  C.linha = function (it, out) {
+    var ch = prop(it) ? /^proposta_(renovar|terminar)$/ : /^pedido_enviar$/;
+    var c = out.filter(function (c) { return c && c.it && c.it.card === it.card && ch.test(S(c.it.chave)); })[0] || null;
+    C.naLinha[it.item] = !!c;
+    return c;
+  };
+  // o cartão que junta os rascunhos parados repete o que já está pedindo decisão, um por um
+  C.semRepetir = function (out, meus) {
+    var v = (G.P630B && P630B.velhos) || [], tem = {}; meus.forEach(function (it) { tem[it.item] = 1; });
+    return v.length && v.every(function (x) { return tem['c:' + x.id]; }) ? out.filter(function (c) { return !c || !/^p630v:/.test(S(c.k)); }) : out;
+  };
+
+  C.orig.rpc = _v200Rpc;
+  // ⚠ SOBRESCREVE _v200Rpc
+  _v200Rpc = function (f, args, escrita) {   // renovou, enviou, cancelou ou perdeu em qualquer janela: a lista não vale mais
+    var r = C.orig.rpc.apply(this, arguments);
+    if (escrita === true && /^(crm_|com_)/.test(S(f)) && r && r.then) r.then(function () { X.em = 0; if (K.vista() === 'inicio') X.ler(true); }, function () {});
+    return r;
+  };
+  X.com = C; X.pedir = { comercial: 'sim' };
+  X.em = 0; if (K.vista() === 'inicio') X.ler(true);                                       // a lista pode ter sido lida antes deste bloco
+})(window);
+</script>
+<!-- ████ FIM PCM VNOVO537 ████ -->
 
 </body>
 </html>
