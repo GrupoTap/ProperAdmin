@@ -6745,6 +6745,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Script leva a pasta da OS em seguida. Sem o Apps Script novo no ar, o banco diz e a tela segue sozinha pelo caminho de antes.
   Nome igual ao de um arquivo que outro computador acabou de mandar para a mesma OS: vai como (2), e a linha diz.
   Linhas antigas alteradas: o bloco X712 (V554) e o _v180Enviar. Interno segue como estava. Chave de volta: pcm_v554 = off.
+  PCM VNOVO1025 — 30/12/2026 — DESIGNAR, DISPENSAR E TEMPO EFETIVO SEM ESPERAR O APPS SCRIPT (ProperCare-backlog#1025, 2a entrega; ordem #1023). SQL TAREFA_DESIGNAR (roda ANTES).
+  O banco grava e responde na hora; o Apps Script copia na planilha em segundo plano, pela mesma fila do criar e editar OS (V576). O aviso do sino lido, igual. Entra ligado, no
+  mesmo interruptor da #1024. Tarefa que troca de fila entre o escritorio e o campo (#502) segue pelo Apps Script. As telas nao mudam.
+  Linhas pre-existentes alteradas: 3 (syncToGS: pergunta ao bloco novo; V576: a fila da copia aberta para ele). Chave de volta: localStorage pcm_vNOVO1025 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V580)</title>
 <meta name="app-build" content="PCM_V580" data-date="2026-12-30">
@@ -12273,6 +12277,7 @@ async function syncToGS(action,payload,opts){
   }
   if (action === 'deleteOS' && window.X1024 && X1024.excluir) { var _x1024e = await X1024.excluir(payload, opts); if (_x1024e) return _x1024e; }   // PCM V578: o banco exclui e responde
   if (action === 'saveOS' && window.X1024) { var _x1024 = await X1024.gravar(payload, opts); if (_x1024) return _x1024; }   // PCM V576: o banco grava e responde
+  if (window.X1024 && X1024.tarefa) { var _x1025 = await X1024.tarefa(action, payload, opts); if (_x1025) return _x1025; }   // PCM VNOVO1025: designar, dispensar, tempo efetivo e aviso lido
   // V108 [item 9b] — antes: `return null` mudo. Caller sem null-check seguia o
   // fluxo COMO SE tivesse gravado. Agora falha alto e o motivo aparece.
   if(gsUrl && !gsConnected){
@@ -155776,7 +155781,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   }
   // quanto tempo o caminho novo descansa depois de um "desligada" (0 = só este pedido vai pelo Apps Script)
   var DESCANSO = { interruptor: 300000, m5: 300000, montar: 300000, presa: 60000, copia_parada: 60000, espelho_atrasado: 60000 };
-  X.dentro = { ligado: ligado, noBanco: noBanco, espera: espera, guarda: guarda, reler: reler, DESCANSO: DESCANSO };   // PCM V578: o excluir usa os mesmos
+  X.dentro = { ligado: ligado, noBanco: noBanco, espera: espera, guarda: guarda, reler: reler, copiar: copiar, DESCANSO: DESCANSO };   // PCM V578: o excluir usa os mesmos
   // chamado de dentro do syncToGS → a resposta do saveOS, ou null = siga pelo caminho de antes. A recusa (número repetido, falta a observação de
   // fechamento…) sobe como erro, no mesmo formato da do Apps Script
   X.gravar = async function (payload, opts) {
@@ -155804,11 +155809,11 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     return j;
   };
   // o aviso ao Apps Script, um por vez e pelo transporte (não passa pelos embrulhos: para eles o saveOS já terminou)
-  function copiar(id, uid) {
+  function copiar(id, uid, corpo) {      // PCM VNOVO1025: corpo = a action que o Apps Script recebe no lugar (o aviso lido)
     X.voo++; guarda(480000);
     if (window.X981) X981.copia = Object.assign({}, X981.copia, { saveOS: 1 });   // o placar de tempos conta a ida de segundo plano com nome próprio
     X.fila = X.fila.then(function () {
-      return _gsRequestComRetry_(gsUrl, { method: 'POST', __fundo: true, body: gcBody({ action: 'saveOS', key: _AUTH_HASH, id_os: id, client_uid: uid || '', direto: true }) });
+      return _gsRequestComRetry_(gsUrl, { method: 'POST', __fundo: true, body: gcBody(corpo ? Object.assign({ action: '', key: _AUTH_HASH }, corpo) : { action: 'saveOS', key: _AUTH_HASH, id_os: id, client_uid: uid || '', direto: true }) });
     }).then(function (r) {
       if (!r || r.status !== 'ok') throw new Error((r && r.error) || 'sem resposta');
       if (X.voo === 1) guarda(0);       // a última da fila copiou, e ela leva tudo o que o banco tinha guardado: a planilha está em dia
@@ -156268,6 +156273,76 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })(window);
 </script>
 <!-- ████ FIM PCM V579 ████ -->
+<!-- ████ INICIO PCM VNOVO1025 · ⚡ DESIGNAR, DISPENSAR E TEMPO EFETIVO SEM ESPERAR O APPS SCRIPT (ProperCare-backlog#1025) ████ -->
+<script id="x1025bJs">
+/* ══════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO1025 · 30/12/2026 — designar (uma e em lote), dispensar o que sobrou em OS encerrada, tempo efetivo e aviso lido respondem direto do banco
+   (ProperCare-backlog#1025, 2ª entrega; ordem #1023). As telas não mudam: tudo isso passa pelo syncToGS, e é lá dentro que ele pergunta aqui (o motivo da
+   tarefa travada, V356, e os outros embrulhos de fora seguem iguais).
+   1 · o banco grava e responde (pc_tarefa_ajustar; o aviso, pc_notif_lida): a tela segue na hora;
+   2 · o Apps Script recebe um aviso em segundo plano, pela fila do criar e editar OS (X1024, V576), e copia na planilha tudo o que o banco guardou: várias
+       designações seguidas, uma ida só. Perdeu-se? A próxima ação dele, ou o acionador de 5 min, faz o mesmo;
+   3 · sem crachá, sem o SQL, interruptor desligado, banco fora ou ocupado, tarefa que troca de fila entre o escritório e o campo (#502) ou data que só ele
+       sabe ler: o caminho de antes, com o mesmo pedido (repetir não muda nada).
+   Chave de volta: pcm_vNOVO1025 = off. Console: X1024.ta e X1024.estado().
+   ══════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var C = window.X1024, D = C && C.dentro;
+  if (!D || !D.copiar) return;
+  var X = C.ta = { chave: 'pcm_vNOVO1025', pausa: 0, naFila: false, ultimo: '', n: { direto: 0, antes: 0 } };
+  var OP = {
+    designarUsuarioTarefa: { op: 'designar', campos: ['os_id', 'tarefa_id', 'usuario_designado', 'usuario', 'data_prevista', 'tempo_estimado_min', 'ajudantes'] },
+    designarUsuarioTarefaLote: { op: 'designar_lote', campos: ['itens', 'usuario_designado', 'usuario', 'data_prevista', 'tempo_estimado_min'] },
+    dispensarTarefasOsEncerrada: { op: 'dispensar', campos: ['os_id', 'tarefas', 'usuario'] },
+    ajustarTempoEfetivoTarefa: { op: 'tempo', campos: ['os_id', 'tarefa_id', 'tempo_efetivo_min', 'usuario'] },
+    marcarNotifLida: { op: 'lida', campos: ['notif_id'] }
+  };
+  if (window.X981) X981.copia = Object.assign({}, X981.copia, { marcarNotifLida: 1 });     // o placar de tempos conta a ida de segundo plano com nome próprio
+  function ligado() { try { return localStorage.getItem(X.chave) !== 'off'; } catch (e) { return true; } }
+  // quem mostra o que foi gravado também lê do banco? (lendo da planilha, a tela não veria a mudança)
+  function noBanco(op) {
+    if (op === 'lida') return true;
+    try { return D.noBanco() && PCL.atende('GET', 'getTarefasAdm', { incluir_futuras: 'false' }) && (op !== 'dispensar' || PCL.atende('GET', 'listarPresasOsEncerrada', {})); } catch (e) { return false; }
+  }
+  // de dentro do syncToGS → a resposta da action, ou null = siga pelo caminho de antes. A recusa sobe como erro, no formato da do Apps Script
+  C.tarefa = async function (action, payload, opts) {
+    var o = Object.prototype.hasOwnProperty.call(OP, action) ? OP[action] : null, j = null, t0 = Date.now();
+    if (!o || !payload || (opts && opts.fundo) || Date.now() < Math.max(X.pausa, C.pausa) || !ligado() || !D.ligado()) return null;
+    if (!Object.keys(payload).every(function (k) { return o.campos.indexOf(k) >= 0; }) || !noBanco(o.op)) return null;      // campo a mais é outra gravação
+    var p = Object.assign({}, payload, { op: o.op }); delete p.usuario;                                                    // quem fez é o crachá quem diz
+    try {
+      j = await Promise.race([o.op === 'lida' ? _v218Rpc('pc_notif_lida', { p_id: String(p.notif_id || '') }, true) : _v218Rpc('pc_tarefa_ajustar', { p: p }, true),
+        D.espera(C.prazo).then(function () { return { status: 'demorou' }; })]);
+    } catch (e) {
+      X.ultimo = (e && (e.v218 || e.message)) || 'erro'; X.n.antes++;
+      X.pausa = Date.now() + (e && e.v218 === 'sem_sql' ? 300000 : !e || !e.v218 || e.v218 === 'rede' ? 90000 : 0);     // sem rede até o banco: não faz cada clique esperar
+      return null;
+    }
+    X.ultimo = j ? j.status + (j.motivo ? ': ' + j.motivo : '') : 'vazio';
+    if (!j || j.status === 'demorou' || j.status === 'desligada' || (j.status !== 'ok' && !j.error)) {
+      X.n.antes++; X.pausa = Date.now() + (j && j.status === 'demorou' ? 90000 : (j && o.op !== 'lida' && D.DESCANSO[j.motivo]) || 0);
+      return null;
+    }
+    try { PCL.anotar({ a: action, v: 'POST', f: 'postgres', ms: Date.now() - t0, m: j.status === 'ok' ? 'direto' : 'recusado' }); } catch (e) {}
+    if (j.status !== 'ok') { var er = new Error(j.error); er.gsAction = action; er.gsEnvelope = j; throw er; }
+    X.n.direto++; C.n.direto++;                            // (a conferência em andamento não vale: a lista mudou)
+    try { PCL.aposEscrita(action, { status: 'ok', espelho: { ok: true, abas: [], ms: 0 } }); } catch (e) {}
+    try { _v173InvalidarPorEscrita(action); } catch (e) {}
+    if (o.op === 'lida') D.copiar('', '', { action: action, notif_id: p.notif_id });      // (o aviso não entra na cópia da OS: o Apps Script marca a linha dele, e repetir não muda nada)
+    else if (j.gravou > 0) levar(j);
+    return j;
+  };
+  // uma ida leva tudo o que está guardado: a que ainda espera a vez na fila serve para esta gravação também
+  function levar(j) {
+    if (X.naFila) return;
+    X.naFila = true;
+    C.fila = C.fila.then(function () { X.naFila = false; });
+    D.copiar(j.os_id || '');
+  }
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1025 ████ -->
 
 </body>
 </html>
