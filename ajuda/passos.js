@@ -407,8 +407,8 @@ window.AJUDA_BASE = {
   },
   "ofc-adm-designar": {
    "titulo": "Designar o técnico",
-   "rev": 2,
-   "conferido": "PCM V520",
+   "rev": 3,
+   "conferido": "PCM VNOVO192",
    "caminho": [
     "PCM",
     "Ordens de serviço",
@@ -427,6 +427,7 @@ window.AJUDA_BASE = {
     "O cartão mostra o próximo passo, com quem está e há quantos dias: → <b>Designar o técnico · Líder · há 2 dias</b>.",
     "A designação é feita na reunião rápida da manhã — mecânico × elétrico.",
     "Designe no painel da OS ou pela Caixa de entrada.",
+    "Cartão com <b>⛔ Parada</b>: a máquina espera alguma coisa. A frase diz o motivo e até quando.",
     "<b>A designação manda; a fila só sugere.</b>"
    ],
    "obs": "Dois técnicos podem estar na mesma OS. Urgente fura a fila.",
@@ -436,7 +437,7 @@ window.AJUDA_BASE = {
      "alt": "PCM: Quadro da Oficina"
     }
    ],
-   "mudou": "O cartão mostra uma frase só (próximo passo, com quem e há quantos dias), a mesma da oportunidade e da OS."
+   "mudou": "A OS parada mostra no cartão o motivo, a previsão e com quem está, no lugar do próximo passo."
   },
   "ofc-adm-saida": {
    "titulo": "Pronta: avisar, faturar e registrar a saída",
