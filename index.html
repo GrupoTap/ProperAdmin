@@ -6703,6 +6703,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   Sem SQL, sem GAS. Com o computador em outro fuso (Manaus, Cuiaba) o aviso da previa e a Trilha da oportunidade saiam 1 h atrasados. Em
   computador no fuso de Brasilia nada muda; as horas digitadas (contato, aceite, envio) seguem as do campo.
   Linhas pre-existentes alteradas: _v262EstOk, a Trilha do V200 e os Ultimos do Resumo do V288.
+  PCM VNOVO808 — 30/12/2026 — VENDA DE PECAS FATURADA FICA NA SEPARACAO ATE SEPARAR OU DAR BAIXA (ProperCare-backlog#808).
+  SQL ALM_SEP_FATURADA (roda ANTES), sem GAS. Embaixo da venda ja faturada, o botao Ja entregue, sem separar tira ela da fila com o nome
+  de quem deu a baixa; Desfazer na hora, ou depois na lista Ja entregues do topo. Linhas pre-existentes alteradas: a pintura do V323
+  (dois ganchos). Chave de volta: localStorage pcm_vNOVO808 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V570)</title>
 <meta name="app-build" content="PCM_V570" data-date="2026-12-30">
@@ -104508,6 +104512,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
       '<button type="button" class="v323-bt" data-v323="painel" data-q="end" aria-expanded="' + (S.painel === 'end') + '">📍 Endereços</button>' +
       (off342() ? '' : '<button type="button" class="v323-bt' + (S.d && S.d.devolver && N(S.d.devolver.vencidas) ? ' alerta' : '') + '" data-v323="painel" data-q="dev" aria-expanded="' + (S.painel === 'dev') + '" title="Peças separadas e não usadas de OS concluídas: voltam ao estoque">↩ A devolver' +
         (S.d && S.d.devolver && N(S.d.devolver.n) ? '<span class="v342-n">' + N(S.d.devolver.n) + '</span>' : '') + '</button>') +   // PCM V342
+      (window.X808 ? X808.botao() : '') +   // PCM VNOVO808
       (S.d && S.d.admin ? '<button type="button" class="v323-bt" data-v323="painel" data-q="cfg" aria-expanded="' + (S.painel === 'cfg') + '">⚙ Conferência</button>' : '') + '</div></div>';
     if (S.semSql) { el.innerHTML = h + '<div class="v323-aviso erro">Tela indisponível — avise o administrador.</div>'; return; }
     if (S.semAcesso) { el.innerHTML = h + '<div class="v323-vazio">A separação é do almoxarifado (perfil Almoxarifado/Estoque/Suprimentos), do administrador ou de quem tem o acesso extra "PCM – Almoxarifado". Peça ao administrador.</div>'; return; }
@@ -104519,6 +104524,7 @@ html:not(.v311-off):has(>body.v292-alto #viewComercial.v292-on:not([style*="disp
     if (S.painel === 'end') h += painelEnderecos();
     if (S.painel === 'cfg') h += painelCfg();
     if (S.painel === 'dev' && !off342()) h += painelDev();   // PCM V342
+    if (window.X808) h += X808.painel();   // PCM VNOVO808
     var rs = (S.d && S.d.resumo) || {};
     if (N(rs.nao_achei) > 0) h += painelPend(rs);
     if (S.carregando) { el.innerHTML = h + '<div class="v323-esq"></div><div class="v323-esq"></div><div class="v323-esq"></div>'; return; }
@@ -155230,6 +155236,141 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V569 ████ -->
+<!-- ████ INICIO PCM VNOVO808 · 📦 "JÁ ENTREGUE, SEM SEPARAR" NA VENDA DE PEÇAS FATURADA (ProperCare-backlog#808) ████ -->
+<style id="x808Css">
+/* PCM VNOVO808 — a baixa da venda de peças já faturada, na 🧺 Separação. Chave de volta: localStorage pcm_vNOVO808 = off */
+.x808-fx{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:6px 12px;border-top:1px solid #EAECF0;background:#F6FEF9;color:#085D3A;font-size:13px;font-weight:600}
+.x808-it{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px dashed #EAECF0;font-size:13px}
+.x808-it>div{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.x808-it small{display:block;color:#475467;font-size:12px}
+.x808-it.desf{color:#475467}
+.x808-lista{max-height:46vh;overflow:auto}
+@media (max-width:820px){.v323-bt[data-x808]{min-height:44px}}
+</style>
+<script id="x808Js">
+/* ══════════════════════════════════════════════════════════════════════════════════
+   PCM VNOVO808 · 30/12/2026 — "Já entregue, sem separar" (ProperCare-backlog#808; decisões #802-D2 e #808-a).
+   A venda de peças (sem OS) já faturada fica na 🧺 Separação até alguém separar a peça ou dar a baixa por aqui.
+   · Embaixo da linha dela: "💵 Faturada em …, falta separar" e o botão "📦 Já entregue, sem separar" (pergunta junto do botão). O banco diz quais peças são
+     (alm_fila › "faturada"); venda ainda não faturada ou com OS não traz isso, e o botão não existe.
+   · A baixa manda as peças que a pessoa VIU: mudou no meio, o banco recusa e a tela relê. Vai com o nome de quem deu.
+   · Clique errado: Desfazer na barra de 5 s ou, depois, no "📦 Já entregues" do topo (quem deu, quando, quem desfez).
+   · Só quem separa abre esta tela; o banco confere de novo em cada chamada.
+   Chamadas: nenhuma nova ao abrir a Separação. A lista (alm_sep_entregue_lista) só quando o painel abre. Precisa do SQL ALM_SEP_FATURADA.
+   Embrulha V374.kitNaLinha (por fora do V379); dois ganchos na pintura do V323 (o botão do topo e o painel).
+   ══════════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.X808 || !window.V323 || !window.V374 || !window.CONFIRMA_V1) return;
+  var X = { lista: null, lendo: false, ger: 0, gravando: false, uid: {} };
+  function off() { try { return localStorage.getItem('pcm_vNOVO808') === 'off'; } catch (e) { return false; } }
+  if (off()) return;
+  function T(x) { return String(x == null ? '' : x).trim(); }
+  function E(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function N(x) { x = Number(x); return isFinite(x) ? x : 0; }
+  function Q(x) { return N(x).toLocaleString('pt-BR', { maximumFractionDigits: 3 }); }
+  function quando(x, soDia) {
+    var d = new Date(x), o = { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' }; if (!x || isNaN(d)) return '';
+    if (!soDia) { o.hour = '2-digit'; o.minute = '2-digit'; }
+    return d.toLocaleString('pt-BR', o).replace(',', '');
+  }
+  function fat(g) { return g && !T(g.os_id) && g.faturada && Array.isArray(g.faturada.linhas) && g.faturada.linhas.length ? g.faturada : null; }
+  function msgErro(e) {
+    if (e && e.v200 === 'sem_sql') return 'Tela indisponível — avise o administrador.';
+    if (e && e.v200 === 'acesso') return 'O banco recusou: dar baixa é do almoxarifado, do administrador ou de quem tem o acesso extra "PCM – Almoxarifado".';
+    return String((e && e.message) || 'O banco não respondeu. Tente de novo.').replace(/^NÃO foi gravada: /, '').replace(/^Separação: /, '');
+  }
+  function dizer(txt, erro) { V323.S.msg = { txt: txt, erro: !!erro }; }
+  function novoUid() { return 'x808-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
+
+  // ═══ 1 · A LINHA DA VENDA FATURADA ═══════════════════════════════════════════════════════════════
+  var linha = V374.kitNaLinha;
+  V374.kitNaLinha = function (g) {
+    var h = linha.apply(this, arguments) || '', f = fat(g); if (!f) return h;
+    return h + '<div class="x808-fx" data-x808="faixa"><span>💵 Faturada' + (f.em ? ' em ' + E(quando(f.em, true)) : '') + ', falta separar</span>' +
+      '<button type="button" class="v323-bt" data-x808="baixa" data-g="' + E(g.chave) + '"' + (X.gravando ? ' disabled data-pcm-enviando="1"' : '') + ' title="A peça já saiu daqui: tira a venda da fila com o seu nome">' +
+      (X.gravando === g.chave ? '⏳ Dando baixa…' : '📦 Já entregue, sem separar') + '</button></div>';
+  };
+
+  // ═══ 2 · A BAIXA E O DESFAZER ═════════════════════════════════════════════════════════════════════
+  function grupo(chave) { return ((V323.S.d && V323.S.d.grupos) || []).find(function (x) { return x.chave === chave; }); }
+  async function desfazer(id, card) {
+    if (X.gravando) throw new Error('espere a gravação que está em andamento.');
+    X.gravando = true;
+    try { await _v200Rpc('alm_sep_entregue_desfazer', { p: { id: id } }, true); }
+    catch (e) { throw new Error(msgErro(e)); }
+    finally { X.gravando = false; }
+    X.lista = null;
+    dizer('↩ ' + card + ' voltou para a fila.');
+    V323.carregar(true);
+  }
+  async function baixar(bt) {
+    var g = grupo(bt.getAttribute('data-g')), f = fat(g); if (!f || X.gravando || V323.S.gravando) return;
+    var card = T(g.card), vistas = f.linhas.slice().sort(), k = card + '|' + vistas.join();
+    var ls = (g.linhas || []).filter(function (l) { return vistas.indexOf(l.linha) >= 0; });
+    var resto = (g.linhas || []).some(function (l) { return vistas.indexOf(l.linha) < 0 && l.sit !== 'separada' && l.sit !== 'usada'; });
+    var sim = await CONFIRMA_V1.pergunta({ ancora: bt, titulo: 'Esta venda já foi entregue?',
+      texto: card + (g.cliente ? ' · ' + g.cliente : '') + '. ' + (resto ? 'Só estas peças saem da fila; as que faltam faturar continuam.' : 'Ela sai da fila, com o seu nome no registro.'),
+      lista: ls.map(function (l) { return (T(l.produto) || T(l.ref) || '—') + ' · ' + T(l.produto_desc || l.descricao) + ' · ' + Q(l.qtd) + ' ' + (T(l.unidade) || 'un') + (N(l.separado) ? ' (' + Q(l.separado) + ' já separada)' : ''); }),
+      sim: 'Já entregue', nao: 'Cancelar' });
+    if (!sim || X.gravando) return;
+    X.gravando = g.chave; X.uid[k] = X.uid[k] || novoUid();
+    V323.pintar();                                                          // o botão da linha fica ⏳ em toda pintura, até o banco responder
+    var r = null, erro = null;
+    try { r = await _v200Rpc('alm_sep_entregue_baixar', { p: { card: card, linhas: vistas, uid: X.uid[k] } }, true); } catch (e) { erro = e; }
+    X.gravando = false;
+    if (erro) {
+      if (erro.v200 !== 'rede') delete X.uid[k];                             // rede: talvez gravou, e o próximo clique repete o MESMO envio
+      dizer(msgErro(erro), true); V323.pintar();
+      if (erro.v200 === 'rede' || /Atualize a tela/.test(msgErro(erro))) V323.carregar(true);
+      return;
+    }
+    delete X.uid[k]; X.lista = null; V323.S.msg = null;
+    if (V323.S.bal && V323.S.bal.g === g.chave) V323.S.bal = null;
+    CONFIRMA_V1.feito({ texto: card + ': baixa dada, sem separar.', desfazer: function () { return desfazer(r && r.id, card); } });
+    V323.carregar(true);
+  }
+
+  // ═══ 3 · 📦 JÁ ENTREGUES (o painel do topo) ═══════════════════════════════════════════════════════
+  function ler() {
+    var g = ++X.ger; X.lendo = true;
+    _v200Rpc('alm_sep_entregue_lista', { p: {} }, false).then(function (r) { return { itens: (r && r.itens) || [] }; }, function (e) { return { erro: msgErro(e) }; })
+      .then(function (d) { if (g !== X.ger) return; X.lendo = false; X.lista = d; if (V323.S.painel === 'ent') V323.pintar(); });
+  }
+  X.botao = function () {
+    var ab = V323.S.painel === 'ent'; if (!ab) { X.lista = null; X.lendo = false; X.ger++; }      // fechado: a próxima abertura lê de novo
+    return '<button type="button" class="v323-bt" data-v323="painel" data-q="ent" data-x808="topo" aria-expanded="' + ab + '" title="Vendas faturadas que saíram da fila sem separar: quem deu a baixa e quando">📦 Já entregues</button>';
+  };
+  function itemHtml(i) {
+    var pc = (i.pecas || []).map(function (p) { return (p.codigo ? p.codigo + ' ' : '') + T(p.descricao) + ' × ' + Q(p.qtd); }).join(' · ');
+    return '<div class="x808-it' + (i.desfeita_em ? ' desf' : '') + '" data-x808id="' + E(i.id) + '"><div><b>' + E(i.card) + '</b>' + (i.cliente ? ' · ' + E(i.cliente) : '') + '<small>' + E(pc) + '</small>' +
+      '<small>Baixa: ' + E(i.por || '?') + ', ' + E(quando(i.em)) + (i.desfeita_em ? ' · ↩ Desfeita: ' + E(i.desfeita_por || '?') + ', ' + E(quando(i.desfeita_em)) : '') + '</small></div>' +
+      (i.pode_desfazer ? '<button type="button" class="v323-bt" data-x808="desfazer" data-id="' + E(i.id) + '" data-card="' + E(i.card) + '"' + (X.gravando ? ' disabled' : '') + '>↩ Desfazer</button>' : '') + '</div>';
+  }
+  X.painel = function () {
+    if (V323.S.painel !== 'ent') return '';
+    if (!X.lista && !X.lendo) ler();
+    var d = X.lista, h = '<div class="v323-pn" data-v323pn="ent"><h4>📦 Já entregues, sem separar</h4>';
+    if (!d) return h + '<div class="v323-esq"></div></div>';
+    if (d.erro) return h + '<div class="v323-aviso erro">' + E(d.erro) + ' <button type="button" class="v323-bt mini" data-x808="reler">Tentar de novo</button></div></div>';
+    if (!d.itens.length) return h + '<div class="v323-vazio">Nenhuma baixa até agora. A venda faturada que ninguém separou mostra o botão "📦 Já entregue, sem separar" na linha dela.</div></div>';
+    return h + '<div class="x808-lista">' + d.itens.map(itemHtml).join('') + '</div>' + (d.itens.length >= 100 ? '<div class="v323-sub">As 100 mais novas.</div>' : '') + '</div>';
+  };
+  document.addEventListener('click', function (ev) {
+    var bt = ev.target && ev.target.closest && ev.target.closest('#viewSeparacao [data-x808]'); if (!bt || bt.disabled) return;
+    var a = bt.getAttribute('data-x808');
+    if (a === 'baixa') baixar(bt);
+    else if (a === 'reler') { X.lista = null; X.lendo = false; V323.pintar(); }
+    else if (a === 'desfazer') {
+      bt.disabled = true; bt.setAttribute('data-pcm-enviando', '1'); bt.textContent = '⏳ Desfazendo…';
+      desfazer(Number(bt.getAttribute('data-id')), bt.getAttribute('data-card')).catch(function (e) { X.lista = null; dizer(e.message, true); V323.pintar(); });
+    }
+  });
+  window.X808 = X;
+  if (V323.S.d) V323.pintar();                                              // página aberta direto na Separação: a fila chegou antes deste bloco
+})();
+</script>
+<!-- ████ FIM PCM VNOVO808 ████ -->
 
 </body>
 </html>
