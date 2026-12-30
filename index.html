@@ -141693,15 +141693,17 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
     var u = location.href.replace(/([?&])mobile=1(?=&|#|$)&?/, '$1').replace(/[?&](?=#|$)/, '');   // ?mobile=1 mandaria de volta ao app
     if (u !== location.href) location.replace(u); else location.reload();
   }
+  // ⚠ só depois de a tela já estar reduzida (comoPC, dois quadros): o navegador recarrega com o zoom que a página tinha, e
+  //   recarregar ainda no zoom do app abriria a tela do computador ampliada, com o menu fora da vista.
   function abrirDeNovo() {
-    var foi = false, ja = function () { if (foi) return; foi = true; window.removeEventListener('popstate', ja); setTimeout(reabrir, 0); };
+    var foi = false, fechar = null, ja = function () { if (foi) return; foi = true; reabrir(); };
     indo = true;
-    try { if (typeof toast === 'function') toast('Abrindo como no computador…', 'success'); } catch (e) {}
-    window.addEventListener('popstate', ja);   // a folha que fechou desfaz o "voltar" dela depois: recarregar antes disso brigaria com ele
-    setTimeout(ja, 300);
-    setTimeout(function () { indo = false; }, 8000);   // a pessoa disse "ficar" (havia arquivo saindo): o botão volta a valer
+    try { if (window.PWAIT && PWAIT.tela) fechar = PWAIT.tela('Abrindo como no computador…'); } catch (e) {}
+    requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(ja, 200); }); });
+    setTimeout(ja, 1500);
+    setTimeout(function () { indo = false; try { if (fechar) fechar(); } catch (e) {} }, 8000);   // a pessoa disse "ficar" (havia arquivo saindo): fica como antes
   }
-  // ⚠ SOBRESCREVE _mobDesktop: fecha a folha, guarda pcm_mob_off e reabre a página na versão completa, SEM o aviso
+  // ⚠ SOBRESCREVE _mobDesktop: faz o mesmo que ele (fecha a folha, guarda pcm_mob_off, acorda o app de computador), abre de novo a página e vai SEM o aviso
   //   "Recarregue para voltar ao modo app" — o botão preso diz como voltar. Tela larga e só-agenda: o de antes.
   var orig = window._mobDesktop;
   if (typeof orig === 'function' && !orig.__vn689c) {
@@ -141710,11 +141712,10 @@ html.vn689c-pc body.mob-on #vn689cVolta{display:none}
       if (indo) return;
       var guardou = false;
       try { localStorage.setItem('pcm_mob_off', '1'); guardou = localStorage.getItem('pcm_mob_off') === '1'; } catch (e) {}
-      if (guardou && navigator.onLine !== false) abrirDeNovo();   // antes de fechar a folha: o aviso de volta dela já tem quem o ouça
       try { if (typeof window._mobFechaSheet === 'function') window._mobFechaSheet(); } catch (e) {}
-      if (indo) return;
       document.body.classList.remove('mob-on', 'mob-forced');
       try { comoPC(); } catch (e) { try { console.warn('[vn689c]', e); } catch (e2) {} }
+      if (guardou && navigator.onLine !== false) abrirDeNovo();   // PCM VNOVO1119
     };
     f.__vn689c = true; window._mobDesktop = f;
   }
