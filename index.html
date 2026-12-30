@@ -6748,7 +6748,7 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   PCM VNOVO1025 — 30/12/2026 — DESIGNAR, DISPENSAR E TEMPO EFETIVO SEM ESPERAR O APPS SCRIPT (ProperCare-backlog#1025, 2a entrega; ordem #1023). SQL TAREFA_DESIGNAR (roda ANTES).
   O banco grava e responde na hora; o Apps Script copia na planilha em segundo plano, pela mesma fila do criar e editar OS (V576). O aviso do sino lido, igual. Entra ligado, no
   mesmo interruptor da #1024. Tarefa que troca de fila entre o escritorio e o campo (#502) segue pelo Apps Script. As telas nao mudam.
-  Linhas pre-existentes alteradas: 3 (syncToGS: pergunta ao bloco novo; V576: a fila da copia aberta para ele). Chave de volta: localStorage pcm_vNOVO1025 = off.
+  Linhas pre-existentes alteradas: 1 (V576: a fila da copia aberta para este bloco) + 1 linha nova no syncToGS. Chave de volta: localStorage pcm_vNOVO1025 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V580)</title>
 <meta name="app-build" content="PCM_V580" data-date="2026-12-30">
@@ -155809,11 +155809,11 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     return j;
   };
   // o aviso ao Apps Script, um por vez e pelo transporte (não passa pelos embrulhos: para eles o saveOS já terminou)
-  function copiar(id, uid, corpo) {      // PCM VNOVO1025: corpo = a action que o Apps Script recebe no lugar (o aviso lido)
+  function copiar(id, uid) {
     X.voo++; guarda(480000);
     if (window.X981) X981.copia = Object.assign({}, X981.copia, { saveOS: 1 });   // o placar de tempos conta a ida de segundo plano com nome próprio
     X.fila = X.fila.then(function () {
-      return _gsRequestComRetry_(gsUrl, { method: 'POST', __fundo: true, body: gcBody(corpo ? Object.assign({ action: '', key: _AUTH_HASH }, corpo) : { action: 'saveOS', key: _AUTH_HASH, id_os: id, client_uid: uid || '', direto: true }) });
+      return _gsRequestComRetry_(gsUrl, { method: 'POST', __fundo: true, body: gcBody({ action: 'saveOS', key: _AUTH_HASH, id_os: id, client_uid: uid || '', direto: true }) });
     }).then(function (r) {
       if (!r || r.status !== 'ok') throw new Error((r && r.error) || 'sem resposta');
       if (X.voo === 1) guarda(0);       // a última da fila copiou, e ela leva tudo o que o banco tinha guardado: a planilha está em dia
@@ -156281,7 +156281,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
    tarefa travada, V356, e os outros embrulhos de fora seguem iguais).
    1 · o banco grava e responde (pc_tarefa_ajustar; o aviso, pc_notif_lida): a tela segue na hora;
    2 · o Apps Script recebe um aviso em segundo plano, pela fila do criar e editar OS (X1024, V576), e copia na planilha tudo o que o banco guardou: várias
-       designações seguidas, uma ida só. Perdeu-se? A próxima ação dele, ou o acionador de 5 min, faz o mesmo;
+       designações seguidas, uma ida só. Perdeu-se? A próxima ação dele, ou o acionador de 5 min, faz o mesmo (o aviso lido, não: ele só existe para o sino, que lê o banco);
    3 · sem crachá, sem o SQL, interruptor desligado, banco fora ou ocupado, tarefa que troca de fila entre o escritório e o campo (#502) ou data que só ele
        sabe ler: o caminho de antes, com o mesmo pedido (repetir não muda nada).
    Chave de volta: pcm_vNOVO1025 = off. Console: X1024.ta e X1024.estado().
@@ -156290,7 +156290,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   'use strict';
   var C = window.X1024, D = C && C.dentro;
   if (!D || !D.copiar) return;
-  var X = C.ta = { chave: 'pcm_vNOVO1025', pausa: 0, naFila: false, ultimo: '', n: { direto: 0, antes: 0 } };
+  var X = C.ta = { chave: 'pcm_vNOVO1025', pausa: 0, naFila: false, cracha: 8000, ultimo: '', n: { direto: 0, antes: 0 } };
   var OP = {
     designarUsuarioTarefa: { op: 'designar', campos: ['os_id', 'tarefa_id', 'usuario_designado', 'usuario', 'data_prevista', 'tempo_estimado_min', 'ajudantes'] },
     designarUsuarioTarefaLote: { op: 'designar_lote', campos: ['itens', 'usuario_designado', 'usuario', 'data_prevista', 'tempo_estimado_min'] },
@@ -156311,6 +156311,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (!o || !payload || (opts && opts.fundo) || Date.now() < Math.max(X.pausa, C.pausa) || !ligado() || !D.ligado()) return null;
     if (!Object.keys(payload).every(function (k) { return o.campos.indexOf(k) >= 0; }) || !noBanco(o.op)) return null;      // campo a mais é outra gravação
     var p = Object.assign({}, payload, { op: o.op }); delete p.usuario;                                                    // quem fez é o crachá quem diz
+    // o crachá antes do relógio: pedido que a tela abandonou esperando o crachá não pode sair depois e gravar por cima do que ela fez nesse meio-tempo
+    var tk = null; try { tk = await Promise.race([_pcTokenTurbo(), D.espera(X.cracha)]); } catch (e) {}
+    if (!tk) { X.n.antes++; X.ultimo = 'sem crachá'; return null; }
     try {
       j = await Promise.race([o.op === 'lida' ? _v218Rpc('pc_notif_lida', { p_id: String(p.notif_id || '') }, true) : _v218Rpc('pc_tarefa_ajustar', { p: p }, true),
         D.espera(C.prazo).then(function () { return { status: 'demorou' }; })]);
@@ -156329,10 +156332,17 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     X.n.direto++; C.n.direto++;                            // (a conferência em andamento não vale: a lista mudou)
     try { PCL.aposEscrita(action, { status: 'ok', espelho: { ok: true, abas: [], ms: 0 } }); } catch (e) {}
     try { _v173InvalidarPorEscrita(action); } catch (e) {}
-    if (o.op === 'lida') D.copiar('', '', { action: action, notif_id: p.notif_id });      // (o aviso não entra na cópia da OS: o Apps Script marca a linha dele, e repetir não muda nada)
+    if (o.op === 'lida') avisoNaPlanilha(p.notif_id);
     else if (j.gravou > 0) levar(j);
     return j;
   };
+  // o aviso não entra na cópia da OS: o Apps Script marca a linha dele. Não mexe na marca "a planilha está em dia" (é da cópia das OS). Perdeu-se depois das
+  // tentativas do transporte: fica não lido só na planilha; o sino lê o banco
+  function avisoNaPlanilha(id) {
+    C.fila = C.fila.then(function () {
+      return _gsRequestComRetry_(gsUrl, { method: 'POST', __fundo: true, body: gcBody({ action: 'marcarNotifLida', key: _AUTH_HASH, notif_id: id }) });
+    }).catch(function (e) { console.warn('[X1024] o aviso lido não chegou à planilha:', e && e.message); });
+  }
   // uma ida leva tudo o que está guardado: a que ainda espera a vez na fila serve para esta gravação também
   function levar(j) {
     if (X.naFila) return;
