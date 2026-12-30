@@ -24473,7 +24473,7 @@ function _v155RelModelo(){
     r._canceladaNoPeriodo = (r.st === 'CANCELADA') && dentro(r.fim || r.abertura);
     r._duracao = (r.abertura && r.fim) ? Math.max(0, _v155Dias(r.abertura, r.fim)) : null;
     r._viva    = (r.st !== 'CONCLUIDA' && r.st !== 'CANCELADA');
-    r._atrasoHoje = (r._viva && r.prazo && r.prazo < hoje) ? _v155Dias(r.prazo, hoje) : null;
+    r._atrasoHoje = (r._viva && r.prazo && r.prazo < hoje && !(window.X192 && X192.noPrazo(r.o.id_os))) ? _v155Dias(r.prazo, hoje) : null;
   });
 
   if (_v155RelQual === 'prazo') return _v155ModeloPrazo(linhas, per, hoje);
@@ -156336,12 +156336,16 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   };
   function vivas(os) { X.pedir(); return (on() && X.v[T(os)]) || []; }
   function maquina(os) { return vivas(os).filter(function (v) { return v.escopo === 'maquina'; })[0] || null; }
+  // a que segura a máquina: a da máquina inteira ou a da única etapa que sobrou (a conta é do banco: `inteira`); de várias, a que vence primeiro
+  function segura(os) {
+    return vivas(os).filter(function (v) { return v.inteira; }).sort(function (a, b) { var m = (b.escopo === 'maquina') - (a.escopo === 'maquina'), x = a.previsao || '9999', y = b.previsao || '9999'; return m || (x < y ? -1 : x > y ? 1 : a.id - b.id); })[0] || null;
+  }
   // parada dentro da previsão (ou esperando a primeira data): a OS não conta como atrasada (D4)
-  X.noPrazo = function (os) { var v = maquina(os); return !!v && !v.vencida; };
+  X.noPrazo = function (os) { var v = segura(os); return !!v && !v.vencida; };
   X.selo = function (os) {
     var l = vivas(os); if (!l.length) return '';
-    var v = maquina(os) || l[0], t = [(v.escopo === 'etapa' ? 'Etapa parada' : 'Parada') + ': ' + v.motivo, v.quem, prev(v)].filter(Boolean).join(' · ');
-    return '<span class="pp-selo" title="' + E(t) + '">⛔ ' + (v.escopo === 'etapa' ? 'etapa parada' : v.vencida ? 'parada vencida' : 'parada') + '</span> · ';
+    var v = segura(os) || l[0], t = [(v.escopo === 'etapa' ? 'Etapa parada' : 'Parada') + ': ' + v.motivo, v.quem, prev(v)].filter(Boolean).join(' · ');
+    return '<span class="pp-selo" title="' + E(t) + '">⛔ ' + (!v.inteira ? 'etapa parada' : v.vencida ? 'parada vencida' : 'parada') + '</span> · ';
   };
   function prev(v) { return !v.previsao ? 'sem previsão' : v.vencida ? 'previsão venceu ' + dm(v.previsao) : 'até ' + dm(v.previsao); }
   X.podeMenu = function (o, k) {
@@ -156379,15 +156383,15 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     if (l.length) X.v[os] = l; else delete X.v[os];
     if (antes !== agora) { X.ger++; telas(os); }
   }
-  function chaves(l) { return (l || []).map(function (v) { return [v.id, v.rev, v.vencida]; }); }
+  function chaves(l) { return (l || []).map(function (v) { return [v.id, v.rev, v.vencida, v.inteira, v.quem]; }); }
 
   // ═══ 3 · O DESENHO ═══════════════════════════════════════════════════════════════════
   function bt(a, rot, cls, mais) { return '<button type="button" class="btn ' + (cls || 'btn-secondary') + ' btn-sm" data-pw-off="1" data-x192="' + a + '"' + (mais || '') + (X.gravando ? ' disabled' : '') + '>' + rot + '</button>'; }
   function faixa(v, d, f) {
     var et = v.escopo === 'etapa', sinal = v.sinal ? '<br><b>Já dá para retomar? ' + E(v.sinal.charAt(0).toUpperCase() + v.sinal.slice(1)) + '.</b>' : '';
-    var h = '<div class="pp-par"><b class="t">⛔ ' + (et ? 'Etapa parada ' : 'Parada ') + ha(v.corridos) + ': ' + E(v.motivo) + '</b>' + (et && v.tarefa ? E(v.tarefa) + '<br>' : '') + (v.obs ? E(v.obs) + '<br>' : '') +
+    var h = '<div class="pp-par"><b class="t">⛔ ' + (et ? 'Etapa parada ' : 'Parada ') + ha(v.corridos) + ': ' + E(v.motivo) + '</b>' + (et && v.tarefa ? E(v.tarefa) + (v.inteira ? ' (é a única que falta: a máquina toda está parada)' : '') + '<br>' : '') + (v.obs ? E(v.obs) + '<br>' : '') +
       'Quem resolve: <b>' + E(v.quem || '—') + '</b> · Previsão: <b' + (v.vencida ? ' style="color:#B42318"' : '') + '>' + (!v.previsao ? 'ainda sem data' : dm(v.previsao) + (v.vencida ? ' (venceu)' : '')) + '</b>' +
-      (v.subiu ? '<br>Sem resposta há 5 dias úteis: subiu para o Líder.' : '') + sinal +
+      (v.subiu ? '<br>Com o Líder: ' + E(v.subiu) + '.' + (v.era ? ' Antes era com ' + E(v.era) + '.' : '') : '') + sinal +
       '<br><small>Parada' + (v.por ? ' por ' + E(v.por) : '') + (v.origem === 'pcf' ? ', pelo celular' : '') + ', em ' + E(quandoTxt(v.desde)) + '</small>';
     var b = (v.retomar ? bt('retomar', '▶ Retomar', 'btn-primary', ' data-k="' + v.id + '"') : '') +
       (v.mudar ? bt('mudar', '📅 Mudar motivo ou previsão', '', ' data-k="' + v.id + '"') : v.data && !v.terceira ? bt('mudar', v.previsao ? '📅 Nova previsão' : '📅 Dar previsão', '', ' data-k="' + v.id + '"') : '');
@@ -156550,11 +156554,24 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
       X.f[os] = { modo: 'parar', motivo: '', tarefa: '', resolve: '', previsao: '', obs: '', porque: '', era: '', dica: '', err: '' };
     } else {
       var v = d.vivas.filter(function (x) { return !id || x.id === Number(id); })[0]; if (!v || !(v.mudar || (v.data && !v.terceira))) return;
-      X.f[os] = { modo: 'mudar', id: v.id, rev: v.rev, motivo: v.k, tarefa: '', resolve: v.resolve, previsao: v.previsao || '', obs: v.obs || '', porque: '', era: v.previsao || '', dica: '', err: '', tocou: false };
+      var r = regra(d, v.k), b = daParada(v);
+      X.f[os] = Object.assign({ modo: 'mudar', id: v.id, rev: v.rev, tarefa: '', porque: '', era: b.previsao, dica: '', err: '', base: b, tocou: !r || b.resolve !== 'papel:' + r.papel }, b);   // outra pessoa no lugar da do motivo: fica
     }
   }
+  function daParada(v) { return { motivo: v.k, resolve: v.resolve, previsao: v.previsao || '', obs: v.obs || '' }; }
+  // a gravação não entrou e a OS foi relida: o formulário aberto acompanha o que mudou (o que a pessoa já tinha mexido fica)
+  function acertar(d, f) {
+    if (f.modo === 'parar') {
+      if (!d.para || d.vivas.some(function (v) { return v.escopo === 'maquina'; })) return false;
+      if (f.tarefa && !d.opcoes.etapas.some(function (e) { return e.id === f.tarefa; })) f.tarefa = '';
+      return true;
+    }
+    var v = d.vivas.filter(function (x) { return x.id === f.id; })[0], b = v && daParada(v); if (!v || !(v.mudar || v.data)) return false;
+    if (f.base) Object.keys(b).forEach(function (c) { if (f[c] === f.base[c]) f[c] = b[c]; });
+    f.rev = v.rev; f.base = b; f.era = b.previsao; return true;
+  }
   function escolherMotivo(d, f, k) {
-    var r = regra(d, k), s = (d.opcoes && d.opcoes.sugere) || {}, dt = k === 'peca' ? s.peca : k === 'terceiro' ? s.terceiro : ''; if (!r) return;
+    var r = regra(d, k), s = (d.opcoes && d.opcoes.sugere) || {}, dt = k === 'peca' ? s.peca : k === 'terceiro' ? s.terceiro : ''; if (!r || k === f.motivo) return;
     f.motivo = k; f.dica = '';
     if (!f.tocou) f.resolve = 'papel:' + r.papel;
     var max = mais(d.hoje, r.dias);
@@ -156592,10 +156609,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     X.gravando = '';
     if (err) {
       var m = msgErro(err, p.acao), f = X.f[os]; nota(err, 'pc_parada_gravar');
-      if (err.v200 !== 'rede') { await ler(os, true); f = X.f[os]; var d = X.os[os] && X.os[os].d; if (f && f.id && d) { var v = d.vivas.filter(function (x) { return x.id === f.id; })[0]; if (v) f.rev = v.rev; else { delete X.f[os]; f = null; } } }
+      if (err.v200 !== 'rede') { await ler(os, true); f = X.f[os]; var d = X.os[os] && X.os[os].d; if (f && f.modo && d && !acertar(d, f)) { delete X.f[os]; f = null; } }
       if (p.acao === 'retomar') { if (X.jan || noPainelAberto(os)) X.f[os] = { id: p.id, erroFaixa: m }; else aviso(m, 'error'); }
       else if (f) f.err = m; else aviso(m, 'error');
-      pintar(os, true); if (vista() === 'inicio') caixaInicio();
+      pintar(os, true); if (err.v200 !== 'rede') { depois(os); if (vista() === 'inicio' && G.X678 && X678.ler) X678.ler(true); } if (vista() === 'inicio') caixaInicio();   // a linha da "Sua vez" tinha a versão velha: relê
       return false;
     }
     delete X.env[os]; delete X.f[os];
@@ -156607,7 +156624,7 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     depois(os); return true;
   }
   function caixaInicio() { try { _v218Pintar(true); } catch (e) { nota(e, 'início'); } }
-  function depois(os) {   // as outras telas que falam desta OS se releem (a "Sua vez" se relê sozinha a cada gravação)
+  function depois(os) {   // as outras telas que falam desta OS se releem
     X.em = 0; X.pedir(true);
     try { if (G.X533 && X533.mudou) X533.mudou(); } catch (e) { nota(e, 'próximo passo'); }
     try { if (G.V359 && V359.cache) { delete V359.cache[os]; if (V359.encaixar) V359.encaixar(); } } catch (e) { nota(e, 'linha'); }
