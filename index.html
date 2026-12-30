@@ -155415,7 +155415,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   var X = G.X537, K = X && X.kit, CHAVE = 'pcm_vNOVO537';
   if (!K || X.com || typeof _v200Rpc !== 'function') return;
   try { if (localStorage.getItem(CHAVE) === 'off') return; } catch (e) {}
-  var S = K.S, E = K.E, bt = K.bt, dm = K.dm, C = { chave: CHAVE, orig: {}, naLinha: {} };
+  var S = K.S, E = K.E, dm = K.dm, relogio = 0, C = { chave: CHAVE, orig: {}, naLinha: {} };
+  // dois pedidos podem estar na mesma linha: quem ouve a tela sabe de qual é o botão
+  function bt(a, rot, it, pri) { return K.bt(a, rot, it, pri).replace('<button ', function (m) { return m + 'aria-label="' + E(rot.replace(/^\S+ (?=[A-Z])/, '') + ': ' + it.nome) + '" '; }); }
   function prop(it) { return it.tipo === 'proposta'; }
   function rasc(it) { return prop(it) && it.mais.rascunho; }
   // parado no rascunho: a conta é a dele; o rascunho aberto antes de vencer conta pela validade
@@ -155452,7 +155454,9 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
     } catch (e) { err = e; }
     X.gravando = '';
     if (err) { K.nota(err, f.dec); f.err = S(err.message || 'Não consegui gravar. Tente de novo.').replace(/^(CRM|Compras):\s*/, ''); return K.redesenhar(it, true); }
-    delete X.form[it.item]; X.feitos[it.item] = 1; K.repintar(true);
+    delete X.form[it.item]; X.feitos[it.item] = 1;
+    if (!ren && G.P630B && P630B.velhos) P630B.velhos = P630B.velhos.filter(function (x) { return x.id !== it.ref; });
+    K.repintar(true);
     K.aviso(ren ? 'Versão ' + (Number(it.mais.versao) + 1) + ' aberta em rascunho.' : 'Pedido ' + it.ref + ' cancelado.', 'success');
     if (ren) return editor(it);
   };
@@ -155496,7 +155500,10 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
   // ⚠ SOBRESCREVE _v200Rpc
   _v200Rpc = function (f, args, escrita) {   // renovou, enviou, cancelou ou perdeu em qualquer janela: a lista não vale mais
     var r = C.orig.rpc.apply(this, arguments);
-    if (escrita === true && /^(crm_|com_)/.test(S(f)) && r && r.then) r.then(function () { X.em = 0; if (K.vista() === 'inicio') X.ler(true); }, function () {});
+    if (escrita === true && /^(crm_|com_)/.test(S(f)) && r && r.then) r.then(function () {
+      X.em = 0; if (/_salvar$/.test(S(f))) return;                                         // o editor salva sozinho a cada pausa: não relê a cada vez
+      clearTimeout(relogio); relogio = setTimeout(function () { if (K.vista() === 'inicio') X.ler(true); }, 500);
+    }, function () {});
     return r;
   };
   X.com = C; X.pedir = { comercial: 'sim' };
