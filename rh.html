@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex,nofollow">
 <!--
   ══════════════════════════════════════════════════════════════════════
+  RH_VNOVO664 — 23/12/2026 (ProperCare-backlog#664) · a seção PONTO: o Hoje (quem bateu, quem falta, foto e local), os alertas de 7 dias
+    e a importação do histórico do EzPoint. Seção pode dizer quem a vê (pode): quem só aprova o ponto entra e vê só o Ponto.
+    Em Pessoas, só CLT aparece com ✓ no Ponto; Estágio e Sócio ficam com "Não" travado. Precisa do SQL RH_PONTO.
   RH_V1 — 22/12/2026 (ProperCare-backlog#817, parte 0 da #816) · o lugar do RH: uma página só, aberta num painel do PCM
     (computador: item RH do menu; celular: botão RH na aba Mais). As telas Pessoas e Empresa vieram do bloco PCM V444 (#663),
     com as mesmas regras e as mesmas funções do banco (rh_*).
@@ -153,12 +156,19 @@ var RH = (function () {
   // ── as seções ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   function achar(k) { return S.secoes.filter(function (x) { return x.k === k; })[0] || null; }
   function secao(d) { S.secoes.push(d); S.secoes.sort(function (a, b) { return a.ordem - b.ordem; }); }
+  // a seção pode dizer quem a vê: pode(papeis) ⇒ não aparece para os outros (quem recusa de verdade é o banco). Papéis: a sessão diz o
+  // administrador; os outros vêm do banco (rh_minha_ficha) antes da primeira pintura. Sem resposta, aparecem todas, como antes.
+  function vejo() { return S.secoes.filter(function (x) { return !x.pode || !S.papeis || x.pode(S.papeis); }); }
+  function papeis() {
+    if (sessao().is_admin === true) { S.papeis = { admin: true }; return Promise.resolve(); }
+    return rpc('rh_minha_ficha', {}).then(function (d) { var p = d && d.papeis; if (p && (p.admin || p.rh || p.aprova)) S.papeis = p; }, function () {});
+  }
   function nav() {
-    $('rhNav').innerHTML = S.secoes.map(function (x) {
+    $('rhNav').innerHTML = vejo().map(function (x) {
       return '<button type="button" role="tab" data-rhsec="' + esc(x.k) + '" aria-selected="' + (x.k === S.atual) + '">' + esc(x.rot) + '</button>'; }).join('');
   }
   function ir(k) {
-    var x = achar(k) || S.secoes[0]; if (!x) return;
+    var V = vejo(), x = V.filter(function (y) { return y.k === k; })[0] || V[0]; if (!x) return;
     if (x.k !== S.atual && mexeu()) { aviso('Mudança não salva: Salve ou Cancele antes de trocar de seção.', 'error'); return; }
     S.atual = x.k; nav();
     try { history.replaceState(null, '', '#' + x.k); } catch (e) {}
@@ -176,12 +186,13 @@ var RH = (function () {
     window.addEventListener('message', function (ev) {
       if (!DENTRO || ev.source !== window.parent || (!ARQ && ev.origin !== location.origin) || !ev.data || ev.data.rh !== 1) return;
       if (ev.data.a === 'mostrar') { var x = achar(S.atual); if (x) x.mostrar(); }              // voltou ao RH: relê sem perder o digitado
-      else if (ev.data.a === 'ir') ir(String(ev.data.k || ''));
+      else if (ev.data.a === 'ir') { if (S.atual) ir(String(ev.data.k || '')); else S.pedida = String(ev.data.k || ''); }
     });
     window.addEventListener('resize', altura);
-    ir((/^#([a-z]+)/.exec(location.hash || '') || [])[1] || '');
+    var k = (/^#([a-z]+)/.exec(location.hash || '') || [])[1] || '';
+    papeis().then(function () { ir(S.pedida || k); });
   }
-  return { secao: secao, ir: ir, atual: atual, rpc: rpc, aviso: aviso, esc: esc, norm: norm, T: T, uid: uid, sessao: sessao, mexeu: mexeu, pintou: pintou, ligar: ligar };
+  return { cfg: CFG, secao: secao, ir: ir, atual: atual, rpc: rpc, aviso: aviso, esc: esc, norm: norm, T: T, uid: uid, sessao: sessao, mexeu: mexeu, pintou: pintou, ligar: ligar };
 })();
 </script>
 <!-- ████ FIM RH BASE ████ -->
@@ -194,6 +205,7 @@ var RH = (function () {
 (function () {
   'use strict';
   var VINC = { clt: 'CLT', estagio: 'Estágio', socio: 'Sócio' };
+  function batePonto(vinculo, marca) { return vinculo === 'clt' && !!marca; }   // só CLT bate ponto (ProperCare-backlog#664)
   var DIAS = [[1, 'seg'], [2, 'ter'], [3, 'qua'], [4, 'qui'], [5, 'sex'], [6, 'sáb'], [7, 'dom']];
   var REGRAS = [['tolerancia_dia_min', 'Tolerância por dia (min)', 0, 10, 'CLT art. 58 §1º'], ['almoco_tolerancia_min', 'Tolerância do almoço (min)', 0, 10, ''],
                 ['repetida_min', 'Batida repetida: até (min)', 1, 15, 'conta uma vez só'], ['lembrete_min', 'Lembrete (min depois)', 5, 60, ''],
@@ -261,7 +273,7 @@ var RH = (function () {
          (!estreito.matches ? '' : '<div class="rh1-cel">' + (f ? '<small>' + esc(f.cargo || '—') + ' · ' + esc(VINC[f.vinculo] || f.vinculo) + '</small><br>' + situacaoHTML(f) + papeisHTML(x) : papeisHTML(x) + semFicha(x)) + '</div>') + '</td>';
     if (f) {
       h += '<td class="rh1-pc">' + esc(f.cargo || '—') + '</td><td class="rh1-pc">' + esc(VINC[f.vinculo] || f.vinculo) + '</td><td class="rh1-larga">' + dataBR(f.admissao) + '</td>' +
-           '<td class="rh1-larga">' + esc(f.cpf || '') + '</td><td class="rh1-larga">' + jornadaCurta(f.jornada) + '</td><td>' + (f.bate_ponto ? '✓' : '—') + '</td>' +
+           '<td class="rh1-larga">' + esc(f.cpf || '') + '</td><td class="rh1-larga">' + jornadaCurta(f.jornada) + '</td><td>' + (batePonto(f.vinculo, f.bate_ponto) ? '✓' : '—') + '</td>' +
            '<td class="rh1-pc">' + (estreito.matches ? '' : situacaoHTML(f) + papeisHTML(x)) + '</td>';
     } else {
       h += '<td class="rh1-pc">—</td><td class="rh1-pc">—</td><td class="rh1-larga">—</td><td class="rh1-larga">—</td><td class="rh1-larga">—</td><td>—</td><td class="rh1-pc">' + (estreito.matches ? '' : papeisHTML(x) + semFicha(x)) + '</td>';
@@ -278,7 +290,7 @@ var RH = (function () {
     var ap = tem('aprova_ponto');
     return { id: x.id, novo: !f, versao: f ? f.versao : null, uid: uid(), cpf: '', pis: '', apagarPis: false,
              admissao: f ? T(f.admissao).slice(0, 10) : '', saida: f && f.saida ? T(f.saida).slice(0, 10) : '', vinculo: f ? f.vinculo : 'clt',
-             cargo: f ? f.cargo || '' : '', bate: f ? !!f.bate_ponto : true, propria: !!j.propria,
+             cargo: f ? f.cargo || '' : '', bate: f ? batePonto(f.vinculo, f.bate_ponto) : true, propria: !!j.propria,
              ent: j.propria ? j.entrada : (emp.entrada || '08:00'), sai: j.propria ? j.saida : (emp.saida || '17:24'),
              alm: j.propria ? j.almoco_min : (emp.almoco_min == null ? 60 : emp.almoco_min), dias: ((j.propria ? j.dias : emp.dias) || [1, 2, 3, 4, 5]).slice(),
              pRh: !!tem('rh'), pAp: !!ap, pSub: !!(ap && ap.substituto), sitData: '', mexeu: false,
@@ -305,7 +317,7 @@ var RH = (function () {
     h += '<div><label for="rh1Vin">Vínculo</label><select id="rh1Vin" data-rh1f="vinculo"' + dis + '>' +
          Object.keys(VINC).map(function (k) { return '<option value="' + k + '"' + (F.vinculo === k ? ' selected' : '') + '>' + VINC[k] + '</option>'; }).join('') + '</select></div>';
     h += '<div class="larga"><label for="rh1Car">Cargo</label><input id="rh1Car" data-rh1f="cargo" maxlength="80" value="' + esc(F.cargo) + '"' + dis + '></div>';
-    h += '<div><label for="rh1Bat">Bate ponto</label><select id="rh1Bat" data-rh1f="bate"' + dis + '><option value="1"' + (F.bate ? ' selected' : '') + '>Sim</option><option value="0"' + (F.bate ? '' : ' selected') + '>Não</option></select></div>';
+    h += '<div><label for="rh1Bat">Bate ponto</label><select id="rh1Bat" data-rh1f="bate"' + (dis || (F.vinculo === 'clt' ? '' : ' disabled title="Só CLT bate ponto"')) + '><option value="1"' + (F.bate ? ' selected' : '') + '>Sim</option><option value="0"' + (F.bate ? '' : ' selected') + '>Não</option></select></div>';
     var c = cargaMin(F), dias = F.dias || [];
     h += '<div class="toda"><span class="rh1-rot">Jornada</span><div class="rh1-jor">' +
          '<label style="display:inline-flex;gap:6px;align-items:center;font-weight:400;margin:0"><input type="radio" name="rh1Jor" data-rh1f="padrao" style="width:auto;height:auto"' + (F.propria ? '' : ' checked') + dis + '> A padrão da empresa (' +
@@ -446,6 +458,7 @@ var RH = (function () {
       if (k === 'sitData') { F.sitData = t.value; F.uidSit = ''; return; }
       F.uid = uid();                                           // mudou o formulário: é outra gravação
       if (k === 'padrao' || k === 'propria') { F.propria = k === 'propria' && t.checked; F.mexeu = true; pintar(); return; }
+      if (k === 'vinculo') { F.vinculo = t.value; F.bate = F.vinculo === 'clt'; F.mexeu = true; if (ev.type === 'change') pintar(); return; }
       if (k === 'bate') F.bate = t.value === '1';
       else if (k === 'apagarPis' || k === 'pRh' || k === 'pAp' || k === 'pSub') { F[k] = !!t.checked; if (k === 'pAp' && !F.pAp) F.pSub = false; if (ev.type === 'change') { F.mexeu = true; pintar(); } return; }
       else F[k] = t.value;
@@ -460,7 +473,7 @@ var RH = (function () {
   async function salvar() {
     var F = S.f; if (!F || S.salvando) return;
     var x = achar(F.id); if (!x) return;
-    var p = { id_usuario: F.id, uid: F.uid, admissao: F.admissao, vinculo: F.vinculo, cargo: T(F.cargo), bate_ponto: !!F.bate, jornada_propria: !!F.propria };
+    var p = { id_usuario: F.id, uid: F.uid, admissao: F.admissao, vinculo: F.vinculo, cargo: T(F.cargo), bate_ponto: batePonto(F.vinculo, F.bate), jornada_propria: !!F.propria };
     if (!F.novo) p.versao = F.versao;
     if (so(F.cpf)) p.cpf = so(F.cpf);                          // vazio = fica o que está (a tela só vê a máscara)
     if (so(F.pis)) p.pis = so(F.pis); else if (F.apagarPis) p.pis = '';
@@ -533,11 +546,236 @@ var RH = (function () {
   function meu(f) { return function (ev) { var a = RH.atual(); if (a === 'pessoas' || a === 'empresa') f(ev); }; }
   M.addEventListener('click', meu(clique)); M.addEventListener('input', meu(digitou)); M.addEventListener('change', meu(digitou));
   function mostrar() { carregar().catch(function () {}); }
-  RH.secao({ k: 'pessoas', rot: 'Pessoas', ordem: 10, pintar: pintar, mostrar: mostrar, mexeu: function () { return !!(S.f && S.f.mexeu); } });
-  RH.secao({ k: 'empresa', rot: 'Empresa', ordem: 90, pintar: function () { if (!mexeu()) { S.emp = null; S.errE = ''; } pintar(); }, mostrar: mostrar, mexeu: function () { return !!(S.emp && S.emp.mexeu); } });
+  function gente(p) { return !!(p.admin || p.rh); }
+  RH.secao({ k: 'pessoas', rot: 'Pessoas', ordem: 10, pintar: pintar, mostrar: mostrar, mexeu: function () { return !!(S.f && S.f.mexeu); }, pode: gente });
+  RH.secao({ k: 'empresa', rot: 'Empresa', ordem: 90, pintar: function () { if (!mexeu()) { S.emp = null; S.errE = ''; } pintar(); }, mostrar: mostrar, mexeu: function () { return !!(S.emp && S.emp.mexeu); }, pode: gente });
 })();
 </script>
 <!-- ████ FIM RH PESSOAS E EMPRESA ████ -->
+
+<!-- ████ INICIO RH_VNOVO664 PONTO · o Hoje, os alertas e a importação do EzPoint (ProperCare-backlog#664) ████ -->
+<style>
+.rhp-fx{background:#FFFAEB;border:1px solid #FEDF89;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:13px}
+.rhp-c{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.rhp-c div{background:#fff;border:1px solid #E4E7EC;border-radius:10px;padding:10px 14px}
+.rhp-c span,.rhp-c small{display:block;font-size:12px;color:#475467}.rhp-c b{font-size:20px}.rhp-c .ver b{color:#B42318}.rhp-c .am b{color:#B54708}
+.rhp-t{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:600}
+.rhp-t.ok{background:#ECFDF3;color:#027A48}.rhp-t.am{background:#FFFAEB;color:#B54708}.rhp-t.ver{background:#FEF3F2;color:#B42318}.rhp-t.ne{background:#F2F4F7;color:#475467}
+.rhp-b{display:inline-block;font-size:12.5px;font-weight:700;background:#EFF4FF;color:#1D4ED8;border-radius:6px;padding:2px 7px;margin:1px 4px 1px 0;font-variant-numeric:tabular-nums}
+.rhp-b.nao{background:#F2F4F7;color:#667085;text-decoration:line-through}.rhp-b.off{background:#FFFAEB;color:#B54708}
+.rhp-fs{display:flex;gap:14px;flex-wrap:wrap;padding:4px 0}.rhp-fs figure{margin:0;width:150px;font-size:12.5px;overflow-wrap:anywhere}.rhp-fs small{color:#475467}
+.rhp-fs .rhp-foto{display:flex;align-items:center;justify-content:center;width:150px;height:120px;border-radius:8px;background:#EAECF0;margin-bottom:5px;font-size:12px;color:#667085;object-fit:cover;text-align:center}
+.rhp-h{font-size:14px;margin:18px 0 8px}
+.rhp-dia{display:flex;gap:6px;align-items:center;font-size:15px;font-weight:700}
+.rhp-log{margin:10px 0 0;padding:0;list-style:none;font-size:13px}.rhp-log li{padding:4px 0}
+.rhp-arq{display:inline-block;position:relative;overflow:hidden}.rhp-arq input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:30px}
+.rhp-arq:focus-within{outline:2px solid #EE7625;outline-offset:2px}
+@media (max-width:700px){.rhp-c{grid-template-columns:repeat(2,minmax(0,1fr))}.rhp-pc{display:none}.rhp-fs figure,.rhp-fs .rhp-foto{width:136px}}
+</style>
+<script>
+/* RH › Ponto (ProperCare-backlog#664): quem bateu hoje, quem falta, a foto e o local de cada batida, os alertas dos últimos 7 dias (avisam,
+   não bloqueiam) e a importação dos arquivos do EzPoint (AEJ e AFD da Portaria 671). Só leitura: batida não se muda por aqui.
+   Quem vê: o administrador e quem tem o papel Aprova ponto; o banco decide. SQL: RH_PONTO (rodar ANTES).
+   Os arquivos do EzPoint são lidos aqui no navegador; ao banco só vai o que ele guarda (nunca o arquivo). */
+(function () {
+  'use strict';
+  var esc = RH.esc, M = document.getElementById('rhMain');
+  var S = { d: null, dia: '', erro: '', voo: 0, aberta: '', ez: false, resumo: null, log: [], ocupado: false, fotos: {} };
+  var TIPO = { entrada: 'entrada', saida_almoco: 'saída para o almoço', volta_almoco: 'volta do almoço', saida: 'saída', chegada_hotel: 'chegada ao hotel', saida_hotel: 'saída do hotel' };
+  var SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  function br(iso) { iso = String(iso || ''); return iso.slice(8, 10) + '/' + iso.slice(5, 7); }
+  function brA(iso) { return iso ? br(iso) + '/' + String(iso).slice(0, 4) : '—'; }
+  function semana(iso) { return SEM[new Date(iso + 'T12:00:00Z').getUTCDay()]; }
+  function soma(iso, n) { return new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+  function txt(m) { m = Math.max(0, Math.round(Number(m) || 0)); return Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0'); }
+  function quando(ts) { try { return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts)).replace(',', ''); } catch (e) { return ''; } }
+  function rpc(fn, p, escrita) { return RH.rpc(fn, p, escrita).catch(function (e) { if (e && e.rh === 'acesso') e.message = 'O banco recusou: só o administrador ou quem aprova o ponto' + (escrita ? ' (nada foi gravado).' : '.'); throw e; }); }
+
+  function carregar() {
+    var meu = ++S.voo;
+    return rpc('rh_ponto_hoje', S.dia ? { dia: S.dia } : {}).then(function (d) { if (meu !== S.voo) return; S.d = d; S.erro = ''; pintar(); },
+      function (e) { if (meu !== S.voo) return; S.erro = (e && e.message) || 'Não deu para abrir.'; pintar(); });
+  }
+  function situacao(x) {
+    var h = x.hora_ref ? ' (' + esc(x.hora_ref) + ')' : '', hoje = S.d.dia === S.d.hoje;
+    switch (x.situacao) {
+      case 'trabalhando': return ['ok', hoje ? 'Trabalhando' : 'Sem a saída'];
+      case 'almoco': return ['am', 'No almoço'];
+      case 'encerrou': return ['ne', 'Encerrou'];
+      case 'folga': return ['ne', x.feriado ? 'Feriado' : 'Folga'];
+      case 'aguarda': return ['ne', 'Entra às ' + esc(x.hora_ref || '')];
+      case 'sem_entrada': return ['ver', 'Não bateu a entrada' + h];
+      case 'sem_volta': return ['ver', 'Não bateu a volta' + h];
+      case 'sem_saida': return ['ver', 'Não bateu a saída' + h];
+    }
+    return ['ne', '—'];
+  }
+  function falta(x) { return /^sem_/.test(x.situacao); }
+  function semLocal(b) { return b.lat == null; }
+  function chips(x) { return x.batidas.map(function (b) { return '<span class="rhp-b' + (b.conta ? (b.offline ? ' off' : '') : ' nao') + '" title="' + esc(TIPO[b.tipo] || b.tipo) + (b.offline ? ' · sem internet' : '') + (b.conta ? '' : ' · repetida, não conta') + '">' + esc(b.h) + '</span>'; }).join(''); }
+  function confirmado(b) {
+    if (b.metodo === 'pin') return 'confirmado por PIN';
+    if (b.metodo === 'digital') return b.confirmacao === 'ok' ? 'confirmado por digital' : (b.confirmacao === 'a_conferir' ? 'digital, falta conferir' : 'digital não conferiu');
+    return 'sem confirmação';
+  }
+  function detalhe(x) {
+    if (!x.batidas.length) return '<span class="rh1-dica">Nenhuma batida neste dia.</span>';
+    return '<div class="rhp-fs">' + x.batidas.map(function (b) {
+      var f = S.fotos[b.foto], lat = Number(b.lat), lng = Number(b.lng);
+      return '<figure>' + (f && f.url ? '<img class="rhp-foto" alt="Foto da batida das ' + esc(b.h) + '" src="' + esc(f.url) + '">' : '<span class="rhp-foto">' + (f && f.erro ? 'foto não abriu' : 'abrindo a foto…') + '</span>') +
+        '<b>' + esc(b.h) + '</b> · ' + esc(TIPO[b.tipo] || b.tipo) + (b.conta ? '' : '<br><span class="rh1-sem">repetida, não conta</span>') + '<br><small>nº ' + Number(b.nsr) + ' · ' + confirmado(b) + '</small>' +
+        (b.offline ? '<br><small>sem internet' + (b.chegou ? ', chegou ' + esc(quando(b.chegou)) : '') + '</small>' : '') + '<br>' +
+        (semLocal(b) ? '<span class="rh1-sem">sem localização</span>' : '<a href="https://www.google.com/maps?q=' + lat + ',' + lng + '" target="_blank" rel="noopener noreferrer">ver no mapa</a>' + (b.precisao == null ? '' : ' <small>(' + Number(b.precisao) + ' m)</small>')) + '</figure>';
+    }).join('') + '</div>';
+  }
+  function linha(x) {
+    var s = situacao(x), ab = S.aberta === x.id, sem = x.batidas.some(semLocal), n = x.batidas.length;
+    return '<tr class="rh1-lin' + (ab ? ' rh1-aberta' : '') + '" data-rhp="' + esc(x.id) + '" aria-expanded="' + ab + '" tabindex="0"><td class="rh1-nome"><b>' + esc(x.nome) + '</b><small>' + esc(x.cargo || '') + '</small>' +
+      (estreito.matches ? '<div class="rh1-cel">' + (chips(x) || '<small>nenhuma batida</small>') + '</div>' : '') + '</td><td class="rhp-pc">' + (chips(x) || '—') + '</td><td class="rhp-pc">' + txt(x.minutos) + '</td><td class="rhp-pc">' +
+      (!n ? '—' : (sem ? '<span class="rh1-sem">sem localização</span>' : 'com localização')) + '</td><td><span class="rhp-t ' + s[0] + '">' + s[1] + '</span></td></tr>' +
+      (ab ? '<tr class="rh1-aberta" data-cfx-skip><td colspan="5">' + detalhe(x) + '</td></tr>' : '');
+  }
+  function alerta(a) {
+    var q = a.h ? esc(a.h) : '', m = Number(a.min) || 0, r;
+    switch (a.tipo) {
+      case 'almoco_curto': r = ['almoço de ' + (m < 60 ? m + ' min' : txt(m)), 'menos que o previsto']; break;
+      case 'almoco_longo': r = ['almoço de ' + txt(m), 'mais de 2h']; break;
+      case 'mais_10h': r = ['dia de ' + txt(m), 'mais de 10h']; break;
+      case 'faltando': r = ['batida faltando', (a.batidas ? Number(a.batidas) + (Number(a.batidas) === 1 ? ' batida no dia' : ' batidas no dia') : '')]; break;
+      case 'sem_batida': r = ['dia sem batida', 'era dia de trabalho']; break;
+      case 'sem_internet': r = ['batida sem internet', q + ' (subiu depois)']; break;
+      case 'sem_local': r = ['sem localização', q]; break;
+      case 'relogio': r = ['relógio do celular errado', q]; break;
+      default: r = [a.tipo, q];
+    }
+    return '<tr class="rh1-lin" data-rhpdia="' + esc(a.dia) + '" data-rhpquem="' + esc(a.id) + '" tabindex="0"><td style="width:60px"><b>' + br(a.dia) + '</b></td><td><span class="rhp-t am">' + esc(r[0]) + '</span></td><td><b>' + esc(a.nome) + '</b>' + (r[1] ? ' · ' + r[1] : '') + (a.motivo ? ' · “' + esc(a.motivo) + '”' : '') + '</td></tr>';
+  }
+  function parada(L) {
+    var P = L.filter(function (x) { return x.fila && x.fila.parada; }); if (!P.length) return '';
+    return '<div class="rhp-fx"><b>Batida parada no celular (' + (P.length === 1 ? '1 pessoa' : P.length + ' pessoas') + ')</b>' + P.map(function (x) {
+      var f = x.fila, p = Number(f.pendentes) || 0, r = Number(f.recusadas) || 0, t = [];
+      if (p) t.push(p + (p === 1 ? ' batida esperando sinal' : ' batidas esperando sinal') + (f.mais_antiga ? ' desde ' + esc(quando(f.mais_antiga)) : ''));
+      if (r) t.push(r + (r === 1 ? ' recusada' : ' recusadas') + (f.motivo ? ': ' + esc(f.motivo) : ''));
+      return '<br><b>' + esc(x.nome) + '</b> · ' + t.join(' · ');
+    }).join('') + '</div>';
+  }
+  var estreito = window.matchMedia('(max-width:700px)');
+  estreito.addEventListener('change', function () { pintar(); });
+  function pintar() {
+    if (RH.atual() !== 'ponto') return;
+    if (S.ez) return pintarEz();
+    var d = S.d, h = '';
+    if (!d) { M.innerHTML = S.erro ? '<div class="rh1-vazio"><b>O Ponto não abriu</b>' + esc(S.erro) + '<br><button type="button" class="rh1-b" style="margin-top:10px" data-rhpa="denovo">Tentar de novo</button></div>' : '<div class="rh1-vazio">Carregando…</div>'; RH.pintou(); return; }
+    var L = d.pessoas || [], A = d.alertas || [], hoje = d.dia === d.hoje, c = function (f) { return L.filter(f).length; };
+    if (S.erro) h += '<div class="rh1-erro" style="margin:0 0 12px">' + esc(S.erro) + ' O que está na tela é da última leitura. <button type="button" class="rh1-b pq" data-rhpa="denovo">Tentar de novo</button></div>';
+    h += parada(L);
+    if (hoje) h += '<div class="rhp-c"><div><span>Trabalhando agora</span><b>' + c(function (x) { return x.situacao === 'trabalhando' || x.situacao === 'sem_saida'; }) + '</b><small>entrada sem saída</small></div><div><span>No almoço</span><b>' + c(function (x) { return x.situacao === 'almoco' || x.situacao === 'sem_volta'; }) +
+      '</b><small>saída do almoço batida</small></div><div class="ver"><span>Batida faltando</span><b>' + c(falta) + '</b><small>depois do horário</small></div><div class="am"><span>Alertas · 7 dias</span><b>' + A.length + '</b><small>avisam, não bloqueiam</small></div></div>';
+    h += '<div class="rh1-filtros"><span class="rhp-dia"><button type="button" class="rh1-b pq" data-rhpa="antes" aria-label="Dia anterior">‹</button>' + (hoje ? 'Hoje · ' : '') + semana(d.dia) + ', ' + br(d.dia) +
+      '<button type="button" class="rh1-b pq" data-rhpa="depois" aria-label="Dia seguinte"' + (hoje ? ' disabled' : '') + '>›</button></span>' + (hoje ? '' : '<button type="button" class="rh1-b pq" data-rhpa="hoje">Voltar para hoje</button>') +
+      '<button type="button" class="rh1-b" style="margin-left:auto" data-rhpa="ez">Importar EzPoint…</button></div>';
+    h += L.length ? '<table class="rh1-tab" id="rhpTab"><thead><tr><th>Pessoa</th><th class="rhp-pc">Batidas</th><th class="rhp-pc">Horas</th><th class="rhp-pc">Onde</th><th>Situação</th></tr></thead><tbody>' + L.map(linha).join('') + '</tbody></table>'
+      : '<div class="rh1-vazio"><b>Ninguém bate ponto ainda</b>Aparece aqui quem tem ficha ativa, CLT, com “bate ponto” marcado em Pessoas.</div>';
+    if (L.length) h += '<h3 class="rhp-h">Alertas dos ' + (hoje ? 'últimos 7 dias' : '7 dias até ' + br(d.dia)) + ' · avisam, não bloqueiam</h3>' +
+      (A.length ? '<table class="rh1-tab" data-cfx-skip id="rhpAle"><tbody>' + A.map(alerta).join('') + '</tbody></table>' : '<div class="rh1-dica">Nenhum alerta nesses dias. Tudo certo.</div>');
+    M.innerHTML = h; RH.pintou();
+  }
+
+  // ── as fotos: privadas, lidas com o crachá de quem aprova ──
+  function fotos(x) {
+    x.batidas.forEach(function (b) {
+      if (!b.foto || (S.fotos[b.foto] && !S.fotos[b.foto].erro)) return;
+      var f = S.fotos[b.foto] = {};
+      fetch(RH.cfg.url + '/storage/v1/object/authenticated/ponto-midia/' + String(b.foto).split('/').map(encodeURIComponent).join('/'), { headers: { apikey: RH.cfg.anon, Authorization: 'Bearer ' + (RH.sessao().supa_token || '') } })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(function (k) { f.url = URL.createObjectURL(k); }, function () { f.erro = true; }).then(function () { if (S.aberta === x.id) pintar(); });
+    });
+  }
+  function achar(id) { return ((S.d && S.d.pessoas) || []).filter(function (x) { return x.id === id; })[0]; }
+  function abrir(id) { S.aberta = id; var x = achar(id); if (x) fotos(x); pintar(); }
+  function irDia(d, quem) { S.dia = !d || (S.d && d >= S.d.hoje) ? '' : d; S.aberta = quem || ''; S.d = null; S.erro = ''; pintar(); return carregar().then(function () { if (quem) { abrir(quem); window.scrollTo(0, 0); } }); }
+
+  // ── o EzPoint ──
+  function pintarEz() {
+    var R = S.resumo, h = '<div class="rh1-filtros"><button type="button" class="rh1-b" data-rhpa="fecharez"' + (S.ocupado ? ' disabled' : '') + '>‹ Voltar ao Ponto</button><b style="font-size:15px">Importar do EzPoint</b></div><div class="rh1-sec">' +
+      '<div style="font-size:13px">No EzPoint: Utilitários › Exportar Arquivos Fiscais Portaria 671. Escolha aqui <b>os arquivos .txt do AEJ e do AFD</b>, todos de uma vez (os .p7s não precisam). Importar de novo não duplica nada.</div>' +
+      '<div class="rh1-acoes"><label class="rh1-b pri rhp-arq">' + (S.ocupado ? 'Importando…' : 'Escolher arquivos…') + '<input type="file" id="rhpArq" accept=".txt,text/plain" multiple aria-label="Escolher os arquivos do EzPoint"' + (S.ocupado ? ' disabled' : '') + '></label></div>' +
+      (S.log.length ? '<ul class="rhp-log" role="status">' + S.log.map(function (l) { return '<li' + (l[0] === '✕' ? ' class="rh1-sem"' : '') + '>' + esc(l) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+    if (!R) h += '<div class="rh1-dica">' + (S.erroEz ? esc(S.erroEz) : 'Lendo o que já veio…') + '</div>';
+    else if (!R.pessoas.length) h += '<div class="rh1-vazio"><b>Nada importado ainda</b>O histórico de cada pessoa aparece aqui depois da importação.</div>';
+    else h += '<h3 class="rhp-h">O que já está aqui</h3><table class="rh1-tab" id="rhpEz"><thead><tr><th>Pessoa</th><th>Período</th><th>Originais</th><th class="rhp-pc">Incluídas à mão</th><th class="rhp-pc">Desconsideradas</th><th class="rhp-pc">Conferência com o relógio</th></tr></thead><tbody>' +
+      R.pessoas.map(function (x) { return '<tr><td class="rh1-nome"><b>' + esc(x.nome) + '</b></td><td>' + brA(x.ini) + ' a ' + brA(x.fim) + '</td><td>' + Number(x.originais) + '</td><td class="rhp-pc">' + Number(x.incluidas) + '</td><td class="rhp-pc">' + Number(x.desconsideradas) + '</td><td class="rhp-pc">' +
+        (Number(x.afd) ? (Number(x.sem_par) ? '<span class="rhp-t am">' + Number(x.sem_par) + ' sem par</span>' : '<span class="rhp-t ok">todas conferem</span>') : 'falta o AFD') + '</td></tr>'; }).join('') + '</tbody></table>';
+    M.innerHTML = h; RH.pintou();
+    // no próprio campo: a tela pode se redesenhar com a janela de escolher arquivos aberta, e a escolha não pode se perder
+    document.getElementById('rhpArq').addEventListener('change', function () { if (RH.atual() === 'ponto') importar(Array.prototype.slice.call(this.files || [])); });
+  }
+  function resumo() { return rpc('rh_ez_resumo', {}).then(function (r) { S.resumo = r; S.erroEz = ''; if (S.ez) pintar(); }, function (e) { S.erroEz = e.message; if (S.ez) pintar(); }); }
+  function cpf11(s) { return String(s || '').replace(/\D/g, '').padStart(11, '0'); }
+  function hora(s) { var m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})([+-]\d{2}):?(\d{2})$/.exec(String(s || '').trim()); if (!m) throw new Error('há uma hora fora do formato.'); return m[1] + m[2] + ':' + m[3]; }
+  function lerAEJ(t) {                                                       // registros separados por "|"
+    var L = t.split(/\r?\n/).map(function (l) { return l.split('|'); }), cab = L.filter(function (p) { return p[0] === '01'; })[0], fim = L.filter(function (p) { return p[0] === '99'; })[0], v = {}, r = { tipo: 'AEJ', marcas: [], movs: [] };
+    if (!cab || !fim) throw new Error('o arquivo está incompleto (falta o começo ou o fim). Exporte de novo.');
+    ['01', '02', '03', '04', '05', '06', '07', '08'].forEach(function (k, i) { if (L.filter(function (p) { return p[0] === k; }).length !== Number(fim[i + 1] || 0)) throw new Error('o arquivo está incompleto (a conta de registros não bate). Exporte de novo.'); });
+    r.cnpj = String(cab[2] || '').replace(/\D/g, ''); r.ini = cab[6]; r.fim = cab[7]; r.nomes = {};
+    L.forEach(function (p) { if (p[0] === '03') { v[p[1]] = cpf11(p[2]); r.nomes[v[p[1]]] = String(p[3] || '').trim(); } });
+    L.forEach(function (p) {
+      if (p[0] !== '05' && p[0] !== '07') return; if (!v[p[1]]) throw new Error('há registro de uma pessoa que não está no arquivo.');
+      if (p[0] === '05') r.marcas.push([v[p[1]], hora(p[2]), p[4], p[6] || 'O', String(p[8] || '').trim()]); else r.movs.push([v[p[1]], p[2], p[3], p[4] || '', p[5] || '']);
+    });
+    return r;
+  }
+  function lerAFD(t) {                                                       // registro tipo 7 (REP-P), 137 posições
+    var r = { tipo: 'AFD', marcas: [], nomes: {} };
+    t.split(/\r?\n/).forEach(function (l) { if (l.length >= 137 && l[9] === '7') r.marcas.push([Number(l.slice(0, 9)), cpf11(l.slice(34, 46)), hora(l.slice(10, 34)), l[72] === '1']); });
+    if (!r.marcas.length) throw new Error('não parece um arquivo AEJ nem AFD do EzPoint.');
+    return r;
+  }
+  async function importar(arqs) {
+    if (!arqs.length || S.ocupado) return; S.ocupado = true; S.log = []; pintar();
+    var L = [], nomes = {}, fora = {}, i, x;
+    for (i = 0; i < arqs.length; i++) {
+      if (!/\.txt$/i.test(arqs[i].name)) { S.log.push('· ' + arqs[i].name + ': pulado (só os .txt).'); continue; }
+      try { var t = await arqs[i].text(); x = /^\uFEFF?01\|/.test(t) ? lerAEJ(t.replace(/^\uFEFF/, '')) : lerAFD(t); x.nome = arqs[i].name; Object.assign(nomes, x.nomes); L.push(x); }
+      catch (e) { S.log.push('✕ ' + arqs[i].name + ': ' + e.message); }
+    }
+    L.sort(function (a, b) { return a.tipo === b.tipo ? 0 : (a.tipo === 'AEJ' ? -1 : 1); });
+    for (i = 0; i < L.length; i++) {
+      x = L[i]; S.log.push('· ' + x.nome + ': gravando…'); pintar();
+      try {
+        var r = await rpc('rh_ez_importar', { tipo: x.tipo, cnpj: x.cnpj, ini: x.ini, fim: x.fim, marcas: x.marcas, movs: x.movs }, true), c = r.contagem;
+        S.log[S.log.length - 1] = '✓ ' + x.nome + ' (' + x.tipo + ', ' + brA(r.ini) + ' a ' + brA(r.fim) + '): ' + c.lidas + ' marcações lidas, ' + (x.tipo === 'AFD' && !c.gravadas ? 'nenhuma nova' : c.gravadas + ' gravadas') + (c.movimentos ? ', ' + c.movimentos + ' movimentos de banco e ausência' : '') + '.';
+        (r.sem_ficha || []).forEach(function (k) { fora[k] = nomes[k] || ('CPF ***.' + k.slice(3, 6) + '.' + k.slice(6, 9) + '-**'); });
+      } catch (e) { S.log[S.log.length - 1] = '✕ ' + x.nome + ': não entrou. ' + String(e.message).replace(/^NÃO foi gravada: (EzPoint: )?/, ''); }
+    }
+    var F = Object.keys(fora).map(function (k) { return fora[k]; }); if (F.length) S.log.push('⚠ Sem ficha no RH, não entraram: ' + F.join(', ') + '. Cadastre a ficha em Pessoas (com o CPF) e importe os mesmos arquivos de novo.');
+    S.ocupado = false; pintar(); resumo();
+  }
+
+  function agir(ev) {
+    if (RH.atual() !== 'ponto') return; var t = ev.target, b = t.closest('[data-rhpa]'), l;
+    if (b) {
+      switch (b.getAttribute('data-rhpa')) {
+        case 'denovo': S.erro = ''; if (!S.d) pintar(); carregar(); break;
+        case 'antes': irDia(soma(S.d.dia, -1)); break;
+        case 'depois': irDia(soma(S.d.dia, 1)); break;
+        case 'hoje': irDia(''); break;
+        case 'ez': S.ez = true; pintar(); resumo(); break;
+        case 'fecharez': S.ez = false; S.log = []; pintar(); carregar(); break;
+      }
+      return;
+    }
+    if (t.closest('a,button,input,label')) return;
+    if ((l = t.closest('tr[data-rhp]'))) { var id = l.getAttribute('data-rhp'); abrir(S.aberta === id ? '' : id); }
+    else if ((l = t.closest('tr[data-rhpdia]'))) irDia(l.getAttribute('data-rhpdia'), l.getAttribute('data-rhpquem'));
+  }
+  M.addEventListener('click', agir);
+  M.addEventListener('keydown', function (ev) { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('tr[tabindex]')) { ev.preventDefault(); agir(ev); } });
+  // o Hoje anda sozinho: relê a cada minuto, só com a tela à vista
+  setInterval(function () { if (RH.atual() === 'ponto' && !S.ez && !S.dia && !document.hidden && M.getClientRects().length && navigator.onLine !== false) (window.PWAIT && PWAIT.silencioso ? PWAIT.silencioso(carregar) : carregar()); }, 60000);
+  RH.secao({ k: 'ponto', rot: 'Ponto', ordem: 20, pode: function (p) { return !!(p.admin || p.aprova); }, pintar: pintar, mostrar: function () { if (S.ez) { resumo(); return; } carregar(); }, mexeu: function () { return S.ocupado; } });
+})();
+</script>
+<!-- ████ FIM RH_VNOVO664 PONTO ████ -->
 
 <script>RH.ligar();</script>
 
