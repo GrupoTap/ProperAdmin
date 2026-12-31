@@ -6753,6 +6753,10 @@ v50 — Resiliência de rede: retry/backoff em gsGet e syncToGS
   O banco grava e responde na hora; o Apps Script copia na planilha em segundo plano, pela mesma fila do criar e editar OS (V576). O aviso do sino lido, igual. Entra ligado, no
   mesmo interruptor da #1024. Tarefa que troca de fila entre o escritorio e o campo (#502) segue pelo Apps Script. As telas nao mudam.
   Linhas pre-existentes alteradas: 1 (V576: a fila da copia aberta para este bloco) + 1 linha nova no syncToGS. Chave de volta: localStorage pcm_v582 = off.
+  PCM VNOVO1147 — 31/12/2026 — REGIME A CONFERIR NA CALIBRACAO (ProperCare-backlog#1147; item 5 da frente #522). SQL REGIME_IRMA (roda ANTES).
+  Maquina sem regime de uso recebeu o regime de outra maquina do mesmo cliente e ficou marcada a conferir. A Calibracao ganha o filtro "Regime a conferir", o selo na linha
+  com a maquina de origem e as duas saidas: Esta certo (fecha a marca, com Desfazer) e Corrigir (o cadastro da maquina). O mesmo aviso aparece no painel e na ficha.
+  Linhas pre-existentes alteradas: 0. Embrulha _h281Visiveis, _h281Pintar e _h281CardMaquina. Chave de volta: localStorage pcm_vNOVO1147 = off.
 -->
 <title>ProperCare Manager · Gestão PGP v4.03 (PCM V582)</title>
 <meta name="app-build" content="PCM_V582" data-date="2026-12-30">
@@ -156523,6 +156527,149 @@ var larga = pd ? '<button type="button" class="r2a-lnk" data-x617="desistir" dat
 })();
 </script>
 <!-- ████ FIM PCM V582 ████ -->
+<!-- ████ INICIO PCM VNOVO1147 · 🔁 REGIME A CONFERIR NA CALIBRAÇÃO (ProperCare-backlog#1147) ████ -->
+<style id="v1147Css">
+.v1147-selo { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: #FFF8E6; color: #6B4700; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.v1147-de { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--text-muted, #6B6B6B); white-space: normal; }
+.v1147-bts { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.v1147-aviso { margin: 0 0 12px; padding: 10px 12px; border-left: 4px solid #F5A524; border-radius: 8px; background: #FFF8E6; color: #4A3300; font-size: 12.5px; }
+.v1147-aviso b { display: block; margin-bottom: 2px; }
+.h281-kpi.v1147-kpi[aria-pressed="true"] { border-color: #F5A524; background: #FFF8E6; }
+</style>
+<script>
+/* PCM VNOVO1147 · ProperCare-backlog#1147 (item 5 da frente #522; decisão de 13/12: regra b).
+   Máquina sem regime de uso recebeu o regime de uma irmã (outra máquina do mesmo cliente) pelo SQL REGIME_IRMA e ficou marcada
+   "a conferir na próxima visita". Aqui a Calibração mostra a marca: um botão de filtro "Regime a conferir", o selo na linha com a
+   máquina de origem, e as duas saídas: "Está certo" (pc_regime_conferir fecha a marca) e "Corrigir" (o cadastro da máquina, como o
+   "✎ Regime no cadastro"; gravar outro regime fecha a marca no banco). Só ACRESCENTA: embrulha _h281Visiveis, _h281Pintar e
+   _h281CardMaquina por window[nome]; sem o SQL, sem o crachá ou com a leitura falhando, a tela fica como era.
+   Chave de volta: localStorage pcm_vNOVO1147 = off. */
+(function () {
+  var V = window.VNOVO1147 = { itens: {}, em: 0, so: false, voo: null, lido: false, espera: {} };
+  V.off = function () { try { return localStorage.getItem('pcm_vNOVO1147') === 'off'; } catch (e) { return false; } };
+  function E(s) { return _h281E(s); }
+  function total() { return Object.keys(V.itens).length; }
+  V.carregar = function (forcar) {
+    if (V.off() || typeof _h281Rpc !== 'function') return Promise.resolve(false);
+    if (!forcar && V.em && Date.now() - V.em < 60000) return Promise.resolve(false);
+    if (V.voo) return V.voo;
+    V.voo = (async function () {
+      var antes = Object.keys(V.itens).sort().join('|');
+      try {
+        var r = await _h281Rpc('pc_regime_a_conferir', {}), m = {};
+        ((r && r.itens) || []).forEach(function (x) { if (x && x.machine_id && !V.espera[x.machine_id]) m[String(x.machine_id)] = x; });
+        V.itens = m; V.lido = true;
+      } catch (e) { console.warn('[VNOVO1147] não li os regimes a conferir:', e && e.message); }
+      V.em = Date.now(); V.voo = null;
+      return Object.keys(V.itens).sort().join('|') !== antes;
+    })();
+    return V.voo;
+  };
+  function dia(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? m[3] + '/' + m[2] : ''; }
+  function de(x) { return 'copiado de ' + (x.origem || 'outra máquina do cliente') + (dia(x.desde) ? ' em ' + dia(x.desde) : '') + (x.criterio ? ' · ' + x.criterio : ''); }
+  function botoes(mid) {
+    return '<span class="v1147-bts"><button type="button" class="btn btn-primary btn-sm" data-v1147="certo" data-mid="' + E(mid) + '" title="O regime copiado vale para esta máquina">Está certo</button>' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-v1147="corrigir" data-mid="' + E(mid) + '" title="Abre o cadastro da máquina (turnos e h/semana)">Corrigir</button></span>';
+  }
+  function pode() { return !!(window.H281 && H281.dados && H281.dados.pode_escrever); }
+
+  // ── a lista: com o filtro aceso, só as marcadas ──
+  var visOrig = window._h281Visiveis;
+  window._h281Visiveis = function () {
+    var l = visOrig.apply(this, arguments);
+    return V.so && !V.off() ? l.filter(function (m) { return !!V.itens[m.machine_id]; }) : l;
+  };
+
+  // ── depois de pintar: o botão do filtro, o selo, a origem e as saídas ──
+  function enfeitar() {
+    var t = document.getElementById('h281Tela'); if (!t || V.off() || !V.lido) return;
+    var ks = t.querySelector('.h281-kpis');
+    if (ks && !ks.querySelector('[data-v1147="filtro"]') && (total() || V.so)) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'h281-kpi v1147-kpi'; b.setAttribute('data-v1147', 'filtro');
+      b.setAttribute('aria-pressed', String(!!V.so)); b.title = 'Máquinas com o regime copiado de outra máquina do cliente, para conferir na próxima visita';
+      var n = document.createElement('b'); n.textContent = String(total()); var s = document.createElement('span'); s.textContent = 'Regime a conferir'; b.appendChild(n); b.appendChild(s);
+      var tod = ks.querySelector('[data-h281="filtro"][data-k="todas"]'); ks.insertBefore(b, tod || null);
+      if (V.so && tod) tod.setAttribute('aria-pressed', 'false');
+    }
+    Array.prototype.forEach.call(t.querySelectorAll('tr[data-h281="abrir"]'), function (tr) {
+      var mid = tr.getAttribute('data-mid'), x = V.itens[mid]; if (!x || tr.querySelector('.v1147-selo')) return;
+      var pill = tr.querySelector('.h281-pill'), td = pill && pill.parentNode; if (!td) return;
+      var selo = document.createElement('span'); selo.className = 'v1147-selo'; selo.textContent = 'Regime a conferir'; selo.title = de(x); td.appendChild(selo);
+      var d2 = document.createElement('span'); d2.className = 'v1147-de'; d2.textContent = de(x); td.appendChild(d2);
+      if (V.so && pode()) td.insertAdjacentHTML('beforeend', botoes(mid));
+    });
+    if (V.so && !t.querySelector('tr[data-h281="abrir"]')) {
+      var vz = t.querySelector('.h281-vazio');
+      if (vz) vz.innerHTML = '✅ Tudo conferido por aqui. <button type="button" class="h281-link" data-h281="filtro" data-k="todas">Ver todas as máquinas</button>';
+    }
+    var pn = t.querySelector('.h281-painel'), sel = window.H281 && H281.sel, xs = sel && V.itens[sel];
+    if (pn && xs && !pn.querySelector('.v1147-aviso')) {
+      var av = document.createElement('div'); av.className = 'v1147-aviso'; av.setAttribute('data-mid', sel);
+      var tb = document.createElement('b'); tb.textContent = 'Regime a conferir'; av.appendChild(tb);
+      av.appendChild(document.createTextNode('O regime desta máquina foi ' + de(xs) + '. Confira com o cliente na próxima visita.'));
+      if (pode()) av.insertAdjacentHTML('beforeend', botoes(sel));
+      var ac = pn.querySelector('.h281-veredito'); if (ac && ac.parentNode) ac.parentNode.insertBefore(av, ac); else pn.insertBefore(av, pn.firstChild);
+    }
+  }
+  var pintarOrig = window._h281Pintar;
+  window._h281Pintar = function () {
+    var r = pintarOrig.apply(this, arguments);
+    try { enfeitar(); } catch (e) { console.warn('[VNOVO1147]', e); }
+    if (!V.off()) V.carregar(false).then(function (mudou) { if (mudou && document.getElementById('h281Tela')) window._h281Pintar(); });
+    return r;
+  };
+  // a ficha da máquina: o mesmo aviso no cartão da calibração
+  var cardOrig = window._h281CardMaquina;
+  window._h281CardMaquina = async function (mid) {
+    var r = await cardOrig.apply(this, arguments);
+    try {
+      if (V.off()) return r;
+      await V.carregar(false);
+      var box = document.getElementById('mdetCalibHorim'), x = V.itens[mid];
+      if (box && x && box.getAttribute('data-h281-mid') === String(mid) && !box.querySelector('.v1147-aviso')) {
+        var av = document.createElement('div'); av.className = 'v1147-aviso'; av.setAttribute('data-mid', mid);
+        var tb = document.createElement('b'); tb.textContent = 'Regime a conferir'; av.appendChild(tb);
+        av.appendChild(document.createTextNode('O regime desta máquina foi ' + de(x) + '.'));
+        var c = box.querySelector('.h281-veredito'); if (c && c.parentNode) c.parentNode.insertBefore(av, c);
+      }
+    } catch (e) { console.warn('[VNOVO1147]', e); }
+    return r;
+  };
+
+  // ── as saídas ──
+  V.enviar = async function (mid) {
+    var p = V.espera[mid]; if (!p || p.indo) return; p.indo = true; clearTimeout(p.t);
+    try { await _h281Rpc('pc_regime_conferir', { machine_id: mid }, true); delete V.espera[mid]; }
+    catch (e) {
+      delete V.espera[mid]; V.itens[mid] = p.x;
+      toast('Não consegui gravar que o regime está certo: ' + ((e && e.message) || 'tente de novo') + '.', 'error');
+      if (document.getElementById('h281Tela')) window._h281Pintar();
+    }
+  };
+  V.certo = function (mid) {
+    var x = V.itens[mid]; if (!x || V.espera[mid]) return;
+    delete V.itens[mid];
+    V.espera[mid] = { x: x, t: setTimeout(function () { V.enviar(mid); }, 5000) };
+    if (document.getElementById('h281Tela')) window._h281Pintar();
+    var desfazer = function () { var p = V.espera[mid]; if (!p || p.indo) return; clearTimeout(p.t); delete V.espera[mid]; V.itens[mid] = p.x; if (document.getElementById('h281Tela')) window._h281Pintar(); };
+    if (window.CONFIRMA_V1 && CONFIRMA_V1.feito) CONFIRMA_V1.feito({ texto: 'Regime conferido.', desfazer: desfazer, ms: 5000 });
+    else toast('Regime conferido.', 'success');
+  };
+  window.addEventListener('pagehide', function () { Object.keys(V.espera).forEach(function (mid) { V.enviar(mid); }); });
+  document.addEventListener('click', function (ev) {
+    if (V.off()) return;
+    var f = ev.target.closest && ev.target.closest('[data-h281="filtro"]');
+    if (f && V.so) V.so = false;                      // outro filtro da tela apaga o nosso (antes do dono repintar)
+    var b = ev.target.closest && ev.target.closest('[data-v1147]'); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var a = b.getAttribute('data-v1147'), mid = b.getAttribute('data-mid') || '';
+    if (a === 'filtro') { V.so = !V.so; H281.filtro = 'todas'; H281.confirmar = null; return window._h281Pintar(); }
+    if (a === 'certo') { if (b.getAttribute('data-pcm-enviando')) return; b.setAttribute('data-pcm-enviando', '1'); return V.certo(mid); }
+    if (a === 'corrigir') { V.em = 0; return _h281AbrirCadastro(mid); }
+  }, true);
+})();
+</script>
+<!-- ████ FIM PCM VNOVO1147 ████ -->
 
 </body>
 </html>
